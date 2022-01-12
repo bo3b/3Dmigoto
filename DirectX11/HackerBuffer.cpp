@@ -1,0 +1,336 @@
+//#include "HackerBuffer.h"
+////ID3D11Buffer * HackerBuffer::orig()
+////{
+////	return mOrigBuffer;
+////}
+//HackerBuffer::HackerBuffer(ID3D11Buffer *pOrigBuffer, HackerDevice *pHackerDevice)
+//	: mOrigBuffer(pOrigBuffer), HackerResource(pOrigBuffer, pHackerDevice, nullptr)
+//{
+//
+//}
+//HRESULT STDMETHODCALLTYPE HackerBuffer::QueryInterface(
+//	/* [in] */ REFIID riid,
+//	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+//{
+//	LogDebug("HackerBuffer::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+//
+//	HRESULT hr = mOrigBuffer->QueryInterface(riid, ppvObject);
+//	if (FAILED(hr))
+//	{
+//		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+//		return hr;
+//	}
+//
+//	// No need for further checks of null ppvObject, as it could not have successfully
+//	// called the original in that case.
+//
+//	if (riid == __uuidof(ID3D11Buffer))
+//	{
+//		*ppvObject = this;
+//		LogDebug("  return HackerBuffer(%s@%p) wrapper of %p\n", type_name(this), this, mOrigBuffer);
+//	}
+//
+//	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+//	return hr;
+//}
+//STDMETHODIMP_(ULONG) HackerBuffer::AddRef(THIS)
+//{
+//	return mOrigBuffer->AddRef();
+//}
+//
+//STDMETHODIMP_(ULONG) HackerBuffer::Release(THIS)
+//{
+//	ULONG ulRef = mOrigBuffer->Release();
+//	LogDebug("HackerBuffer::Release counter=%d, this=%p\n", ulRef, this);
+//
+//	if (ulRef <= 0)
+//	{
+//		if (!gLogDebug)
+//			LogInfo("HackerBuffer::Release counter=%d, this=%p\n", ulRef, this);
+//		LogInfo("  deleting self\n");
+//		delete this;
+//		return 0L;
+//	}
+//	return ulRef;
+//}
+//STDMETHODIMP_(void) HackerBuffer::GetDevice(THIS_
+//	/* [annotation] */
+//	__out  ID3D11Device **ppDevice)
+//{
+//	LogDebug("HackerTexture3D::GetDevice(%s@%p) returns %p\n", type_name(this), this, mHackerDevice);
+//
+//	// Fix ref counting bug that slowly eats away at the device until we
+//	// crash. In FC4 this can happen after about 10 minutes, or when
+//	// running in windowed mode during launch.
+//
+//	// Follow our rule of always calling the original call first to ensure that
+//	// any side-effects (including ref counting) are activated.
+//	mOrigBuffer->GetDevice(ppDevice);
+//
+//	// Return our wrapped device though.
+//	if (!(G->enable_hooks & EnableHooks::DEVICE))
+//		*ppDevice = mHackerDevice;
+//}
+//
+//STDMETHODIMP HackerBuffer::GetPrivateData(THIS_
+//	/* [annotation] */
+//	__in  REFGUID guid,
+//	/* [annotation] */
+//	__inout  UINT *pDataSize,
+//	/* [annotation] */
+//	__out_bcount_opt(*pDataSize)  void *pData)
+//{
+//	LogDebug("HackerBuffer::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+//
+//	HRESULT hr = mOrigBuffer->GetPrivateData(guid, pDataSize, pData);
+//	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+//
+//	return hr;
+//}
+//
+//STDMETHODIMP HackerBuffer::SetPrivateData(THIS_
+//	/* [annotation] */
+//	__in  REFGUID guid,
+//	/* [annotation] */
+//	__in  UINT DataSize,
+//	/* [annotation] */
+//	__in_bcount_opt(DataSize)  const void *pData)
+//{
+//	LogInfo("HackerBuffer::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+//	LogInfo("  DataSize = %d\n", DataSize);
+//
+//	HRESULT hr = mOrigBuffer->SetPrivateData(guid, DataSize, pData);
+//	LogInfo("  returns result = %x\n", hr);
+//
+//	return hr;
+//}
+//
+//STDMETHODIMP HackerBuffer::SetPrivateDataInterface(THIS_
+//	/* [annotation] */
+//	__in  REFGUID guid,
+//	/* [annotation] */
+//	__in_opt  const IUnknown *pData)
+//{
+//	LogInfo("HackerBuffer::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+//
+//	HRESULT hr = mOrigBuffer->SetPrivateDataInterface(guid, pData);
+//	LogInfo("  returns result = %x\n", hr);
+//
+//	return hr;
+//}
+//
+//void STDMETHODCALLTYPE HackerBuffer::GetType(
+//	/* [annotation] */
+//	_Out_  D3D11_RESOURCE_DIMENSION *pResourceDimension)
+//{
+//	LogDebug("HackerBuffer::GetType(%s@%p) \n", type_name(this), this);
+//	mOrigBuffer->GetType(pResourceDimension);
+//}
+//
+//void STDMETHODCALLTYPE HackerBuffer::SetEvictionPriority(
+//	/* [annotation] */
+//	_In_  UINT EvictionPriority)
+//{
+//	LogDebug("HackerTexture3D::SetEvictionPriority(%s@%p) \n", type_name(this), this);
+//	mOrigBuffer->SetEvictionPriority(EvictionPriority);
+//}
+//
+//UINT STDMETHODCALLTYPE HackerBuffer::GetEvictionPriority(void) {
+//	LogDebug("HackerTexture3D::GetEvictionPriority(%s@%p) \n", type_name(this), this);
+//	return mOrigBuffer->GetEvictionPriority();
+//}
+//
+//void HackerBuffer::GetDesc(D3D11_BUFFER_DESC * pDesc)
+//{
+//	LogDebug("HackerTexture3D::GetDesc(%s@%p) \n", type_name(this), this);
+//	mOrigBuffer->GetDesc(pDesc);
+//}
+#include "HackerBuffer.h"
+void HackerBuffer::Delete()
+{
+	/*if (mRightBuffer) {
+		mRightBuffer->Release();
+		mHackerDevice->migotoResourceCount--;
+	}*/
+	HackerResource::Delete();
+
+	delete this;
+}
+HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pHackerDevice, const D3D11_BUFFER_DESC* pOrigDesc, ID3D11Buffer *pRightBuffer)
+	: HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightBuffer ? true : false, 1, 1, 1, pOrigDesc->ByteWidth, true, pOrigBuffer, pRightBuffer),
+	mOrigBuffer(pOrigBuffer)
+	, orig_desc(*pOrigDesc)
+	, mRightBuffer(pRightBuffer)
+{
+	wrappedRealResource = this;
+}
+void HackerBuffer::deferred_stereoize()
+{
+	LogDebug("deferred_stereoize buffer = %p \n", this);
+	m_is_stereo = true;
+	//if (m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+	//{
+		D3D11_BUFFER_DESC desc;
+		mOrigBuffer->GetDesc(&desc);
+		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateBuffer(&desc, nullptr, &mRightBuffer);
+		if (FAILED(hr))
+			LogDebug("failed to create right buffer - %i \n", hr);
+		else {
+			mHackerDevice->migotoResourceCount++;
+			rightResource = mRightBuffer;
+		}
+		//mRightResource = mRightBuffer;
+	//}
+	deferred_stereoize_create_views();
+}
+//ID3D11Resource* HackerBuffer::origResource()
+//{
+//	return mOrigBuffer;
+//}
+//ID3D11Resource* HackerBuffer::rightResource()
+//{
+//	return mRightBuffer;
+//}
+//ID3D11Resource* HackerBuffer::wrappedRealResource()
+//{
+//	return this;
+//}
+//HackerResource* HackerBuffer::hackerResourceDerived()
+//{
+//	return this;
+//}
+HRESULT STDMETHODCALLTYPE HackerBuffer::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject)
+{
+
+	if (ppvObject && IsEqualIID(riid, IID_HackerResource))
+	{
+		//migoto call
+		*ppvObject = hackerResource();
+		return S_OK;
+	}
+	LogDebug("HackerBuffer::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	HRESULT hr = TrampolineQueryInterface(mOrigBuffer, riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11Buffer))
+	{
+		*ppvObject = this;
+		LogDebug("  __uuidof(ID3D11Buffer) return HackerBuffer(%s@%p) wrapper of %p\n", type_name(this), this, mOrigBuffer);
+	}
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+STDMETHODIMP_(ULONG) HackerBuffer::AddRef(THIS)
+{
+	return mOrigBuffer->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerBuffer::Release(THIS)
+{
+	UINT ref = mOrigBuffer->Release();
+	if (ref == 0)
+		Delete();
+	return ref;
+}
+STDMETHODIMP_(void) HackerBuffer::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device** ppDevice)
+{
+	LogDebug("HackerBuffer::GetDevice(%s@%p) returns %p\n", type_name(this), this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigBuffer->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerBuffer::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT* pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void* pData)
+{
+	LogDebug("HackerBuffer::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigBuffer->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerBuffer::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void* pData)
+{
+	LogInfo("HackerBuffer::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigBuffer->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerBuffer::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown* pData)
+{
+	LogInfo("HackerBuffer::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigBuffer->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+void STDMETHODCALLTYPE HackerBuffer::GetType(
+	/* [annotation] */
+	_Out_  D3D11_RESOURCE_DIMENSION* pResourceDimension)
+{
+	LogDebug("HackerBuffer::GetType(%s@%p) \n", type_name(this), this);
+	mOrigBuffer->GetType(pResourceDimension);
+}
+
+void STDMETHODCALLTYPE HackerBuffer::SetEvictionPriority(
+	/* [annotation] */
+	_In_  UINT EvictionPriority)
+{
+	LogDebug("HackerBuffer::SetEvictionPriority(%s@%p) \n", type_name(this), this);
+	mOrigBuffer->SetEvictionPriority(EvictionPriority);
+}
+
+UINT STDMETHODCALLTYPE HackerBuffer::GetEvictionPriority(void) {
+	LogDebug("HackerBuffer::GetEvictionPriority(%s@%p) \n", type_name(this), this);
+	return mOrigBuffer->GetEvictionPriority();
+}
+
+void HackerBuffer::GetDesc(D3D11_BUFFER_DESC* pDesc)
+{
+	LogDebug("HackerBuffer::GetDesc(%s@%p) \n", type_name(this), this);
+	*pDesc = orig_desc;
+}

@@ -16,6 +16,9 @@ struct DecompilerSettings
 {
 	int StereoParamsReg;
 	int IniParamsReg;
+	int gForceStereo;
+	//int DMPerEyeReg;
+	//int DMEyeAgnosticReg;
 
 	bool fixSvPosition;
 	bool recompileVs;
@@ -34,6 +37,8 @@ struct DecompilerSettings
 	DecompilerSettings() :
 		StereoParamsReg(-1),
 		IniParamsReg(-1),
+		//DMPerEyeReg(-1),
+		//DMEyeAgnosticReg(-1),
 		fixSvPosition(false),
 		recompileVs(false),
 		ZRepair_DepthTextureReg1('\0'),

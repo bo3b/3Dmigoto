@@ -19,13 +19,17 @@
 #include "profiling.h"
 #include "lock.h"
 
+#include "nvprofile.h"
+#include "nvstusb.h"
+#include "SimpleMath.h"
+//#include "HackerShader.h"
+class HackerShader;
 extern HINSTANCE migoto_handle;
 
 // Resolve circular include dependency between Globals.h ->
 // CommandList.h -> HackerContext.h -> Globals.h
 class CommandListCommand;
 class CommandList;
-
 
 enum HuntingMode {
 	HUNTING_MODE_DISABLED = 0,
@@ -88,7 +92,17 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 	{L"bytecode", ShaderHashType::BYTECODE},
 	{NULL, ShaderHashType::INVALID} // End of list marker
 };
-
+enum DirectMode
+{
+	NvidiaDX9 = 0,
+	NvidiaDX11 = 1,
+	TNB = 2,
+	TNBReversed = 3,
+	SBS = 4, 
+	SBSReversed = 5,
+	Interlaced = 6,
+	InterlacedReversed = 7
+};
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes
 //	folder.  This keeps track of the original shader information using the ID3D11VertexShader*
@@ -106,33 +120,34 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 //	replacement is either ID3D11VertexShader or ID3D11PixelShader
 //  found is used to revert shaders that are deleted from ShaderFixes
 //  infoText is shown in the OSD when the shader is actively selected.
-struct OriginalShaderInfo
-{
-	UINT64 hash;
-	std::wstring shaderType;
-	std::string shaderModel;
-	ID3D11ClassLinkage* linkage;
-	ID3DBlob* byteCode;
-	FILETIME timeStamp;
-	ID3D11DeviceChild* replacement;
-	bool found;
-	bool deferred_replacement_candidate;
-	bool deferred_replacement_processed;
-	std::wstring infoText;
-};
+//struct OriginalShaderInfo
+//{
+//	UINT64 hash;
+//	std::wstring shaderType;
+//	std::string shaderModel;
+//	ID3D11ClassLinkage* linkage;
+//	ID3DBlob* byteCode;
+//	FILETIME timeStamp;
+//	ID3D11DeviceChild* replacement;
+//	bool found;
+//	bool deferred_replacement_candidate;
+//	bool deferred_replacement_processed;
+//	std::wstring infoText;
+//};
 
 // Call this after any CreateXXXShader call to ensure that all references to
 // the handle have been removed in the event that it has been reused:
-void CleanupShaderMaps(ID3D11DeviceChild *handle);
+void CleanupShaderMaps(HackerShader *handle);
 
 // Key is the overridden shader that was given back to the game at CreateVertexShader (vs or ps)
-typedef std::unordered_map<ID3D11DeviceChild *, OriginalShaderInfo> ShaderReloadMap;
+//typedef std::unordered_map<ID3D11DeviceChild *, OriginalShaderInfo> ShaderReloadMap;
+typedef std::vector<HackerShader*> ShaderReload;
 
 // TODO: We can probably merge this into ShaderReloadMap
-typedef std::unordered_map<ID3D11DeviceChild *, ID3D11DeviceChild *> ShaderReplacementMap;
+//typedef std::unordered_map<ID3D11DeviceChild *, ID3D11DeviceChild *> ShaderReplacementMap;
 
 // Key is shader, value is hash key.
-typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
+//typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
 
 enum class FrameAnalysisOptions {
 	INVALID         = 0,
@@ -262,6 +277,10 @@ struct ShaderOverride {
 	char model[20]; // More than long enough for even ps_4_0_level_9_0
 	int allow_duplicate_hashes;
 	float filter_index, backup_filter_index;
+	//bool restore_viewports;
+	//bool restore_om_state;
+
+	int dm_force_transform;
 
 	CommandList command_list;
 	CommandList post_command_list;
@@ -271,7 +290,10 @@ struct ShaderOverride {
 		partner_hash(0),
 		allow_duplicate_hashes(1),
 		filter_index(FLT_MAX),
-		backup_filter_index(FLT_MAX)
+		backup_filter_index(FLT_MAX),
+		dm_force_transform(0)//,
+	//	restore_viewports(true),
+		//restore_om_state(true)
 	{
 		model[0] = '\0';
 	}
@@ -305,6 +327,8 @@ struct TextureOverride {
 	CommandList command_list;
 	CommandList post_command_list;
 
+	bool dm_game_3dvision_fix_stereo_sig;
+
 	TextureOverride() :
 		stereoMode(-1),
 		format(-1),
@@ -317,7 +341,8 @@ struct TextureOverride {
 		filter_index(FLT_MAX),
 		has_draw_context_match(false),
 		has_match_priority(false),
-		priority(0)
+		priority(0),
+		dm_game_3dvision_fix_stereo_sig(false)
 	{}
 };
 
@@ -369,23 +394,42 @@ enum class GetResolutionFrom {
 	INVALID       = -1,
 	SWAP_CHAIN,
 	DEPTH_STENCIL,
+	LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE
 };
 static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
 	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
 	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
+	{L"large_2d_depth_stencil_if_swap_chain_native", GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE},
+	//{L"largest_depth_stencil", GetResolutionFrom::LARGEST_DEPTH_STENCIL},
 	{NULL, GetResolutionFrom::INVALID} // End of list marker
 };
 
 struct ResolutionInfo
 {
-	int width, height;
+	int width, height, lastSeenSwapChainWidth, lastSeenSwapChainHeight;// , lastSeenDSVWidth, lastSeenDSVHeight;
 	GetResolutionFrom from;
-
+	//UINT largestDepthStencilWidth, largestDepthStencilHeight;
+//	bool swap_chain_seen_non_native;
+	std::map<DirectX::SimpleMath::Vector2, UINT> depthStencilSizes;
+	CRITICAL_SECTION depthStencilSizesCS;
+	//UINT largestDepthStencilWidth;
+	//UINT largestDepthStencilHeight;
 	ResolutionInfo() :
 		from(GetResolutionFrom::INVALID),
 		width(-1),
-		height(-1)
-	{}
+		height(-1),
+		lastSeenSwapChainWidth(-1),
+		lastSeenSwapChainHeight(-1),
+		//largestDepthStencilWidth(0), 
+		//largestDepthStencilHeight(0),
+		depthStencilSizes(std::map<DirectX::SimpleMath::Vector2, UINT>())//,
+	//	lastSeenDSVWidth(-1),
+	//	lastSeenDSVHeight(-1)
+	//	swap_chain_seen_non_native(false)
+	{
+	
+		InitializeCriticalSection(&depthStencilSizesCS);
+	}
 };
 
 enum class AsyncQueryType
@@ -403,6 +447,15 @@ struct Globals
 	bool gLogInput;
 	bool dump_all_profiles;
 	DWORD ticks_at_launch;
+
+	wchar_t SHADER_PATH_DM[MAX_PATH];
+	wchar_t SHADER_CACHE_PATH_DM[MAX_PATH];
+	wchar_t DM_AUTO_PATCH_FAILURE_PATH[MAX_PATH];
+	wchar_t DM_AUTO_PATCH_CACHE_PATH[MAX_PATH];
+	wchar_t DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH[MAX_PATH];
+	wchar_t DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH[MAX_PATH];
+	wchar_t DM_SHADER_REFLECTION_CACHE_PATH[MAX_PATH];
+	wchar_t DM_AUTO_PATCH_CACHE_HUD_PATH[MAX_PATH];
 
 	wchar_t SHADER_PATH[MAX_PATH];
 	wchar_t SHADER_CACHE_PATH[MAX_PATH];
@@ -425,6 +478,8 @@ struct Globals
 	int SCREEN_REFRESH;
 	int SCREEN_FULLSCREEN;
 	int SCREEN_UPSCALING;
+	//int WINDOW_WIDTH;
+	//int WINDOW_HEIGHT;
 	int UPSCALE_MODE;
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
@@ -436,10 +491,24 @@ struct Globals
 	MarkingMode marking_mode;
 	MarkingAction marking_actions;
 	int gForceStereo;
+	DirectMode gDirectMode;
 	bool gCreateStereoProfile;
 	int gSurfaceCreateMode;
 	int gSurfaceSquareCreateMode;
 	bool gForceNoNvAPI;
+	
+	bool auto_detect_depth_buffer;
+	bool repeat_command_list_depth_buffer_stats;
+	bool detect_depth_buffer_ignore_draws_scissor_enabled;
+	bool preserve_depth_buffers;
+	UINT clear_index_override;
+	bool resolve_msaa_depth_buffers;
+	bool ignore_msaa_depth_buffers;
+	bool matrix_analyzer;
+	bool dm_deferred_context_queue_per_eye;
+	INT64 fps_monitor_interval;
+	bool show_fps_monitor;
+
 
 	UINT hunting;
 	bool fix_enabled;
@@ -462,6 +531,9 @@ struct Globals
 	int texture_hash_version;
 	int EXPORT_HLSL;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
 	bool EXPORT_SHADERS, EXPORT_FIXED, EXPORT_BINARY, CACHE_SHADERS, SCISSOR_DISABLE;
+	bool dm_cache_patched_shaders;
+	bool dm_cache_shader_reflection;
+	bool dm_cache_deferred_patched_shaders;
 	int track_texture_updates;
 	bool assemble_signature_comments;
 	bool disassemble_undecipherable_custom_data;
@@ -477,6 +549,10 @@ struct Globals
 	int iniParamsReserved;
 	int StereoParamsReg;
 	int IniParamsReg;
+
+	//int DMPerEyeReg;
+	//int DMEyeAgnosticReg;
+	int DMPerContextReg;
 
 	ResolutionInfo mResolutionInfo;
 	CommandList present_command_list;
@@ -496,6 +572,7 @@ struct Globals
 	HWND hWnd; // To translate mouse coordinates to the window
 	bool hide_cursor;
 	bool cursor_upscaling_bypass;
+	bool force_disable_cursor_hooking;
 	bool check_foreground_window;
 
 	CRITICAL_SECTION mCriticalSection;
@@ -525,9 +602,9 @@ struct Globals
 	std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 	ID3D11PixelShader* mPinkingShader;						// Special pixels shader to mark a selection with hot pink.
 
-	ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
-	ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
-	ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
+	//ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
+	ShaderReload mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
+	//ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
 
 	std::set<UINT64> mVisitedComputeShaders;
 	UINT64 mSelectedComputeShader;
@@ -548,6 +625,47 @@ struct Globals
 	ShaderOverrideMap mShaderOverrideMap;
 	TextureOverrideMap mTextureOverrideMap;
 	FuzzyTextureOverrides mFuzzyTextureOverrides;
+
+	bool dm_stereo_enabled;
+	float dm_convergence;
+	float dm_seperation;
+	float dm_eye_seperation;
+	float dm_final_seperation;
+	//float dm_hud_depth_override;
+	unsigned int dm_hud_detection;
+	bool dm_hud_detection_override_fix;
+	unsigned int dm_auto_convergence;
+	bool dm_auto_convergence_compute;
+	bool dm_auto_convergence_post_present;
+	unsigned int dm_nearest_w;
+	float dm_hud_depth_max_offset_in;
+	//unsigned int dm_patching_mode;
+	//bool dm_no_depth_buffer_disable_transform;
+	bool dm_auto_scissor_rect;
+	//bool dm_auto_scissor_always_defer_create;
+	//bool dm_scale_single_frame;
+
+	float dm_min_convergence;
+	float dm_max_convergence_soft;
+	float dm_max_convergence_hard;
+	float dm_popout_bias;
+	float dm_slow_convergence_rate;
+	float dm_slow_convergence_threshold_near;
+	float dm_slow_convergence_threshold_far;
+	float dm_instant_convergence_threshold;
+	float dm_anti_judder_threshold;
+	bool dm_auto_convergence_hud_enabled;
+	float dm_auto_convergence_hud_timeout;
+	bool dm_warn_no_z_buffer;
+
+	int dm_patch_game_stereo_reg;
+	bool dm_game_3dvision_fix;
+	bool dm_single_frame_compute_shader_if_possible;
+	bool dm_auto_convergence_afr_specific;
+	bool dm_auto_convergence_uav_buffer_updates;
+	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
+
+//	nvstusb_context *nvusb_ctx;
 
 	// Statistics
 	///////////////////////////////////////////////////////////////////////
@@ -602,7 +720,7 @@ struct Globals
 	std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 
 	Globals() :
-
+//#undef max
 		mSelectedRenderTargetSnapshot(0),
 		mSelectedRenderTargetPos(-1),
 		mSelectedRenderTarget((ID3D11Resource *)-1),
@@ -647,6 +765,8 @@ struct Globals
 		EXPORT_FIXED(false),
 		EXPORT_BINARY(false),
 		CACHE_SHADERS(false),
+		dm_cache_patched_shaders(false),
+		dm_cache_deferred_patched_shaders(true),
 		DumpUsage(false),
 		ENABLE_TUNE(false),
 		gTuneStep(0.001f),
@@ -658,12 +778,15 @@ struct Globals
 		hWnd(NULL),
 		hide_cursor(false),
 		cursor_upscaling_bypass(true),
+		force_disable_cursor_hooking(false),
 		check_foreground_window(false),
 
 		GAME_INTERNAL_WIDTH(1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
 		GAME_INTERNAL_HEIGHT(1),//  the swap chain is created and the proper data set to avoid errors in the hooked winapi functions
 		SCREEN_WIDTH(-1),
 		SCREEN_HEIGHT(-1),
+		//WINDOW_WIDTH(-1),
+		//WINDOW_HEIGHT(-1),
 		SCREEN_REFRESH(-1),
 		SCREEN_FULLSCREEN(0),
 		SCREEN_ALLOW_COMMANDS(false),
@@ -675,12 +798,25 @@ struct Globals
 		marking_mode(MarkingMode::INVALID),
 		marking_actions(MarkingAction::INVALID),
 		gForceStereo(0),
+		gDirectMode(DirectMode::TNB),
 		gCreateStereoProfile(false),
 		gSurfaceCreateMode(-1),
 		gSurfaceSquareCreateMode(-1),
 		gForceNoNvAPI(false),
 		ZBufferHashToInject(0),
 		SCISSOR_DISABLE(0),
+
+		auto_detect_depth_buffer(false),
+		repeat_command_list_depth_buffer_stats(false),
+		detect_depth_buffer_ignore_draws_scissor_enabled(true),
+		preserve_depth_buffers(true),
+		clear_index_override((std::numeric_limits<UINT>::max)()),
+		ignore_msaa_depth_buffers(false),
+		resolve_msaa_depth_buffers(false),
+		matrix_analyzer(false),
+		dm_deferred_context_queue_per_eye(false),
+		fps_monitor_interval(1),
+		show_fps_monitor(false),
 
 		load_library_redirect(2),
 		enable_hooks(EnableHooks::INVALID),
@@ -692,10 +828,55 @@ struct Globals
 		gWipeUserConfig(false),
 		user_config_dirty(0),
 		gLogInput(false),
-		dump_all_profiles(false)
+		dump_all_profiles(false),//,
+		//nvusb_ctx(nullptr)
+		dm_stereo_enabled(true),
+		dm_seperation(15.0f),
+		dm_eye_seperation(0.104522616f),
+		dm_final_seperation(0.0f),
+		dm_convergence(4.0f),
+		//dm_hud_depth_override(-1.0f),
+		dm_hud_detection(0),
+		dm_hud_detection_override_fix(false),
+		dm_auto_convergence(0),
+			dm_auto_convergence_compute(true),
+			dm_auto_convergence_post_present(false),
+			dm_nearest_w(0),
+		dm_hud_depth_max_offset_in(0.002),
+		//dm_scale_single_frame(true),
+		dm_min_convergence(0.1f),
+		dm_max_convergence_soft(11.0f),
+		dm_max_convergence_hard(13.0f),
+		dm_popout_bias(0.01f),
+		dm_slow_convergence_rate(1.5f),
+		dm_slow_convergence_threshold_near(0.0f),
+		dm_slow_convergence_threshold_far(0.0f),
+		dm_instant_convergence_threshold(4.0f),
+		dm_anti_judder_threshold(0.1f),
+		dm_auto_convergence_hud_enabled(true),
+		dm_auto_convergence_hud_timeout(2.0f),
+		dm_warn_no_z_buffer(true),
+			dm_patch_game_stereo_reg(-1),
+		//dm_patching_mode(0),
+//		dm_no_depth_buffer_disable_transform(false),
+		dm_auto_scissor_rect(true)//,
+			,dm_game_3dvision_fix(false)
+			, dm_single_frame_compute_shader_if_possible(true)
+			, dm_auto_convergence_afr_specific(true)
+			, dm_auto_convergence_uav_buffer_updates(true)
+			//, dm_game_3dvision_fix_stereo_param_hash(0)
+		//dm_auto_scissor_always_defer_create(true)
 	{
 		int i;
 
+		SHADER_PATH_DM[0] = 0;
+		DM_AUTO_PATCH_FAILURE_PATH[0];
+		DM_AUTO_PATCH_CACHE_PATH[0];
+		DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH[0]; 
+		DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH[0];
+		DM_AUTO_PATCH_CACHE_HUD_PATH[0];
+		DM_SHADER_REFLECTION_CACHE_PATH[0];
+		SHADER_CACHE_PATH_DM[0] = 0;
 		SHADER_PATH[0] = 0;
 		SHADER_CACHE_PATH[0] = 0;
 		CHAIN_DLL_PATH[0] = 0;
@@ -764,20 +945,21 @@ static struct TLS* get_tls()
 
 extern Globals *G;
 
-static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
+//static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
+//{
+//	return Profiling::lookup_map(G->mShaders, shader, &Profiling::shader_hash_lookup_overhead);
+//}
+
+static inline ShaderReload::iterator lookup_reloaded_shader(HackerShader *shader)
 {
-	return Profiling::lookup_map(G->mShaders, shader, &Profiling::shader_hash_lookup_overhead);
+	return std::find(G->mReloadedShaders.begin(), G->mReloadedShaders.end(), shader);// G->mReloadedShaders.find(shader);
+	//return Profiling::lookup_map(G->mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
 }
 
-static inline ShaderReloadMap::iterator lookup_reloaded_shader(ID3D11DeviceChild *shader)
-{
-	return Profiling::lookup_map(G->mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
-}
-
-static inline ShaderReplacementMap::iterator lookup_original_shader(ID3D11DeviceChild *shader)
-{
-	return Profiling::lookup_map(G->mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
-}
+//static inline ShaderReplacementMap::iterator lookup_original_shader(ID3D11DeviceChild *shader)
+//{
+//	return Profiling::lookup_map(G->mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
+//}
 
 static inline ShaderOverrideMap::iterator lookup_shaderoverride(UINT64 hash)
 {

@@ -116,15 +116,22 @@ public:
 };
 
 // These are per-context so we shouldn't need locks
+struct draw_stats
+{
+	UINT vertices_count = 0;
+	UINT drawcall_count = 0;
+	draw_stats() : vertices_count(0), drawcall_count(0) {};
+};
 struct DepthSourceInfo
 {
 	UINT width, height;
-	UINT drawcall_count, vertices_count;
+	draw_stats stats;
+	std::vector<draw_stats> clears;
 	D3D9Wrapper::IDirect3DSurface9 *resolvedAA_source;
 	D3D9Wrapper::IDirect3DSurface9 *resolvedAA_dest;
-	::D3DCMPFUNC last_cmp_func;
-	DepthSourceInfo() : width(0), height(0), drawcall_count(0), vertices_count(0), last_cmp_func(D3DCMP_LESSEQUAL), resolvedAA_source(NULL), resolvedAA_dest(NULL){};
-	DepthSourceInfo(UINT width, UINT height) : width(width), height(height), drawcall_count(0), vertices_count(0), last_cmp_func(D3DCMP_LESSEQUAL), resolvedAA_source(NULL), resolvedAA_dest(NULL){};
+	D3DCMPFUNC last_cmp_func;
+	DepthSourceInfo() : width(0), height(0), stats(), clears(), last_cmp_func(D3DCMP_LESSEQUAL), resolvedAA_source(NULL), resolvedAA_dest(NULL) {};
+	DepthSourceInfo(UINT width, UINT height) : width(width), height(height), stats(), clears(), last_cmp_func(D3DCMP_LESSEQUAL), resolvedAA_source(NULL), resolvedAA_dest(NULL) {};
 };
 
 struct LockedResourceInfo {
@@ -157,7 +164,6 @@ struct DrawContext
 	D3D9Wrapper::IDirect3DVertexShader9 *oldVertexShader;
 	CommandList *post_commands[5];
 	DrawCallInfo call_info;
-	CachedStereoValues cachedStereoValues;
 
 	DrawContext(DrawCall type, ::D3DPRIMITIVETYPE primitive_type,
 		UINT PrimitiveCount,
@@ -169,15 +175,14 @@ struct DrawContext
 		const void *pVertexStreamZeroData,
 		UINT VertexStreamZeroStride,
 		const void *pIndexData,
-		::D3DFORMAT IndexDataFormat,
+		D3DFORMAT IndexDataFormat,
 		UINT Handle,
 		const float *pNumSegs,
-		const ::D3DRECTPATCH_INFO *pRectPatchInfo,
-		const ::D3DTRIPATCH_INFO *pTriPatchInfo) :
+		const D3DRECTPATCH_INFO *pRectPatchInfo,
+		const D3DTRIPATCH_INFO *pTriPatchInfo) :
 		oldSeparation(FLT_MAX),
 		oldVertexShader(NULL),
 		oldPixelShader(NULL),
-		cachedStereoValues(cachedStereoValues),
 		call_info(type, primitive_type, PrimitiveCount, StartVertex, BaseVertexIndex, MinVertexIndex, NumVertices,
 			StartIndex, pVertexStreamZeroData, VertexStreamZeroStride, pIndexData,
 			IndexDataFormat,
@@ -217,28 +222,113 @@ typedef struct _Nv_Stereo_Image_Header
 #define	NULL_CODE	((::D3DFORMAT)(MAKEFOURCC('N','U','L','L')))
 class RecordRenderPass;
 class RecordDeviceStateBlock;
+struct device_state
+{
+	D3D9Wrapper::IDirect3DIndexBuffer9 *pIndexBuffer = NULL;
+	unordered_map<DWORD, D3D9Wrapper::activeVertexBuffer> mVertexBuffers;
+	DWORD mCurrentViewportHeight;
+	DWORD mCurrentViewportWidth;
+	unordered_map<DWORD, D3D9Wrapper::IDirect3DBaseTexture9*> mTextureStages;
+};
+struct vertex_state
+{
+	D3D9Wrapper::IDirect3DVertexShader9 *pVertexShader = NULL;
+	D3D9Wrapper::IDirect3DVertexDeclaration9 *pVertexDeclaration = NULL;
+};
+
+struct pixel_state
+{
+	D3D9Wrapper::IDirect3DPixelShader9 *pPixelShader = NULL;
+};
+enum state_type
+{
+	device = 1,
+	vertex = 2,
+	pixel = 3,
+	recorded = 4
+};
+struct state
+{
+public:
+	state_type mType;
+	device_state mDevice_state;
+	vertex_state mVertex_state;
+	pixel_state  mPixel_state;
+	state(device_state *pDevice_state, vertex_state *pVertex_state, pixel_state *pPixel_state)
+	{
+		if (pDevice_state && pVertex_state && pPixel_state)
+		{
+			mType = state_type::device;
+			mDevice_state = *pDevice_state;
+			mVertex_state = *pVertex_state;
+			mPixel_state = *pPixel_state;
+		}
+		else if (pVertex_state)
+		{
+			mType = state_type::vertex;
+			mVertex_state = *pVertex_state;
+		}
+		else if (pPixel_state)
+		{
+			mType = state_type::pixel;
+			mPixel_state = *pPixel_state;
+		}
+	};
+	state(bool recording)
+	{
+		mRecording = recording;
+		mType = state_type::recorded;
+	}
+	bool mRecording;
+	bool rec_viewport = false;
+	bool rec_index_buf = false;
+	bool rec_vertex_buf = false;
+	bool rec_tex = false;
+	bool rec_vertex_shader = false;
+	bool rec_decl = false;
+	bool rec_pixel_shader = false;
+};
 class IDirect3DDevice9 : public D3D9Wrapper::IDirect3DUnknown
 {
 public:
+
+	float lastKnownConvergence = -1.0f;
+	float lastKnownSeparation = -1.0f;
+	float lastKnownEyeSeparation = -1.0f;
+	int lastKnownStereoActive = -1;
+	int lastKnownStereoEnabled = -1;
+	int lastKnownSLIEnabled = -1;
+	bool reverseStereoBlitControlSet;
+	std::chrono::high_resolution_clock::duration updateStereoParamsInterval;
+	std::chrono::high_resolution_clock::time_point updateStereoParamsLastRun;
+	bool initialStereoParamsSet;
+
 	void Delete();
 	ULONG migotoResourceCount;
 	void UnbindResources();
 	bool stereo_params_updated_this_frame;
 
-	::D3DCMPFUNC current_zfunc;
+	D3DCMPFUNC current_zfunc;
 
 	vector<::IDirect3DResource9*> nvapi_registered_resources;
 	HRESULT NVAPIStretchRect(::IDirect3DResource9 *src, ::IDirect3DResource9 *dst, RECT *srcRect, RECT *dstRect);
-	D3D9Wrapper::IDirect3DVertexShader9 *mCurrentVertexShaderHandle;
-	D3D9Wrapper::IDirect3DPixelShader9 *mCurrentPixelShaderHandle;
+	//D3D9Wrapper::IDirect3DVertexShader9 *mCurrentVertexShaderHandle;
+	//D3D9Wrapper::IDirect3DPixelShader9 *mCurrentPixelShaderHandle;
 	chrono::high_resolution_clock::duration update_stereo_params_interval;
 	chrono::high_resolution_clock::time_point update_stereo_params_last_run;
-	void UpdateStereoParams(bool forceUpdate, CachedStereoValues *cachedStereoValues = NULL);
+	void UpdateStereoParams();
 	D3D9Wrapper::IDirect3DSurface9 *depthstencil_replacement;
 	unordered_set<D3D9Wrapper::IDirect3DSurface9*> depth_sources;
-	unsigned int drawCalls = 0, vertices = 0;
+	draw_stats stats;
 	void DetectDepthSource();
-	bool CreateDepthStencilReplacement(D3D9Wrapper::IDirect3DSurface9 *depthStencil, bool resolvedAA);
+	bool DepthStencilReplacement(D3D9Wrapper::IDirect3DSurface9 *depthStencil, bool resolvedAA, bool force_create);
+	bool check_aspect_ratio(UINT width, UINT height);
+
+	bool preserve_depth_buffers;
+	UINT current_depthstencil_clear_index;
+	UINT depthstencil_clear_index;
+	UINT depth_clear_index_override;
+	draw_stats clear_stats;
 
 	::IDirect3DTexture9 *cursor_mask_tex;
 	::IDirect3DTexture9 *cursor_color_tex;
@@ -254,16 +344,22 @@ public:
 	::D3DVIEWPORT9 m_LastViewportSet;
 	D3D9Wrapper::IDirect3DSurface9* m_pActiveDepthStencil;
 	unordered_map<DWORD, D3D9Wrapper::IDirect3DBaseTexture9*> m_activeStereoTextureStages;
-	unordered_map<DWORD, D3D9Wrapper::IDirect3DBaseTexture9*> m_activeTextureStages;
+	//unordered_map<DWORD, D3D9Wrapper::IDirect3DBaseTexture9*> m_activeTextureStages;
 	::IDirect3DSurface9 *DirectModeIntermediateRT;
 
 	D3D9Wrapper::RenderPosition currentRenderingSide;
 	D3D9Wrapper::RecordRenderPass *currentRenderPass;
 	D3D9Wrapper::RecordDeviceStateBlock *recordDeviceStateBlock;
 
-	D3D9Wrapper::IDirect3DIndexBuffer9 *m_activeIndexBuffer;
-	unordered_map<DWORD, D3D9Wrapper::activeVertexBuffer> m_activeVertexBuffers;
-	D3D9Wrapper::IDirect3DVertexDeclaration9 *m_pActiveVertexDeclaration;
+	//D3D9Wrapper::IDirect3DIndexBuffer9 *m_activeIndexBuffer;
+	//unordered_map<DWORD, D3D9Wrapper::activeVertexBuffer> m_activeVertexBuffers;
+	//D3D9Wrapper::IDirect3DVertexDeclaration9 *m_pActiveVertexDeclaration;
+
+	state mRecorded_state;
+
+	device_state mDevice_state;
+	vertex_state mVertex_state;
+	pixel_state mPixel_state;
 
 	::D3DXMATRIX m_gameProjection;
 	::D3DXMATRIX m_leftProjection;
@@ -275,9 +371,9 @@ public:
 	bool HackerDeviceShouldDuplicateSurface(D3D2DTEXTURE_DESC* pDesc);
 	void HackerDeviceUnWrapTexture(D3D9Wrapper::IDirect3DBaseTexture9* pWrappedTexture, ::IDirect3DBaseTexture9** ppActualLeftTexture, ::IDirect3DBaseTexture9** ppActualRightTexture);
 	void OnCreateOrRestore(::D3DPRESENT_PARAMETERS* pOrigParams, ::D3DPRESENT_PARAMETERS* pNewParams);
-	bool get_sli_enabled();
-	bool sli_enabled();
-	bool retreivedInitial3DSettings;
+	void get_sli_enabled();
+	//bool sli_enabled();
+	//bool retreivedInitial3DSettings;
 	D3D9Wrapper::IDirect3DSurface9 *mFakeDepthSurface;
     static ThreadSafePointerSet	 m_List;
 	// Creation parameters
@@ -491,23 +587,21 @@ public:
     STDMETHOD(CreateQuery)(THIS_ ::D3DQUERYTYPE Type, ::IDirect3DQuery9** ppQuery);
 
 	/*** IDirect3DDevice9Ex methods ***/
-	STDMETHOD(GetDisplayModeEx)(THIS_ UINT iSwapChain, ::D3DDISPLAYMODEEX* pMode, ::D3DDISPLAYROTATION* pRotation);
-
-	STDMETHOD(ResetEx)(THIS_ ::D3DPRESENT_PARAMETERS* pPresentationParameters, ::D3DDISPLAYMODEEX *pFullscreenDisplayMode);
-
-	STDMETHOD(CheckDeviceState)(THIS_ HWND hWindow);
-	STDMETHOD(CheckResourceResidency)(THIS_ ::IDirect3DResource9 **pResourceArray, UINT32 NumResources);
-	STDMETHOD(ComposeRects)(THIS_ D3D9Wrapper::IDirect3DSurface9 *pSource, D3D9Wrapper::IDirect3DSurface9 *pDestination, D3D9Wrapper::IDirect3DVertexBuffer9 *pSrcRectDescriptors, UINT NumRects, D3D9Wrapper::IDirect3DVertexBuffer9 *pDstRectDescriptors, ::D3DCOMPOSERECTSOP Operation, INT XOffset, INT YOffset);
-	STDMETHOD(CreateDepthStencilSurfaceEx)(THIS_ UINT Width, UINT Height, ::D3DFORMAT Format, ::D3DMULTISAMPLE_TYPE MultiSample, DWORD MultisampleQuality, BOOL Discard, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
-	STDMETHOD(CreateOffscreenPlainSurfaceEx)(THIS_ UINT Width, UINT Height, ::D3DFORMAT Format, ::D3DPOOL Pool, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
-	STDMETHOD(CreateRenderTargetEx)(THIS_ UINT Width, UINT Height, ::D3DFORMAT Format, ::D3DMULTISAMPLE_TYPE MultiSample, DWORD MultisampleQuality, BOOL Lockable, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
-	STDMETHOD(GetGPUThreadPriority)(THIS_ INT *pPriority);
-	STDMETHOD(GetMaximumFrameLatency)(THIS_ UINT *pMaxLatency);
-	STDMETHOD(PresentEx)(THIS_ RECT *pSourceRect, const RECT *pDestRect, HWND hDestWindowOverride, const RGNDATA *pDirtyRegion, DWORD dwFlags);
 	STDMETHOD(SetConvolutionMonoKernel)(THIS_ UINT Width, UINT  Height, float *RowWeights, float *ColumnWeights);
+	STDMETHOD(ComposeRects)(THIS_ D3D9Wrapper::IDirect3DSurface9 *pSource, D3D9Wrapper::IDirect3DSurface9 *pDestination, D3D9Wrapper::IDirect3DVertexBuffer9 *pSrcRectDescriptors, UINT NumRects, D3D9Wrapper::IDirect3DVertexBuffer9 *pDstRectDescriptors, D3DCOMPOSERECTSOP Operation, INT XOffset, INT YOffset);
+	STDMETHOD(PresentEx)(THIS_ RECT *pSourceRect, const RECT *pDestRect, HWND hDestWindowOverride, const RGNDATA *pDirtyRegion, DWORD dwFlags);
+	STDMETHOD(GetGPUThreadPriority)(THIS_ INT *pPriority);
 	STDMETHOD(SetGPUThreadPriority)(THIS_ INT pPriority);
-	STDMETHOD(SetMaximumFrameLatency)(THIS_ UINT pMaxLatency);
 	STDMETHOD(WaitForVBlank)(THIS_ UINT SwapChainIndex);
+	STDMETHOD(CheckResourceResidency)(THIS_ ::IDirect3DResource9 **pResourceArray, UINT32 NumResources);
+	STDMETHOD(SetMaximumFrameLatency)(THIS_ UINT pMaxLatency);
+	STDMETHOD(GetMaximumFrameLatency)(THIS_ UINT *pMaxLatency);
+	STDMETHOD(CheckDeviceState)(THIS_ HWND hWindow);
+	STDMETHOD(CreateRenderTargetEx)(THIS_ UINT Width, UINT Height, D3DFORMAT Format, D3DMULTISAMPLE_TYPE MultiSample, DWORD MultisampleQuality, BOOL Lockable, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
+	STDMETHOD(CreateOffscreenPlainSurfaceEx)(THIS_ UINT Width, UINT Height, D3DFORMAT Format, D3DPOOL Pool, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
+	STDMETHOD(CreateDepthStencilSurfaceEx)(THIS_ UINT Width, UINT Height, D3DFORMAT Format, D3DMULTISAMPLE_TYPE MultiSample, DWORD MultisampleQuality, BOOL Discard, D3D9Wrapper::IDirect3DSurface9 **ppSurface, HANDLE *pSharedHandle, DWORD Usage);
+	STDMETHOD(ResetEx)(THIS_ D3DPRESENT_PARAMETERS* pPresentationParameters, D3DDISPLAYMODEEX *pFullscreenDisplayMode);
+	STDMETHOD(GetDisplayModeEx)(THIS_ UINT iSwapChain, D3DDISPLAYMODEEX* pMode, D3DDISPLAYROTATION* pRotation);
 
 // public to allow CommandList access
 	virtual void FrameAnalysisLog(char *fmt, ...) {};
@@ -529,7 +623,8 @@ public:
 	vector<D3D9Wrapper::FakeSwapChain> mFakeSwapChains;
 	private:
 		void ReleaseDeviceResources();
-		bool sli;
+		void DeleteWrappedBackBuffers();
+		//bool sli;
 		Overlay * mOverlay;
 		void RecordGraphicsShaderStats();
 		void RecordVertexShaderResourceUsage(ShaderInfoData *shader_info);
@@ -575,16 +670,16 @@ public:
 	void Delete();
 	ULONG shared_ref_count;
 	bool zero_d3d_ref_count;
-	bool bound;
+	ULONG bound_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (shared_ref_count == 0)
+		--bound_count;
+		if (bound_count == 0 && shared_ref_count == 0)
 			Delete();
 	};
-	::D3DPRESENT_PARAMETERS origPresentationParameters;
+	D3DPRESENT_PARAMETERS origPresentationParameters;
 	D3D9Wrapper::FakeSwapChain *mFakeSwapChain;
     static ThreadSafePointerSet m_List;
 	// Postponed creation parameters.
@@ -626,6 +721,7 @@ class IDirect3DResource9 : public D3D9Wrapper::IDirect3DUnknown
 protected:
 	D3D9Wrapper::IDirect3DDevice9 *hackerDevice;
 public:
+	//bool command_list_add_ref;
 	IDirect3DResource9(::LPDIRECT3DRESOURCE9 pResource, D3D9Wrapper::IDirect3DDevice9 *hackerDevice);
 	__forceinline ::LPDIRECT3DRESOURCE9 GetD3DResource9() { return (::LPDIRECT3DRESOURCE9)m_pUnk; }
 	ResourceHandleInfo resourceHandleInfo;
@@ -660,7 +756,7 @@ private:
 	bool DirectLockRectNoMemTex;
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound();
 	void Unbound();
@@ -676,6 +772,7 @@ public:
 	bool depthstencil_replacement_nvapi_registered;
 	DepthSourceInfo depthSourceInfo;
 	::IDirect3DTexture9 *depthstencil_replacement_texture;
+	D3D9Wrapper::IDirect3DTexture9 *depthstencil_replacement_texture_wrapper;
 	::IDirect3DSurface9 *depthstencil_replacement_surface;
 	::IDirect3DSurface9 *depthstencil_multisampled_rt_surface;
 	HRESULT resolveDepthReplacement();
@@ -701,14 +798,14 @@ public:
 
 	void HookSurface();
 
-	IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface);
-	IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer);
-	IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer);
-	IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer);
-	static IDirect3DSurface9* GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface);
-	static IDirect3DSurface9* GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer);
-	static IDirect3DSurface9* GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer);
-	static IDirect3DSurface9* GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer);
+	IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, UINT width, UINT height);
+	IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer, UINT width, UINT height);
+	IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer, UINT width, UINT height);
+	IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer, UINT width, UINT height);
+	static IDirect3DSurface9* GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, UINT width, UINT height);
+	static IDirect3DSurface9* GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer, UINT width, UINT height);
+	static IDirect3DSurface9* GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer, UINT width, UINT height);
+	static IDirect3DSurface9* GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer, UINT width, UINT height);
 
 	D3D9Wrapper::IDirect3DSwapChain9 *m_OwningSwapChain;
 	D3D9Wrapper::IDirect3DTexture9 *m_OwningTexture;
@@ -747,14 +844,14 @@ private:
 	D3D9Wrapper::IDirect3DDevice9 *hackerDevice;
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	};
 
@@ -792,10 +889,10 @@ class IDirect3DBaseTexture9 : public D3D9Wrapper::IDirect3DResource9
 public:
 	void Delete();
 	ULONG shared_ref_count;
-	set<DWORD> bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
-	void Bound(DWORD Stage);
-	void Unbound(DWORD Stage);
+	void Bound();
+	void Unbound();
 
 	TextureType texType;
 	// Delayed creation parameters.
@@ -845,8 +942,8 @@ public:
 	UINT _Height;
 	void HookTexture();
 
-	IDirect3DTexture9(::LPDIRECT3DTEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DTEXTURE9 pDirectModeRightSurface);
-    static IDirect3DTexture9* GetDirect3DTexture9(::LPDIRECT3DTEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DTEXTURE9 pDirectModeRightSurface);
+	IDirect3DTexture9(LPDIRECT3DTEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DTEXTURE9 pDirectModeRightSurface, UINT width, UINT height);
+	static IDirect3DTexture9* GetDirect3DTexture9(LPDIRECT3DTEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DTEXTURE9 pDirectModeRightSurface, UINT width, UINT height);
 	__forceinline ::LPDIRECT3DTEXTURE9 GetD3DTexture9() { return (::LPDIRECT3DTEXTURE9) m_pUnk; }
 
     /*** IUnknown methods ***/
@@ -895,14 +992,14 @@ class IDirect3DVertexBuffer9 : public D3D9Wrapper::IDirect3DResource9
 {
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	};
 
@@ -951,14 +1048,14 @@ class IDirect3DIndexBuffer9 : public D3D9Wrapper::IDirect3DResource9
 {
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	};
 
@@ -1064,14 +1161,14 @@ class IDirect3DVertexShader9 : public D3D9Wrapper::IDirect3DShader9
 {
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	};
     static ThreadSafePointerSet m_List;
@@ -1095,14 +1192,14 @@ class IDirect3DPixelShader9 : public D3D9Wrapper::IDirect3DShader9
 {
 public:
 	void Delete();
-	bool bound;
+	ULONG bound_count;
 	bool zero_d3d_ref_count;
 	void Bound() {
-		bound = true;
+		++bound_count;
 	};
 	void Unbound() {
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	};
     static ThreadSafePointerSet m_List;
@@ -1149,8 +1246,8 @@ public:
 	::D3DCUBEMAP_FACES _FaceType;
 	void HookCubeTexture();
 
-	IDirect3DCubeTexture9(::LPDIRECT3DCUBETEXTURE9 pCubeTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture);
-	static IDirect3DCubeTexture9* GetDirect3DCubeTexture9(::LPDIRECT3DCUBETEXTURE9 pCubeTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture);
+	IDirect3DCubeTexture9(LPDIRECT3DCUBETEXTURE9 pCubeTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture, UINT EdgeLength);
+	static IDirect3DCubeTexture9* GetDirect3DCubeTexture9(LPDIRECT3DCUBETEXTURE9 pCubeTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture, UINT EdgeLength);
 	__forceinline ::LPDIRECT3DCUBETEXTURE9 GetD3DCubeTexture9() { return (::LPDIRECT3DCUBETEXTURE9) m_pUnk; }
 
 	/*** IUnknown methods ***/
@@ -1276,13 +1373,16 @@ class IDirect3DStateBlock9 : public D3D9Wrapper::IDirect3DUnknown
 private:
 	D3D9Wrapper::IDirect3DDevice9 *hackerDevice;
 public:
+	state mState;
 	void Delete();
 	static ThreadSafePointerSet m_List;
 	::IDirect3DStateBlock9 *mDirectModeStateBlockDuplication;
 	void HookStateBlock();
 
-	IDirect3DStateBlock9(::LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice);
-	static IDirect3DStateBlock9* GetDirect3DStateBlock9(::LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice);
+	IDirect3DStateBlock9(LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, device_state *pDevice_state, vertex_state *pVertex_state, pixel_state *pPixel_state);
+	IDirect3DStateBlock9(LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, state *pRecordedState);
+	static IDirect3DStateBlock9* GetDirect3DStateBlock9(LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, device_state *pDevice_state, vertex_state *pVertex_state, pixel_state *pPixel_state);
+	static IDirect3DStateBlock9* GetDirect3DStateBlock9(LPDIRECT3DSTATEBLOCK9 pStateBlock, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, state *pRecordedState);
 	__forceinline ::LPDIRECT3DSTATEBLOCK9 GetD3DStateBlock9() { return (::LPDIRECT3DSTATEBLOCK9)m_pUnk; }
 
 	/*** IUnknown methods ***/

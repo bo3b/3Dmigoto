@@ -1,8 +1,9 @@
 #pragma once
 
 #include <d3d11_1.h>
-#include "HackerContext.h"
-
+#include "HackerContextDirectMode.h"
+class HackerShader;
+//#include "HackerShader.h"
 // {2AEE5B3A-68ED-44E9-AA4D-9EAA6315D72B}
 DEFINE_GUID(IID_FrameAnalysisContext,
 0x2aee5b3a, 0x68ed, 0x44e9, 0xaa, 0x4d, 0x9e, 0xaa, 0x63, 0x15, 0xd7, 0x2b);
@@ -10,7 +11,8 @@ DEFINE_GUID(IID_FrameAnalysisContext,
 // {4EAF92BD-5552-44C7-804C-4CE1014C1B17}
 DEFINE_GUID(InputLayoutDescGuid,
 0x4eaf92bd, 0x5552, 0x44c7, 0x80, 0x4c, 0x4c, 0xe1, 0x1, 0x4c, 0x1b, 0x17);
-
+HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1);
+HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1);
 struct FrameAnalysisDeferredDumpBufferArgs {
 	FrameAnalysisOptions analyse_options;
 
@@ -85,12 +87,12 @@ typedef std::unique_ptr<FrameAnalysisDeferredTex2D> FrameAnalysisDeferredTex2DPt
 // no funky implementation inheritance or alternate versions here, just a
 // straight forward object implementing an interface. Accessing it as
 // ID3D11DeviceContext will work just as well thanks to interface inheritance.
-
-class FrameAnalysisContext : public HackerContext
+template<class Context>
+class FrameAnalysisContext : public Context
 {
 private:
-	template <class ID3D11Shader>
-	void FrameAnalysisLogShaderHash(ID3D11Shader *shader);
+	//template <class ID3D11Shader>
+	void FrameAnalysisLogShaderHash(HackerShader *shader);
 	void FrameAnalysisLogResourceHash(ID3D11Resource *resource);
 	void FrameAnalysisLogResource(int slot, char *slot_name, ID3D11Resource *resource);
 	void FrameAnalysisLogResourceArray(UINT start, UINT len, ID3D11Resource *const *ppResources);

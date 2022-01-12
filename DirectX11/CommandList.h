@@ -23,9 +23,13 @@
 // include Hacker*.h, which includes Globals.h, which includes us):
 class HackerDevice;
 class HackerContext;
+class HackerDeviceDirectMode;
+class HackerContextDirectMode;
+class HackerRasterizerState;
 enum class FrameAnalysisOptions;
 class ResourceCopyTarget;
 
+template <class HackerDevice, class HackerContext>
 class CommandListState {
 public:
 	HackerDevice *mHackerDevice;
@@ -87,8 +91,10 @@ public:
 
 	virtual ~CommandListCommand() {};
 
-	virtual void run(CommandListState*) = 0;
+	virtual void run(CommandListState<HackerDevice, HackerContext>*) = 0;
+	virtual void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) = 0;
 	virtual bool optimise(HackerDevice *device) { return false; }
+	virtual bool optimise(HackerDeviceDirectMode* device) { return false; }
 	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
 };
 
@@ -183,7 +189,11 @@ public:
 		exclude(false)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunPresetCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class ExplicitCommandListSection
@@ -206,8 +216,12 @@ public:
 		run_pre_and_post_together(false)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void _RunExplicitCommandList(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 // XXX: If this is ever used for a purpose other than ShaderRegex in the future
@@ -221,8 +235,12 @@ public:
 		link(link)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void _RunLinkedCommandList(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 // https://msdn.microsoft.com/en-us/library/windows/desktop/gg615083(v=vs.85).aspx
@@ -312,6 +330,9 @@ public:
 	D3D11_RASTERIZER_DESC rs_desc;
 	D3D11_RASTERIZER_DESC rs_mask;
 	ID3D11RasterizerState *rs_state;
+	//ID3D11RasterizerState *rs_state_default_override;
+	//D3D11_RASTERIZER_DESC1 rs_desc1;
+
 
 	int sampler_override;
 	D3D11_SAMPLER_DESC sampler_desc;
@@ -328,15 +349,24 @@ public:
 	unsigned frame_no;
 	int executions_this_frame;
 
+	HackerDevice *mHackerDevice;
+	bool restore_viewports;
+	bool restore_om_state;
+	//bool dm_duplicate;
+
 	CustomShader();
 	~CustomShader();
 
 	bool compile(char type, wchar_t *filename, const wstring *wname, const wstring *mod_namespace);
-	void substantiate(ID3D11Device *mOrigDevice);
+	template<class HackerDevice>
+	void substantiate(HackerDevice *pHackerDevice, ID3D11Device1* pOrigDevice);
 
-	void merge_blend_states(ID3D11BlendState *state, FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *mOrigDevice);
-	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref, ID3D11Device *mOrigDevice);
-	void merge_rasterizer_states(ID3D11RasterizerState *state, ID3D11Device *mOrigDevice);
+	void merge_blend_states(ID3D11BlendState *state, FLOAT blend_factor[4], UINT sample_mask);
+	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref);
+	void merge_rasterizer_states(ID3D11RasterizerState *state);
+	//void merge_rasterizer_states_dm(HackerRasterizerState *state, ID3D11RasterizerState **saved_state);
+
+	void release_resources();
 };
 
 typedef std::unordered_map<std::wstring, class CustomShader> CustomShaders;
@@ -350,8 +380,12 @@ public:
 		custom_shader(NULL)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void _RunCustomShaderCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class SkipCommand : public CommandListCommand {
@@ -362,7 +396,11 @@ public:
 		ini_section(section)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunSkipCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 // Handling=abort aborts the current command list, and any command lists that
@@ -376,7 +414,11 @@ public:
 		ini_section(section)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunAbortCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 
@@ -484,7 +526,32 @@ public:
 
 	void emplace(uint32_t hash, ID3D11Resource *resource, ID3D11Device *device);
 };
+// Expression nodes that are evaluatable - nodes start off as non-evaluatable
+// tokens and are later transformed into evaluatable operators and operands
+// that inherit from this class.
+class CommandListEvaluatable {
+public:
+	virtual ~CommandListEvaluatable() {}; // Because C++
 
+	virtual float evaluate(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device = NULL) = 0;
+	virtual float evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode> *state, HackerDeviceDirectMode *device = NULL) = 0;
+	virtual bool static_evaluate(float *ret, HackerDevice *device = NULL) = 0;
+	virtual bool static_evaluate(float* ret, HackerDeviceDirectMode* device = NULL) = 0;
+	virtual bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) = 0;
+	virtual bool optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement) = 0;
+};
+class CommandListExpression {
+public:
+	std::shared_ptr<CommandListEvaluatable> evaluatable;
+
+	bool parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope);
+	template<class HackerDevice, class HackerContext>
+	float evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device = NULL);
+	template<class HackerDevice>
+	bool static_evaluate(float *ret, HackerDevice *device = NULL);
+	template<class HackerDevice>
+	bool optimise(HackerDevice *device);
+};
 class CustomResource
 {
 public:
@@ -493,6 +560,7 @@ public:
 	ID3D11Resource *resource;
 	ResourcePool resource_pool;
 	ID3D11Device *device;
+	HackerDevice *hacker_device;
 	ID3D11View *view;
 	bool is_null;
 
@@ -518,16 +586,26 @@ public:
 	CustomResourceBindFlags override_bind_flags;
 	ResourceMiscFlags override_misc_flags;
 	DXGI_FORMAT override_format;
-	int override_width;
-	int override_height;
-	int override_depth;
-	int override_mips;
-	int override_array;
-	int override_msaa;
-	int override_msaa_quality;
-	int override_byte_width;
-	int override_stride;
 
+	//integer overrides
+	bool _override_width;
+	bool _override_height;
+	bool _override_depth;
+	bool _override_mips;
+	bool _override_array;
+	bool _override_msaa;
+	bool _override_msaa_quality;
+	bool _override_byte_width;
+	bool _override_stride;
+	CommandListExpression override_width;
+	CommandListExpression override_height;
+	CommandListExpression override_depth;
+	CommandListExpression override_mips;
+	CommandListExpression override_array;
+	CommandListExpression override_msaa;
+	CommandListExpression override_msaa_quality;
+	CommandListExpression override_byte_width;
+	CommandListExpression override_stride;
 	float width_multiply;
 	float height_multiply;
 
@@ -536,23 +614,34 @@ public:
 
 	CustomResource();
 	~CustomResource();
-
-	void Substantiate(ID3D11Device *mOrigDevice, StereoHandle mStereoHandle, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
+	template<class HackerDevice, class HackerContext>
+	void Substantiate(CommandListState< HackerDevice, HackerContext> *state, StereoHandle mStereoHandle, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 	bool OverrideSurfaceCreationMode(StereoHandle mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE *orig_mode);
-	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc);
-	void OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride);
+	template<class HackerDevice, class HackerContext>
+	void OverrideBufferDesc(CommandListState<HackerDevice, HackerContext>*state, D3D11_BUFFER_DESC *desc);
+	template<class HackerDevice, class HackerContext>
+	void OverrideTexDesc(CommandListState<HackerDevice, HackerContext>*state, D3D11_TEXTURE1D_DESC *desc);
+	template<class HackerDevice, class HackerContext>
+	void OverrideTexDesc(CommandListState<HackerDevice, HackerContext>*state, D3D11_TEXTURE2D_DESC *desc);
+	template<class HackerDevice, class HackerContext>
+	void OverrideTexDesc(CommandListState<HackerDevice, HackerContext>*state, D3D11_TEXTURE3D_DESC *desc);
+	template<class HackerDevice, class HackerContext>
+	void OverrideOutOfBandInfo(CommandListState<HackerDevice, HackerContext>*state, DXGI_FORMAT *format, UINT *stride);
 	void expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1);
-
+	void expire(HackerDeviceDirectMode* mHackerDevice, ID3D11Device* mOrigDevice1, ID3D11DeviceContext* mOrigContext1);
 private:
-	void LoadFromFile(ID3D11Device *mOrigDevice);
-	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
-	void SubstantiateBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
-	void SubstantiateTexture1D(ID3D11Device *mOrigDevice);
-	void SubstantiateTexture2D(ID3D11Device *mOrigDevice);
-	void SubstantiateTexture3D(ID3D11Device *mOrigDevice);
+	template<class HackerDevice, class HackerContext>
+	void LoadFromFile(CommandListState<HackerDevice, HackerContext>*state);
+	template<class HackerDevice, class HackerContext>
+	void LoadBufferFromFile(CommandListState<HackerDevice, HackerContext>*state);
+	template<class HackerDevice, class HackerContext>
+	void SubstantiateBuffer(CommandListState<HackerDevice, HackerContext>*state, void **buf, DWORD size);
+	template<class HackerDevice, class HackerContext>
+	void SubstantiateTexture1D(CommandListState<HackerDevice, HackerContext>*state);
+	template<class HackerDevice, class HackerContext>
+	void SubstantiateTexture2D(CommandListState<HackerDevice, HackerContext>*state);
+	template<class HackerDevice, class HackerContext>
+	void SubstantiateTexture3D(CommandListState<HackerDevice, HackerContext>*state);
 };
 
 typedef std::unordered_map<std::wstring, class CustomResource> CustomResources;
@@ -583,6 +672,8 @@ enum class ResourceCopyTargetType {
 	REAL_SWAP_CHAIN, // need this for upscaling used with "r_bb"
 	FAKE_SWAP_CHAIN, // need this for upscaling used with "f_bb"
 	CPU, // For staging resources to the CPU, e.g. for auto-convergence
+	DEPTH_BUFFER,
+	SHADER_MATRIX
 };
 
 class ResourceCopyTarget {
@@ -602,25 +693,35 @@ public:
 	{}
 
 	bool ParseTarget(const wchar_t *target, bool is_source, const wstring *ini_namespace);
-	ID3D11Resource *GetResource(CommandListState *state,
+	ID3D11Resource *GetResource(CommandListState<HackerDevice, HackerContext> *state,
 			ID3D11View **view,
 			UINT *stride,
 			UINT *offset,
 			DXGI_FORMAT *format,
 			UINT *buf_size,
 			ResourceCopyTarget *dst=NULL);
-	void SetResource(CommandListState *state,
+	ID3D11Resource* GetResource(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state,
+		ID3D11View** view,
+		UINT* stride,
+		UINT* offset,
+		DXGI_FORMAT* format,
+		UINT* buf_size,
+		ResourceCopyTarget* dst = NULL);
+	template <class HackerDevice, class HackerContext>
+	void SetResource(CommandListState<HackerDevice, HackerContext> *state,
 			ID3D11Resource *res,
 			ID3D11View *view,
 			UINT stride,
 			UINT offset,
 			DXGI_FORMAT format,
 			UINT buf_size);
+	template <class HackerDevice, class HackerContext>
 	void FindTextureOverrides(
-			CommandListState *state,
+			CommandListState<HackerDevice, HackerContext> *state,
 			bool *resource_found,
 			TextureOverrideMatches *matches);
-	D3D11_BIND_FLAG BindFlags(CommandListState *state, D3D11_RESOURCE_MISC_FLAG *misc_flags=NULL);
+	template <class HackerDevice, class HackerContext>
+	D3D11_BIND_FLAG BindFlags(CommandListState<HackerDevice, HackerContext>*state, D3D11_RESOURCE_MISC_FLAG *misc_flags=NULL);
 };
 
 enum class ResourceCopyOptions {
@@ -698,7 +799,11 @@ public:
 	ResourceCopyOperation();
 	~ResourceCopyOperation();
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunResourceCopyOperation(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class ResourceStagingOperation : public ResourceCopyOperation {
@@ -706,9 +811,10 @@ public:
 	bool staging;
 
 	ResourceStagingOperation();
-
-	HRESULT map(CommandListState *state, D3D11_MAPPED_SUBRESOURCE *map);
-	void unmap(CommandListState *state);
+	template <class HackerDevice, class HackerContext>
+	HRESULT map(CommandListState<HackerDevice, HackerContext> *state, D3D11_MAPPED_SUBRESOURCE *map);
+	template <class HackerDevice, class HackerContext>
+	void unmap(CommandListState<HackerDevice, HackerContext> *state);
 };
 
 class CommandListToken {
@@ -720,18 +826,6 @@ public:
 		token_pos(token_pos), token(token)
 	{}
 	virtual ~CommandListToken() {}; // Because C++
-};
-
-// Expression nodes that are evaluatable - nodes start off as non-evaluatable
-// tokens and are later transformed into evaluatable operators and operands
-// that inherit from this class.
-class CommandListEvaluatable {
-public:
-	virtual ~CommandListEvaluatable() {}; // Because C++
-
-	virtual float evaluate(CommandListState *state, HackerDevice *device=NULL) = 0;
-	virtual bool static_evaluate(float *ret, HackerDevice *device=NULL) = 0;
-	virtual bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) = 0;
 };
 
 // Indicates that this node can be used as an operand, checked when
@@ -810,13 +904,24 @@ public:
 	{}
 
 	std::shared_ptr<CommandListEvaluatable> finalise() override;
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
+	float evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device=NULL) override;
+	float evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device = NULL) override;
 	bool static_evaluate(float *ret, HackerDevice *device=NULL) override;
+	bool static_evaluate(float* ret, HackerDeviceDirectMode* device = NULL) override;
 	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
+	bool optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement) override;
 	Walk walk() override;
 
 	static const wchar_t* pattern() { return L"<IMPLEMENT ME>"; }
 	virtual float evaluate(float lhs, float rhs) = 0;
+
+	template<class HackerDevice, class HackerContext>
+	float _evaluate(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device);
+
+	template<class HackerDevice>
+	float _static_evaluate(float* ret, HackerDevice* device);
+	template<class HackerDevice>
+	bool _optimise(HackerDevice* device, std::shared_ptr<CommandListEvaluatable>* replacement);
 };
 
 // Abstract base factory class for defining operators. Statically instantiate
@@ -909,6 +1014,13 @@ enum class ParamOverrideType {
 	SLI,
 	HUNTING,
 	FRAME_ANALYSIS,
+	//dm specific stuff
+	DEPTH_BUFFER_FUNC,
+	NEAREST_W,
+	AUTOCONVERGENCE_ENABLED,
+	NEAREST_W_ENABLED,
+	HUD_DEPTH_MAX_OFFSET_IN//,
+	//HUD_DEPTH_OVERRIDE
 };
 static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] = {
 	{L"rt_width", ParamOverrideType::RT_WIDTH},
@@ -951,14 +1063,22 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{L"sli", ParamOverrideType::SLI},
 	{L"hunting", ParamOverrideType::HUNTING},
 	{L"frame_analysis", ParamOverrideType::FRAME_ANALYSIS},
+	{L"depth_buffer_func", ParamOverrideType::DEPTH_BUFFER_FUNC},
+	{L"nearest_w", ParamOverrideType::NEAREST_W},
+	{L"autoconvergence_enabled", ParamOverrideType::AUTOCONVERGENCE_ENABLED},
+	{L"nearest_w_enabled", ParamOverrideType::NEAREST_W_ENABLED},
+	{L"hud_depth_max_offset_in", ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN},
+	//{L"hud_depth_override", ParamOverrideType::HUD_DEPTH_OVERRIDE},
 	{NULL, ParamOverrideType::INVALID} // End of list marker
 };
 class CommandListOperand :
 	public CommandListToken,
 	public CommandListOperandBase,
 	public CommandListEvaluatable {
-	float process_texture_filter(CommandListState*);
-	float process_shader_filter(CommandListState*);
+	template <class HackerDevice, class HackerContext>
+	float process_texture_filter(CommandListState<HackerDevice, HackerContext>*);
+	template <class HackerDevice, class HackerContext>
+	float process_shader_filter(CommandListState<HackerDevice, HackerContext>*);
 public:
 	// TODO: Break up into separate classes for each operand type
 	ParamOverrideType type;
@@ -988,20 +1108,18 @@ public:
 		scissor(0)
 	{}
 
+	//float EvaluateCommandListOperand(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device);
+	//float EvaluateCommandListOperand(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device);
+
 	bool parse(const wstring *operand, const wstring *ini_namespace, CommandListScope *scope);
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
+	float evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device=NULL) override;
+	float evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device = NULL) override;
 	bool static_evaluate(float *ret, HackerDevice *device=NULL) override;
+	bool static_evaluate(float* ret, HackerDeviceDirectMode* device = NULL) override;
 	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
-};
-
-class CommandListExpression {
-public:
-	std::shared_ptr<CommandListEvaluatable> evaluatable;
-
-	bool parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope);
-	float evaluate(CommandListState *state, HackerDevice *device=NULL);
-	bool static_evaluate(float *ret, HackerDevice *device=NULL);
-	bool optimise(HackerDevice *device);
+	bool optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement) override;
+	template <class HackerDevice>
+	bool _optimise(HackerDevice* device, std::shared_ptr<CommandListEvaluatable>* replacement);
 };
 
 class AssignmentCommand : public CommandListCommand {
@@ -1009,6 +1127,7 @@ public:
 	CommandListExpression expression;
 
 	bool optimise(HackerDevice *device) override;
+	bool optimise(HackerDeviceDirectMode* device) override;
 };
 
 class ParamOverride : public AssignmentCommand {
@@ -1021,7 +1140,11 @@ public:
 		param_component(NULL)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunParamOverride(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class VariableAssignment : public AssignmentCommand {
@@ -1032,7 +1155,48 @@ public:
 		var(NULL)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state);
+};
+class StagedResourceEvaluatable : public CommandListEvaluatable
+{
+public:
+	StagedResourceEvaluatable(float *val) : val(val) {};
+	float *val;
+	float evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device = NULL) override;
+	float evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device = NULL) override;
+	bool static_evaluate(float *ret, HackerDevice *device = NULL) override;
+	bool static_evaluate(float* ret, HackerDeviceDirectMode* device = NULL) override;
+	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
+	bool optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement) override;
+
+};
+class StagedResourceAssignment 
+{
+public:
+	std::shared_ptr<AssignmentCommand> assignment;
+	float fval;
+	template <class HackerDevice, class HackerContext>
+	void assign(CommandListState<HackerDevice, HackerContext> *state, float val);
+};
+class StagedResourceAssignments : public CommandListCommand {
+public:
+	unsigned offset;
+	std::vector<std::shared_ptr<StagedResourceAssignment>> assignments;
+	ResourceStagingOperation staging_op;
+	StagedResourceAssignments() :
+		assignments(std::vector<std::shared_ptr<StagedResourceAssignment>>()),
+		offset(0)
+	{}
+
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunStagedResourceAssignments(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class IfCommand : public CommandListCommand {
@@ -1054,9 +1218,14 @@ public:
 
 	IfCommand(const wchar_t *section);
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool optimise(HackerDevice *device) override;
+	bool optimise(HackerDeviceDirectMode* device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunIfCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class ElseIfCommand : public IfCommand {
@@ -1068,7 +1237,8 @@ public:
 
 class CommandPlaceholder : public CommandListCommand {
 public:
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 class ElsePlaceholder : public CommandPlaceholder {
@@ -1084,8 +1254,12 @@ public:
 		run_pre_and_post_together(false)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunCheckTextureOverrideCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 enum class DrawCommandType {
@@ -1116,13 +1290,18 @@ public:
 	DrawCommand::DrawCommand() :
 		type(DrawCommandType::INVALID)
 	{}
-
-	void do_indirect_draw_call(CommandListState *state, char *name,
+	template <class HackerDevice, class HackerContext>
+	void do_indirect_draw_call(CommandListState<HackerDevice, HackerContext> *state, char *name,
 		void (__stdcall ID3D11DeviceContext::*IndirectDrawCall)(THIS_
 		ID3D11Buffer *pBufferForArgs,
 		UINT AlignedByteOffsetForArgs));
-	inline void eval_args(int nargs, INT result[5], CommandListState *state);
-	void run(CommandListState*) override;
+	template <class HackerDevice, class HackerContext>
+	inline void eval_args(int nargs, INT result[5], CommandListState<HackerDevice, HackerContext>*state);
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunDrawCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class ClearViewCommand : public CommandListCommand {
@@ -1144,13 +1323,18 @@ public:
 	bool clear_uav_uint;
 
 	ClearViewCommand();
-
+	template <class HackerDevice, class HackerContext>
 	ID3D11View* create_best_view(ID3D11Resource *resource,
-		CommandListState *state, UINT stride,
+		CommandListState<HackerDevice, HackerContext>*state, UINT stride,
 		UINT offset, DXGI_FORMAT format, UINT buf_src_size);
-	void clear_unknown_view(ID3D11View*, CommandListState *state);
+	template <class HackerDevice, class HackerContext>
+	void clear_unknown_view(ID3D11View*, CommandListState<HackerDevice, HackerContext>*state);
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunClearViewCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class ResetPerFrameLimitsCommand : public CommandListCommand {
@@ -1163,7 +1347,11 @@ public:
 		resource(NULL)
 	{}
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunResetPerFrameLimitsCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class PerDrawStereoOverrideCommand : public CommandListCommand {
@@ -1178,14 +1366,22 @@ public:
 
 	PerDrawStereoOverrideCommand(bool restore_on_post);
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool optimise(HackerDevice *device) override;
+	bool optimise(HackerDeviceDirectMode* device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-	bool update_val(CommandListState *state);
+	template <class HackerDevice, class HackerContext>
+	bool update_val(CommandListState<HackerDevice, HackerContext>*state);
 
 	virtual const char* stereo_param_name() = 0;
-	virtual float get_stereo_value(CommandListState*) = 0;
-	virtual void set_stereo_value(CommandListState*, float val) = 0;
+	virtual float get_stereo_value(CommandListState<HackerDevice, HackerContext>*) = 0;
+	virtual float get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) = 0;
+	virtual void set_stereo_value(CommandListState<HackerDevice, HackerContext>*, float val) = 0;
+	virtual void set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*, float val) = 0;
+
+	template <class HackerDevice, class HackerContext>
+	void RunPerDrawStereoOverrideCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 class PerDrawSeparationOverrideCommand : public PerDrawStereoOverrideCommand
 {
@@ -1195,8 +1391,10 @@ public:
 	{}
 
 	const char* stereo_param_name() override { return "separation"; }
-	float get_stereo_value(CommandListState*) override;
-	void set_stereo_value(CommandListState*, float val) override;
+	float get_stereo_value(CommandListState<HackerDevice, HackerContext>*) override;
+	float get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+	void set_stereo_value(CommandListState<HackerDevice, HackerContext>*, float val) override;
+	void set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*, float val) override;
 };
 class PerDrawConvergenceOverrideCommand : public PerDrawStereoOverrideCommand
 {
@@ -1206,26 +1404,42 @@ public:
 	{}
 
 	const char* stereo_param_name() override { return "convergence"; }
-	float get_stereo_value(CommandListState*) override;
-	void set_stereo_value(CommandListState*, float val) override;
+	float get_stereo_value(CommandListState<HackerDevice, HackerContext>*) override;
+	float get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+	void set_stereo_value(CommandListState<HackerDevice, HackerContext>*, float val) override;
+	void set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*, float val) override;
 };
 
 class DirectModeSetActiveEyeCommand : public CommandListCommand {
 public:
 	NV_STEREO_ACTIVE_EYE eye;
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-};
 
+	template <class HackerDevice, class HackerContext>
+	void RunDirectModeSetActiveEyeCommand(CommandListState<HackerDevice, HackerContext>* state);
+};
+//class DirectModeHudDepthOverride : public CommandListCommand {
+//public:
+//	CommandListExpression expression;
+//
+//	void run(CommandListState*) override;
+//	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+//};
 class FrameAnalysisChangeOptionsCommand : public CommandListCommand {
 public:
 	FrameAnalysisOptions analyse_options;
 
 	FrameAnalysisChangeOptionsCommand(wstring *val);
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunFrameAnalysisChangeOptionsCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class FrameAnalysisDumpCommand : public CommandListCommand {
@@ -1234,8 +1448,12 @@ public:
 	wstring target_name;
 	FrameAnalysisOptions analyse_options;
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunFrameAnalysisDumpCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class UpscalingFlipBBCommand : public CommandListCommand {
@@ -1245,7 +1463,11 @@ public:
 	UpscalingFlipBBCommand(wstring section);
 	~UpscalingFlipBBCommand();
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template <class HackerDevice, class HackerContext>
+	void RunUpscalingFlipBBCommand(CommandListState<HackerDevice, HackerContext>* state);
 };
 
 class Draw3DMigotoOverlayCommand : public CommandListCommand {
@@ -1255,8 +1477,11 @@ public:
 	Draw3DMigotoOverlayCommand(const wchar_t *section) :
 		ini_section(section)
 	{}
+	template <class HackerDevice, class HackerContext>
+	void RunDraw3DMigotoOverlayCommand(CommandListState<HackerDevice, HackerContext>* state);
 
-	void run(CommandListState*) override;
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 };
 
 void RunCommandList(HackerDevice *mHackerDevice,
@@ -1271,6 +1496,19 @@ void RunViewCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list, ID3D11View *view,
 		bool post);
+
+void RunCommandList(HackerDeviceDirectMode* mHackerDevice,
+	HackerContextDirectMode* mHackerContext,
+	CommandList* command_list, DrawCallInfo* call_info,
+	bool post);
+void RunResourceCommandList(HackerDeviceDirectMode* mHackerDevice,
+	HackerContextDirectMode* mHackerContext,
+	CommandList* command_list, ID3D11Resource** resource,
+	bool post);
+void RunViewCommandList(HackerDeviceDirectMode* mHackerDevice,
+	HackerContextDirectMode* mHackerContext,
+	CommandList* command_list, ID3D11View* view,
+	bool post);
 
 bool ParseRunExplicitCommandList(const wchar_t *section,
 		const wchar_t *key, wstring *val,
@@ -1291,6 +1529,10 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
+bool ParseStagedResourceAssignments(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
+	const wstring *ini_namespace);
 bool ParseCommandListResourceCopyDirective(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,
 		const wstring *ini_namespace);
@@ -1300,5 +1542,6 @@ bool ParseCommandListFlowControl(const wchar_t *section, const wstring *line,
 std::shared_ptr<RunLinkedCommandList>
 		LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line);
 void optimise_command_lists(HackerDevice *device);
+void optimise_command_lists(HackerDeviceDirectMode* device);
 bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, CommandListVariable **target);
 bool valid_variable_name(const wstring &name);

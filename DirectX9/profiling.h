@@ -197,6 +197,15 @@ return ret;
 		::NvAPI_D3D_GetCurrentSLIState(pDevice, pSliState);
 		NVAPI_PROFILE_SUFFIX
 	}
+	//static inline NvAPI_Status NvAPI_D3D_SetResourceHint(IUnknown *pDev, NVDX_ObjectHandle obj,
+//	NVAPI_D3D_SETRESOURCEHINT_CATEGORY dwHintCategory,
+//	NvU32 dwHintName,
+//	NvU32 *pdwHintValue)
+//{
+//	NVAPI_PROFILE_PREFIX
+//		::NvAPI_D3D_SetResourceHint(pDev, obj, dwHintCategory, dwHintName, pdwHintValue);
+//	NVAPI_PROFILE_SUFFIX
+//}
 #endif
 
 #undef NVAPI_PROFILE_PREFIX

@@ -20,3 +20,14 @@ public:
 void TimeoutHuntingBuffers();
 void ParseHuntingSection();
 void DumpUsage(wchar_t *dir);
+
+bool WriteHLSL(string *asmText, string *hlslText, string *errText,
+	ID3DBlob* byteCode, const wchar_t *fullName);
+bool WriteHLSL(string *asmText, string *hlslText, string *errText,
+	UINT64 hash, HackerShader *shader, ID3DBlob* byteCode, HackerDevice *device, bool remove_failed, const wchar_t *suffix = nullptr);
+//bool WriteHLSLFile(string *asmText, string *hlslText, string *errText,
+//	ID3DBlob* byteCode, const wchar_t *fileName);
+
+bool WriteASM(string *asmText, string *hlslText, string *errText, const wchar_t *fullName, wstring *tagline = nullptr);
+bool WriteASM(string *asmText, string *hlslText, string *errText,
+	UINT64 hash, HackerShader *shader, HackerDevice *device, wstring *tagline = NULL, const wchar_t *suffix = nullptr);

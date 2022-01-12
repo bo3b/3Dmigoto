@@ -11,15 +11,22 @@
 //#include "ResourceHash.h"
 #include "Globals.h"
 
-// {A3046B1E-336B-4D90-9FD6-234BC09B8687}
+class HackerVertexShader;
+class HackerPixelShader;
+class HackerGeometryShader;
+class HackerHullShader;
+class HackerDomainShader;
+class HackerComputeShader;
+class HackerShader;
+class HackerOutputMergerShader;
+
 DEFINE_GUID(IID_HackerContext,
 0xa3046b1e, 0x336b, 0x4d90, 0x9f, 0xd6, 0x23, 0x4b, 0xc0, 0x9b, 0x86, 0x87);
 
-
 // Self forward reference for the factory interface.
-class HackerContext;
+//class HackerContext;
 
-HackerContext* HackerContextFactory(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
+
 
 // Forward declaration to allow circular reference between HackerContext and HackerDevice. 
 // We need this to allow each to reference the other as needed.
@@ -28,25 +35,23 @@ class HackerDevice;
 
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
-
-
 struct DrawContext
 {
 	float oldSeparation;
-	ID3D11PixelShader *oldPixelShader;
-	ID3D11VertexShader *oldVertexShader;
-	CommandList *post_commands[5];
+	ID3D11PixelShader* oldPixelShader;
+	ID3D11VertexShader* oldVertexShader;
+	CommandList* post_commands[5];
 	DrawCallInfo call_info;
 
 	DrawContext(DrawCall type,
-			UINT VertexCount, UINT IndexCount, UINT InstanceCount,
-			UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
-			ID3D11Buffer **indirect_buffer, UINT args_offset) :
+		UINT VertexCount, UINT IndexCount, UINT InstanceCount,
+		UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
+		ID3D11Buffer** indirect_buffer, UINT args_offset) :
 		oldSeparation(FLT_MAX),
 		oldVertexShader(NULL),
 		oldPixelShader(NULL),
 		call_info(type, VertexCount, IndexCount, InstanceCount, FirstVertex, FirstIndex, FirstInstance,
-				indirect_buffer, args_offset)
+			indirect_buffer, args_offset)
 	{
 		memset(post_commands, 0, sizeof(post_commands));
 	}
@@ -54,7 +59,7 @@ struct DrawContext
 
 struct DispatchContext
 {
-	CommandList *post_commands;
+	CommandList* post_commands;
 	DrawCallInfo call_info;
 
 	DispatchContext(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) :
@@ -62,7 +67,7 @@ struct DispatchContext
 		call_info(DrawCall::Dispatch, 0, 0, 0, 0, 0, 0, NULL, 0, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ)
 	{}
 
-	DispatchContext(ID3D11Buffer **indirect_buffer, UINT args_offset) :
+	DispatchContext(ID3D11Buffer** indirect_buffer, UINT args_offset) :
 		post_commands(NULL),
 		call_info(DrawCall::DispatchIndirect, 0, 0, 0, 0, 0, 0, indirect_buffer, args_offset)
 	{}
@@ -83,7 +88,6 @@ struct MappedResourceInfo {
 		mapped_writable(false)
 	{}
 };
-
 
 // 1-6-18:  Current approach will be to only create one level of wrapping,
 // specifically HackerDevice and HackerContext, based on the ID3D11Device1,
@@ -107,96 +111,19 @@ struct MappedResourceInfo {
 
 // Hierarchy:
 //  HackerContext <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
-
 class HackerContext : public ID3D11DeviceContext1
 {
-private:
-	ID3D11Device1 *mOrigDevice1;
-	ID3D11DeviceContext1 *mOrigContext1;
-	ID3D11DeviceContext1 *mRealOrigContext1;
-	HackerDevice *mHackerDevice;
-
-	// These are per-context, moved from globals.h:
-	uint32_t mCurrentVertexBuffers[D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT];
-	uint32_t mCurrentIndexBuffer; // Only valid while hunting=1
-	std::vector<ID3D11Resource *> mCurrentRenderTargets;
-	ID3D11Resource *mCurrentDepthTarget;
-	UINT mCurrentPSUAVStartSlot;
-	UINT mCurrentPSNumUAVs;
-
-	// Used for deny_cpu_read, track_texture_updates and constant buffer matching
-	typedef std::unordered_map<ID3D11Resource*, MappedResourceInfo> MappedResources;
-	MappedResources mMappedResources;
-
-	// These private methods are utility routines for HackerContext.
-	void BeforeDraw(DrawContext &data);
-	void AfterDraw(DrawContext &data);
-	bool BeforeDispatch(DispatchContext *context);
-	void AfterDispatch(DispatchContext *context);
-	template <class ID3D11Shader,
-		void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
-		void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT),
-		HRESULT (__stdcall ID3D11Device::*CreateShader)(const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11Shader**)
-	>
-	void DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 hash, wchar_t *shader_type);
-	void DeferredShaderReplacementBeforeDraw();
-	void DeferredShaderReplacementBeforeDispatch();
-	bool ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
-		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
-		UINT *replaceDstX, D3D11_BOX *replaceBox);
-	bool MapDenyCPURead(ID3D11Resource *pResource, UINT Subresource,
-			D3D11_MAP MapType, UINT MapFlags,
-			D3D11_MAPPED_SUBRESOURCE *pMappedResource);
-	void TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
-		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
-		D3D11_MAPPED_SUBRESOURCE *pMappedResource);
-	void TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource);
-	void ProcessShaderOverride(ShaderOverride *shaderOverride, bool isPixelShader, DrawContext *data);
-	ID3D11PixelShader* SwitchPSShader(ID3D11PixelShader *shader);
-	ID3D11VertexShader* SwitchVSShader(ID3D11VertexShader *shader);
-	void RecordDepthStencil(ID3D11DepthStencilView *target);
-	template <void (__stdcall ID3D11DeviceContext::*GetShaderResources)(THIS_
-		UINT StartSlot,
-		UINT NumViews,
-		ID3D11ShaderResourceView **ppShaderResourceViews)>
-	void RecordShaderResourceUsage(std::map<UINT64, ShaderInfoData> &ShaderInfo, UINT64 currentShader);
-	void _RecordShaderResourceUsage(ShaderInfoData *shader_info,
-			ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]);
-	void RecordGraphicsShaderStats();
-	void RecordComputeShaderStats();
-	void RecordPeerShaders(std::set<UINT64> *PeerShaders, UINT64 this_shader_hash);
-	void RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT view_num);
-	ID3D11Resource* RecordResourceViewStats(ID3D11View *view, std::set<uint32_t> *resource_info);
-
-	// Templates to reduce duplicated code:
-	template <class ID3D11Shader,
-		 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
-				 ID3D11Shader *pShader,
-				 ID3D11ClassInstance *const *ppClassInstances,
-				 UINT NumClassInstances)
-		 >
-	STDMETHODIMP_(void) SetShader(THIS_
-		/* [annotation] */
-		__in_opt ID3D11Shader *pShader,
-		/* [annotation] */
-		__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
-		UINT NumClassInstances,
-		std::set<UINT64> *visitedShaders,
-		UINT64 selectedShader,
-		UINT64 *currentShaderHash,
-		ID3D11Shader **currentShaderHandle);
-	template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
-			UINT StartSlot,
-			UINT NumViews,
-			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void BindStereoResources();
-	template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
-			UINT StartSlot,
-			UINT NumViews,
-			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
-
 protected:
+	ID3D11DeviceContext1 *mOrigContext1;
+	ID3D11DeviceContext1* mActualOrigContext1;
+	ID3D11DeviceContext1* mRealOrigContext1;
+	
+	ID3D11Device1* mOrigDevice1;
+	//ID3D11Device1* mActualOrigDevice1;
+	
+
+	void Delete();
+
 	// Allow FrameAnalysisContext access to these as an interim measure
 	// until it has been further decoupled from HackerContext. Be wary of
 	// relying on these - they will be zero in release mode with no
@@ -208,16 +135,156 @@ protected:
 	UINT64 mCurrentPixelShader;
 	UINT64 mCurrentComputeShader;
 
+	void BeforeDrawHunting(DrawContext& data);
+	template<class Device, class Context>
+	void _ProcessShaderOverride(ShaderOverride* shaderOverride, bool isPixelShader, DrawContext* data);
+	void ProcessShaderOverride(ShaderOverride* shaderOverride, bool isPixelShader, DrawContext* data);
+	void ProcessShaderOverrideDM(ShaderOverride* shaderOverride, bool isPixelShader, DrawContext* data);
+	// These are per-context, moved from globals.h:
+	uint32_t mCurrentVertexBuffers[D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT];
+	uint32_t mCurrentIndexBuffer; // Only valid while hunting=1
+	std::vector<ID3D11Resource *> mCurrentRenderTargets;
+	ID3D11Resource *mCurrentDepthTarget;
+	UINT mCurrentPSUAVStartSlot;
+	UINT mCurrentPSNumUAVs;
+
+	void RecordComputeShaderStats();
+	void RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT view_num);
+	void RecordDepthStencil(ID3D11DepthStencilView *target);
+
+	void BeforeDraw(DrawContext &data);
+	template<class Device, class Context>
+	void _AfterDraw(DrawContext& data);
+	void AfterDraw(DrawContext &data);
+	void AfterDrawDM(DrawContext& data);
+	bool BeforeDispatch(DispatchContext* context);
+	template<class Device, class Context>
+	void _AfterDispatch(DispatchContext* context);
+	void AfterDispatch(DispatchContext* context);
+	void AfterDispatchDM(DispatchContext* context);
+	// Templates to reduce duplicated code:
+	template <class ID3D11Shader, class ID3D11ShaderWrapper,
+		void(__stdcall ID3D11DeviceContext::* OrigSetShader)(THIS_
+			ID3D11Shader* pShader,
+			ID3D11ClassInstance* const* ppClassInstances,
+			UINT NumClassInstances)
+	>
+		ID3D11Shader* SetShader(THIS_
+			/* [annotation] */
+			__in_opt ID3D11ShaderWrapper* pShaderWrapper,
+			/* [annotation] */
+			__in_ecount_opt(NumClassInstances) ID3D11ClassInstance* const* ppClassInstances,
+			UINT NumClassInstances,
+			std::set<UINT64>* visitedShaders,
+			UINT64 selectedShader,
+			UINT64* currentShaderHash);
+	template <class ID3D11Shader,
+		void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
+		void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>
+		void DeferredShaderReplacementSet(ID3D11Shader* patchedShader);
+
+private:
+
+	void DeferredShaderReplacementBeforeDraw();
+	void DeferredShaderReplacementBeforeDispatch();
+	HackerDevice* mHackerDevice;
+	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
+		ID3D11Shader** ppPixelShader,
+		ID3D11ClassInstance** ppClassInstances,
+		UINT* pNumClassInstances)>
+		void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+			UINT* pNumClassInstances, HackerShader* pHackerShader);
+	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
+		void BindStereoResources();
+
+	void StateCleared();
+
+	// Used for deny_cpu_read, track_texture_updates and constant buffer matching
+	typedef std::unordered_map<ID3D11Resource*, MappedResourceInfo> MappedResources;
+	MappedResources mMappedResources;
+	template <class ID3D11Shader,
+		HRESULT(__stdcall ID3D11Device::*CreateShader)(THIS_
+			__in const void *pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage *pClassLinkage,
+			__out_opt ID3D11Shader **ppShader)
+	>
+		ID3D11Shader* ShaderReplacementRegEx(HackerShader *shader);
+
+	template <class ID3D11Shader, class HackerShader,
+		HRESULT(__stdcall ID3D11Device::*CreateShader)(THIS_
+			__in const void *pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage *pClassLinkage,
+			__out_opt ID3D11Shader **ppShader),
+		void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(UINT StartSlot,
+			UINT NumViews,
+			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+		ID3D11Shader* DeferredShaderReplacement(HackerShader *shader, bool *pDefer_BindStereo);
+	bool ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
+		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
+		UINT *replaceDstX, D3D11_BOX *replaceBox);
+	bool MapDenyCPURead(ID3D11Resource *pResource, UINT Subresource,
+			D3D11_MAP MapType, UINT MapFlags,
+			D3D11_MAPPED_SUBRESOURCE *pMappedResource);
+	void TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
+		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
+		D3D11_MAPPED_SUBRESOURCE *pMappedResource);
+	void TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource);
+	
+	ID3D11PixelShader* SwitchPSShader(ID3D11PixelShader* shader);
+	ID3D11VertexShader* SwitchVSShader(ID3D11VertexShader* shader);
+
+	template <void (__stdcall ID3D11DeviceContext::*GetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView **ppShaderResourceViews)>
+	void RecordShaderResourceUsage(std::map<UINT64, ShaderInfoData> &ShaderInfo, UINT64 currentShader);
+	void _RecordShaderResourceUsage(ShaderInfoData *shader_info,
+			ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]);
+	void RecordGraphicsShaderStats();
+	
+	void RecordPeerShaders(std::set<UINT64> *PeerShaders, UINT64 this_shader_hash);
+	
+	ID3D11Resource* RecordResourceViewStats(ID3D11View *view, std::set<uint32_t> *resource_info);
+
+	template <void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
 public:
 	HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
-
-	void SetHackerDevice(HackerDevice *pDevice);
+	void SetHackerDevice(HackerDevice* pDevice);
 	HackerDevice* GetHackerDevice();
-	void Bind3DMigotoResources();
+	template<class Device, class Context>
+	void _InitIniParams();
 	void InitIniParams();
+	void InitIniParamsDM();
 	ID3D11DeviceContext1* GetPossiblyHookedOrigContext1();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
+	ID3D11DeviceContext1* GetActualPassThroughOrigContext1();
+	ID3D11Device1* GetPassThroughOrigDevice1();
+	//ID3D11Device1* GetActualPassThroughOrigDevice1();
 	void HookContext();
+	void Bind3DMigotoResources();
+
+	HackerVertexShader* mSetVertexShader;
+	HackerPixelShader* mSetPixelShader;
+	HackerGeometryShader* mSetGeometryShader;
+	HackerHullShader* mSetHullShader;
+	HackerDomainShader* mSetDomainShader;
+	HackerComputeShader* mSetComputeShader;
+
+	bool defer_BindStereoVertex;
+	bool defer_BindStereoPixel;
+	bool defer_BindStereoGeometry;
+	bool defer_BindStereoHull;
+	bool defer_BindStereoDomain;
+	bool defer_BindStereoCompute;
 
 	// public to allow CommandList access
 	virtual void FrameAnalysisLog(char *fmt, ...) {};
@@ -225,15 +292,14 @@ public:
 	virtual void FrameAnalysisDump(ID3D11Resource *resource, FrameAnalysisOptions options,
 		const wchar_t *target, DXGI_FORMAT format, UINT stride, UINT offset) {};
 
-	// These are the shaders the game has set, which may be different from
-	// the ones we have bound to the pipeline:
-	ID3D11VertexShader *mCurrentVertexShaderHandle;
-	ID3D11PixelShader *mCurrentPixelShaderHandle;
-	ID3D11ComputeShader *mCurrentComputeShaderHandle;
-	ID3D11GeometryShader *mCurrentGeometryShaderHandle;
-	ID3D11DomainShader *mCurrentDomainShaderHandle;
-	ID3D11HullShader *mCurrentHullShaderHandle;
-
+	//// These are the shaders the game has set, which may be different from
+	//// the ones we have bound to the pipeline:
+	//ID3D11VertexShader *mCurrentVertexShaderHandle;
+	//ID3D11PixelShader *mCurrentPixelShaderHandle;
+	//ID3D11ComputeShader *mCurrentComputeShaderHandle;
+	//ID3D11GeometryShader *mCurrentGeometryShaderHandle;
+	//ID3D11DomainShader *mCurrentDomainShaderHandle;
+	//ID3D11HullShader *mCurrentHullShaderHandle;
 	/*** IUnknown methods ***/
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(

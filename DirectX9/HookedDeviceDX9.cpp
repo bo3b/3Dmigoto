@@ -1,9 +1,9 @@
 #include <unordered_map>
 #include "HookedDeviceDX9.h"
-
+#include "log.h"
 #include "DLLMainHookDX9.h"
 
-#if 0
+#if 1
 #define HookDebug LogDebug
 #else
 #define HookDebug(...) do { } while (0)

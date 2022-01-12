@@ -38,6 +38,7 @@ D3D9Wrapper::IDirect3D9::IDirect3D9(::LPDIRECT3D9 pD3D, bool ex)
 		// determine if RESZ is supported
 		m_isRESZ = GetDirect3D9()->CheckDeviceFormat(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL,
 			currentDisplayMode.Format, D3DUSAGE_RENDERTARGET, D3DRTYPE_SURFACE, D3DFMT_RESZ) == D3D_OK;
+		LogDebug("m_isRESZ = %i\n", m_isRESZ);
 	}
 }
 D3D9Wrapper::IDirect3D9* D3D9Wrapper::IDirect3D9::GetDirect3D(::LPDIRECT3D9 pD3D, bool ex)
@@ -430,8 +431,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3D9::CreateDeviceEx(THIS_ UINT Adapter,::D3DDEV
 
 	}
 	newDevice->Create3DMigotoResources();
-	newDevice->Bind3DMigotoResources();
 	newDevice->InitIniParams();
+	newDevice->Bind3DMigotoResources();
 	newDevice->OnCreateOrRestore(&originalPresentParams, pPresentationParameters);
 
 	pPresentationParameters->BackBufferWidth = originalPresentParams.BackBufferWidth;
@@ -577,8 +578,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3D9::CreateDevice(THIS_ UINT Adapter,::D3DDEVTY
 
 	}
 	newDevice->Create3DMigotoResources();
-	newDevice->Bind3DMigotoResources();
 	newDevice->InitIniParams();
+	newDevice->Bind3DMigotoResources();
 	newDevice->OnCreateOrRestore(&originalPresentParams, pPresentationParameters);
 
 	pPresentationParameters->BackBufferWidth = originalPresentParams.BackBufferWidth;

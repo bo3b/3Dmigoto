@@ -222,7 +222,7 @@ void DestroyDLL()
 int WINAPI D3DPERF_BeginEvent(DWORD col, LPCWSTR wszName)
 {
 	LogInfo("D3DPERF_BeginEvent called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_BeginEvent call = (D3D9Wrapper::D3DPERF_BeginEvent)GetProcAddress(hD3D, "D3DPERF_BeginEvent");
 	return (*call)(col, wszName);
 }
@@ -230,7 +230,7 @@ int WINAPI D3DPERF_BeginEvent(DWORD col, LPCWSTR wszName)
 int WINAPI D3DPERF_EndEvent()
 {
 	LogInfo("D3DPERF_EndEvent called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_EndEvent call = (D3D9Wrapper::D3DPERF_EndEvent)GetProcAddress(hD3D, "D3DPERF_EndEvent");
 	return (*call)();
 }
@@ -238,7 +238,7 @@ int WINAPI D3DPERF_EndEvent()
 DWORD WINAPI D3DPERF_GetStatus()
 {
 	LogInfo("D3DPERF_GetStatus called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_GetStatus call = (D3D9Wrapper::D3DPERF_GetStatus)GetProcAddress(hD3D, "D3DPERF_GetStatus");
 	return (*call)();
 }
@@ -246,7 +246,7 @@ DWORD WINAPI D3DPERF_GetStatus()
 BOOL WINAPI D3DPERF_QueryRepeatFrame()
 {
 	LogInfo("D3DPERF_QueryRepeatFrame called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_QueryRepeatFrame call = (D3D9Wrapper::D3DPERF_QueryRepeatFrame)GetProcAddress(hD3D, "D3DPERF_QueryRepeatFrame");
 	return (*call)();
 }
@@ -254,7 +254,7 @@ BOOL WINAPI D3DPERF_QueryRepeatFrame()
 void WINAPI D3DPERF_SetMarker(::D3DCOLOR color, LPCWSTR name)
 {
 	LogInfo("D3DPERF_SetMarker called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_SetMarker call = (D3D9Wrapper::D3DPERF_SetMarker)GetProcAddress(hD3D, "D3DPERF_SetMarker");
 	(*call)(color, name);
 }
@@ -262,7 +262,7 @@ void WINAPI D3DPERF_SetMarker(::D3DCOLOR color, LPCWSTR name)
 void WINAPI D3DPERF_SetOptions(DWORD options)
 {
 	LogInfo("D3DPERF_SetOptions called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_SetOptions call = (D3D9Wrapper::D3DPERF_SetOptions)GetProcAddress(hD3D, "D3DPERF_SetOptions");
 	(*call)(options);
 }
@@ -270,7 +270,7 @@ void WINAPI D3DPERF_SetOptions(DWORD options)
 void WINAPI D3DPERF_SetRegion(::D3DCOLOR color, LPCWSTR name)
 {
 	LogInfo("D3DPERF_SetRegion called\n");
-
+	InitD39();
 	D3D9Wrapper::D3DPERF_SetRegion call = (D3D9Wrapper::D3DPERF_SetRegion)GetProcAddress(hD3D, "D3DPERF_SetRegion");
 	(*call)(color, name);
 }
@@ -278,7 +278,7 @@ void WINAPI D3DPERF_SetRegion(::D3DCOLOR color, LPCWSTR name)
 void WINAPI DebugSetLevel(int a1, int a2)
 {
 	LogInfo("DebugSetLevel called\n");
-
+	InitD39();
 	D3D9Wrapper::DebugSetLevel call = (D3D9Wrapper::DebugSetLevel)GetProcAddress(hD3D, "DebugSetLevel");
 	(*call)(a1, a2);
 }
@@ -300,7 +300,7 @@ void WINAPI DebugSetLevel(int a1, int a2)
 void *WINAPI Direct3DShaderValidatorCreate9()
 {
 	LogInfo("Direct3DShaderValidatorCreate9 called\n");
-
+	InitD39();
 	D3D9Wrapper::Direct3DShaderValidatorCreate9 call = (D3D9Wrapper::Direct3DShaderValidatorCreate9)GetProcAddress(hD3D, "Direct3DShaderValidatorCreate9");
 	return (*call)();
 }
@@ -308,7 +308,7 @@ void *WINAPI Direct3DShaderValidatorCreate9()
 void WINAPI PSGPError(void *D3DFE_PROCESSVERTICES, int PSGPERRORID, unsigned int a)
 {
 	LogInfo("PSGPError called\n");
-
+	InitD39();
 	D3D9Wrapper::PSGPError call = (D3D9Wrapper::PSGPError)GetProcAddress(hD3D, "PSGPError");
 	(*call)(D3DFE_PROCESSVERTICES, PSGPERRORID, a);
 }
@@ -316,7 +316,7 @@ void WINAPI PSGPError(void *D3DFE_PROCESSVERTICES, int PSGPERRORID, unsigned int
 void WINAPI PSGPSampleTexture(void *D3DFE_PROCESSVERTICES, unsigned int a, float (* const b)[4], unsigned int c, float (* const d)[4])
 {
 	LogInfo("PSGPSampleTexture called\n");
-
+	InitD39();
 	D3D9Wrapper::PSGPSampleTexture call = (D3D9Wrapper::PSGPSampleTexture)GetProcAddress(hD3D, "PSGPSampleTexture");
 	(*call)(D3DFE_PROCESSVERTICES, a, b, c, d);
 }
@@ -633,7 +633,7 @@ static HRESULT createFakeSwapChain(D3D9Wrapper::IDirect3DDevice9 *HackerDevice, 
 				LogInfo("  Direct Mode Fake Render Target, failed to create right surface : %d \n", hr);
 				return hr;
 			}
-			wrappedFakeBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pLeftRenderTargetFake, HackerDevice, pRightRenderTargetFake, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex]);
+			wrappedFakeBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pLeftRenderTargetFake, HackerDevice, pRightRenderTargetFake, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex], NewWidth, NewHeight);
 			if (G->SCREEN_UPSCALING > 0) {
 				::IDirect3DSurface9* pLeftRenderTargetUpscaling = NULL;
 				::IDirect3DSurface9* pRightRenderTargetUpscaling = NULL;
@@ -648,7 +648,7 @@ static HRESULT createFakeSwapChain(D3D9Wrapper::IDirect3DDevice9 *HackerDevice, 
 					LogInfo("  Direct Mode Real Render Target, failed to create right surface : %d \n", hr);
 					return hr;
 				}
-				D3D9Wrapper::IDirect3DSurface9 *wrappedDirectModeUpscalingBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pLeftRenderTargetUpscaling, HackerDevice, pRightRenderTargetUpscaling, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex]);
+				D3D9Wrapper::IDirect3DSurface9 *wrappedDirectModeUpscalingBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pLeftRenderTargetUpscaling, HackerDevice, pRightRenderTargetUpscaling, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex], NewWidth, NewHeight);
 				FakeSwapChain->mDirectModeUpscalingBackBuffers.emplace(FakeSwapChain->mFakeBackBuffers.begin() + x, wrappedDirectModeUpscalingBackBuffer);
 			}
 		}
@@ -660,7 +660,7 @@ static HRESULT createFakeSwapChain(D3D9Wrapper::IDirect3DDevice9 *HackerDevice, 
 				return hr;
 			}
 			++HackerDevice->migotoResourceCount;
-			wrappedFakeBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pFakeBackBuffer, HackerDevice, NULL, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex]);
+			wrappedFakeBackBuffer = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pFakeBackBuffer, HackerDevice, NULL, HackerDevice->mWrappedSwapChains[FakeSwapChain->swapChainIndex], NewWidth, NewHeight);
 		}
 		FakeSwapChain->mFakeBackBuffers.emplace(FakeSwapChain->mFakeBackBuffers.begin() + x, wrappedFakeBackBuffer);
 		LogInfo("  Fake Render Target is lockable : %d \n", (PresentParams->Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER));
@@ -691,13 +691,16 @@ HRESULT CreateFakeSwapChain(D3D9Wrapper::IDirect3DDevice9 *me, D3D9Wrapper::Fake
 	LogInfo("  HackerFakeSwapChain for device wrap %p created for device %p.\n", me, me->GetD3D9Device());
 	if (newChain.swapChainIndex == 0) {
 		if (newChain.mFakeBackBuffers.size() > 0) {
-			hr = me->GetD3D9Device()->SetRenderTarget(0, newChain.mFakeBackBuffers.at(0)->GetD3DSurface9());
+			D3D9Wrapper::IDirect3DSurface9 *back_buffer = newChain.mFakeBackBuffers.at(0);
+			hr = me->GetD3D9Device()->SetRenderTarget(0, back_buffer->GetD3DSurface9());
 			if (FAILED(hr)) {
 				LogOverlay(LOG_DIRE, "  HackerFakeSwapChain for device failed to set default render target for fake back buffer.\n");
 				return hr;
 			}
 			else {
-				me->m_activeRenderTargets[0] = newChain.mFakeBackBuffers.at(0);
+				me->m_activeRenderTargets[0] = back_buffer;
+				me->mDevice_state.mCurrentViewportWidth = back_buffer->_Width;
+				me->mDevice_state.mCurrentViewportHeight = back_buffer->_Height;
 				LogInfo("  HackerFakeSwapChain for device set default render target for fake back buffer.\n");
 			}
 		}
@@ -723,15 +726,15 @@ HRESULT CreateFakeSwapChain(D3D9Wrapper::IDirect3DDevice9 *me, D3D9Wrapper::Fake
 					if (FAILED(hr)) {
 						LogOverlay(LOG_DIRE, " HackerFakeSwapChain Direct Mode failed to create right fake depth surface.\n");
 						return hr;
-						me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, NULL);
+						me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, NULL, pParams->BackBufferWidth, pParams->BackBufferHeight);
 					}
 					else {
 						++me->migotoResourceCount;
-						me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, pRightDepthStencil);
+						me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, pRightDepthStencil, pParams->BackBufferWidth, pParams->BackBufferHeight);
 					}
 				}
 				else {
-					me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, NULL);
+					me->mFakeDepthSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(pRealFakeDepthStencil, me, NULL, pParams->BackBufferWidth, pParams->BackBufferHeight);
 				}
 				me->mFakeDepthSurface->Bound();
 				me->m_pActiveDepthStencil = me->mFakeDepthSurface;
@@ -797,8 +800,8 @@ static void CheckDevice(D3D9Wrapper::IDirect3DDevice9 *me)
 			me->HookDevice();
 		me->createOverlay();
 		me->Create3DMigotoResources();
-		me->Bind3DMigotoResources();
 		me->InitIniParams();
+		me->Bind3DMigotoResources();
 		me->OnCreateOrRestore(&me->_pOrigPresentationParameters, &me->_pPresentationParameters);
 
 		if (me->pendingCreateDepthStencilSurface)
@@ -1721,7 +1724,7 @@ void DirectModePostCommandList(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, D3D9
 	hackerDevice->GetD3D9Device()->StretchRect(pLeftSurface, NULL, pRealBackBuffer, NULL, ::D3DTEXF_POINT);
 	pRealBackBuffer->Release();
 }
-void RunFrameActions(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, CachedStereoValues *cachedStereoValues = NULL)
+void RunFrameActions(D3D9Wrapper::IDirect3DDevice9 *hackerDevice)
 {
 	LogDebug("Running frame actions.  Device: %p\n", hackerDevice);
 
@@ -1776,8 +1779,10 @@ void RunFrameActions(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, CachedStereoVa
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
 	DirectModePreCommandList(hackerDevice);
-	RunCommandList(hackerDevice, &G->present_command_list, NULL, false, cachedStereoValues);
+	RunCommandList(hackerDevice, &G->present_command_list, NULL, false);
 	DirectModePostCommandList(hackerDevice);
+	if (G->gAutoDetectDepthBuffer)
+		hackerDevice->DetectDepthSource();
 	if (G->analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
@@ -1805,8 +1810,8 @@ void RunFrameActions(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, CachedStereoVa
 	// that purpose rather than breaking the existing behaviour.
 	bool newEvent = DispatchInputEvents(hackerDevice);
 
-	CurrentTransition.UpdatePresets(hackerDevice, cachedStereoValues);
-	CurrentTransition.UpdateTransitions(hackerDevice, cachedStereoValues);
+	CurrentTransition.UpdatePresets(hackerDevice);
+	CurrentTransition.UpdateTransitions(hackerDevice);
 
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag
@@ -1819,7 +1824,7 @@ void RunFrameActions(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, CachedStereoVa
 	// config reloads, so if they have any notices we will see them this
 	// frame (just in case we crash next frame or something).
 	if (hackerDevice->getOverlay() && !G->suppress_overlay)
-		hackerDevice->getOverlay()->DrawOverlay(cachedStereoValues);
+		hackerDevice->getOverlay()->DrawOverlay();
 	G->suppress_overlay = false;
 
 	hackerDevice->GetD3D9Device()->EndScene();

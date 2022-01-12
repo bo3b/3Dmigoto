@@ -48,20 +48,21 @@ inline void D3D9Wrapper::IDirect3DCubeTexture9::HookCubeTexture()
 	m_pUnk = hook_cube_texture(GetD3DCubeTexture9(), (::IDirect3DCubeTexture9*)this);
 }
 
-D3D9Wrapper::IDirect3DCubeTexture9::IDirect3DCubeTexture9(::LPDIRECT3DCUBETEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture)
+D3D9Wrapper::IDirect3DCubeTexture9::IDirect3DCubeTexture9(LPDIRECT3DCUBETEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture, UINT EdgeLength)
 	: D3D9Wrapper::IDirect3DBaseTexture9(pTexture, hackerDevice, TextureType::Cube),
 	m_pDirectCubeTextureRight(pDirectModeRightCubeTexture),
 	m_pDirectLockableSysMemTextures(NULL),
-	DirectLockRectNoMemTex(false)
+	DirectLockRectNoMemTex(false),
+	_EdgeLength(EdgeLength)
 {
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pTexture) {
 		this->HookCubeTexture();
 	}
 }
 
-D3D9Wrapper::IDirect3DCubeTexture9* D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(::LPDIRECT3DCUBETEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture)
+D3D9Wrapper::IDirect3DCubeTexture9* D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(LPDIRECT3DCUBETEXTURE9 pTexture, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DCUBETEXTURE9 pDirectModeRightCubeTexture, UINT EdgeLength)
 {
-	D3D9Wrapper::IDirect3DCubeTexture9* p = new D3D9Wrapper::IDirect3DCubeTexture9(pTexture, hackerDevice, pDirectModeRightCubeTexture);
+	D3D9Wrapper::IDirect3DCubeTexture9* p = new D3D9Wrapper::IDirect3DCubeTexture9(pTexture, hackerDevice, pDirectModeRightCubeTexture, EdgeLength);
 	if (pTexture) m_List.AddMember(pTexture, p);
 	return p;
 }
@@ -102,7 +103,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DCubeTexture9::QueryInterface(THIS_ REFIID rii
 					return hr;
 				}
 				else {
-					D3D9Wrapper::IDirect3DSurface9 *wrapper = IDirect3DSurface9::GetDirect3DSurface9((::IDirect3DSurface9*)(*ppvObj), hackerDevice, NULL, this);
+					D3D9Wrapper::IDirect3DSurface9 *wrapper = IDirect3DSurface9::GetDirect3DSurface9((::IDirect3DSurface9*)(*ppvObj), hackerDevice, NULL, this, _EdgeLength, _EdgeLength);
 					m_wrappedSurfaceLevels.emplace(0, wrapper);
 					++wrapper->m_ulRef;
 					++shared_ref_count;
@@ -146,10 +147,8 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DCubeTexture9::Release(THIS)
 
 	if (prev_non_zero) {
 		--shared_ref_count;
-		if (shared_ref_count == 0) {
-			if (bound.empty())
-				Delete();
-		}
+		if (shared_ref_count == 0 && bound_count == 0)
+			Delete();
 	}
 
 	return ulRef;
@@ -373,8 +372,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DCubeTexture9::GetCubeMapSurface(::D3DCUBEMAP_
 	if (!GetD3DCubeTexture9())
 	{
 		LogInfo("  postponing call because cube texture was not created yet.\n");
-
-		D3D9Wrapper::IDirect3DSurface9 *wrapper = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9((::LPDIRECT3DSURFACE9) 0, hackerDevice, NULL, this);
+		UINT edge_length = (UINT)(_EdgeLength / (pow(2, Level)));
+		D3D9Wrapper::IDirect3DSurface9 *wrapper = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9((LPDIRECT3DSURFACE9) 0, hackerDevice, NULL, this, edge_length, edge_length);
 		wrapper->_Level = Level;
 		wrapper->_FaceType = FaceType;
 		wrapper->_CubeTexture = this;
@@ -410,10 +409,12 @@ STDMETHODIMP D3D9Wrapper::IDirect3DCubeTexture9::GetCubeMapSurface(::D3DCUBEMAP_
 			if (G->gForceStereo == 2 && IsDirectStereoCubeTexture()) {
 				::IDirect3DSurface9* pDirectSurfaceLevelRight = NULL;
 				hr = m_pDirectCubeTextureRight->GetCubeMapSurface(FaceType, Level, &pDirectSurfaceLevelRight);
-				pWrappedSurfaceLevel = IDirect3DSurface9::GetDirect3DSurface9(baseSurfaceLevel, hackerDevice, pDirectSurfaceLevelRight, this);
+				UINT edge_length = (UINT)(_EdgeLength / (pow(2, Level)));
+				pWrappedSurfaceLevel = IDirect3DSurface9::GetDirect3DSurface9(baseSurfaceLevel, hackerDevice, pDirectSurfaceLevelRight, this, edge_length, edge_length);
 			}
 			else {
-				pWrappedSurfaceLevel = IDirect3DSurface9::GetDirect3DSurface9(baseSurfaceLevel, hackerDevice, NULL, this);
+				UINT edge_length = (UINT)(_EdgeLength / (pow(2, Level)));
+				pWrappedSurfaceLevel = IDirect3DSurface9::GetDirect3DSurface9(baseSurfaceLevel, hackerDevice, NULL, this, edge_length, edge_length);
 			}
 			if (!m_wrappedSurfaceLevels.emplace(faceLevel, pWrappedSurfaceLevel).second) {
 				// insertion of wrapped surface level into m_wrappedSurfaceLevels succeeded

@@ -14,7 +14,7 @@
 #include "DLLMainHookDX9.h"
 #include <DirectXMath.h>
 #include "DecompileHLSL.h"
-
+#include <limits>
 
 
 namespace D3D9Wrapper {
@@ -499,6 +499,9 @@ public:
 	bool helix_skip_set_scissor_rect;
 	int helix_StereoParamsVertexReg;
 	int helix_StereoParamsPixelReg;
+	int helix_DefVSConst1;
+	int helix_DefVSConst2;
+	vector<std::shared_ptr<CommandListCommand>> helix_consts;
 
 	wchar_t SHADER_PATH[MAX_PATH];
 	wchar_t SHADER_CACHE_PATH[MAX_PATH];
@@ -540,8 +543,9 @@ public:
 	//until upscaling was attempted, but the window handle and game res needed to be shared between the
 	//two processes, otherwise the game would just infinitly reset itself on launch.
 	bool multi_process_share_globals;
-	bool stereoblit_control_set_once;
 	float update_stereo_params_freq;
+	bool use_cached_stereo_values;
+	bool stereoblit_control_set_once;
 
 	int stereo_format;
 	bool intercept_window_proc;
@@ -686,7 +690,9 @@ public:
 
 	map<UINT64, ShaderInfoData> mVertexShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 	map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-
+	bool preserve_depth_buffers;
+	UINT clear_index_override;
+#undef max
 	Globals() :
 		gDelayDeviceCreation(false),
 		process_index(0),
@@ -754,6 +760,7 @@ public:
 
 		multi_process_share_globals(false),
 		stereoblit_control_set_once(false),
+		use_cached_stereo_values(true),
 		update_stereo_params_freq(1.0),
 		gForwardToEx(false),
 		gAutoDetectDepthBuffer(false),
@@ -814,7 +821,12 @@ public:
 		helix_fix(false),
 		helix_skip_set_scissor_rect(false),
 		helix_StereoParamsVertexReg(-1),
-		helix_StereoParamsPixelReg(-1)
+		helix_StereoParamsPixelReg(-1),
+		helix_DefVSConst1(-1),
+		helix_DefVSConst2(-1),
+		helix_consts(),
+		preserve_depth_buffers(false),
+		clear_index_override(std::numeric_limits<UINT>::max())
 
 	{
 		int i;

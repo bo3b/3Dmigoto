@@ -30,9 +30,52 @@
     <ClCompile Include="..\ini_parser_lite.cpp" />
     <ClCompile Include="lock.cpp" />
     <ClCompile Include="cursor.cpp" />
+    <ClCompile Include="HackerShader.cpp" />
+    <ClCompile Include="HackerDepthStencilView.cpp" />
+    <ClCompile Include="HackerCommandList.cpp" />
+    <ClCompile Include="HackerView.cpp" />
+    <ClCompile Include="HackerRenderTargetView.cpp" />
+    <ClCompile Include="HackerShaderResourceView.cpp" />
+    <ClCompile Include="HackerUnorderedAccessView.cpp" />
+    <ClCompile Include="HackerResource.cpp" />
+    <ClCompile Include="HackerTexture2D.cpp" />
+    <ClCompile Include="HackerTexture1D.cpp" />
+    <ClCompile Include="HackerTexture3D.cpp" />
+    <ClCompile Include="HackerBuffer.cpp" />
+    <ClCompile Include="StereoTexture2D.cpp" />
+    <ClCompile Include="DirectModeShaderPatch.cpp" />
+    <ClCompile Include="HackerTexture.cpp" />
+    <ClCompile Include="nvstusb.cpp" />
+    <ClCompile Include="usb_libusb.cpp" />
+    <ClCompile Include="HackerSamplerState.cpp" />
+    <ClCompile Include="ShutterGlasses.cpp" />
+    <ClCompile Include="OldNvAPI.cpp" />
+    <ClCompile Include="HackerRasterizerState.cpp" />
+    <ClCompile Include="..\D3DFont.cpp" />
+    <ClCompile Include="dispatch.cpp" />
+    <ClCompile Include="DrawCallInfo.cpp" />
+    <ClCompile Include="HookedResource.cpp" />
+    <ClCompile Include="FPSMonitor.cpp" />
+    <ClCompile Include="HackerContextDirectMode.cpp" />
+    <ClCompile Include="HackerContextDirectModeProxy.cpp" />
+    <ClCompile Include="HackerDeviceDirectMode.cpp" />
+    <ClCompile Include="HackerDeviceDirectModeProxy.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
+    <None Include="..\courierbold.spritefont" />
+    <None Include="..\couriersmall.spritefont" />
+    <None Include="..\arial.spritefont" />
+    <None Include="text1.bin" />
+    <None Include="cso1.bin" />
+    <None Include="dm_depth_info_downscale_half_max.cso" />
+    <None Include="dm_depth_info_nearest_w.cso" />
+    <None Include="dm_depth_info_downscale_half_max_uav.cso" />
+    <None Include="dm_auto_convergence_uav.cso" />
+    <None Include="dm_auto_convergence_max_32_16.cso" />
+    <None Include="dm_auto_convergence_min_32_16.cso" />
+    <None Include="dm_auto_convergence_max_4_2.cso" />
+    <None Include="dm_auto_convergence_min_4_2.cso" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -64,8 +107,60 @@
     <ClInclude Include="profiling.h" />
     <ClInclude Include="lock.h" />
     <ClInclude Include="cursor.h" />
+    <ClInclude Include="HackerShader.h" />
+    <ClInclude Include="HackerDepthStencilView.h" />
+    <ClInclude Include="HackerCommandList.h" />
+    <ClInclude Include="HackerRenderTargetView.h" />
+    <ClInclude Include="HackerShaderResourceView.h" />
+    <ClInclude Include="HackerView.h" />
+    <ClInclude Include="HackerUnorderedAccessView.h" />
+    <ClInclude Include="HackerResource.h" />
+    <ClInclude Include="HackerTexture2D.h" />
+    <ClInclude Include="HackerTexture1D.h" />
+    <ClInclude Include="HackerTexture3D.h" />
+    <ClInclude Include="HackerBuffer.h" />
+    <ClInclude Include="StereoTexture2D.h" />
+    <ClInclude Include="DirectModeShaderPatch.h" />
+    <ClInclude Include="HackerTexture.h" />
+    <ClInclude Include="nvstusb.h" />
+    <ClInclude Include="usb.h" />
+    <ClInclude Include="HackerSamplerState.h" />
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="ShutterGlasses.h" />
+    <ClInclude Include="OldNvAPI.h" />
+    <ClInclude Include="HackerRasterizerState.h" />
+    <ClInclude Include="..\D3DFont.h" />
+    <ClInclude Include="dispatch.h" />
+    <ClInclude Include="DrawCallInfo.h" />
+    <ClInclude Include="HookedResource.h" />
+    <ClInclude Include="FPSMonitor.h" />
+    <ClInclude Include="HackerContextDirectMode.h" />
+    <ClInclude Include="HackerContextDirectModeProxy.h" />
+    <ClInclude Include="HackerDeviceDirectMode.h" />
+    <ClInclude Include="HackerDeviceDirectModeProxy.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="DirectModeGeometryShaderTemplates.hlsl" />
+    <Text Include="ComputeResolve.hlsl" />
+    <Text Include="dm_auto_convergence.hlsl" />
+    <Text Include="dm_auto_convergence_downscale_coarse.hlsl" />
+    <Text Include="DirectModeShadersD3D9.hlsl" />
+    <Text Include="DirectModeShaders.hlsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="dm_depth_info_nearest_w.hlsl" />
+    <FxCompile Include="dm_depth_info_downscale_half_max.hlsl" />
+    <FxCompile Include="dm_depth_info.fx" />
+    <FxCompile Include="dm_auto_convergence_uav.hlsl" />
+    <FxCompile Include="dm_depth_info_downscale_half_max_uav.hlsl" />
+    <FxCompile Include="dm_auto_convergence_depth_blend_ps.hlsl" />
+    <FxCompile Include="dm_auto_convergence_depth_blend_vs.hlsl" />
+    <FxCompile Include="dm_auto_convergence_min_32_16.hlsl" />
+    <FxCompile Include="dm_auto_convergence_max_32_16.hlsl" />
+    <FxCompile Include="dm_auto_convergence_min_4_2.hlsl" />
+    <FxCompile Include="dm_auto_convergence_max_4_2.hlsl" />
   </ItemGroup>
 </Project>

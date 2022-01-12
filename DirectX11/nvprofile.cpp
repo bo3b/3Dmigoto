@@ -9,7 +9,7 @@
 
 #include <unordered_set>
 #include <fstream>
-
+#include "HackerDXGI.h"
 ProfileSettings profile_settings;
 
 // Recommended reading:

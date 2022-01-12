@@ -6737,12 +6737,39 @@ public:
 			declaration +=
 				"Texture1D<float4> IniParams : register(t" + std::to_string(G->IniParamsReg) + ");\n";
 		}
-
-		if (G->StereoParamsReg >= 0) {
+		
+		if (G->gForceStereo == 2)
+		{
+			declaration +=
+				"Buffer<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
+			//if (G->DMEyeAgnosticReg)
+			//{
+			//	declaration +=
+			//		"cbuffer DMPerFrameBuffer : register(b" + std::to_string(G->DMEyeAgnosticReg) + ")\n{\n";
+			//	declaration +=
+			//		"	float4 cb" + std::to_string(G->DMEyeAgnosticReg) + "[1];\n}\n";
+			//	//declaration += "static float4 cb" + std::to_string(G->DMEyeAgnosticReg) + "[1];\n";
+			//	//declaration += "cb" + std::to_string(G->DMEyeAgnosticReg) + "[0] = PerFrame;\n";
+			//}
+			//if (G->DMPerEyeReg)
+			//{
+			//	declaration +=
+			//		"cbuffer DMPerDrawBuffer : register(b" + std::to_string(G->DMPerEyeReg) + ")\n{\n";
+			//	declaration +=
+			//		"	float4 cb" + std::to_string(G->DMPerEyeReg) + "[1];\n}\n";
+			//	//declaration += "static float4 cb" + std::to_string(G->DMPerEyeReg) + "[1];\n";
+			////	declaration += "cb" + std::to_string(G->DMPerEyeReg) + "[0] = PerDraw;\n";
+			//}
+				
+		}else if(G->StereoParamsReg >= 0) {
+			//if (G->gForceStereo == 2)
+				//declaration +=
+				//"Texture1D<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
+			//else
 			declaration +=
 				"Texture2D<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
 		}
-
+		
 		if (G->ZRepair_DepthBuffer)
 		{
 			declaration +=

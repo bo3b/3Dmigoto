@@ -9,10 +9,10 @@
 #if MIGOTO_DX == 9
 #include "DirectX9\Overlay.h"
 #elif MIGOTO_DX == 11
-#include "DirectX11\HackerDevice.h"
-#include "DirectX11\HackerContext.h"
+#include "DirectX11\HackerDeviceDirectMode.h"
+#include "DirectX11\HackerContextDirectMode.h"
 #endif // MIGOTO_DX
-
+#include "DirectX11\HackerDXGI.h"
 // Sometimes game directories get funny permissions that cause us problems. I
 // have no clue how or why this happens, and the usual way to deal with it is
 // to recursively reset the permissions and ownership on the game directory

@@ -55,7 +55,7 @@ void Override::ParseIniSection(LPCWSTR section)
 
 			val = GetIniFloat(section, entry->first.c_str(), FLT_MAX, NULL, &migoto_ini);
 			if (val != FLT_MAX) {
-				mOverrideVars[var] = val;
+				mOverrideVars[&var->fval] = std::make_tuple(var->name.c_str(), var->flags, val);
 			}
 		}
 	}
@@ -92,6 +92,82 @@ void Override::ParseIniSection(LPCWSTR section)
 
 		if (!ParseRunExplicitCommandList(section, L"run", &sbuf, NULL, &activate_command_list, &deactivate_command_list, &ini_namespace))
 			LogOverlay(LOG_WARNING, "WARNING: Invalid run=\"%S\"\n", sbuf.c_str());
+	}
+}
+void PresetOverride::ParseHelixIniSection(LPCWSTR section)
+{
+	IniSectionVector *section_vec = NULL;
+	IniSectionVector::iterator entry;
+	float DirectX::XMFLOAT4::*param_component;
+	int param_idx;
+	float val;
+	bool use_by_default;
+	wstring ini_namespace;
+
+	int ret;
+
+	get_section_namespace(section, &ini_namespace, &helix_ini);
+
+	mOverrideSeparation = GetIniHex(section, L"Separation", FLT_MAX, NULL, &helix_ini);
+	mOverrideConvergence = GetIniHex(section, L"Convergence", FLT_MAX, NULL, &helix_ini);
+	use_by_default = GetIniBool(section, L"UseByDef", 0, NULL, &helix_ini);
+
+	GetIniSection(&section_vec, section, &helix_ini);
+
+	for (entry = section_vec->begin(); entry < section_vec->end(); entry++) {
+		ret = swscanf_s(entry->first.c_str(), L"Const%u", &param_idx, 1, 6);
+		if (ret == 1) {
+			val = GetIniHex(section, entry->first.c_str(), FLT_MAX, NULL, &helix_ini);
+			if (val != FLT_MAX) {
+				if (param_idx <= 4)
+				{
+					switch (param_idx) {
+					case 1:
+						param_component = &DirectX::XMFLOAT4::x;
+						break;
+					case 2:
+						param_component = &DirectX::XMFLOAT4::y;
+						break;
+					case 3:
+						param_component = &DirectX::XMFLOAT4::z;
+						break;
+					case 4:
+						param_component = &DirectX::XMFLOAT4::w;
+					}
+					mOverrideParams[OverrideParam(G->helix_DefVSConst1, param_component)] = val;
+					if (use_by_default) {
+						ParamOverride *param = new ParamOverride();
+						param->param_idx = G->helix_DefVSConst1;
+						param->param_component = param_component;
+						param->expression.parse(&std::to_wstring(val), &ini_namespace, &G->constants_command_list);
+						G->helix_consts.push_back(std::shared_ptr<CommandListCommand>(param));
+					}
+				}
+				else {
+					switch (param_idx) {
+					case 5:
+						param_component = &DirectX::XMFLOAT4::x;
+						break;
+					case 6:
+						param_component = &DirectX::XMFLOAT4::y;
+						break;
+					case 7:
+						param_component = &DirectX::XMFLOAT4::z;
+						break;
+					case 8:
+						param_component = &DirectX::XMFLOAT4::w;
+					}
+					mOverrideParams[OverrideParam(G->helix_DefVSConst2, param_component)] = val;
+					if (use_by_default) {
+						ParamOverride *param = new ParamOverride();
+						param->param_idx = G->helix_DefVSConst2;
+						param->param_component = param_component;
+						param->expression.parse(&std::to_wstring(val), &ini_namespace, &G->constants_command_list);
+						G->helix_consts.push_back(std::shared_ptr<CommandListCommand>(param));
+					}
+				}
+			}
+		}
 	}
 }
 struct KeyOverrideCycleParam
@@ -231,8 +307,8 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 {
 	std::map<OverrideParam, struct KeyOverrideCycleParam> param_bufs;
 	std::map<OverrideParam, struct KeyOverrideCycleParam>::iterator j;
-	std::map<CommandListVariableFloat*, struct KeyOverrideCycleParam> var_bufs;
-	std::map<CommandListVariableFloat*, struct KeyOverrideCycleParam>::iterator k;
+	std::map<float*, std::tuple<const wchar_t*, VariableFlags, struct KeyOverrideCycleParam>> var_bufs;
+	std::map<float*, std::tuple<const wchar_t*, VariableFlags, struct KeyOverrideCycleParam>>::iterator k;
 	struct KeyOverrideCycleParam separation, convergence;
 	struct KeyOverrideCycleParam transition, release_transition;
 	struct KeyOverrideCycleParam transition_type, release_transition_type;
@@ -267,7 +343,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 				continue;
 			}
 
-			GetIniString(section, entry->first.c_str(), 0, &var_bufs[var].buf, &migoto_ini);
+			GetIniString(section, entry->first.c_str(), 0, &std::get<2>(var_bufs[&var->fval]).buf, &migoto_ini);
 		}
 	}
 
@@ -287,7 +363,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 			not_done = j->second.next() || not_done;
 
 		for (k = var_bufs.begin(); k != var_bufs.end(); k++)
-			not_done = k->second.next() || not_done;
+			not_done = std::get<2>(k->second).next() || not_done;
 
 		not_done = separation.next() || not_done;
 		not_done = convergence.next() || not_done;
@@ -313,10 +389,10 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 		}
 		vars.clear();
 		for (k = var_bufs.begin(); k != var_bufs.end(); k++) {
-			val = k->second.as_float(FLT_MAX);
+			val = std::get<2>(k->second).as_float(FLT_MAX);
 			if (val != FLT_MAX) {
-				k->second.log(k->first->name.c_str());
-				vars[k->first] = val;
+				std::get<2>(k->second).log(std::get<0>(k->second));
+				vars[k->first] = std::make_tuple(var->name.c_str(), var->flags, val);
 			}
 		}
 
@@ -360,13 +436,12 @@ bool Override::MatchesCurrent(D3D9Wrapper::IDirect3DDevice9 *device)
 	}
 
 	for (j = begin(mOverrideVars); j != end(mOverrideVars); j++) {
-		std::map<CommandListVariableFloat*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
-		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
-			val = transition->second.target;
+		std::map<float*, std::tuple<const wchar_t*, VariableFlags, OverrideTransitionParam>>::iterator transition = CurrentTransition.vars.find(j->first);
+		if (transition != CurrentTransition.vars.end() && std::get<2>(transition->second).time != -1)
+			val = std::get<2>(transition->second).target;
 		else
-			val = j->first->fval;
-
-		if (j->second != val)
+			val = (*j->first);
+		if (std::get<2>(j->second) != val)
 			return false;
 	}
 
@@ -497,7 +572,7 @@ static void UpdateIniParams(D3D9Wrapper::IDirect3DDevice9* wrapper)
 
 std::vector<CommandList*> pending_post_command_lists;
 
-void Override::Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has_deactivate_condition, CachedStereoValues *cachedStereoValues)
+void Override::Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has_deactivate_condition)
 {
 	if (is_conditional && condition.evaluate(NULL, device) == 0) {
 		LogInfo("Skipping override activation: condition not met\n");
@@ -508,7 +583,7 @@ void Override::Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has
 
 	if (override_has_deactivate_condition) {
 		active = true;
-		OverrideSave.Save(device, this, cachedStereoValues);
+		OverrideSave.Save(device, this);
 	}
 
 	CurrentTransition.ScheduleTransition(device,
@@ -517,10 +592,9 @@ void Override::Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has
 		&mOverrideParams,
 		&mOverrideVars,
 		transition,
-		transition_type,
-		cachedStereoValues);
+		transition_type);
 
-	RunCommandList(device, &activate_command_list, NULL, false, cachedStereoValues);
+	RunCommandList(device, &activate_command_list, NULL, false);
 	if (!override_has_deactivate_condition) {
 		// type=activate or type=cycle that don't have an explicit deactivate
 		// We run their post lists after the upcoming UpdateTransitions() so
@@ -529,7 +603,7 @@ void Override::Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has
 	}
 }
 
-void Override::Deactivate(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues)
+void Override::Deactivate(D3D9Wrapper::IDirect3DDevice9 *device)
 {
 	if (!active) {
 		LogInfo("Skipping override deactivation: not active\n");
@@ -547,10 +621,9 @@ void Override::Deactivate(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoVal
 		&mSavedParams,
 		&mSavedVars,
 		release_transition,
-		release_transition_type,
-		cachedStereoValues);
+		release_transition_type);
 
-	RunCommandList(device, &deactivate_command_list, NULL, true, cachedStereoValues);
+	RunCommandList(device, &deactivate_command_list, NULL, true);
 }
 
 void Override::Toggle(D3D9Wrapper::IDirect3DDevice9 *device)
@@ -601,12 +674,12 @@ void PresetOverride::Exclude()
 
 // Called on present to update the activation status. If the preset was
 // triggered this frame it will remain active, otherwise it will deactivate.
-void PresetOverride::Update(D3D9Wrapper::IDirect3DDevice9 *wrapper, CachedStereoValues *cachedStereoValues)
+void PresetOverride::Update(D3D9Wrapper::IDirect3DDevice9 *wrapper)
 {
 	if (!active && triggered && !excluded)
-		Override::Activate(wrapper, true, cachedStereoValues);
+		Override::Activate(wrapper, true);
 	else if (active && (!triggered || excluded))
-		Override::Deactivate(wrapper, cachedStereoValues);
+		Override::Deactivate(wrapper);
 
 	if (unique_triggers_required)
 		triggers_this_frame.clear();
@@ -642,8 +715,7 @@ void OverrideTransition::ScheduleTransition(D3D9Wrapper::IDirect3DDevice9 *wrapp
 	float target_separation, float target_convergence,
 	OverrideParams *targets,
 	OverrideVars *var_targets,
-	int time, TransitionType transition_type,
-	CachedStereoValues *cachedStereoValues)
+	int time, TransitionType transition_type)
 {
 	ULONGLONG now = GetTickCount64();
 	NvAPI_Status err;
@@ -660,13 +732,13 @@ void OverrideTransition::ScheduleTransition(D3D9Wrapper::IDirect3DDevice9 *wrapp
 	}
 
 	if (target_separation != FLT_MAX) {
-		err = GetSeparation(wrapper, cachedStereoValues, &current);
+		err = GetSeparation(wrapper, &current);
 		if (err != NVAPI_OK)
 			LogDebug("    Stereo_GetSeparation failed: %i\n", err);
 		_ScheduleTransition(&separation, "separation", current, target_separation, now, time, transition_type);
 	}
 	if (target_convergence != FLT_MAX) {
-		err = GetConvergence(wrapper, cachedStereoValues, &current);
+		err = GetConvergence(wrapper, &current);
 		if (err != NVAPI_OK)
 			LogDebug("    Stereo_GetConvergence failed: %i\n", err);
 		_ScheduleTransition(&convergence, "convergence", current, target_convergence, now, time, transition_type);
@@ -677,19 +749,19 @@ void OverrideTransition::ScheduleTransition(D3D9Wrapper::IDirect3DDevice9 *wrapp
 			i->second, now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
-		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
-			j->second, now, time, transition_type);
+		_ScheduleTransition(&std::get<2>(vars[j->first]), std::get<0>(j->second), *(j->first),
+			std::get<2>(j->second), now, time, transition_type);
 	}
 	LogInfo("\n");
 }
 
-void OverrideTransition::UpdatePresets(D3D9Wrapper::IDirect3DDevice9 *wrapper, CachedStereoValues *cachedStereoValues)
+void OverrideTransition::UpdatePresets(D3D9Wrapper::IDirect3DDevice9 *wrapper)
 {
 	PresetOverrideMap::iterator i;
 
 	// Deactivate any presets that were not triggered this frame:
 	for (i = presetOverrides.begin(); i != presetOverrides.end(); i++)
-		i->second.Update(wrapper, cachedStereoValues);
+		i->second.Update(wrapper);
 }
 
 static float _UpdateTransition(struct OverrideTransitionParam *transition, ULONGLONG now)
@@ -720,10 +792,10 @@ static float _UpdateTransition(struct OverrideTransitionParam *transition, ULONG
 
 	return percent;
 }
-void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrapper, CachedStereoValues *cachedStereoValues)
+void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrapper)
 {
 	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
-	std::map<CommandListVariableFloat*, OverrideTransitionParam>::iterator j;
+	std::map<float*, std::tuple<const wchar_t *, VariableFlags, OverrideTransitionParam>>::iterator j;
 	ULONGLONG now = GetTickCount64();
 	NvAPI_Status err;
 	float val;
@@ -733,7 +805,7 @@ void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrappe
 		LogInfo(" Transitioning separation to %#.2f\n", val);
 
 		NvAPIOverride();
-		err = SetSeparation(wrapper, cachedStereoValues, val);
+		err = SetSeparation(wrapper, val);
 		if (err != NVAPI_OK)
 			LogDebug("    Stereo_SetSeparation failed: %i\n", err);
 	}
@@ -743,7 +815,7 @@ void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrappe
 		LogInfo(" Transitioning convergence to %#.2f\n", val);
 
 		NvAPIOverride();
-		err = SetConvergence(wrapper, cachedStereoValues, val);
+		err = SetConvergence(wrapper, val);
 		if (err != NVAPI_OK)
 			LogDebug("    Stereo_SetConvergence failed: %i\n", err);
 	}
@@ -767,14 +839,14 @@ void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrappe
 	if (!vars.empty()) {
 		LogDebugNoNL(" Variables remapped to ");
 		for (j = vars.begin(); j != vars.end();) {
-			float val = _UpdateTransition(&j->second, now);
-			if (j->first->fval != val) {
-				j->first->fval = val;
-				if (j->first->flags & VariableFlags::PERSIST)
+			float val = _UpdateTransition(&std::get<2>(j->second), now);
+			if (*(j->first) != val) {
+				*(j->first) = val;
+				if (std::get<1>(j->second) & VariableFlags::PERSIST)
 					G->user_config_dirty = true;
 			}
-			LogDebugNoNL("%S=%#.2g, ", j->first->name.c_str(), val);
-			if (j->second.time == -1)
+			LogDebugNoNL("%S=%#.2g, ", std::get<0>(j->second), val);
+			if (std::get<2>(j->second).time == -1)
 				j = vars.erase(j);
 			else
 				j++;
@@ -785,7 +857,7 @@ void OverrideTransition::UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrappe
 	// Run any post command lists from type=activate / cycle now so that
 	// they can see the first frame of the updated value:
 	for (auto i : pending_post_command_lists)
-		RunCommandList(wrapper, i, NULL, true, cachedStereoValues);
+		RunCommandList(wrapper, i, NULL, true);
 	pending_post_command_lists.clear();
 }
 
@@ -872,7 +944,7 @@ void OverrideGlobalSaveParam::Save(float val)
 // intermediate transition value from being saved and restored later (e.g. if
 // rapidly pressing RMB with a release_transition set).
 
-void OverrideGlobalSave::Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *preset, CachedStereoValues *cachedStereoValues)
+void OverrideGlobalSave::Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *preset)
 {
 	OverrideParams::iterator i;
 	OverrideVars::iterator j;
@@ -884,7 +956,7 @@ void OverrideGlobalSave::Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *
 			val = CurrentTransition.separation.target;
 		}
 		else {
-			err = GetSeparation(wrapper, cachedStereoValues, &val);
+			err = GetSeparation(wrapper, &val);
 			if (err != NVAPI_OK) {
 				LogDebug("    Stereo_GetSeparation failed: %i\n", err);
 			}
@@ -899,7 +971,7 @@ void OverrideGlobalSave::Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *
 			val = CurrentTransition.convergence.target;
 		}
 		else {
-			err = GetConvergence(wrapper, cachedStereoValues, &val);
+			err = GetConvergence(wrapper, &val);
 			if (err != NVAPI_OK) {
 				LogDebug("    Stereo_GetConvergence failed: %i\n", err);
 			}
@@ -921,14 +993,14 @@ void OverrideGlobalSave::Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *
 	}
 
 	for (j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); j++) {
-		std::map<CommandListVariableFloat*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
-		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
-			val = transition->second.target;
+		std::map<float*, std::tuple<const wchar_t *, VariableFlags, OverrideTransitionParam>>::iterator transition = CurrentTransition.vars.find(j->first);
+		if (transition != CurrentTransition.vars.end() && std::get<2>(transition->second).time != -1)
+			val = std::get<2>(transition->second).target;
 		else
-			val = j->first->fval;
+			val = *(j->first);
 
-		preset->mSavedVars[j->first] = val;
-		vars[j->first].Save(val);
+		preset->mSavedVars[j->first] = std::make_tuple(std::get<0>(transition->second), std::get<1>(transition->second), val);
+		std::get<2>(vars[j->first]).Save(val);
 	}
 }
 
@@ -979,8 +1051,8 @@ void OverrideGlobalSave::Restore(Override *preset)
 		next++;
 		l = preset->mOverrideVars.find(k->first);
 		if (l != preset->mOverrideVars.end()) {
-			if (!k->second.Restore(&preset->mSavedVars[k->first])) {
-				LogDebug("removed var %S save area\n", k->first->name.c_str());
+			if (!std::get<2>(k->second).Restore(&std::get<2>(preset->mSavedVars[k->first]))) {
+				LogDebug("removed var %S save area\n", std::get<0>(k->second));
 				next = vars.erase(k);
 			}
 		}

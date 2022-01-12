@@ -12,9 +12,12 @@
 #include "Effects.h"
 #include "VertexTypes.h"
 
-#include "HackerDevice.h"
-#include "HackerContext.h"
+#include "HackerDeviceDirectMode.h"
+#include "HackerContextDirectMode.h"
 
+#include <d3d9.h>
+#include <D3DFont.h>
+#include "SimpleMath.h"
 class HackerSwapChain;
 
 enum LogLevel {
@@ -35,16 +38,62 @@ public:
 	OverlayNotice(std::wstring message);
 };
 
-class Overlay
+class BaseOverlay
 {
-private:
-	IDXGISwapChain* mOrigSwapChain;
-	ID3D11Device* mOrigDevice;
-	ID3D11DeviceContext* mOrigContext;
+protected:
+	IUnknown* mOrigSwapChain;
 	HackerDevice* mHackerDevice;
-	HackerContext* mHackerContext;
-
 	DirectX::XMUINT2 mResolution;
+	
+	bool osd(char *type, UINT64 selectedShader, float *y, bool shader, wchar_t *osdString);
+	template<class Overlay>
+	void DrawShaderInfoLines(float *y);
+	template<class Overlay>
+	void DrawNotices(float *y);
+	void DrawProfiling(float *y);
+	void DrawFPS(float *y);
+	void PostDrawOverlay();
+
+	template <class Overlay>
+	void DrawOverlay(void);
+	//template <class Overlay>
+	//void _DrawOverlay(void);
+	//virtual void DirectMode(void) = 0;
+private:
+		
+	//virtual HRESULT InitDrawState() = 0;
+	//virtual void SaveState() = 0;
+	//virtual void RestoreState() = 0;
+	//virtual void DrawShaderInfoLine(char *type, UINT64 selectedShader, float *y, bool shader) = 0;
+	//virtual void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity) = 0;
+	//virtual DirectX::SimpleMath::Vector2 DrawNotice(OverlayNotice *notice, int level, float y) = 0;
+	//virtual void DrawOutlinedString(DirectX::SpriteFont *font, wchar_t const *text, DirectX::XMFLOAT2 const &position, DirectX::FXMVECTOR color) = 0;
+
+public:
+	BaseOverlay(HackerDevice *pDevice, IUnknown* pSwapChain);
+	~BaseOverlay();
+
+};
+
+void ClearNotices();
+void LogOverlayW(LogLevel level, wchar_t *fmt, ...);
+void LogOverlay(LogLevel level, char *fmt, ...);
+
+class Overlay : public BaseOverlay
+{
+protected:
+	Overlay(HackerDevice* pDevice, HackerContext* pContext, IDXGISwapChain* pSwapChain, ID3D11Device1 *pOrigDevice, ID3D11DeviceContext1 *pOrigContext);
+	ID3D11DeviceContext* mOrigContext;
+
+private:
+	HackerContext* mHackerContext;
+	HackerDevice* mHackerDevice;
+	ID3D11Device* mOrigDevice;
+	
+	IDXGISwapChain* mOrigSwapChainD3D11;
+
+	//ID3D11RenderTargetView *mFakeRightRTV;
+
 	std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;
 	std::unique_ptr<DirectX::CommonStates> mStates;
 	std::unique_ptr<DirectX::BasicEffect> mEffect;
@@ -96,27 +145,70 @@ private:
 		ID3D11ShaderResourceView *pShaderResourceViews[1];
 	} state;
 
-	void SaveState();
-	void RestoreState();
-	HRESULT InitDrawState();
-	void DrawShaderInfoLine(char *type, UINT64 selectedShader, float *y, bool shader);
-	void DrawShaderInfoLines(float *y);
-	void DrawNotices(float *y);
-	void DrawProfiling(float *y);
-	void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity);
-	void DrawOutlinedString(DirectX::SpriteFont *font, wchar_t const *text, DirectX::XMFLOAT2 const &position, DirectX::FXMVECTOR color);
-
+//void DirectMode(void) override;
 public:
+	Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain *pSwapChain);
 	std::unique_ptr<DirectX::SpriteFont> mFont;
 	std::unique_ptr<DirectX::SpriteFont> mFontNotifications;
 	std::unique_ptr<DirectX::SpriteFont> mFontProfiling;
-
-	Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain *pSwapChain);
+	std::unique_ptr<DirectX::SpriteFont> mFontFPS;
 	~Overlay();
 
+	void _DrawOverlay(void);
+	HRESULT InitDrawState();
+	void SaveState();
+	void RestoreState();
+	void DrawShaderInfoLine(char* type, UINT64 selectedShader, float* y, bool shader);
+	//void DrawShaderInfoLines(float *y) override;
+	//void DrawNotices(float *y) override;
+	void DrawProfiling(float* y);
+	void DrawFPS(float* y);
+	void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity);
+	DirectX::SimpleMath::Vector2 DrawNotice(OverlayNotice* notice, int level, float y);
+	void PostDrawOverlay();
+	void DrawOutlinedString(DirectX::SpriteFont* font, wchar_t const* text, DirectX::XMFLOAT2 const& position, DirectX::FXMVECTOR color);
 	void DrawOverlay(void);
 };
+class OverlayDM : public Overlay
+{
+protected:
+	HackerDeviceDirectMode* mHackerDeviceDM;
+public:
+	OverlayDM(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain* pSwapChain);
 
-void ClearNotices();
-void LogOverlayW(LogLevel level, wchar_t *fmt, ...);
-void LogOverlay(LogLevel level, char *fmt, ...);
+	HRESULT InitDrawState();
+	void _DrawOverlay(void);
+	void DrawOverlay(void);
+};
+class OverlayD3D9 : public OverlayDM
+{
+	//void DirectMode(void) override;
+private:
+	IDirect3DDevice9 *mOrigDevice;
+	IDirect3DSwapChain9* mOrigSwapChainD3D9;
+
+	IDirect3DStateBlock9 *state;
+
+public:
+	OverlayD3D9(HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, IDirect3DSwapChain9 *pSwapChain);
+	std::unique_ptr<CD3DFont> mFont;
+	std::unique_ptr<CD3DFont> mFontNotifications;
+	std::unique_ptr<CD3DFont> mFontProfiling;
+	std::unique_ptr<CD3DFont> mFontFPS;
+	~OverlayD3D9();
+
+	HRESULT InitDrawState();
+	void SaveState();
+	void RestoreState();
+	void DrawShaderInfoLine(char* type, UINT64 selectedShader, float* y, bool shader);
+	//void DrawShaderInfoLines(float *y) override;
+	//void DrawNotices(float *y) override;
+	void DrawProfiling(float* y);
+	void DrawFPS(float* y);
+	void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity);
+	DirectX::SimpleMath::Vector2 DrawNotice(OverlayNotice* notice, int level, float y);
+	void DrawOutlinedString(CD3DFont* font, const char* text, DirectX::XMFLOAT2 const& position, DWORD color);
+	void _Draw(void);
+	void _DrawOverlay(void);
+	void DrawOverlay(void);
+};

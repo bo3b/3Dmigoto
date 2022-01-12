@@ -4,6 +4,7 @@ NvAPI_Status CheckStereo();
 void FlagConfigReload(HackerDevice *device, void *private_data);
 void LoadConfigFile();
 void ReloadConfig(HackerDevice *device);
+void ReloadConfig(HackerDeviceDirectMode* device);
 void LoadProfileManagerConfig(const wchar_t *config_dir);
 void SavePersistentSettings();
 

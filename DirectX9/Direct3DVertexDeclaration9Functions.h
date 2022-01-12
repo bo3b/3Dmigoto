@@ -20,7 +20,7 @@ D3D9Wrapper::IDirect3DVertexDeclaration9::IDirect3DVertexDeclaration9(::LPDIRECT
 	pendingCreateVertexDeclaration(false),
 	magic(0x7da43feb),
 	hackerDevice(hackerDevice),
-	bound(false),
+	bound_count(0),
 	zero_d3d_ref_count(false)
 {
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pVertexDeclaration) {
@@ -81,7 +81,7 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DVertexDeclaration9::Release(THIS)
     {
 		if (!gLogDebug) LogInfo("IDirect3DVertexDeclaration9::Release handle=%p, counter=%d, internal counter = %d\n", m_pUnk, m_ulRef, ulRef);
 		zero_d3d_ref_count = true;
-		if (!bound)
+		if (bound_count == 0)
 			Delete();
     }
     return ulRef;

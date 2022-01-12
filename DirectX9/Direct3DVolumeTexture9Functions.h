@@ -115,10 +115,8 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DVolumeTexture9::Release(THIS)
 	}
 	if (prev_non_zero) {
 		--shared_ref_count;
-		if (shared_ref_count == 0) {
-			if (bound.empty())
-				Delete();
-		}
+		if (shared_ref_count == 0 && bound_count == 0)
+			Delete();
 	}
 	return ulRef;
 }

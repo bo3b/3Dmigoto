@@ -1,0 +1,1143 @@
+void FullscreenQuadVS(
+	out float4 pos : SV_Position0,
+	out float4 spos : TEXCOORD0,
+	out float2 tpos : TEXCOORD1,
+	uint vertex : SV_VertexID)
+{
+		switch (vertex) {
+			case 0:
+				pos.xy = float2(-1, -1);
+			break;
+			case 1:
+				pos.xy = float2(-1, 1);
+			break;
+			case 2:
+				pos.xy = float2(1, -1);
+			break;
+			case 3:
+				pos.xy = float2(1, 1);
+			break;
+			default:
+				pos.xy = 0;
+			break;
+		};
+		pos.zw = float2(0, 1);
+		spos = pos;
+		tpos = pos.xy * float2(0.5, -0.5) + 0.5;
+};
+
+Texture2D<float4> t100 : register(t100);
+SamplerState s_linear_clamp_sampler
+{
+	Filter = MIN_MAG_MIP_LINEAR;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+float4 Bilinear(float2 UV)
+{
+	return t100.Sample(s_linear_clamp_sampler, UV);
+};
+void SamplePS(
+float4 pos : SV_Position0,
+float4 spos : TEXCOORD0,
+float2 tpos : TEXCOORD1,
+out float4 result : SV_Target0)
+{
+	result = Bilinear(float2(tpos.x, tpos.y));
+	//result = Bilinear(float2(tpos.x, tpos.y / 2));
+};
+//#ifdef VERTEX_SHADER
+void ScaleVS(
+	out float4 _pos : SV_Position0,
+	out float2 inUV : TEXCOORD0,
+	out uint InstanceId : SV_InstanceID,
+	uint vertex : SV_VertexID,
+	uint instance : SV_InstanceID)
+{
+	// Not using vertex buffers so manufacture our own coordinates.
+	switch (vertex) {
+	case 0:
+		_pos.xy = float2(-1, -1);
+		inUV.xy = float2(0, 1);
+		break;
+	case 1:
+		_pos.xy = float2(-1, 1);
+		inUV.xy = float2(0, 0);
+		break;
+	case 2:
+		_pos.xy = float2(1, -1);
+		inUV.xy = float2(1, 1);
+		break;
+	case 3:
+		_pos.xy = float2(1, 1);
+		inUV.xy = float2(1, 0);
+		break;
+	default:
+		_pos.xy = 0;
+		inUV.xy = float2(0, 0);
+		break;
+	};
+	_pos.zw = float2(0, 1);
+	InstanceId = instance;
+}
+//#endif /* VERTEX_SHADER */
+//#ifdef PIXEL_SHADER
+//Texture2D<float4> t100 : register(t100);
+//SamplerState s_linear_clamp_sampler
+//{
+//	Filter = MIN_MAG_MIP_LINEAR;
+//	AddressU = Clamp;
+//	AddressV = Clamp;
+//};
+//float4 Bilinear(float2 UV)
+//{
+//	return t100.Sample(s_linear_clamp_sampler, UV);
+//}
+void WeightedAcc(float4 value, float weight, inout float4 accumulated, inout float accumulated_weight)
+{
+	accumulated += weight * value;
+	accumulated_weight += weight;
+}
+
+// https://en.wikipedia.org/wiki/Lanczos_resampling
+// TODO: Revisit derivation.
+static const float PI = 3.1415926535897932384626433832795;
+void ScalePS(float4 _pos : SV_Position0, float2 inUV : TEXCOORD0, out float4 result : SV_Target0)
+{
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+	
+	t100.GetDimensions(TexSize.x, TexSize.y);
+	TexSize.x *= 2;
+	//TexSize.y *= 2;
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = inUV * TexSize;
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)* TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x  * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0*sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(Bilinear(float2(UV_2.x, UV0.y)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV_1.x, UV_1.y)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV_1.x, UV0.y)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV_1.x, UV2.y)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV0.x, UV_2.y)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV0.x, UV_1.y)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV0.x, UV0.y)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV0.x, UV2.y)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV0.x, UV3.y)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV2.x, UV_1.y)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV2.x, UV0.y)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV2.x, UV2.y)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float2(UV3.x, UV0.y)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	result = colorAccumulation /= weightAccumulation;
+}
+//#endif /* PIXEL_SHADER */
+//Texture2D<float4> StereoParams : register(t125);
+//Texture1D<float4> IniParams : register(t120);
+
+//#define mode IniParams[0].x
+
+//#ifdef VERTEX_SHADER
+
+Texture2DArray<float4> t100Array : register(t100);
+RWTexture2DArray<float4> output_array : register(u0);
+float4 Bilinear(float3 UV)
+{
+	return t100Array.Sample(s_linear_clamp_sampler, UV);
+};
+//[numthreads(16, 16, 2)]
+//void ScaleCS(uint3 dispatchThreadId : SV_DispatchThreadID)
+//{
+//	float2 TexSize;
+//	float elementCount;
+//	t100Array.GetDimensions(TexSize.x, TexSize.y, elementCount);
+//	float2 inUV = float2(dispatchThreadId.x / TexSize.x, dispatchThreadId.y / TexSize.y);
+//
+//	// Lanczos 3
+//	const float a = 3.0;
+//
+//	float elements;
+//
+//	TexSize.x *= 2;
+//	//TexSize.y *= 2;
+//	float2 TexelSize = rcp(TexSize);
+//	float2 texelLoc = inUV * TexSize;
+//	float2 center = floor(texelLoc - 0.5) + 0.5;
+//
+//	float2 x = texelLoc - center + (a - 1.0);
+//	float2 xPI = x * PI;
+//
+//	// Note lanczos weights are sinc(x)*sinc(x/a)
+//	float2 sinXPI = sin(xPI);
+//	float2 sinXPIOverA = sin(xPI / a);
+//	float2 cosXPIOverA = cos(xPI / a);
+//
+//	float2 sinLancz = sinXPI * sinXPIOverA;
+//
+//	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+//	// But we're never going to use cosXPIOverA as is.
+//	const float sqrtA = 1.73205080757;
+//	cosXPIOverA *= sqrtA;
+//	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+//
+//	// Find UVs
+//	float2 UV_2 = (center - 2) * TexelSize;
+//	float2 UV_1 = (center - 1) * TexelSize;
+//	float2 UV0 = (center)* TexelSize;
+//	float2 UV2 = (center + 2) * TexelSize;
+//	float2 UV3 = (center + 3) * TexelSize;
+//
+//	// Find weights.
+//	float2 xMin1 = x - 1.0;
+//	float2 xMin2 = x - 2.0;
+//	float2 xMin3 = x - 3.0;
+//	float2 xMin4 = x - 4.0;
+//	float2 xMin5 = x - 5.0;
+//
+//	float2 w14 = -sinLancz + sinXCosXOverA;
+//	float2 w25 = -sinLancz - sinXCosXOverA;
+//
+//	float2 weight0 = sinLancz / (x  * x);
+//	float2 weight1 = w14 / (xMin1 * xMin1);
+//	float2 weight2 = w25 / (xMin2 * xMin2);
+//	float2 weight3 = (2.0*sinLancz) / (xMin3 * xMin3);
+//	float2 weight4 = w14 / (xMin4 * xMin4);
+//	float2 weight5 = w25 / (xMin5 * xMin5);
+//
+//	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+//
+//	// Correct UV to account for bilinear adjustment
+//	UV0 += (weight3 / weight23) * TexelSize;
+//
+//	float4 colorAccumulation = 0;
+//	float weightAccumulation = 0;
+//
+//	WeightedAcc(Bilinear(float3(UV_2.x, UV0.y, dispatchThreadId.y)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV_1.x, UV_1.y, dispatchThreadId.y)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV_1.x, UV0.y, dispatchThreadId.y)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV_1.x, UV2.y, dispatchThreadId.y)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV0.x, UV_2.y, dispatchThreadId.y)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV0.x, UV_1.y, dispatchThreadId.y)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV0.x, UV0.y, dispatchThreadId.y)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV0.x, UV2.y, dispatchThreadId.y)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV0.x, UV3.y, dispatchThreadId.y)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV2.x, UV_1.y, dispatchThreadId.y)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV2.x, UV0.y, dispatchThreadId.y)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV2.x, UV2.y, dispatchThreadId.y)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+//	WeightedAcc(Bilinear(float3(UV3.x, UV0.y, dispatchThreadId.y)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+//
+//	output_array[dispatchThreadId.xyz] = colorAccumulation /= weightAccumulation;
+//}
+
+void ScaleArrayPS(float4 _pos : SV_Position0, float2 inUV : TEXCOORD0, uint InstanceId : SV_InstanceID)
+{
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+	float elements;
+	t100Array.GetDimensions(TexSize.x, TexSize.y, elements);
+	TexSize.x *= 2;
+	//TexSize.y *= 2;
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = inUV * TexSize;
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)* TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x  * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0*sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(Bilinear(float3(UV_2.x, UV0.y, InstanceId)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV_1.y, InstanceId)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV0.y, InstanceId)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV2.y, InstanceId)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_2.y, InstanceId)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_1.y, InstanceId)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV0.y, InstanceId)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV2.y, InstanceId)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV3.y, InstanceId)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV_1.y, InstanceId)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV0.y, InstanceId)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV2.y, InstanceId)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV3.x, UV0.y, InstanceId)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	//result = colorAccumulation /= weightAccumulation;
+	output_array[float3(_pos.x, _pos.y, InstanceId)] = colorAccumulation /= weightAccumulation;
+}
+
+
+void sbstnbinterlaced(
+	out float4 pos : SV_Position0,
+	uint vertex : SV_VertexID)
+{
+	// Not using vertex buffers so manufacture our own coordinates.
+	switch (vertex) {
+	case 0:
+		pos.xy = float2(-1, -1);
+		break;
+	case 1:
+		pos.xy = float2(-1, 1);
+		break;
+	case 2:
+		pos.xy = float2(1, -1);
+		break;
+	case 3:
+		pos.xy = float2(1, 1);
+		break;
+	default:
+		pos.xy = 0;
+		break;
+	};
+	pos.zw = float2(0, 1);
+}
+//#endif /* VERTEX_SHADER */
+
+//#ifdef PIXEL_SHADER
+Texture2DArray<float4> rendertarget : register(t100);
+void tnb(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	float width, height, elements;
+
+	rendertarget.GetDimensions(width, height, elements);
+
+	float half_height = (height / 2);
+	if (y < half_height)
+	{
+		float y1 = (y * 2);
+		result = rendertarget.Load(float4(x, y1, 0, 0));
+		result = (result + rendertarget.Load(float4(x, y1 + 1, 0, 0))) / 2;
+	}
+	else {
+		float y1 = ((y - half_height) * 2);
+		result = rendertarget.Load(float4(x, y1, 1, 0));
+		result = (result + rendertarget.Load(float4(x, y1 + 1, 1, 0))) / 2;
+	}
+	
+	result.w = 1;
+}
+void tnbscaled(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	float width, height, elements;
+
+	rendertarget.GetDimensions(width, height, elements);
+
+	//float half_height = (height / 2);
+	if (y < height)
+	{
+		//float y1 = (y * 2);
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		//result = (result + rendertarget.Load(float4(x, y1 + 1, 0, 0))) / 2;
+	}
+	else {
+		//float y1 = ((y - half_height) * 2);
+		result = rendertarget.Load(float4(x, y - height, 0, 0));
+		//result = (result + rendertarget.Load(float4(x, y1 + 1, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+void tnbreversed(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+	
+	if (y >= 0.5)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 0, 0))) / 2;
+	}
+	else {
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+void sbs(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	if (x < 0.5)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+		result = (result + rendertarget.Load(float4(x + 1, y, 0, 0))) / 2;
+	}
+	else {
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		result = (result + rendertarget.Load(float4(x + 1, y, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+void sbsreversed(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+	
+	if (x >= 0.5)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+		result = (result + rendertarget.Load(float4(x + 1, y, 0, 0))) / 2;
+	}
+	else {
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		result = (result + rendertarget.Load(float4(x + 1, y, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+void interlaced(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+	
+	int side = y - (int)floor(y / 2.0) * (int)2; // chooses the side for sampling if y is even side is always 0, else it is always 1
+	if (side == 0)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 0, 0))) / 2;
+	}
+	else {
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+void interlacedreversed(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+	
+	int side = y - (int)floor(y / 2.0) * (int)2; // chooses the side for sampling if y is even side is always 0, else it is always 1
+	if (side == 1)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 0, 0))) / 2;
+	}
+	else {
+		result = rendertarget.Load(float4(x, y, 1, 0));
+		result = (result + rendertarget.Load(float4(x, y + 1, 1, 0))) / 2;
+	}
+
+	result.w = 1;
+}
+Texture2DMSArray<float4> rendertargetMS : register(t100);
+void tnbMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (y < 0.5)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x, y + 1, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x, y + 1, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	result.w = 1;
+}
+void tnbscaledMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	//float half_bb_height = height;// (height / 2);
+	if (y < height)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += (rendertargetMS.Load(float3(x, y, 1), i));
+		}
+		result /= sample_count;
+		//float y1 = (y * 2);
+		//result = rendertarget.Load(float4(x, y, 0, 0));
+		//result = (result + rendertarget.Load(float4(x, y1 + 1, 0, 0))) / 2;
+	}
+	else {
+		//float y1 = ((y - half_height) * 2);
+		//result = rendertarget.Load(float4(x, y - half_height, 1, 0));
+		//result = (result + rendertarget.Load(float4(x, y1 + 1, 1, 0))) / 2;
+		float y1 = y - height;
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += (rendertargetMS.Load(float3(x, y1, 0), i));
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+}
+void tnbreversedMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (y >= 0.5)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x, y + 1, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x, y + 1, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+}
+void sbsMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (x < 0.5)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x + 1, y, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x + 1, y, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+}
+void sbsreversedMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (x >= 0.5)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x + 1, y, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x + 1, y, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+}
+void interlacedMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	int side = y - (int)floor(y / 2.0) * (int)2; // chooses the side for sampling if y is even side is always 0, else it is always 1
+	if (side == 0)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x, y + 1, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x, y + 1, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+}
+void interlacedreversedMS(float4 pos : SV_Position0, out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	int side = y - (int)floor(y / 2.0) * (int)2; // chooses the side for sampling if y is even side is always 0, else it is always 1
+	if (side == 1)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 0), i) + rendertargetMS.Load(float3(x, y + 1, 0), i)) / 2);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += ((rendertargetMS.Load(float3(x, y, 1), i) + rendertargetMS.Load(float3(x, y + 1, 1), i)) / 2);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+}
+//#endif /* PIXEL_SHADER */
+RWTexture2D<float4> output : register(u7);
+Texture2DArray<float4> inputArray : register(t127);
+SamplerState c_sampler : register(s15);
+float4 BilinearCS(float3 UV)
+{
+	return inputArray.SampleLevel(c_sampler, UV, 0);
+};
+[numthreads(16, 8, 2)]
+void ComputeTNBScaled(uint3 dispatchThreadId : SV_DispatchThreadID)
+{
+	float2 output_dim;
+	output.GetDimensions(output_dim.x, output_dim.y);
+
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+	float elements;
+	inputArray.GetDimensions(TexSize.x, TexSize.y, elements);
+	TexSize.x *= 2;
+	//TexSize.y *= 2;
+	//TexSize.y /= 2;
+	float eye = dispatchThreadId.z ? 1.0f : 0.0f;
+
+	float2 pos;
+	pos.x = (float)dispatchThreadId.x;
+	pos.y = (float)dispatchThreadId.y + (eye * 0.5f * output_dim.y);
+	//pos.y = (float)dispatchThreadId.y + ((float)dispatchThreadId.z * 0.5 * output_dim.y);
+	float2 inUV;
+	inUV.x = (((float)dispatchThreadId.x + 1.0f)  / output_dim.x);// *(1920.0f / 2560.0f);
+	inUV.y = (((float)dispatchThreadId.y + 1.0f) / (output_dim.y / 2.0f));//  *(1080.0f / 1440.0f);
+
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = inUV * TexSize;
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)*TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0 * sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(BilinearCS(float3(UV_2.x, UV0.y, (float)dispatchThreadId.z)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV_1.y, (float)dispatchThreadId.z)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV0.y, (float)dispatchThreadId.z)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV2.y, (float)dispatchThreadId.z)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV_2.y, (float)dispatchThreadId.z)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV_1.y, (float)dispatchThreadId.z)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV0.y, (float)dispatchThreadId.z)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV2.y, (float)dispatchThreadId.z)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV3.y, (float)dispatchThreadId.z)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV_1.y, (float)dispatchThreadId.z)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV0.y, (float)dispatchThreadId.z)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV2.y, (float)dispatchThreadId.z)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV3.x, UV0.y, (float)dispatchThreadId.z)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	output[pos] = (colorAccumulation /= weightAccumulation);
+}
+
+void ArrayToDoubleWidthPS(
+	float4 pos : SV_Position0,
+	float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1,
+	out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	float width, height, elements;
+
+	rendertarget.GetDimensions(width, height, elements);
+
+	if (x < width)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+	}
+	else {
+		//result = float4(0.9, 0.1, 0.1, 0.9);
+			
+		result = rendertarget.Load(float4(x - width, y, 1, 0));
+	}
+
+	result.w = 1;
+
+}
+
+void ArrayToDoubleWidthMSPS(
+	float4 pos : SV_Position0,
+	float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1,
+	out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (x < width)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += rendertargetMS.Load(float3(x, y, 0), i);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += rendertargetMS.Load(float3(x - width, y, 1), i);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+
+}
+
+
+
+//void WeightedAcc(float4 value, float weight, inout float4 accumulated, inout float accumulated_weight)
+//{
+//	accumulated += weight * value;
+//	accumulated_weight += weight;
+//}
+
+// https://en.wikipedia.org/wiki/Lanczos_resampling
+// TODO: Revisit derivation.
+//static const float PI = 3.1415926535897932384626433832795;
+void ScaleFromArrayTNBPS(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
+{
+	float eye = tpos.y > 0.5f ? 1.0f : 0.0f;
+	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+
+	float elements;
+	t100Array.GetDimensions(TexSize.x, TexSize.y, elements);
+	TexSize.x *= 2;
+	//TexSize.y *= 2;
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = tpos * (TexSize + 1.0f);
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)*TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0 * sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(Bilinear(float3(UV_2.x, UV0.y, eye)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV_1.y, eye)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV0.y, eye)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV2.y, eye)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_2.y, eye)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_1.y, eye)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV0.y, eye)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV2.y, eye)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV3.y, eye)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV_1.y, eye)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV0.y, eye)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV2.y, eye)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV3.x, UV0.y, eye)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	result = (colorAccumulation /= weightAccumulation);
+}
+void ScaleFromArraySBSPS(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
+{
+	float eye = tpos.x > 0.5f ? 1.0f : 0.0f;
+	tpos.x = eye ? (tpos.x - 0.5f) * 2.0f : tpos.x * 2.0f;
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+
+	float elements;
+	t100Array.GetDimensions(TexSize.x, TexSize.y, elements);
+	//TexSize.x *= 2;
+	TexSize.y *= 2;
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = tpos * (TexSize + 1.0f);
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)*TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0 * sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(Bilinear(float3(UV_2.x, UV0.y, eye)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV_1.y, eye)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV0.y, eye)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV_1.x, UV2.y, eye)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_2.y, eye)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV_1.y, eye)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV0.y, eye)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV2.y, eye)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV0.x, UV3.y, eye)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV_1.y, eye)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV0.y, eye)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV2.x, UV2.y, eye)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(Bilinear(float3(UV3.x, UV0.y, eye)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	result = (colorAccumulation /= weightAccumulation);
+}
+
+[numthreads(8, 16, 2)]
+void ComputeSBSScaled(uint3 dispatchThreadId : SV_DispatchThreadID)
+{
+	float2 output_dim;
+	output.GetDimensions(output_dim.x, output_dim.y);
+
+	// Lanczos 3
+	const float a = 3.0;
+
+	float2 TexSize;
+	float elements;
+	inputArray.GetDimensions(TexSize.x, TexSize.y, elements);
+	//TexSize.x *= 2;
+	TexSize.y *= 2;
+	float eye = dispatchThreadId.z ? 1.0f : 0.0f;
+
+	float2 pos;
+	pos.x = (float)dispatchThreadId.x + (eye * 0.5f * output_dim.x);
+	pos.y = (float)dispatchThreadId.y;// +(eye * 0.5 * output_dim.y);
+	//pos.y = (float)dispatchThreadId.y + ((float)dispatchThreadId.z * 0.5 * output_dim.y);
+	float2 inUV;
+	inUV.x = ((float)dispatchThreadId.x + 1.0f) / (output_dim.x / 2.0f);
+	inUV.y = ((float)dispatchThreadId.y + 1.0f) / output_dim.y;
+
+	float2 TexelSize = rcp(TexSize);
+	float2 texelLoc = inUV * TexSize;
+	float2 center = floor(texelLoc - 0.5) + 0.5;
+
+	float2 x = texelLoc - center + (a - 1.0);
+	float2 xPI = x * PI;
+
+	// Note lanczos weights are sinc(x)*sinc(x/a)
+	float2 sinXPI = sin(xPI);
+	float2 sinXPIOverA = sin(xPI / a);
+	float2 cosXPIOverA = cos(xPI / a);
+
+	float2 sinLancz = sinXPI * sinXPIOverA;
+
+	// This is really cosXPIOverA * sqrt(a) [We need this following trig derivation starting from pythogorean identities / angle additions].
+	// But we're never going to use cosXPIOverA as is.
+	const float sqrtA = 1.73205080757;
+	cosXPIOverA *= sqrtA;
+	float2 sinXCosXOverA = cosXPIOverA * sinXPI;
+
+	// Find UVs
+	float2 UV_2 = (center - 2) * TexelSize;
+	float2 UV_1 = (center - 1) * TexelSize;
+	float2 UV0 = (center)*TexelSize;
+	float2 UV2 = (center + 2) * TexelSize;
+	float2 UV3 = (center + 3) * TexelSize;
+
+	// Find weights.
+	float2 xMin1 = x - 1.0;
+	float2 xMin2 = x - 2.0;
+	float2 xMin3 = x - 3.0;
+	float2 xMin4 = x - 4.0;
+	float2 xMin5 = x - 5.0;
+
+	float2 w14 = -sinLancz + sinXCosXOverA;
+	float2 w25 = -sinLancz - sinXCosXOverA;
+
+	float2 weight0 = sinLancz / (x * x);
+	float2 weight1 = w14 / (xMin1 * xMin1);
+	float2 weight2 = w25 / (xMin2 * xMin2);
+	float2 weight3 = (2.0 * sinLancz) / (xMin3 * xMin3);
+	float2 weight4 = w14 / (xMin4 * xMin4);
+	float2 weight5 = w25 / (xMin5 * xMin5);
+
+	float2 weight23 = weight2 + weight3; // Readapt since we are leveraging bilinear.
+
+	// Correct UV to account for bilinear adjustment
+	UV0 += (weight3 / weight23) * TexelSize;
+
+	float4 colorAccumulation = 0;
+	float weightAccumulation = 0;
+
+	WeightedAcc(BilinearCS(float3(UV_2.x, UV0.y, (float)dispatchThreadId.z)), weight0.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV_1.y, (float)dispatchThreadId.z)), weight1.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV0.y, (float)dispatchThreadId.z)), weight1.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV_1.x, UV2.y, (float)dispatchThreadId.z)), weight1.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV_2.y, (float)dispatchThreadId.z)), weight23.x * weight0.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV_1.y, (float)dispatchThreadId.z)), weight23.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV0.y, (float)dispatchThreadId.z)), weight23.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV2.y, (float)dispatchThreadId.z)), weight23.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV0.x, UV3.y, (float)dispatchThreadId.z)), weight23.x * weight5.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV_1.y, (float)dispatchThreadId.z)), weight4.x * weight1.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV0.y, (float)dispatchThreadId.z)), weight4.x * weight23.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV2.x, UV2.y, (float)dispatchThreadId.z)), weight4.x * weight4.y, colorAccumulation, weightAccumulation);
+	WeightedAcc(BilinearCS(float3(UV3.x, UV0.y, (float)dispatchThreadId.z)), weight5.x * weight23.y, colorAccumulation, weightAccumulation);
+
+	output[pos] = (colorAccumulation /= weightAccumulation);
+}

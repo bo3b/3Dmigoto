@@ -30,7 +30,7 @@ D3D9Wrapper::IDirect3DSwapChain9::IDirect3DSwapChain9( ::LPDIRECT3DSWAPCHAIN9 pS
 	mFakeSwapChain(NULL),
 	_SwapChain(0),
 	shared_ref_count(1),
-	bound(false),
+	bound_count(0),
 	zero_d3d_ref_count(false)
 {
 
@@ -96,10 +96,8 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DSwapChain9::Release(THIS)
     }
 	if (prev_non_zero) {
 		--shared_ref_count;
-		if (shared_ref_count == 0) {
-			if (!bound)
-				Delete();
-		}
+		if (shared_ref_count == 0 && bound_count == 0)
+			Delete();
 	}
     return ulRef;
 }
@@ -145,8 +143,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DSwapChain9::Present(THIS_ CONST RECT* pSource
 
 	// Every presented frame, we want to take some CPU time to run our actions,
 	// which enables hunting, and snapshots, and aiming overrides and other inputs
-	CachedStereoValues prePresentCachedStereoValues;
-	RunFrameActions(hackerDevice, &prePresentCachedStereoValues);
+	//CachedStereoValues prePresentCachedStereoValues;
+	RunFrameActions(hackerDevice);
 
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -167,21 +165,21 @@ STDMETHODIMP D3D9Wrapper::IDirect3DSwapChain9::Present(THIS_ CONST RECT* pSource
 	if (G->gTrackNvAPIEyeSeparation && !G->gTrackNvAPIEyeSeparationDisableReset)
 		NvAPIResetEyeSeparationTracking();
 	hackerDevice->stereo_params_updated_this_frame = false;
-	CachedStereoValues postPresentCachedStereoValues;
-	hackerDevice->UpdateStereoParams(false, &postPresentCachedStereoValues);
+	//CachedStereoValues postPresentCachedStereoValues;
+	hackerDevice->UpdateStereoParams();
 	G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
 
 	// Run the post present command list now, which can be used to restore
 	// state changed in the pre-present command list, or to perform some
 	// action at the start of a frame:
 	hackerDevice->GetD3D9Device()->BeginScene();
-	RunCommandList(hackerDevice, &G->post_present_command_list, NULL, true, &postPresentCachedStereoValues);
+	RunCommandList(hackerDevice, &G->post_present_command_list, NULL, true);
 	hackerDevice->GetD3D9Device()->EndScene();
 
-	if (G->gAutoDetectDepthBuffer) {
-		hackerDevice->DetectDepthSource();
-		hackerDevice->drawCalls = hackerDevice->vertices = 0;
-	}
+	//if (G->gAutoDetectDepthBuffer) {
+	//	hackerDevice->DetectDepthSource();
+	//	hackerDevice->drawCalls = hackerDevice->vertices = 0;
+	//}
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
 	LogDebug("  returns result=%x\n", hr);

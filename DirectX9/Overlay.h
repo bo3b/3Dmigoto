@@ -54,7 +54,7 @@ private:
 public:
 	Overlay(D3D9Wrapper::IDirect3DDevice9 *pDevice);
 	~Overlay();
-	void DrawOverlay(CachedStereoValues *cachedStereoValues = NULL, ::IDirect3DSwapChain9 *pSwapChain = NULL);
+	void DrawOverlay(IDirect3DSwapChain9 *pSwapChain = NULL);
 	void Resize(UINT Width, UINT Height);
 	ULONG ReferenceCount();
 

@@ -4,9 +4,11 @@
 #include "Globals.h"
 #include "IniHandler.h"
 #include "HookedDXGI.h"
+#include "HackerContextDirectMode.h"
+#include "FrameAnalysis.h"
+//#include "OldNvAPI.h"
 
-#include "nvprofile.h"
-
+//#include <dxgidebug.h>
 //#include <Shlobj.h>
 //#include <Winuser.h>
 //#include <map>
@@ -46,7 +48,6 @@ bool gLogDebug = false;
 // CreateXXX call.
 CRITICAL_SECTION resource_creation_mode_lock;
 
-
 // During the initialize, we will also Log every setting that is enabled, so that the log
 // has a complete list of active settings.  This should make it more accurate and clear.
 
@@ -76,6 +77,20 @@ static bool InitializeDLL()
 	NvAPI_ShortString errorMessage;
 	NvAPI_Status status;
 
+	//if (G->gForceStereo == 2 && G->gDirectMode == 0)
+	//{
+	//	
+	//}
+
+	//NvAPIOverride();
+	//status = Profiling::NvAPI_Stereo_Enable();
+	//if (status != NVAPI_OK)
+	//{
+	//	NvAPI_GetErrorMessage(status, errorMessage);
+	//	LogInfo("  NvAPI_Stereo_Enable failed: %s\n", errorMessage);
+	//	return false;
+	//}
+	//(*fnisSandBoxStereoEnabled)();
 	// Tell our nvapi.dll that it's us calling, and it's OK.
 	NvAPIOverride();
 	status = NvAPI_Initialize();
@@ -118,14 +133,62 @@ static bool InitializeDLL()
 	// into that mode early, before any possible CreateDevice occurs.
 	if (G->gForceStereo == 2)
 	{
-		status = NvAPI_Stereo_SetDriverMode(NVAPI_STEREO_DRIVER_MODE_DIRECT);
-		if (status != NVAPI_OK)
+		if (G->gDirectMode < 2)
 		{
-			NvAPI_GetErrorMessage(status, errorMessage);
-			LogInfo("*** NvAPI_Stereo_SetDriverMode to Direct, failed: %s\n", errorMessage);
-			return false;
+			NvAPIOverride();
+			status = NvAPI_Stereo_SetDriverMode(NVAPI_STEREO_DRIVER_MODE_DIRECT);
+			if (status != NVAPI_OK)
+			{
+				NvAPI_GetErrorMessage(status, errorMessage);
+				LogInfo("*** NvAPI_Stereo_SetDriverMode to Direct, failed: %s\n", errorMessage);
+				return false;
+			}
+			LogInfo("  NvAPI_Stereo_SetDriverMode successfully set to Direct Mode\n");
+			NvAPIOverride();
+			status = Profiling::NvAPI_Stereo_Enable();
+			if (status != NVAPI_OK)
+			{
+				NvAPI_GetErrorMessage(status, errorMessage);
+				LogInfo("  NvAPI_Stereo_Enable failed: %s\n", errorMessage);
+				return false;
+			}
+			//NvU8 IsStereoEnabled;
+			//status = NvAPI_Stereo_IsEnabled(&IsStereoEnabled);
+			//LogInfo("  NvAPI_Stereo_IsEnabled: %i\n", IsStereoEnabled);
 		}
-		LogInfo("  NvAPI_Stereo_SetDriverMode successfully set to Direct Mode\n");
+		//else if (G->gDirectMode != 0){
+		//	status = NvAPI_Stereo_Disable();
+		//	if (status != NVAPI_OK)
+		//	{
+		//		NvAPI_GetErrorMessage(status, errorMessage);
+		//		LogInfo("*** NvAPI_Stereo_Disable, failed: %s\n", errorMessage);
+		//		return false;
+		//	}
+		//	//if (G->gDirectMode == 0)
+		//	//{
+		//		//G->nvusb_ctx = nvstusb_init(nullptr);
+		//	//}
+		//}
+		else {
+			status = NvAPI_Stereo_Disable();
+			if (status != NVAPI_OK)
+			{
+				NvAPI_GetErrorMessage(status, errorMessage);
+				LogInfo("*** NvAPI_Stereo_Disable, failed: %s\n", errorMessage);
+				return false;
+			}
+			/*status = NvAPI_Stereo_SetDriverMode(NVAPI_STEREO_DRIVER_MODE_DIRECT);
+			if (status != NVAPI_OK)
+			{
+				NvAPI_GetErrorMessage(status, errorMessage);
+				LogInfo("*** NvAPI_Stereo_SetDriverMode to Direct, failed: %s\n", errorMessage);
+				return false;
+			}*/
+		}
+		
+		//LogInfo("  test Direct Mode\n"); 
+
+		//nvstusb_context *ctx = nvstusb_init(nullptr);
 	}
 
 	LogInfo("\n***  D3D11 DLL successfully initialized.  ***\n\n");
@@ -543,8 +606,10 @@ HRESULT WINAPI D3D11CoreRegisterLayers(const void *unknown0, DWORD unknown1)
 {
 	InitD311();
 	LogInfo("D3D11CoreRegisterLayers called.\n");
-
-	return (*_D3D11CoreRegisterLayers)(unknown0, unknown1);
+	//(*fnisSandBoxStereoEnabled)();
+	HRESULT hr = (*_D3D11CoreRegisterLayers)(unknown0, unknown1);
+	//(*fnisSandBoxStereoEnabled)();
+	return hr;
 }
 
 int WINAPI D3DKMTGetDeviceState(int a)
@@ -602,7 +667,7 @@ static UINT EnableDebugFlags(UINT flags)
 // This call shows that the layer is active, and the initial LiveObjectState.
 // And enable debugger breaks for errors that we might be introducing.
 
-static void ShowDebugInfo(ID3D11Device *origDevice)
+void ShowDebugInfo(ID3D11Device *origDevice)
 {
 	ID3D11Debug *d3dDebug = nullptr;
 	if (origDevice != nullptr)
@@ -615,10 +680,32 @@ static void ShowDebugInfo(ID3D11Device *origDevice)
 			{
 				d3dInfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_CORRUPTION, true);
 				d3dInfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_ERROR, true);
+				d3dInfoQueue->Release();
 			}
 		}
 		d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
+		d3dDebug->Release();
 	}
+	//IDXGIInfoQueue *dxgiInfoQueue;
+	//typedef HRESULT(WINAPI * LPDXGIGETDEBUGINTERFACE)(REFIID, void **);
+	//HMODULE dxgidebug = LoadLibraryEx(L"dxgidebug.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	//if (dxgidebug)
+	//{
+	//	
+	//	auto dxgiGetDebugInterface = reinterpret_cast<LPDXGIGETDEBUGINTERFACE>(
+	//		reinterpret_cast<void*>(GetProcAddress(dxgidebug, "DXGIGetDebugInterface")));
+	////	if (SUCCEEDED(d3dDebug->QueryInterface(__uuidof(ID3D11InfoQueue), (void**)&d3dInfoQueue)))
+	//	if (SUCCEEDED(dxgiGetDebugInterface(__uuidof(IDXGIInfoQueue), (void**)&dxgiInfoQueue)))
+	//	{
+	//		dxgiInfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR, true);
+	//		dxgiInfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION, true);
+	//	}
+	//	IDXGIDebug *dxgiDebug;
+	//	if (SUCCEEDED(dxgiGetDebugInterface(__uuidof(IDXGIDebug), (void**)&dxgiDebug)))
+	//	{
+	//		dxgiDebug->ReportLiveObjects(D3D11_RLDO_DETAIL);
+	//	}
+	//}
 }
 
 
@@ -689,7 +776,6 @@ static bool ForceDX11(D3D_FEATURE_LEVEL *featureLevels)
 
 	return false;
 }
-
 static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D11DeviceContext **ppImmediateContext)
 {
 	// Optional parameters means these might be null.
@@ -719,65 +805,153 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 		else
 			origContext1 = static_cast<ID3D11DeviceContext1*>(retContext);
 	}
-
 	// Create a wrapped version of the original device to return to the game.
-	HackerDevice *deviceWrap = nullptr;
-	if (origDevice1 != nullptr)
-	{
-		deviceWrap = new HackerDevice(origDevice1, origContext1);
-
-		if (G->enable_hooks & EnableHooks::DEVICE)
-			deviceWrap->HookDevice();
-		else
-			*ppDevice = deviceWrap;
-		LogInfo("  HackerDevice %p created to wrap %p\n", deviceWrap, origDevice1);
-
-		// Add the HackerDevice to the DirectX device's private data,
-		// which we can use as a last resort to allow us to always find
-		// our HackerDevice even if we are handed an unwrapped IUnknown
-		// that violates the COM identity rule, as happens with ReShade
-		// in certain games (e.g. Resident Evil 2 remake). Not using
-		// SetPrivateDataInterface for now because I suspect that will
-		// screw up refcounting (though it might be worthwhile using it
-		// to ensure we always get notification of device release):
-		origDevice1->SetPrivateData(IID_HackerDevice, sizeof(HackerDevice*), &deviceWrap);
-	}
-
+	HackerDevice* deviceWrap = nullptr;
 	// Create a wrapped version of the original context to return to the game.
-	HackerContext *contextWrap = nullptr;
-	if (origContext1 != nullptr)
-	{
-		contextWrap = HackerContextFactory(origDevice1, origContext1);
+	HackerContext* contextWrap = nullptr;
+		if (origDevice1 != nullptr)
+		{
+			deviceWrap = new HackerDevice(origDevice1, origContext1);
 
-		if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
-			contextWrap->HookContext();
-		else
-			*ppImmediateContext = contextWrap;
-		LogInfo("  HackerContext %p created to wrap %p\n", contextWrap, origContext1);
-	}
+			if (G->enable_hooks & EnableHooks::DEVICE)
+				deviceWrap->HookDevice();
+			else
+				*ppDevice = deviceWrap;
+			LogInfo("  HackerDevice %p created to wrap %p\n", deviceWrap, origDevice1);
 
-	// Let each of the new Hacker objects know about the other, needed for unusual
-	// calls in the Hacker objects where we want to return the Hacker versions.
-	if (deviceWrap != nullptr)
-		deviceWrap->SetHackerContext(contextWrap);
-	if (contextWrap != nullptr)
-		contextWrap->SetHackerDevice(deviceWrap);
+			// Add the HackerDevice to the DirectX device's private data,
+			// which we can use as a last resort to allow us to always find
+			// our HackerDevice even if we are handed an unwrapped IUnknown
+			// that violates the COM identity rule, as happens with ReShade
+			// in certain games (e.g. Resident Evil 2 remake). Not using
+			// SetPrivateDataInterface for now because I suspect that will
+			// screw up refcounting (though it might be worthwhile using it
+			// to ensure we always get notification of device release):
+			origDevice1->SetPrivateData(IID_HackerDevice, sizeof(HackerDevice*), &deviceWrap);
+		}
 
-	// With all the interacting objects set up, we can now safely finish the HackerDevice init.
-	if (deviceWrap != nullptr)
-		deviceWrap->Create3DMigotoResources();
-	if (contextWrap != nullptr) {
-		contextWrap->Bind3DMigotoResources();
-		if (!G->constants_run)
-			contextWrap->InitIniParams();
-	}
+		if (origContext1 != nullptr)
+		{
+			contextWrap = HackerContextFactory(origDevice1, origContext1);
 
+			if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
+				contextWrap->HookContext();
+			else
+				*ppImmediateContext = contextWrap;
+			LogInfo("  HackerContext %p created to wrap %p\n", contextWrap, origContext1);
+		}
+
+		// Let each of the new Hacker objects know about the other, needed for unusual
+		// calls in the Hacker objects where we want to return the Hacker versions.
+		if (deviceWrap != nullptr)
+			deviceWrap->SetHackerContext(contextWrap);
+		if (contextWrap != nullptr)
+			contextWrap->SetHackerDevice(deviceWrap);
+
+		//deviceWrap->AddRef();
+		//ULONG test = deviceWrap->Release();
+		// With all the interacting objects set up, we can now safely finish the HackerDevice init.
+		if (deviceWrap != nullptr)
+			deviceWrap->Create3DMigotoResources();
+
+		//deviceWrap->AddRef();
+		//test = deviceWrap->Release();
+
+		if (contextWrap != nullptr) {
+			contextWrap->Bind3DMigotoResources();
+			if (!G->constants_run)
+				contextWrap->InitIniParams();
+		}
+	
 	LogInfo("-> device handle = %p, device wrapper = %p, context handle = %p, context wrapper = %p\n",
 		origDevice1, deviceWrap, origContext1, contextWrap);
 
 	return deviceWrap;
 }
+static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** ppDevice, ID3D11DeviceContext** ppImmediateContext)
+{
+	// Optional parameters means these might be null.
+	ID3D11Device* retDevice = ppDevice ? *ppDevice : nullptr;
+	ID3D11DeviceContext* retContext = ppImmediateContext ? *ppImmediateContext : nullptr;
 
+	// We now want to always upconvert to ID3D11Device1 and ID3D11DeviceContext1,
+	// and will only use the downlevel objects if we get an error on QueryInterface.
+	ID3D11Device1* origDevice1 = nullptr;
+	ID3D11DeviceContext1* origContext1 = nullptr;
+	HRESULT res;
+	if (retDevice != nullptr)
+	{
+		res = retDevice->QueryInterface(IID_PPV_ARGS(&origDevice1));
+		LogInfo("  QueryInterface(ID3D11Device1) returned result = %x, device1 handle = %p\n", res, origDevice1);
+		if (SUCCEEDED(res))
+			retDevice->Release();
+		else
+			origDevice1 = static_cast<ID3D11Device1*>(retDevice);
+	}
+	if (retContext != nullptr)
+	{
+		res = retContext->QueryInterface(IID_PPV_ARGS(&origContext1));
+		LogInfo("  QueryInterface(ID3D11DeviceContext1) returned result = %x, context1 handle = %p\n", res, origContext1);
+		if (SUCCEEDED(res))
+			retContext->Release();
+		else
+			origContext1 = static_cast<ID3D11DeviceContext1*>(retContext);
+	}
+	// Create a wrapped version of the original device to return to the game.
+	HackerDeviceDirectMode* deviceWrap = nullptr;
+	// Create a wrapped version of the original context to return to the game.
+	HackerContextDirectMode* contextWrap = nullptr;
+
+		if (origDevice1 != nullptr)
+		{
+			deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1);
+			if (G->enable_hooks & EnableHooks::DEVICE)
+				deviceWrap->HookDevice();
+			else
+				*ppDevice = deviceWrap;
+			LogInfo("  HackerDeviceDirectMode %p created to wrap %p\n", deviceWrap, origDevice1);
+
+			// Add the HackerDevice to the DirectX device's private data,
+			// which we can use as a last resort to allow us to always find
+			// our HackerDevice even if we are handed an unwrapped IUnknown
+			// that violates the COM identity rule, as happens with ReShade
+			// in certain games (e.g. Resident Evil 2 remake). Not using
+			// SetPrivateDataInterface for now because I suspect that will
+			// screw up refcounting (though it might be worthwhile using it
+			// to ensure we always get notification of device release):
+			origDevice1->SetPrivateData(IID_HackerDevice, sizeof(HackerDeviceDirectMode*), &deviceWrap);
+		}
+		if (origContext1 != nullptr)
+		{
+			contextWrap = HackerContextFactoryDM(origDevice1, origContext1);
+			if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
+				contextWrap->HookContext();
+			else
+				*ppImmediateContext = contextWrap;
+			LogInfo("  HackerContextDM %p created to wrap %p\n", contextWrap, origContext1);
+		}
+
+		// Let each of the new Hacker objects know about the other, needed for unusual
+		// calls in the Hacker objects where we want to return the Hacker versions.
+		if (deviceWrap != nullptr)
+			deviceWrap->SetHackerContext(contextWrap);
+		if (contextWrap != nullptr)
+			contextWrap->SetHackerDevice(deviceWrap);
+
+		// With all the interacting objects set up, we can now safely finish the HackerDevice init.
+		if (deviceWrap != nullptr)
+			deviceWrap->Create3DMigotoResources();
+
+		if (contextWrap != nullptr) {
+			contextWrap->Bind3DMigotoResources();
+			if (!G->constants_run)
+				contextWrap->InitIniParamsDM();
+		}
+	LogInfo("-> device handle = %p, device wrapper = %p, context handle = %p, context wrapper = %p\n",
+		origDevice1, deviceWrap, origContext1, contextWrap);
+
+	return deviceWrap;
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
 // For creating the device, we need to call the original D3D11CreateDevice in order to initialize
@@ -853,10 +1027,33 @@ HRESULT WINAPI D3D11CreateDevice(
 #if _DEBUG_LAYER
 	Flags = EnableDebugFlags(Flags);
 #endif
-
+	const D3D_FEATURE_LEVEL *p_feature_levels = pFeatureLevels;
+	D3D_FEATURE_LEVEL feature_level;
+	UINT feature_levels = FeatureLevels;
+	/*if (G->gForceStereo == 2 && G->gDirectMode == 0)
+	{
+		if (!pFeatureLevels)
+		{
+			feature_level = D3D_FEATURE_LEVEL_11_1;
+			p_feature_levels = &feature_level;
+			feature_levels = 1;
+			LogInfo("    overwritten pFeatureLevels = %#x\n", p_feature_levels);
+		}
+		else
+		{
+			D3D_FEATURE_LEVEL top_level = pFeatureLevels[0];
+			if (top_level != D3D_FEATURE_LEVEL_11_1 || top_level != D3D_FEATURE_LEVEL_12_0 || top_level != D3D_FEATURE_LEVEL_12_1) {
+				feature_level = D3D_FEATURE_LEVEL_11_1;
+				p_feature_levels = &feature_level;
+				feature_levels = 1;
+				LogInfo("    overwritten pFeatureLevels = %#x\n", p_feature_levels);
+			}
+		}
+	}*/
+	
 	get_tls()->hooking_quirk_protection = true;
-	HRESULT ret = (*_D3D11CreateDevice)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
-		FeatureLevels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
+	HRESULT ret = (*_D3D11CreateDevice)(pAdapter, DriverType, Software, Flags, p_feature_levels,
+		feature_levels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
 	get_tls()->hooking_quirk_protection = false;
 
 	if (FAILED(ret))
@@ -871,14 +1068,28 @@ HRESULT WINAPI D3D11CreateDevice(
 
 	LogInfo("  D3D11CreateDevice returned device handle = %p, context handle = %p\n",
 		retDevice, retContext);
+
+	//retDevice->AddRef();
+	//ULONG test = retDevice->Release();
+
 	analyse_iunknown(retDevice);
 	analyse_iunknown(retContext);
 
-#if _DEBUG_LAYER
-	ShowDebugInfo(retDevice);
-#endif
+	//retDevice->AddRef();
+//	test = retDevice->Release();
 
-	wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
+//#if _DEBUG_LAYER
+//	ShowDebugInfo(retDevice);
+//#endif
+	//retDevice->AddRef();
+//	test = retDevice->Release();
+	if (G->gForceStereo == 2)
+		wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext);
+	else
+		wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
+
+	//(*ppDevice)->AddRef();
+	//test = (*ppDevice)->Release();
 
 	LogInfo("->D3D11CreateDevice result = %x\n", ret);
 
@@ -970,7 +1181,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	Flags = EnableDebugFlags(Flags);
 #endif
 
-	override_swap_chain(pSwapChainDesc, &origSwapChainDesc);
+	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr);
 
 	get_tls()->hooking_quirk_protection = true;
 	HRESULT ret = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
@@ -994,12 +1205,20 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	analyse_iunknown(retContext);
 	analyse_iunknown(retSwapChain);
 
-#if _DEBUG_LAYER
-	ShowDebugInfo(retDevice);
-#endif
+//#if _DEBUG_LAYER
+//	ShowDebugInfo(retDevice);
+//#endif
+	if (G->gForceStereo == 2)
+	{
+		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext);
+		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+	}
+	else
+	{
+		HackerDevice* deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
+		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+	}
 
-	HackerDevice *deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
-	wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
 
 	LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", ret);
 
@@ -1139,7 +1358,186 @@ static HMODULE ReplaceOnMatch(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags
 
 	return NULL;
 }
+static HMODULE ReplaceOnMatch(LPCWSTR lpLibFileName,
+	LPCWSTR our_name, LPCWSTR library)
+{
+	WCHAR fullPath[MAX_PATH];
+	UINT ret;
 
+	// We can use System32 for all cases, because it will be properly rerouted
+	// to SysWow64 by LoadLibraryEx itself.
+
+	ret = GetSystemDirectoryW(fullPath, ARRAYSIZE(fullPath));
+	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+		return NULL;
+	wcscat_s(fullPath, MAX_PATH, L"\\");
+	wcscat_s(fullPath, MAX_PATH, library);
+
+	// Bypass the known expected call from our wrapped d3d11 & nvapi, where it needs
+	// to call to the system to get APIs. This is a bit of a hack, but if the string
+	// comes in as original_d3d11/nvapi/nvapi64, that's from us, and needs to switch
+	// to the real one. The test string should have no path attached.
+
+	if (_wcsicmp(lpLibFileName, our_name) == 0)
+	{
+		LogInfoW(L"Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
+			lpLibFileName, fullPath);
+
+		return fnOrigLoadLibraryW(fullPath);
+	}
+
+	// For this case, we want to see if it's the game loading d3d11 or nvapi directly
+	// from the system directory, and redirect it to the game folder if so, by stripping
+	// the system path. This is to be case insensitive as we don't know if NVidia will
+	// change that and otherwise break it it with a driver upgrade.
+
+	if (_wcsicmp(lpLibFileName, fullPath) == 0)
+	{
+		// If we are loaded via injection we should load from directory
+		// where the 3DMigoto DLL resides rather than the game directory.
+		// However, if the request is for nvapi and that file is missing
+		// attempting the LoadLibrary by the abolute path will fail. So,
+		// try by the absolute path first, then fall back to just the
+		// library name.
+		if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
+			wcsrchr(fullPath, L'\\')[1] = '\0';
+			wcscat(fullPath, library);
+
+			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+				lpLibFileName, fullPath);
+
+			HMODULE ret = fnOrigLoadLibraryW(fullPath);
+			if (ret)
+				return ret;
+		}
+
+		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
+
+		return fnOrigLoadLibraryW(library);
+	}
+
+	return NULL;
+}
+static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
+	LPCSTR our_name, LPCSTR library)
+{
+	CHAR fullPath[MAX_PATH];
+	UINT ret;
+
+	// We can use System32 for all cases, because it will be properly rerouted
+	// to SysWow64 by LoadLibraryEx itself.
+
+	ret = GetSystemDirectoryA(fullPath, ARRAYSIZE(fullPath));
+	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+		return NULL;
+	strcat_s(fullPath, MAX_PATH, "\\");
+	strcat_s(fullPath, MAX_PATH, library);
+
+	// Bypass the known expected call from our wrapped d3d11 & nvapi, where it needs
+	// to call to the system to get APIs. This is a bit of a hack, but if the string
+	// comes in as original_d3d11/nvapi/nvapi64, that's from us, and needs to switch
+	// to the real one. The test string should have no path attached.
+
+	if (_stricmp(lpLibFileName, our_name) == 0)
+	{
+		LogInfoW(L"Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
+			lpLibFileName, fullPath);
+
+		return fnOrigLoadLibraryExA(fullPath, hFile, dwFlags);
+	}
+
+	// For this case, we want to see if it's the game loading d3d11 or nvapi directly
+	// from the system directory, and redirect it to the game folder if so, by stripping
+	// the system path. This is to be case insensitive as we don't know if NVidia will
+	// change that and otherwise break it it with a driver upgrade.
+
+	if (_stricmp(lpLibFileName, fullPath) == 0)
+	{
+		// If we are loaded via injection we should load from directory
+		// where the 3DMigoto DLL resides rather than the game directory.
+		// However, if the request is for nvapi and that file is missing
+		// attempting the LoadLibrary by the abolute path will fail. So,
+		// try by the absolute path first, then fall back to just the
+		// library name.
+		if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
+			strrchr(fullPath, '\\')[1] = '\0';
+			strcat(fullPath, library);
+
+			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+				lpLibFileName, fullPath);
+
+			HMODULE ret = fnOrigLoadLibraryExA(fullPath, hFile, dwFlags);
+			if (ret)
+				return ret;
+		}
+
+		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
+
+		return fnOrigLoadLibraryExA(library, hFile, dwFlags);
+	}
+
+	return NULL;
+}
+static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
+	LPCSTR our_name, LPCSTR library)
+{
+	CHAR fullPath[MAX_PATH];
+	UINT ret;
+
+	// We can use System32 for all cases, because it will be properly rerouted
+	// to SysWow64 by LoadLibraryEx itself.
+
+	ret = GetSystemDirectoryA(fullPath, ARRAYSIZE(fullPath));
+	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+		return NULL;
+	strcat_s(fullPath, MAX_PATH, "\\");
+	strcat_s(fullPath, MAX_PATH, library);
+
+	// Bypass the known expected call from our wrapped d3d11 & nvapi, where it needs
+	// to call to the system to get APIs. This is a bit of a hack, but if the string
+	// comes in as original_d3d11/nvapi/nvapi64, that's from us, and needs to switch
+	// to the real one. The test string should have no path attached.
+
+	if (_stricmp(lpLibFileName, our_name) == 0)
+	{
+		LogInfoW(L"Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
+			lpLibFileName, fullPath);
+
+		return fnOrigLoadLibraryA(fullPath);
+	}
+
+	// For this case, we want to see if it's the game loading d3d11 or nvapi directly
+	// from the system directory, and redirect it to the game folder if so, by stripping
+	// the system path. This is to be case insensitive as we don't know if NVidia will
+	// change that and otherwise break it it with a driver upgrade.
+
+	if (_stricmp(lpLibFileName, fullPath) == 0)
+	{
+		// If we are loaded via injection we should load from directory
+		// where the 3DMigoto DLL resides rather than the game directory.
+		// However, if the request is for nvapi and that file is missing
+		// attempting the LoadLibrary by the abolute path will fail. So,
+		// try by the absolute path first, then fall back to just the
+		// library name.
+		if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
+			strrchr(fullPath, L'\\')[1] = '\0';
+			strcat(fullPath, library);
+
+			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+				lpLibFileName, fullPath);
+
+			HMODULE ret = fnOrigLoadLibraryA(fullPath);
+			if (ret)
+				return ret;
+		}
+
+		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
+
+		return fnOrigLoadLibraryA(library);
+	}
+
+	return NULL;
+}
 // Function called for every LoadLibraryExW call once we have hooked it.
 // We want to look for overrides to System32 that we can circumvent.  This only happens
 // in the current process, not system wide.
@@ -1182,13 +1580,76 @@ HMODULE(__stdcall *fnOrigLoadLibraryExW)(
 	_In_       DWORD   dwFlags
 	) = LoadLibraryExW;
 
+
+//typedef BOOL (WINAPI *isSandBoxStereoEnabled_Type)();
+//BOOL WINAPI isSandBoxStereoEnabled()
+//{
+//	isSandBoxStereoEnabled_Type orig_func = (isSandBoxStereoEnabled_Type)GetProcAddress(orig, "isSandBoxStereoEnabled");
+//	return (*orig_func)();
+//}
 HMODULE __stdcall Hooked_LoadLibraryExW(_In_ LPCWSTR lpLibFileName, _Reserved_ HANDLE hFile, _In_ DWORD dwFlags)
 {
 	HMODULE module;
 	static bool hook_enabled = true;
 
 	LogDebugW(L"   Hooked_LoadLibraryExW load: %s.\n", lpLibFileName);
+	//if (_wcsicmp(lpLibFileName, L"C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
+	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
+	//	//int x = 0;
+	//	HMODULE ret = fnOrigLoadLibraryExW(L"C:\\Users\\david\\Desktop\\3d working driver\\nvwgf2um.dll", hFile, dwFlags);
+	//	if (ret)
+	//		return ret;
+	//}
+	//	WCHAR fullPath[MAX_PATH];
+	//	UINT ret;
 
+	//	// We can use System32 for all cases, because it will be properly rerouted
+	//	// to SysWow64 by LoadLibraryEx itself.
+
+	//	ret = GetSystemDirectoryW(fullPath, ARRAYSIZE(fullPath));
+	//	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+	//		return NULL;
+	//	wcscat_s(fullPath, MAX_PATH, L"\\");
+	//	wcscat_s(fullPath, MAX_PATH, L"nvStereoApiI.dll");
+
+	//	if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
+	//		wcsrchr(fullPath, L'\\')[1] = '\0';
+	//		wcscat(fullPath, L"nvStereoApiI.dll");
+
+	//		LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+	//			lpLibFileName, fullPath);
+
+	//		HMODULE ret = fnOrigLoadLibraryExW(fullPath, hFile, dwFlags);
+	//		if (ret)
+	//			return ret;
+	//	}
+	//}
+	//if (_wcsicmp(lpLibFileName, L"C:\\Program Files (x86)\\NVIDIA Corporation\\3D Vision\\nvSCPAPI.dll") == 0) {
+
+	//	WCHAR fullPath[MAX_PATH];
+	//	UINT ret;
+
+	//	// We can use System32 for all cases, because it will be properly rerouted
+	//	// to SysWow64 by LoadLibraryEx itself.
+
+	//	ret = GetSystemDirectoryW(fullPath, ARRAYSIZE(fullPath));
+	//	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+	//		return NULL;
+	//	wcscat_s(fullPath, MAX_PATH, L"\\");
+	//	wcscat_s(fullPath, MAX_PATH, L"NvSCPAPI.dll");
+
+	//	if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
+	//		wcsrchr(fullPath, L'\\')[1] = '\0';
+	//		wcscat(fullPath, L"NvSCPAPI.dll");
+
+	//		LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+	//			lpLibFileName, fullPath);
+
+	//		HMODULE ret = fnOrigLoadLibraryExW(fullPath, hFile, dwFlags);
+	//		if (ret)
+	//			return ret;
+	//	}
+	//}
 	if (_wcsicmp(lpLibFileName, L"SUPPRESS_3DMIGOTO_REDIRECT") == 0) {
 		// Something (like Origin's IGO32.dll hook in ntdll.dll
 		// LdrLoadDll) is interfering with our hook and the caller is
@@ -1229,6 +1690,209 @@ HMODULE __stdcall Hooked_LoadLibraryExW(_In_ LPCWSTR lpLibFileName, _Reserved_ H
 
 	// Normal unchanged case.
 	return fnOrigLoadLibraryExW(lpLibFileName, hFile, dwFlags);
+}
+HMODULE(__stdcall *fnOrigLoadLibraryW)(
+	_In_       LPCWSTR lpLibFileName
+	) = LoadLibraryW;
+HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName)
+{
+	HMODULE module;
+	static bool hook_enabled = true;
+
+	LogDebugW(L"   Hooked_LoadLibraryW load: %s.\n", lpLibFileName);
+	//if (_wcsicmp(lpLibFileName, L"C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
+	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
+	//	//int x = 0;
+	//	HMODULE ret = fnOrigLoadLibraryW(L"C:\\Users\\david\\Desktop\\3d working driver\\nvwgf2um.dll");
+	//	if (ret)
+	//		return ret;
+	//}
+	if (_wcsicmp(lpLibFileName, L"SUPPRESS_3DMIGOTO_REDIRECT") == 0) {
+		// Something (like Origin's IGO32.dll hook in ntdll.dll
+		// LdrLoadDll) is interfering with our hook and the caller is
+		// about to attempt the load again using the full path. Disable
+		// our redirect for the next call to make sure we don't give
+		// them a reference to themselves. Subsequent calls will be
+		// armed again in case we still need the redirect.
+		hook_enabled = false;
+		return NULL;
+	}
+
+	// Only do these overrides if they are specified in the d3dx.ini file.
+	//  load_library_redirect=0 for off, allowing all through unchanged.
+	//  load_library_redirect=1 for nvapi.dll override only, forced to game folder.
+	//  load_library_redirect=2 for both d3d11.dll and nvapi.dll forced to game folder.
+	// This flag can be set by the proxy loading, because it must be off in that case.
+	if (hook_enabled) {
+
+		if (G->load_library_redirect > 1)
+		{
+			module = ReplaceOnMatch(lpLibFileName, L"original_d3d11.dll", L"d3d11.dll");
+			if (module)
+				return module;
+		}
+
+		if (G->load_library_redirect > 0)
+		{
+			module = ReplaceOnMatch(lpLibFileName, L"original_nvapi64.dll", L"nvapi64.dll");
+			if (module)
+				return module;
+
+			module = ReplaceOnMatch(lpLibFileName, L"original_nvapi.dll", L"nvapi.dll");
+			if (module)
+				return module;
+		}
+	}
+	else
+		hook_enabled = true;
+
+	// Normal unchanged case.
+	return fnOrigLoadLibraryW(lpLibFileName);
+}
+HMODULE(__stdcall *fnOrigLoadLibraryExA)(
+	_In_       LPCSTR lpLibFileName,
+	_Reserved_ HANDLE  hFile,
+	_In_       DWORD   dwFlags
+	) = LoadLibraryExA;
+
+HMODULE __stdcall Hooked_LoadLibraryExA(_In_ LPCSTR lpLibFileName, _Reserved_ HANDLE hFile, _In_ DWORD dwFlags)
+{
+	HMODULE module;
+	static bool hook_enabled = true;
+
+	LogDebugW(L"   Hooked_LoadLibraryExA load: %s.\n", lpLibFileName);
+	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
+	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
+	//	//int x = 0;
+	//	HMODULE ret = fnOrigLoadLibraryExW(L"C:\\Users\\david\\Desktop\\3d working driver\\nvwgf2um.dll", hFile, dwFlags);
+	//	if (ret)
+	//		return ret;
+	//}
+	if (_stricmp(lpLibFileName, "SUPPRESS_3DMIGOTO_REDIRECT") == 0) {
+		// Something (like Origin's IGO32.dll hook in ntdll.dll
+		// LdrLoadDll) is interfering with our hook and the caller is
+		// about to attempt the load again using the full path. Disable
+		// our redirect for the next call to make sure we don't give
+		// them a reference to themselves. Subsequent calls will be
+		// armed again in case we still need the redirect.
+		hook_enabled = false;
+		return NULL;
+	}
+
+	// Only do these overrides if they are specified in the d3dx.ini file.
+	//  load_library_redirect=0 for off, allowing all through unchanged.
+	//  load_library_redirect=1 for nvapi.dll override only, forced to game folder.
+	//  load_library_redirect=2 for both d3d11.dll and nvapi.dll forced to game folder.
+	// This flag can be set by the proxy loading, because it must be off in that case.
+	if (hook_enabled) {
+
+		if (G->load_library_redirect > 1)
+		{
+			module = ReplaceOnMatch(lpLibFileName, hFile, dwFlags, "original_d3d11.dll", "d3d11.dll");
+			if (module)
+				return module;
+		}
+
+		if (G->load_library_redirect > 0)
+		{
+			module = ReplaceOnMatch(lpLibFileName, hFile, dwFlags, "original_nvapi64.dll", "nvapi64.dll");
+			if (module)
+				return module;
+
+			module = ReplaceOnMatch(lpLibFileName, hFile, dwFlags, "original_nvapi.dll", "nvapi.dll");
+			if (module)
+				return module;
+		}
+	}
+	else
+		hook_enabled = true;
+
+	// Normal unchanged case.
+	return fnOrigLoadLibraryExA(lpLibFileName, hFile, dwFlags);
+}
+HMODULE(__stdcall *fnOrigLoadLibraryA)(
+	_In_       LPCSTR lpLibFileName
+	) = LoadLibraryA;
+
+HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
+{
+	HMODULE module;
+	static bool hook_enabled = true;
+
+	LogDebugW(L"   Hooked_LoadLibraryA load: %s.\n", lpLibFileName);
+	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
+	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
+	//	//int x = 0;
+	//	HMODULE ret = fnOrigLoadLibraryA("C:\\Users\\david\\Desktop\\3d working driver\\nvwgf2um.dll");
+	//	if (ret)
+	//		return ret;
+	//}
+	//if (_stricmp(lpLibFileName, "C:\\Program Files (x86)\\NVIDIA Corporation\\3D Vision\\nvSCPAPI.dll") == 0) {
+
+	//	CHAR fullPath[MAX_PATH];
+	//	UINT ret;
+
+	//	// We can use System32 for all cases, because it will be properly rerouted
+	//	// to SysWow64 by LoadLibraryEx itself.
+
+	//	ret = GetSystemDirectoryA(fullPath, ARRAYSIZE(fullPath));
+	//	if (ret == 0 || ret >= ARRAYSIZE(fullPath))
+	//		return NULL;
+	//	strcat_s(fullPath, MAX_PATH, "\\");
+	//	strcat_s(fullPath, MAX_PATH, "NvSCPAPI.dll");
+
+	//	if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
+	//		strrchr(fullPath, '\\')[1] = '\0';
+	//		strcat_s(fullPath, "NvSCPAPI.dll");
+
+	//		LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+	//			lpLibFileName, fullPath);
+
+	//		HMODULE ret = fnOrigLoadLibraryA(fullPath);
+	//		if (ret)
+	//			return ret;
+	//	}
+	//}
+	if (_stricmp(lpLibFileName, "SUPPRESS_3DMIGOTO_REDIRECT") == 0) {
+		// Something (like Origin's IGO32.dll hook in ntdll.dll
+		// LdrLoadDll) is interfering with our hook and the caller is
+		// about to attempt the load again using the full path. Disable
+		// our redirect for the next call to make sure we don't give
+		// them a reference to themselves. Subsequent calls will be
+		// armed again in case we still need the redirect.
+		hook_enabled = false;
+		return NULL;
+	}
+
+	// Only do these overrides if they are specified in the d3dx.ini file.
+	//  load_library_redirect=0 for off, allowing all through unchanged.
+	//  load_library_redirect=1 for nvapi.dll override only, forced to game folder.
+	//  load_library_redirect=2 for both d3d11.dll and nvapi.dll forced to game folder.
+	// This flag can be set by the proxy loading, because it must be off in that case.
+	if (hook_enabled) {
+
+		if (G->load_library_redirect > 1)
+		{
+			module = ReplaceOnMatch(lpLibFileName, "original_d3d11.dll", "d3d11.dll");
+			if (module)
+				return module;
+		}
+
+		if (G->load_library_redirect > 0)
+		{
+			module = ReplaceOnMatch(lpLibFileName, "original_nvapi64.dll", "nvapi64.dll");
+			if (module)
+				return module;
+
+			module = ReplaceOnMatch(lpLibFileName, "original_nvapi.dll", "nvapi.dll");
+			if (module)
+				return module;
+		}
+	}
+	else
+		hook_enabled = true;
+	// Normal unchanged case.
+	return fnOrigLoadLibraryA(lpLibFileName);
 }
 
 // This callback proc allows us to hook into any application we need. It is

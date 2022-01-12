@@ -7,6 +7,7 @@ D3D9Wrapper::IDirect3DBaseTexture9::IDirect3DBaseTexture9(::LPDIRECT3DBASETEXTUR
 	magic(0x7da43feb),
 	texType(type),
 	shared_ref_count(1),
+	bound_count(0),
 	zero_d3d_ref_count(false)
 {
 
@@ -25,18 +26,18 @@ void D3D9Wrapper::IDirect3DBaseTexture9::Delete()
 		break;
 	}
 }
-void D3D9Wrapper::IDirect3DBaseTexture9::Bound(DWORD Stage)
+void D3D9Wrapper::IDirect3DBaseTexture9::Bound()
 {
-	LogInfo("IDirect3DSurface9::Bound stage=%u handle=%p counter=%d this=%p\n", Stage, m_pUnk, m_ulRef, this);
+	LogInfo("IDirect3DSurface9::Bound handle=%p counter=%d this=%p\n", m_pUnk, m_ulRef, this);
 
-	bound.insert(Stage);
+	++bound_count;
 }
-void D3D9Wrapper::IDirect3DBaseTexture9::Unbound(DWORD Stage)
+void D3D9Wrapper::IDirect3DBaseTexture9::Unbound()
 {
-	LogInfo("IDirect3DSurface9::Unbound stage=%u handle=%p counter=%d this=%p\n", Stage, m_pUnk, m_ulRef, this);
+	LogInfo("IDirect3DSurface9::Unbound handle=%p counter=%d this=%p\n", m_pUnk, m_ulRef, this);
 
-	bound.erase(Stage);
-	if (shared_ref_count == 0)
+	--bound_count;
+	if (bound_count == 0 && shared_ref_count == 0)
 	{
 		switch (texType) {
 		case TextureType::Texture2D:

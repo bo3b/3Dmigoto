@@ -1,7 +1,12 @@
 #pragma once
 
 #include <d3d11_1.h>
-
+#include <vector>
+#include <unordered_map>
+class HackerContext;
+class HackerRasterizerShader;
+class EyeBufferPair;
+enum Eye;
 // These values can now be exposed through draw_type and their values should
 // not be changed. Any additions should be added to the end of the list.
 enum class DrawCall {
@@ -16,7 +21,6 @@ enum class DrawCall {
 	Dispatch                     = 8,
 	DispatchIndirect             = 9,
 };
-
 struct DrawCallInfo
 {
 	DrawCall type;
@@ -50,7 +54,7 @@ struct DrawCallInfo
 	DrawCallInfo(DrawCall type,
 			UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 			UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
-			ID3D11Buffer **indirect_buffer, UINT args_offset,
+			ID3D11Buffer **indirect_buffer, UINT args_offset, 
 			UINT ThreadGroupCountX = 0, UINT ThreadGroupCountY = 0, UINT ThreadGroupCountZ = 0) :
 		type(type),
 		VertexCount(VertexCount),
@@ -68,4 +72,19 @@ struct DrawCallInfo
 		hunting_skip(false)
 	{}
 };
-
+struct DrawCallInfoDM
+{
+	UINT rasterShaderCount;
+	UINT dmPerDrawBufferSwitchCount;
+	DrawCallInfoDM();
+	DrawCallInfoDM(Eye eye);
+	bool resources_bound;
+	bool duplicate;
+	bool stereo_inputs;
+	bool stereo_uav_outputs;
+	UINT mono_uav_outputs;
+	Eye other_eye;
+	int force_transform;
+	HackerRasterizerShader* transformShader;
+	EyeBufferPair* eyeBufferPair;
+};

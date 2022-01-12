@@ -36,6 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\crc32c-hw-1.0.5\src\crc32c.cpp" />
+    <ClCompile Include="..\D3DFont.cpp" />
     <ClCompile Include="..\D3D_Shaders\Assembler.cpp" />
     <ClCompile Include="..\D3D_Shaders\SignatureParser.cpp" />
     <ClCompile Include="..\HLSLDecompiler\DecompileHLSL.cpp" />
@@ -43,7 +44,6 @@
     <ClCompile Include="ConstantsTable.cpp" />
     <ClCompile Include="cursor.cpp" />
     <ClCompile Include="d3d9Wrapper.cpp" />
-    <ClCompile Include="D3DFont.cpp" />
     <ClCompile Include="DLLMainHookDX9.cpp" />
     <ClCompile Include="..\util.cpp" />
     <ClCompile Include="HookedCubeTexture.cpp" />
@@ -77,6 +77,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\crc32c-hw-1.0.5\include\crc32c.h" />
+    <ClInclude Include="..\D3DFont.h" />
     <ClInclude Include="..\HLSLDecompiler\DecompileHLSL.h" />
     <ClInclude Include="..\log.h" />
     <ClInclude Include="..\util.h" />
@@ -84,7 +85,6 @@
     <ClInclude Include="ConstantsTable.h" />
     <ClInclude Include="cursor.h" />
     <ClInclude Include="d3d9Wrapper.h" />
-    <ClInclude Include="D3DFont.h" />
     <ClInclude Include="Direct3DResource9Functions.h" />
     <ClInclude Include="Direct3DShader9Functions.h" />
     <ClInclude Include="Direct3DStateBlock9Functions.h" />
@@ -136,7 +136,7 @@
     <ClInclude Include="resource.h" />
     <ClInclude Include="ResourceHash.h" />
     <ClInclude Include="ShaderRegex.h" />
-	<ClInclude Include="..\vkeys.h" />
+    <ClInclude Include="..\vkeys.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX9.rc" />

@@ -123,7 +123,8 @@ inline void D3D9Wrapper::IDirect3DSurface9::Delete()
 	if (possibleDepthBuffer) {
 		hackerDevice->depth_sources.erase(this);
 	}
-
+	if (hackerDevice->depthstencil_replacement == this)
+		hackerDevice->depthstencil_replacement = NULL;
 	if (depthstencil_replacement_texture) {
 		if (depthstencil_replacement_nvapi_registered) {
 			NvAPI_D3D9_UnregisterResource(depthstencil_replacement_surface);
@@ -162,7 +163,7 @@ inline void D3D9Wrapper::IDirect3DSurface9::Bound()
 		m_OwningCubeTexture->AddRef(); // So just bump the refcount instead. -DSS
 		break;
 	default:
-		bound = true;
+		++bound_count;
 	}
 }
 inline void D3D9Wrapper::IDirect3DSurface9::Unbound()
@@ -182,8 +183,8 @@ inline void D3D9Wrapper::IDirect3DSurface9::Unbound()
 		m_OwningCubeTexture->Release();
 		break;
 	default:
-		bound = false;
-		if (zero_d3d_ref_count)
+		--bound_count;
+		if (bound_count == 0 && zero_d3d_ref_count)
 			Delete();
 	}
 }
@@ -195,8 +196,8 @@ inline void D3D9Wrapper::IDirect3DSurface9::HookSurface()
 {
 	m_pUnk = hook_surface(GetD3DSurface9(), (::IDirect3DSurface9*)this);
 }
-D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface)
-    : D3D9Wrapper::IDirect3DResource9((::LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
+D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, UINT Width, UINT Height)
+	: D3D9Wrapper::IDirect3DResource9((LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
 	pendingGetSurfaceLevel(false),
 	magic(0x7da43feb),
 	m_OwningSwapChain(NULL),
@@ -207,14 +208,20 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	DirectLockRectNoMemTex(false),
 	DirectFullSurface(false),
 	depthstencil_replacement_texture(NULL),
+	depthstencil_replacement_texture_wrapper(NULL),
 	depthstencil_replacement_surface(NULL),
 	possibleDepthBuffer(false),
 	depthstencil_replacement_multisampled(false),
 	depthstencil_replacement_direct_sample(false),
 	depthstencil_replacement_nvapi_registered(false),
 	depthstencil_replacement_resolvedAA(false),
-	bound(false),
-	zero_d3d_ref_count(false)
+	bound_count(0),
+	zero_d3d_ref_count(false),
+	_Width(Width),
+	_Height(Height)//,
+	//depthstencil_replacement_existing_fourintz(false)
+	//migoto_bound_resource(),
+	//migoto_bound_resource_dss(false)
 {
 	m_OwningContainerType = SurfaceContainerOwnerType::Device;
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pSurface) {
@@ -222,8 +229,8 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	}
 }
 
-D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer)
-	: D3D9Wrapper::IDirect3DResource9((::LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
+D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer, UINT Width, UINT Height)
+	: D3D9Wrapper::IDirect3DResource9((LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
 	pendingGetSurfaceLevel(false),
 	magic(0x7da43feb),
 	m_OwningSwapChain(owningContainer),
@@ -234,22 +241,28 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	DirectLockRectNoMemTex(false),
 	DirectFullSurface(false),
 	depthstencil_replacement_texture(NULL),
+	depthstencil_replacement_texture_wrapper(NULL),
 	depthstencil_replacement_surface(NULL),
 	possibleDepthBuffer(false),
 	depthstencil_replacement_multisampled(false),
 	depthstencil_replacement_direct_sample(false),
 	depthstencil_replacement_nvapi_registered(false),
 	depthstencil_replacement_resolvedAA(false),
-	bound(false),
-	zero_d3d_ref_count(false)
+	bound_count(0),
+	zero_d3d_ref_count(false),
+	_Width(Width),
+	_Height(Height)//,
+	//depthstencil_replacement_existing_fourintz(false)
+	//migoto_bound_resource(),
+	//migoto_bound_resource_dss(false)
 {
 	m_OwningContainerType = SurfaceContainerOwnerType::SwapChain;
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pSurface) {
 		this->HookSurface();
 	}
 }
-D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer)
-	: D3D9Wrapper::IDirect3DResource9((::LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
+D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer, UINT Width, UINT Height)
+	: D3D9Wrapper::IDirect3DResource9((LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
 	pendingGetSurfaceLevel(false),
 	magic(0x7da43feb),
 	m_OwningSwapChain(NULL),
@@ -260,14 +273,20 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	DirectLockRectNoMemTex(false),
 	DirectFullSurface(false),
 	depthstencil_replacement_texture(NULL),
+	depthstencil_replacement_texture_wrapper(NULL),
 	depthstencil_replacement_surface(NULL),
 	possibleDepthBuffer(false),
 	depthstencil_replacement_multisampled(false),
 	depthstencil_replacement_direct_sample(false),
 	depthstencil_replacement_nvapi_registered(false),
 	depthstencil_replacement_resolvedAA(false),
-	bound(false),
-	zero_d3d_ref_count(false)
+	bound_count(0),
+	zero_d3d_ref_count(false),
+	_Width(Width),
+	_Height(Height)//,
+	//depthstencil_replacement_existing_fourintz(false)
+	//migoto_bound_resource(),
+	//migoto_bound_resource_dss(false)
 {
 	m_OwningContainerType = SurfaceContainerOwnerType::Texture;
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pSurface) {
@@ -275,8 +294,8 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	}
 }
 
-D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer)
-	: D3D9Wrapper::IDirect3DResource9((::LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
+D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer, UINT Width, UINT Height)
+	: D3D9Wrapper::IDirect3DResource9((LPDIRECT3DRESOURCE9) pSurface, hackerDevice),
 	pendingGetSurfaceLevel(false),
 	magic(0x7da43feb),
 	m_OwningSwapChain(NULL),
@@ -287,41 +306,47 @@ D3D9Wrapper::IDirect3DSurface9::IDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface,
 	DirectLockRectNoMemTex(false),
 	DirectFullSurface(false),
 	depthstencil_replacement_texture(NULL),
+	depthstencil_replacement_texture_wrapper(NULL),
 	depthstencil_replacement_surface(NULL),
 	possibleDepthBuffer(false),
 	depthstencil_replacement_multisampled(false),
 	depthstencil_replacement_direct_sample(false),
 	depthstencil_replacement_nvapi_registered(false),
 	depthstencil_replacement_resolvedAA(false),
-	bound(false),
-	zero_d3d_ref_count(false)
+	bound_count(0),
+	zero_d3d_ref_count(false),
+	_Width(Width),
+	_Height(Height)//,
+	//depthstencil_replacement_existing_fourintz(false)
+	//migoto_bound_resource(),
+	//migoto_bound_resource_dss(false)
 {
 	m_OwningContainerType = SurfaceContainerOwnerType::CubeTexture;
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pSurface) {
 		this->HookSurface();
 	}
 }
-D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface)
+D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, UINT Width, UINT Height)
 {
-	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface);
-    if (pSurface) m_List.AddMember(pSurface, p);
-	return p;
-}
-D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer)
-{
-	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer);
+	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, Width, Height);
 	if (pSurface) m_List.AddMember(pSurface, p);
 	return p;
 }
-D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer)
+D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DSwapChain9 *owningContainer, UINT Width, UINT Height)
 {
-	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer);
+	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer, Width, Height);
 	if (pSurface) m_List.AddMember(pSurface, p);
 	return p;
 }
-D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(::LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, ::LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer)
+D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DTexture9 *owningContainer, UINT Width, UINT Height)
 {
-	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer);
+	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer, Width, Height);
+	if (pSurface) m_List.AddMember(pSurface, p);
+	return p;
+}
+D3D9Wrapper::IDirect3DSurface9* D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(LPDIRECT3DSURFACE9 pSurface, D3D9Wrapper::IDirect3DDevice9 *hackerDevice, LPDIRECT3DSURFACE9 pDirectModeRightSurface, D3D9Wrapper::IDirect3DCubeTexture9 *owningContainer, UINT Width, UINT Height)
+{
+	D3D9Wrapper::IDirect3DSurface9 *p = new D3D9Wrapper::IDirect3DSurface9(pSurface, hackerDevice, pDirectModeRightSurface, owningContainer, Width, Height);
 	if (pSurface) m_List.AddMember(pSurface, p);
 	return p;
 }
@@ -396,7 +421,7 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DSurface9::Release(THIS)
     {
 		if (!gLogDebug) LogInfo("IDirect3DSurface9::Release handle=%p, counter=%d, internal counter = %d\n", m_pUnk, m_ulRef, ulRef);
 		zero_d3d_ref_count = true;
-		if (m_OwningContainerType == SurfaceContainerOwnerType::Device && !bound)
+		if (m_OwningContainerType == SurfaceContainerOwnerType::Device && bound_count == 0)
 			Delete();
     }
 
@@ -406,18 +431,18 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DSurface9::Release(THIS)
 		case SurfaceContainerOwnerType::SwapChain:
 			if (m_OwningSwapChain != hackerDevice->deviceSwapChain) {
 				--m_OwningSwapChain->shared_ref_count;
-				if (m_OwningSwapChain->shared_ref_count == 0 && !m_OwningSwapChain->bound)
+				if (m_OwningSwapChain->shared_ref_count == 0 && m_OwningSwapChain->bound_count == 0)
 					m_OwningSwapChain->Delete();
 			}
 			break;
 		case SurfaceContainerOwnerType::Texture:
 			--m_OwningTexture->shared_ref_count;
-			if (m_OwningTexture->shared_ref_count == 0 && m_OwningTexture->bound.empty())
+			if (m_OwningTexture->shared_ref_count == 0 && m_OwningTexture->bound_count == 0)
 				m_OwningTexture->Delete();
 			break;
 		case SurfaceContainerOwnerType::CubeTexture:
 			--m_OwningCubeTexture->shared_ref_count;
-			if (m_OwningCubeTexture->shared_ref_count == 0 && m_OwningCubeTexture->bound.empty())
+			if (m_OwningCubeTexture->shared_ref_count == 0 && m_OwningCubeTexture->bound_count == 0)
 				m_OwningCubeTexture->Delete();
 			break;
 		}

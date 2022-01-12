@@ -1,0 +1,1254 @@
+// Wrapper for the ID3D11Device.
+// This gives us access to every D3D11 call for a device, and override the pieces needed.
+
+// Object			OS				D3D11 version	Feature level
+// ID3D11Device		Win7			11.0			11.0
+// ID3D11Device1	Platform update	11.1			11.1
+// ID3D11Device2	Win8.1			11.2
+// ID3D11Device3	Win10			11.3
+// ID3D11Device4					11.4
+
+// Include before util.h (or any header that includes util.h) to get pretty
+// version of LockResourceCreationMode:
+#include "lock.h"
+
+#include "HackerDeviceDirectModeProxy.h"
+#include "HookedDevice.h"
+#include "FrameAnalysis.h"
+
+#include <D3Dcompiler.h>
+#include <codecvt>
+
+#include <algorithm>
+#include <string>
+#include <cctype>
+
+#include <future>
+
+#include <shellscalingapi.h>
+#pragma comment(lib, "SHCore")
+
+#include "nvapi.h"
+#include "log.h"
+#include "util.h"
+#include "shader.h"
+#include "DecompileHLSL.h"
+#include "HackerContext.h"
+#include "HackerDXGI.h"
+
+#include "D3D11Wrapper.h"
+#include "SpriteFont.h"
+#include "D3D_Shaders\stdafx.h"
+#include "ResourceHash.h"
+#include "ShaderRegex.h"
+#include "CommandList.h" 
+#include "Hunting.h"
+#include "HackerShader.h"
+#include "HackerRenderTargetView.h"
+#include "HackerDepthStencilView.h"
+#include "HackerUnorderedAccessView.h"
+#include "HackerShaderResourceView.h"
+#include "HackerTexture1D.h"
+//#include "HackerTexture2D.h"
+#include "HackerTexture3D.h"
+#include "HackerBuffer.h"
+//#include "StereoTexture2D.h"
+//#include "DirectModeShaderPatch.h"
+//#include "directxmath.h"
+//#include "HackerRenderTargetView.h"
+//#include "HackerShaderResourceView.h"
+//#include "HackerUnorderedAccessView.h"
+#include "HackerRasterizerState.h"
+#include "HackerSamplerState.h"
+#include <sstream>
+//#include "HookedRenderTargetView.h"
+//#include <iostream>
+#include <filesystem>
+#include "HackerDeviceDirectMode.h"
+#include "HackerContextDirectMode.h"
+#include "HackerDXGI.h"
+HackerDeviceDirectModeProxy::HackerDeviceDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerDeviceDirectMode* pHackerDevice) :
+	mHackerDevice(pHackerDevice)
+{
+	mOrigDevice1 = pDevice1;
+	//mRealOrigDevice1 = pDevice1;
+//	mOrigContext1 = pContext1;
+}
+// Save reference to corresponding HackerContext during CreateDevice, needed for GetImmediateContext.
+//
+//void HackerDeviceDirectModeProxy::SetHackerContext(HackerContext *pHackerContext)
+//{
+//	mHackerContext = pHackerContext;
+//}
+
+//HackerContext* HackerDeviceDirectModeProxy::GetHackerContext()
+//{
+//	LogInfo("HackerDeviceDirectModeProxy::GetHackerContext returns %p\n", mHackerContext);
+//	return mHackerContext;
+//}
+//
+//void HackerDeviceDirectModeProxy::SetHackerSwapChain(HackerSwapChain *pHackerSwapChain)
+//{
+//	mHackerSwapChain = pHackerSwapChain;
+//}
+//
+//HackerSwapChain* HackerDeviceDirectModeProxy::GetHackerSwapChain()
+//{
+//	return mHackerSwapChain;
+//}
+
+
+// Returns the "real" DirectX object. Note that if hooking is enabled calls
+// through this object will go back into 3DMigoto, which would then subject
+// them to extra logging and any processing 3DMigoto applies, which may be
+// undesirable in some cases. This used to cause a crash if a command list
+// issued a draw call, since that would then trigger the command list and
+// recurse until the stack ran out:
+//ID3D11Device1* HackerDeviceDirectModeProxy::GetPossiblyHookedOrigDevice1()
+//{
+//	return mRealOrigDevice1;
+//}
+
+// Use this one when you specifically don't want calls through this object to
+// ever go back into 3DMigoto. If hooking is disabled this is identical to the
+// above, but when hooking this will be the trampoline object instead:
+ID3D11Device1* HackerDeviceDirectModeProxy::GetPassThroughOrigDevice1()
+{
+	return mOrigDevice1;
+}
+
+//ID3D11DeviceContext1* HackerDeviceDirectModeProxy::GetPossiblyHookedOrigContext1()
+//{
+//	return mOrigContext1;
+//}
+//
+//ID3D11DeviceContext1* HackerDeviceDirectModeProxy::GetPassThroughOrigContext1()
+//{
+//	if (mHackerContext)
+//		return mHackerContext->GetPassThroughOrigContext1();
+//
+//	return mOrigContext1;
+//}
+//
+//IUnknown* HackerDeviceDirectModeProxy::GetIUnknown()
+//{
+//	return mUnknown;
+//}
+
+//void HackerDeviceDirectModeProxy::HookDevice()
+//{
+//	// This will install hooks in the original device (if they have not
+//	// already been installed from a prior device) which will call the
+//	// equivalent function in this HackerDeviceDirectModeProxy. It returns a trampoline
+//	// interface which we use in place of mOrigDevice1 to call the real
+//	// original device, thereby side stepping the problem that calling the
+//	// old mOrigDevice1 would be hooked and call back into us endlessly:
+//	mOrigDevice1 = hook_device(mOrigDevice1, this);
+//}
+
+
+
+
+
+// -----------------------------------------------------------------------------------------------
+// ToDo: I'd really rather not have these standalone utilities here, this file should
+// ideally be only HackerDeviceDirectModeProxy and it's methods.  Because of our spaghetti Globals+Utils,
+// it gets too involved to move these out right now.
+template <class ID3D11Shader, class HackerShader,
+	HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+		__in const void *pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage *pClassLinkage,
+		__out_opt ID3D11Shader **ppShader)>
+static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProxy, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
+{
+	HRESULT hr = E_FAIL;
+	std::vector<UINT> boundResources;
+	int vPosReg = -1;
+	int maxReg = -1;
+	bool containsRTArrayIndex = false;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	{
+		ID3D11Shader* pRealShader = nullptr;
+		LogDebug(" create shader, size - %i \n", BytecodeLength);
+		hr = (pDeviceProxy->GetPassThroughOrigDevice1()->*OrigCreateShader)(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error creating shader.\n");
+			return hr;
+		}
+		*ppShader = reinterpret_cast<ID3D11Shader*>(new HackerShader(pDeviceProxy->mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+	}
+	return hr;
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ID3D11VertexShader **ppShader)
+{
+	HRESULT hr = E_FAIL;
+	std::vector<UINT> boundResources;
+	int vPosReg = -1;
+	int maxReg = -1;
+	bool containsRTArrayIndex = false;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	{
+		ID3D11VertexShader* pRealShader = nullptr;
+		LogDebug(" create shader, size - %i \n", BytecodeLength);
+		hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error creating shader.\n");
+			return hr;
+		}
+		*ppShader = reinterpret_cast<ID3D11VertexShader*>(new HackerVertexShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+	}
+	return hr;
+	//return CreateHackerRasterShader<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	//HRESULT hr = E_FAIL;
+	//std::vector<UINT> boundResources;
+	//int vPosReg = -1;
+	//int maxReg = -1;
+	//bool containsRTArrayIndex = false;
+
+	//ShaderByteCode bytecodeOut;
+	//SIZE_T bytecodeSizeOut;
+
+	//DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	//if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	//{
+	//	ID3D11VertexShader* pRealShader = nullptr;
+	//	LogDebug(" create vertex shader, size - %i \n", BytecodeLength);
+	//	hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+	//	if (FAILED(hr)) {
+	//		LogInfo("    error creating vertex shader.\n");
+	//		return hr;
+	//	}
+	//	*ppShaderWrapper = new HackerVertexShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, L"", false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, nullptr, &boundResources);// , nullptr, nullptr, nullptr, nullptr, nullptr);
+	//}
+	//return hr;
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader)
+{
+	HRESULT hr = E_FAIL;
+	std::vector<UINT> boundResources;
+	std::vector<std::pair<UINT, UAVAccess>> uavs;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"ps", -1, G->DMPerContextReg))
+	{
+		ID3D11PixelShader* pRealShader = nullptr;
+		LogDebug(" create pixel shader, size - %i \n", BytecodeLength);
+		hr = mOrigDevice1->CreatePixelShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error creating pixel shader.\n");
+			return hr;
+		}
+		*ppShader = reinterpret_cast<ID3D11PixelShader*>(new HackerPixelShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, -1, &boundResources, &uavs));
+	}
+	return hr;
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader)
+{
+	return CreateHackerRasterShader<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader)
+{
+	return CreateHackerRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader)
+{
+	return CreateHackerRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+}
+HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader)
+{
+	HRESULT hr = E_FAIL;
+	std::vector<UINT> boundResources;
+	std::vector<std::pair<UINT, UAVAccess>> uavs;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg))
+	{
+		ID3D11ComputeShader* pRealShader = nullptr;
+		LogDebug(" create compute shader, size - %i \n", BytecodeLength);
+		hr = mOrigDevice1->CreateComputeShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error compute creating shader.\n");
+			return hr;
+		}
+		*ppShader = reinterpret_cast<ID3D11ComputeShader*>(new HackerComputeShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, &boundResources, &uavs));
+	}
+	
+	return hr;
+}
+
+// -----------------------------------------------------------------------------------------------
+/*** IUnknown methods ***/
+
+STDMETHODIMP_(ULONG) HackerDeviceDirectModeProxy::AddRef(THIS)
+{
+	return mOrigDevice1->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerDeviceDirectModeProxy::Release(THIS)
+{
+	return mOrigDevice1->Release();
+}
+
+// If called with IDXGIDevice, that's the game trying to access the original DXGIFactory to 
+// get access to the swap chain.  We need to return a HackerDXGIDevice so that we can get 
+// access to that swap chain.
+// 
+// This is the 'secret' path to getting the DXGIFactory and thus the swap chain, without
+// having to go direct to DXGI calls. As described:
+// https://msdn.microsoft.com/en-us/library/windows/desktop/bb174535(v=vs.85).aspx
+//
+// This technique is used in Mordor for sure, and very likely others.
+//
+// Next up, it seems that we also need to handle a QueryInterface(IDXGIDevice1), as
+// WatchDogs uses that call.  Another oddity: this device is called to return the
+// same device. ID3D11Device->QueryInterface(ID3D11Device).  No idea why, but we
+// need to return our wrapped version.
+// 
+// 1-4-18: No longer using this technique, we have a direct hook on CreateSwapChain,
+// which will catch all variants. But leaving documentation for awhile.
+
+// New addition, we need to also look for QueryInterface casts to different types.
+// In Dragon Age, it seems clear that they are upcasting their ID3D11Device to an
+// ID3D11Device1, and if we don't wrap that, we have an object leak where they can bypass us.
+//
+// Initial call needs to be LogDebug, because this is otherwise far to chatty in the
+// log.  That can be kind of misleading, so careful with missing log info. To
+// keep it consistent, all normal cases will be LogDebug, error states are LogInfo.
+
+HRESULT STDMETHODCALLTYPE HackerDeviceDirectModeProxy::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	return mOrigDevice1->QueryInterface(riid, ppvObject);
+}
+
+// -----------------------------------------------------------------------------------------------
+
+/*** ID3D11Device methods ***/
+
+// These are the boilerplate routines that are necessary to pass through any calls to these
+// to Direct3D.  Since Direct3D does not have proper objects, we can't rely on super class calls.
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pResource,
+	/* [annotation] */
+	__in_opt  const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc,
+	/* [annotation] */
+	__out_opt  ID3D11UnorderedAccessView **ppUAView)
+{
+	LogDebug("HackerDeviceDirectModeProxy::CreateUnorderedAccessView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
+	HRESULT hr;
+	ID3D11Resource *pOrigResource = pResource;
+	HackerResource *pHackerRes = nullptr;
+	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	ID3D11UnorderedAccessView *pLeftUAVView = nullptr;
+	ID3D11UnorderedAccessView *pRightUAVView = nullptr;
+	ID3D11UnorderedAccessView *pUAVView = nullptr;
+	if (!FAILED(hr) && pHackerRes)
+		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pLeftUAVView, &pRightUAVView);
+	else {
+		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pDesc, &pUAVView);
+		if (FAILED(hr))
+			LogDebug(" failed to create orig uav %i \n", hr);
+		pLeftUAVView = pUAVView;
+	}
+	if (pUAVView)
+	{	
+		*ppUAView = reinterpret_cast<ID3D11UnorderedAccessView*>(new HackerUnorderedAccessView(pUAVView, mHackerDevice, pHackerRes, pRightUAVView, pLeftUAVView));
+		LogDebug("HackerDeviceDirectModeProxy::CreateUnorderedAccessView = %p \n", *ppUAView);
+	}
+	return hr;
+}
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateRenderTargetView(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pResource,
+	/* [annotation] */
+	__in_opt  const D3D11_RENDER_TARGET_VIEW_DESC *pDesc,
+	/* [annotation] */
+	__out_opt  ID3D11RenderTargetView **ppRTView)
+{
+	LogDebug("HackerDeviceDirectModeProxy::CreateRenderTargetView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
+	HRESULT hr;
+	ID3D11Resource *pOrigResource = pResource;
+	HackerResource *pHackerRes = nullptr;
+	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	D3D11_RENDER_TARGET_VIEW_DESC new_desc;
+	ID3D11RenderTargetView *pRightRTView = nullptr;
+	if (!FAILED(hr) && pHackerRes)
+		pHackerRes->CreateRenderTargetView(&pDesc, &new_desc, &pOrigResource, &pRightRTView);
+	LogDebug("orig resource_handle = %p\n", pOrigResource);
+	//LogDebug("2DMipSlice - %i , new dimension - %i, first slice - %i, array_size - %i, 2DArrrayMipslice - %i\n", pDesc ? pDesc->Texture2D.MipSlice : -1, pDesc->ViewDimension, pDesc->Texture2DArray.FirstArraySlice, pDesc->Texture2DArray.ArraySize, pDesc->Texture2DArray.MipSlice);
+	ID3D11RenderTargetView *pRTView;
+	hr = mOrigDevice1->CreateRenderTargetView(pOrigResource, pDesc, &pRTView);
+	if (FAILED(hr))
+		LogDebug(" failed to create rtv %i \n", hr);
+	if (pRTView)
+	{
+		*ppRTView = reinterpret_cast<ID3D11RenderTargetView*>(new HackerRenderTargetView(pRTView, mHackerDevice, pHackerRes, pRightRTView));
+		LogDebug("HackerDeviceDirectModeProxy::CreateRenderTargetView = %p \n", *ppRTView);
+	}
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDepthStencilView(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pResource,
+	/* [annotation] */
+	__in_opt  const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc,
+	/* [annotation] */
+	__out_opt  ID3D11DepthStencilView **ppDepthStencilView)
+{
+	LogDebug("HackerDeviceDirectModeProxy::CreateDepthStencilView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
+	HRESULT hr;
+	if (ppDepthStencilView)
+	{
+		ID3D11DepthStencilView *pOrigDepthStencilView = NULL;
+		ID3D11Resource *pOrigResource = pResource;
+		HackerResource *pHackerRes = nullptr;
+		D3D11_DEPTH_STENCIL_VIEW_DESC new_desc;
+		ID3D11DepthStencilView *pRightDepthStencilView = nullptr;
+		hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+		if (!FAILED(hr) && pHackerRes)
+			pHackerRes->CreateDepthStencilView(&pDesc, &new_desc, &pOrigResource, &pRightDepthStencilView);
+		hr = mOrigDevice1->CreateDepthStencilView(pOrigResource, pDesc, &pOrigDepthStencilView);
+		if (FAILED(hr))
+			LogDebug(" failed to create depth stencil view %i", hr);
+		if (pOrigDepthStencilView) {
+			HackerDepthStencilView *pWrappedDepthStencilView = new HackerDepthStencilView(pOrigDepthStencilView, mHackerDevice, pHackerRes, pRightDepthStencilView);
+			*ppDepthStencilView = pWrappedDepthStencilView;
+		}
+		else
+			*ppDepthStencilView = NULL;
+	}
+	else
+		hr = mOrigDevice1->CreateDepthStencilView(pResource, pDesc, ppDepthStencilView);
+	if (ppDepthStencilView && *ppDepthStencilView) LogDebug("returns result - %i, wrapped depth stencil - %p \n", hr, *ppDepthStencilView);
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateInputLayout(THIS_
+	/* [annotation] */
+	__in_ecount(NumElements)  const D3D11_INPUT_ELEMENT_DESC *pInputElementDescs,
+	/* [annotation] */
+	__in_range(0, D3D11_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT)  UINT NumElements,
+	/* [annotation] */
+	__in  const void *pShaderBytecodeWithInputSignature,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__out_opt  ID3D11InputLayout **ppInputLayout)
+{
+	return mOrigDevice1->CreateInputLayout(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature,
+		BytecodeLength, ppInputLayout);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateClassLinkage(THIS_
+	/* [annotation] */
+	__out  ID3D11ClassLinkage **ppLinkage)
+{
+	return mOrigDevice1->CreateClassLinkage(ppLinkage);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateBlendState(THIS_
+	/* [annotation] */
+	__in  const D3D11_BLEND_DESC *pBlendStateDesc,
+	/* [annotation] */
+	__out_opt  ID3D11BlendState **ppBlendState)
+{
+	return mOrigDevice1->CreateBlendState(pBlendStateDesc, ppBlendState);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDepthStencilState(THIS_
+	/* [annotation] */
+	__in  const D3D11_DEPTH_STENCIL_DESC *pDepthStencilDesc,
+	/* [annotation] */
+	__out_opt  ID3D11DepthStencilState **ppDepthStencilState)
+{
+	return mOrigDevice1->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateSamplerState(THIS_
+	/* [annotation] */
+	__in  const D3D11_SAMPLER_DESC *pSamplerDesc,
+	/* [annotation] */
+	__out_opt  ID3D11SamplerState **ppSamplerState)
+{
+	return mOrigDevice1->CreateSamplerState(pSamplerDesc, ppSamplerState);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateQuery(THIS_
+	/* [annotation] */
+	__in  const D3D11_QUERY_DESC *pQueryDesc,
+	/* [annotation] */
+	__out_opt  ID3D11Query **ppQuery)
+{
+	return mOrigDevice1->CreateQuery(pQueryDesc, ppQuery);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreatePredicate(THIS_
+	/* [annotation] */
+	__in  const D3D11_QUERY_DESC *pPredicateDesc,
+	/* [annotation] */
+	__out_opt  ID3D11Predicate **ppPredicate)
+{
+	return mOrigDevice1->CreatePredicate(pPredicateDesc, ppPredicate);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateCounter(THIS_
+	/* [annotation] */
+	__in  const D3D11_COUNTER_DESC *pCounterDesc,
+	/* [annotation] */
+	__out_opt  ID3D11Counter **ppCounter)
+{
+	return mOrigDevice1->CreateCounter(pCounterDesc, ppCounter);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::OpenSharedResource(THIS_
+	/* [annotation] */
+	__in  HANDLE hResource,
+	/* [annotation] */
+	__in  REFIID ReturnedInterface,
+	/* [annotation] */
+	__out_opt  void **ppResource)
+{
+	return mOrigDevice1->OpenSharedResource(hResource, ReturnedInterface, ppResource);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CheckFormatSupport(THIS_
+	/* [annotation] */
+	__in  DXGI_FORMAT Format,
+	/* [annotation] */
+	__out  UINT *pFormatSupport)
+{
+	return mOrigDevice1->CheckFormatSupport(Format, pFormatSupport);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CheckMultisampleQualityLevels(THIS_
+	/* [annotation] */
+	__in  DXGI_FORMAT Format,
+	/* [annotation] */
+	__in  UINT SampleCount,
+	/* [annotation] */
+	__out  UINT *pNumQualityLevels)
+{
+	return mOrigDevice1->CheckMultisampleQualityLevels(Format, SampleCount, pNumQualityLevels);
+}
+
+STDMETHODIMP_(void) HackerDeviceDirectModeProxy::CheckCounterInfo(THIS_
+	/* [annotation] */
+	__out  D3D11_COUNTER_INFO *pCounterInfo)
+{
+	return mOrigDevice1->CheckCounterInfo(pCounterInfo);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CheckCounter(THIS_
+	/* [annotation] */
+	__in  const D3D11_COUNTER_DESC *pDesc,
+	/* [annotation] */
+	__out  D3D11_COUNTER_TYPE *pType,
+	/* [annotation] */
+	__out  UINT *pActiveCounters,
+	/* [annotation] */
+	__out_ecount_opt(*pNameLength)  LPSTR szName,
+	/* [annotation] */
+	__inout_opt  UINT *pNameLength,
+	/* [annotation] */
+	__out_ecount_opt(*pUnitsLength)  LPSTR szUnits,
+	/* [annotation] */
+	__inout_opt  UINT *pUnitsLength,
+	/* [annotation] */
+	__out_ecount_opt(*pDescriptionLength)  LPSTR szDescription,
+	/* [annotation] */
+	__inout_opt  UINT *pDescriptionLength)
+{
+	return mOrigDevice1->CheckCounter(pDesc, pType, pActiveCounters, szName, pNameLength, szUnits,
+		pUnitsLength, szDescription, pDescriptionLength);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CheckFeatureSupport(THIS_
+	D3D11_FEATURE Feature,
+	/* [annotation] */
+	__out_bcount(FeatureSupportDataSize)  void *pFeatureSupportData,
+	UINT FeatureSupportDataSize)
+{
+	return mOrigDevice1->CheckFeatureSupport(Feature, pFeatureSupportData, FeatureSupportDataSize);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	return mOrigDevice1->GetPrivateData(guid, pDataSize, pData);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	return mOrigDevice1->SetPrivateData(guid, DataSize, pData);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	return mOrigDevice1->SetPrivateDataInterface(guid, pData);
+}
+
+// Doesn't seem like any games use this, but might be something we need to
+// return only DX11.
+
+STDMETHODIMP_(D3D_FEATURE_LEVEL) HackerDeviceDirectModeProxy::GetFeatureLevel(THIS)
+{
+	return mOrigDevice1->GetFeatureLevel();
+}
+
+STDMETHODIMP_(UINT) HackerDeviceDirectModeProxy::GetCreationFlags(THIS)
+{
+	return mOrigDevice1->GetCreationFlags();
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::GetDeviceRemovedReason(THIS)
+{
+	return mOrigDevice1->GetDeviceRemovedReason();
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::SetExceptionMode(THIS_
+	UINT RaiseFlags)
+{
+	return mOrigDevice1->SetExceptionMode(RaiseFlags);
+}
+
+STDMETHODIMP_(UINT) HackerDeviceDirectModeProxy::GetExceptionMode(THIS)
+{
+	return mOrigDevice1->GetExceptionMode();
+}
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateBuffer(THIS_
+	/* [annotation] */
+	__in  const D3D11_BUFFER_DESC *pDesc,
+	/* [annotation] */
+	__in_opt  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Buffer **ppBuffer)
+{
+	return CreateBuffer(pDesc, pInitialData, ppBuffer, SurfaceCreateMode::Auto);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture1D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE1D_DESC *pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture1D **ppTexture1D)
+{
+	return CreateTexture1D(pDesc, pInitialData, ppTexture1D, SurfaceCreateMode::Auto);
+}
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE2D_DESC *pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture2D **ppTexture2D)
+{
+	return CreateTexture2D(pDesc, pInitialData, ppTexture2D, SurfaceCreateMode::Auto);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE3D_DESC *pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture3D **ppTexture3D)
+{
+	return CreateTexture3D(pDesc, pInitialData, ppTexture3D, SurfaceCreateMode::Auto);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateShaderResourceView(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pResource,
+	/* [annotation] */
+	__in_opt  const D3D11_SHADER_RESOURCE_VIEW_DESC *pDesc,
+	/* [annotation] */
+	__out_opt  ID3D11ShaderResourceView **ppSRView)
+{
+	LogDebug("HackerDeviceDirectModeProxy::CreateShaderResourceView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
+	HRESULT hr;
+	ID3D11Resource *pOrigResource = pResource;
+	HackerResource *pHackerRes = nullptr;
+	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	D3D11_SHADER_RESOURCE_VIEW_DESC new_desc;
+	D3D11_SHADER_RESOURCE_VIEW_DESC right_desc;
+	ID3D11ShaderResourceView *pRightSRVView = nullptr;
+	if (!FAILED(hr) && pHackerRes)
+		pHackerRes->CreateShaderResourceView(&pDesc, &new_desc, &pOrigResource, &pRightSRVView, &right_desc);
+	LogDebug("orig resource_handle = %p\n", pOrigResource);
+	ID3D11ShaderResourceView *pSRVView;
+	hr = mOrigDevice1->CreateShaderResourceView(pOrigResource, pDesc, &pSRVView);
+	if (FAILED(hr))
+		LogDebug(" failed to create srv %i", hr);
+	if (pSRVView)
+	{
+		*ppSRView = reinterpret_cast<ID3D11ShaderResourceView*>(new HackerShaderResourceView(pSRVView, mHackerDevice, pHackerRes, pRightSRVView, &right_desc));
+		LogDebug("HackerDeviceDirectModeProxy::CreateShaderResourceView = %p \n", *ppSRView);
+	}
+	return hr;
+}
+template <class ID3D11Shader, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+	__in const void* pShaderBytecode,
+	__in SIZE_T BytecodeLength,
+	__in_opt ID3D11ClassLinkage* pClassLinkage,
+	__out_opt ID3D11Shader** ppShader),
+	HRESULT(HackerDeviceDirectModeProxy::* CreateHackerShader)(
+		const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
+>
+HRESULT HackerDeviceDirectModeProxy::ProcessShader(
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11Shader **ppShader)
+{
+	HRESULT hr;
+	if (!ppShader || !pShaderBytecode) {
+		// Let DX worry about the error code
+		return (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	}
+	hr = (this->*CreateHackerShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateVertexShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11VertexShader **ppVertexShader)
+{
+	return ProcessShader<ID3D11VertexShader, &ID3D11Device::CreateVertexShader, &HackerDeviceDirectModeProxy::CreateHackerVertexShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateGeometryShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11GeometryShader **ppGeometryShader)
+{
+	return ProcessShader<ID3D11GeometryShader, &ID3D11Device::CreateGeometryShader, &HackerDeviceDirectModeProxy::CreateHackerGeometryShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateGeometryShaderWithStreamOutput(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_ecount_opt(NumEntries)  const D3D11_SO_DECLARATION_ENTRY *pSODeclaration,
+	/* [annotation] */
+	__in_range(0, D3D11_SO_STREAM_COUNT * D3D11_SO_OUTPUT_COMPONENT_COUNT)  UINT NumEntries,
+	/* [annotation] */
+	__in_ecount_opt(NumStrides)  const UINT *pBufferStrides,
+	/* [annotation] */
+	__in_range(0, D3D11_SO_BUFFER_SLOT_COUNT)  UINT NumStrides,
+	/* [annotation] */
+	__in  UINT RasterizedStream,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11GeometryShader **ppGeometryShader)
+{
+	LogInfo("HackerDeviceDirectModeProxy::CreateGeometryShaderWithStreamOutput called.\n");
+
+	HRESULT hr = E_FAIL;
+	if (!ppGeometryShader || !pShaderBytecode) {
+		// Let DX worry about the error code
+		return mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
+	}
+
+	std::vector<UINT> boundResources;
+	int vPosReg = -1;
+	int maxReg = -1;
+	bool containsRTArrayIndex = false;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	{
+		ID3D11GeometryShader* pRealShader = nullptr;
+		LogDebug(" create geometry shader with stream output, size - %i \n", BytecodeLength);
+		hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(bytecodeOut.data(), bytecodeSizeOut, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error creating shader.\n");
+			return hr;
+		}
+		*ppGeometryShader = reinterpret_cast<ID3D11GeometryShader*>(new HackerGeometryShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+	}
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreatePixelShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11PixelShader **ppPixelShader)
+{
+	return ProcessShader<ID3D11PixelShader, &ID3D11Device::CreatePixelShader, &HackerDeviceDirectModeProxy::CreateHackerPixelShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateHullShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11HullShader **ppHullShader)
+{
+	return ProcessShader<ID3D11HullShader, &ID3D11Device::CreateHullShader, &HackerDeviceDirectModeProxy::CreateHackerHullShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDomainShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11DomainShader **ppDomainShader)
+{
+	return ProcessShader<ID3D11DomainShader, &ID3D11Device::CreateDomainShader, &HackerDeviceDirectModeProxy::CreateHackerDomainShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateComputeShader(THIS_
+	/* [annotation] */
+	__in  const void *pShaderBytecode,
+	/* [annotation] */
+	__in  SIZE_T BytecodeLength,
+	/* [annotation] */
+	__in_opt  ID3D11ClassLinkage *pClassLinkage,
+	/* [annotation] */
+	__out_opt  ID3D11ComputeShader **ppComputeShader)
+{
+	return ProcessShader<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader, &HackerDeviceDirectModeProxy::CreateHackerComputeShader>(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState(THIS_
+	/* [annotation] */
+	__in const D3D11_RASTERIZER_DESC *pRasterizerDesc,
+	/* [annotation] */
+	__out_opt  ID3D11RasterizerState **ppRasterizerState)
+{
+	HRESULT hr;
+	D3D11_RASTERIZER_DESC origDesc;
+	if (pRasterizerDesc) {
+		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState called with\n"
+			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
+			"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d\n",
+			pRasterizerDesc->FillMode, pRasterizerDesc->CullMode, pRasterizerDesc->DepthBias, pRasterizerDesc->DepthBiasClamp,
+			pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
+			pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
+		origDesc = *pRasterizerDesc;
+	}
+
+	if (G->dm_auto_scissor_rect || (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable))
+	{
+		LogDebug("  disabling scissor mode.\n");
+		const_cast<D3D11_RASTERIZER_DESC*>(pRasterizerDesc)->ScissorEnable = FALSE;
+	}
+
+	hr = mOrigDevice1->CreateRasterizerState(pRasterizerDesc, ppRasterizerState);
+	if (!FAILED(hr) && ppRasterizerState && *ppRasterizerState)
+	{
+		*ppRasterizerState = new HackerRasterizerState(mHackerDevice, *ppRasterizerState, &origDesc);
+		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
+	}
+
+	LogDebug("  returns result = %x\n", hr);
+	return hr;
+}
+
+// This method creates a Context, and we want to return a wrapped/hacker
+// version as the result. The method signature requires an 
+// ID3D11DeviceContext, but we return our HackerContext.
+
+// A deferred context is for multithreading part of the drawing. 
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDeferredContext(THIS_
+	UINT ContextFlags,
+	/* [annotation] */
+	__out_opt  ID3D11DeviceContext **ppDeferredContext)
+{
+	return mOrigDevice1->CreateDeferredContext(ContextFlags, ppDeferredContext);
+}
+
+// A variant where we want to return a HackerContext instead of the
+// real one.  Creating a new HackerContext is not correct here, because we 
+// need to provide the one created originally with the device.
+
+// This is a main way to get the context when you only have the device.
+// There is only one immediate context per device, so if they are requesting
+// it, we need to return them the HackerContext.
+// 
+// It is apparently possible for poorly written games to call this function
+// with null as the ppImmediateContext. This not an optional parameter, and
+// that call makes no sense, but apparently happens if they pass null to
+// CreateDeviceAndSwapChain for ImmediateContext.  A bug in an older SDK.
+// WatchDogs seems to do this. 
+// 
+// Also worth noting here is that by not calling through to GetImmediateContext
+// we did not properly account for references.
+// "The GetImmediateContext method increments the reference count of the immediate context by one. "
+//
+// Fairly common to see this called all the time, so switching to LogDebug for
+// this as a way to trim down normal log.
+
+STDMETHODIMP_(void) HackerDeviceDirectModeProxy::GetImmediateContext(THIS_
+	/* [annotation] */
+	__out  ID3D11DeviceContext **ppImmediateContext)
+{
+	mOrigDevice1->GetImmediateContext(ppImmediateContext);
+}
+
+
+// -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// HackerDeviceDirectModeProxy1 methods.  Requires Win7 Platform Update
+//
+// This object requires implementation of every single method in the object
+// hierarchy ID3D11Device1->ID3D11Device->IUnknown
+//
+// Everything outside of the methods directly related to the ID3D11Device1 
+// will call through to the HackerDeviceDirectModeProxy object using the local reference
+// as composition, instead of inheritance.  We cannot use inheritance, because
+// the vtable needs to remain exactly as defined by COM.
+
+
+// Follow the lead for GetImmediateContext and return the wrapped version.
+
+STDMETHODIMP_(void) HackerDeviceDirectModeProxy::GetImmediateContext1(
+	/* [annotation] */
+	_Out_  ID3D11DeviceContext1 **ppImmediateContext)
+{
+	mOrigDevice1->GetImmediateContext1(ppImmediateContext);
+}
+
+
+// Now used for platform_update games.  Dishonored2 uses this.
+// Updated to follow the lead of CreateDeferredContext.
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDeferredContext1(
+	UINT ContextFlags,
+	/* [annotation] */
+	_Out_opt_  ID3D11DeviceContext1 **ppDeferredContext)
+{
+	return mOrigDevice1->CreateDeferredContext1(ContextFlags, ppDeferredContext);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateBlendState1(
+	/* [annotation] */
+	_In_  const D3D11_BLEND_DESC1 *pBlendStateDesc,
+	/* [annotation] */
+	_Out_opt_  ID3D11BlendState1 **ppBlendState)
+{
+	return mOrigDevice1->CreateBlendState1(pBlendStateDesc, ppBlendState);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState1(
+	/* [annotation] */
+	_In_  const D3D11_RASTERIZER_DESC1 *pRasterizerDesc,
+	/* [annotation] */
+	_Out_opt_  ID3D11RasterizerState1 **ppRasterizerState)
+{
+	//return mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
+	HRESULT hr;
+	D3D11_RASTERIZER_DESC1 origDesc;
+	if (pRasterizerDesc) {
+		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState1 called with\n"
+			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
+			"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d, ForcedSampleCount = %i\n",
+			pRasterizerDesc->FillMode, pRasterizerDesc->CullMode, pRasterizerDesc->DepthBias, pRasterizerDesc->DepthBiasClamp,
+			pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
+			pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable, pRasterizerDesc->ForcedSampleCount);
+		origDesc = *pRasterizerDesc;
+	}
+
+	if (G->dm_auto_scissor_rect || (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable))
+	{
+		LogDebug("  disabling scissor mode.\n");
+		const_cast<D3D11_RASTERIZER_DESC1*>(pRasterizerDesc)->ScissorEnable = FALSE;
+	}
+
+	hr = mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
+	if (!FAILED(hr) && ppRasterizerState && *ppRasterizerState)
+	{
+		*ppRasterizerState = new HackerRasterizerState(mHackerDevice, *ppRasterizerState, &origDesc);
+		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
+	}
+
+	LogDebug("  returns result = %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateDeviceContextState(
+	UINT Flags,
+	/* [annotation] */
+	_In_reads_(FeatureLevels)  const D3D_FEATURE_LEVEL *pFeatureLevels,
+	UINT FeatureLevels,
+	UINT SDKVersion,
+	REFIID EmulatedInterface,
+	/* [annotation] */
+	_Out_opt_  D3D_FEATURE_LEVEL *pChosenFeatureLevel,
+	/* [annotation] */
+	_Out_opt_  ID3DDeviceContextState **ppContextState)
+{
+	return mOrigDevice1->CreateDeviceContextState(Flags, pFeatureLevels, FeatureLevels, SDKVersion, EmulatedInterface, pChosenFeatureLevel, ppContextState);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::OpenSharedResource1(
+	/* [annotation] */
+	_In_  HANDLE hResource,
+	/* [annotation] */
+	_In_  REFIID returnedInterface,
+	/* [annotation] */
+	_Out_  void **ppResource)
+{
+	return mOrigDevice1->OpenSharedResource1(hResource, returnedInterface, ppResource);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::OpenSharedResourceByName(
+	/* [annotation] */
+	_In_  LPCWSTR lpName,
+	/* [annotation] */
+	_In_  DWORD dwDesiredAccess,
+	/* [annotation] */
+	_In_  REFIID returnedInterface,
+	/* [annotation] */
+	_Out_  void **ppResource)
+{
+	return mOrigDevice1->OpenSharedResourceByName(lpName, dwDesiredAccess, returnedInterface, ppResource);
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateBuffer(const D3D11_BUFFER_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Buffer** ppBuffer, SurfaceCreateMode createMode)
+{
+	ID3D11Buffer* pBuffer = NULL;
+	HRESULT hr = mOrigDevice1->CreateBuffer(pDesc, pInitialData, &pBuffer);
+	if (hr == S_OK && ppBuffer && pBuffer)
+	{
+		hook_resource(pBuffer);
+		if (!(pDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && !(pDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER) && !(pDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
+		{
+			if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+				ID3D11Buffer* pRightBuffer = nullptr;
+				HRESULT hrRight = mOrigDevice1->CreateBuffer(pDesc, pInitialData, &pRightBuffer);
+				if (FAILED(hrRight))
+					LogDebug("Failed to create right buffer - %i \n", hrRight);
+				*ppBuffer = new HackerBuffer(pBuffer, mHackerDevice, pDesc, pRightBuffer);
+			}
+			else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+				*ppBuffer = new HackerBuffer(pBuffer, mHackerDevice, pDesc, nullptr);
+			else
+				*ppBuffer = pBuffer;
+		}
+		else
+			*ppBuffer = pBuffer;
+	}
+	return hr;
+}
+
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture1D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE1D_DESC* pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels* pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA* pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture1D** ppTexture1D, SurfaceCreateMode createMode)
+{
+	ID3D11Texture1D* pTexture1D = NULL;
+	HRESULT hr = mOrigDevice1->CreateTexture1D(pDesc, pInitialData, &pTexture1D);
+	if (hr == S_OK && ppTexture1D && pTexture1D)
+	{
+		hook_resource(pTexture1D);
+		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+			ID3D11Texture1D* pRightTex = nullptr;
+			HRESULT hrRight = mOrigDevice1->CreateTexture1D(pDesc, pInitialData, &pRightTex);
+			if (FAILED(hrRight))
+				LogDebug("Failed to create right texture1D - %i \n", hrRight);
+			*ppTexture1D = new HackerTexture1D(pTexture1D, mHackerDevice, pDesc, pRightTex);
+		}
+		else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			*ppTexture1D = new HackerTexture1D(pTexture1D, mHackerDevice, pDesc, nullptr);
+		else
+			*ppTexture1D = pTexture1D;
+
+	}
+	return hr;
+}
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE3D_DESC* pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels)  const D3D11_SUBRESOURCE_DATA* pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode)
+{
+	ID3D11Texture3D* pTexture3D = NULL;
+	HRESULT hr = mOrigDevice1->CreateTexture3D(pDesc, pInitialData, &pTexture3D);
+	// Register texture.
+	if (hr == S_OK && ppTexture3D)
+	{
+		hook_resource(pTexture3D);
+		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+			ID3D11Texture3D* pRightTex = nullptr;
+			HRESULT hrRight = mOrigDevice1->CreateTexture3D(pDesc, pInitialData, &pRightTex);
+			if (FAILED(hrRight))
+				LogDebug("Failed to create right texture3D - %i \n", hrRight);
+			*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, pRightTex);
+		}
+		else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, nullptr);
+		else
+			*ppTexture3D = pTexture3D;
+	}
+	return hr;
+}
+STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
+	/* [annotation] */
+	__in  const D3D11_TEXTURE2D_DESC* pDesc,
+	/* [annotation] */
+	__in_xcount_opt(pDesc->MipLevels* pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA* pInitialData,
+	/* [annotation] */
+	__out_opt  ID3D11Texture2D** ppTexture2D, SurfaceCreateMode createMode)
+{
+	const D3D11_TEXTURE2D_DESC* pNewDesc = pDesc;
+	ID3D11Texture2D* pTexture2D = NULL;
+	bool _rendertarget = false;
+	bool _stereo = false;
+	RenderTargetStereoMode _rt_stereo_mode = RenderTargetStereoMode::Duplication;
+	D3D11_TEXTURE2D_DESC dm_desc;
+	ID3D11Texture2D* right_tex = nullptr;
+	HRESULT hr;
+	const D3D11_SUBRESOURCE_DATA* pNewInitialData = pInitialData;
+	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
+	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+		_rendertarget = true;
+	if (_rendertarget || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	{
+		dm_desc = *pNewDesc;
+		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+			_stereo = true;
+		else if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			_stereo = false;
+		else if (G->mResolutionInfo.width != -1)
+			_stereo = stereo_rendertarget(pNewDesc);
+		if (_rendertarget && dm_desc.ArraySize == 1 && mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		{
+			_rt_stereo_mode = RenderTargetStereoMode::Array;
+			dm_desc.ArraySize *= 2;
+			if (pInitialData)
+			{
+				int mip_levels;
+				if (pDesc->MipLevels)
+					mip_levels = pDesc->MipLevels;
+				else
+					mip_levels = GetNumMipLevels(pDesc->Width, pDesc->Height);
+				vecInitData.resize(mip_levels * 2);
+				for (int i = 0; i < mip_levels; ++i) {
+					vecInitData[i] = pInitialData[i];
+					vecInitData[i + mip_levels] = pInitialData[i];
+				}
+				pNewInitialData = vecInitData.data();
+			}
+		}
+		else {
+			if (_stereo)
+			{
+				hr = mOrigDevice1->CreateTexture2D(&dm_desc, pInitialData, &right_tex);
+				if (FAILED(hr))
+					LogDebug("failed to reate right_tex - %i \n", hr);
+				else
+					mHackerDevice->migotoResourceCount++;
+			}
+		}
+		pNewDesc = &dm_desc;
+	}
+
+	LogDebug("  pNewDesc array_size = %i stereo mode = %i \n", pNewDesc->ArraySize, _rt_stereo_mode);
+	// Actual creation:
+	hr = mOrigDevice1->CreateTexture2D(pNewDesc, pNewInitialData, &pTexture2D);
+	// Register texture. Every one seen.
+	if (hr == S_OK && ppTexture2D)
+	{
+		hook_resource(pTexture2D);
+		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || (_rendertarget && _rt_stereo_mode == RenderTargetStereoMode::Array))
+		{
+			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode < 0 ? SurfaceCreateMode::Auto : (SurfaceCreateMode)createMode, false, false);//reverse stereo blit?
+			*ppTexture2D = pWrappedTexture;
+			if (_rendertarget)
+			{
+				if (mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+				{
+					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
+						EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoTextures);
+						mHackerDevice->mPossiblyStereoTextures.emplace_back(pWrappedTexture);
+						LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoTextures);
+					}
+				}
+			}
+		}
+		else
+			*ppTexture2D = pTexture2D;
+	}
+	else
+		LogDebug("  failed to create texture, result = %x \n", hr);
+
+	return hr;
+}

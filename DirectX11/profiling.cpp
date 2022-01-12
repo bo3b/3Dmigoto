@@ -26,6 +26,33 @@ namespace Profiling {
 	INT64 interval;
 	bool freeze;
 
+	Overhead dm_duplicate_draw_overhead;
+	Overhead dm_before_draw_overhead;
+	Overhead dm_switch_render_targets_overhead;
+	Overhead dm_switch_shader_resources_before_draw_overhead;
+	Overhead dm_switch_shader_resources_overhead;
+	Overhead dm_set_render_targets_overhead;
+	//Overhead dm_set_render_targets_loop_overhead;
+	//Overhead dm_set_render_targets_hooked_queryinterface_overhead;
+	Overhead dm_set_shader_resources_overhead;
+	Overhead dm_auto_convergence_overhead;
+	Overhead dm_update_stereo_params_overhead;
+	Overhead dm_run_frame_actions_overhead;
+	Overhead dm_resource_copy_overhead;
+	Overhead dm_query_hackertex_overhead;
+
+	Overhead dm_hooked_query_interface_overhead;
+
+	Overhead dm_finish_commandlist;
+	Overhead dm_execute_commandlist;
+	Overhead dm_state_cleared;
+
+	Overhead dm_get_shader_resources_overhead;
+	Overhead dm_get_render_targets_overhead;
+
+	Overhead depth_buffer_detection_overhead;
+	Overhead matrix_analyzer_overhead;
+
 	Overhead shader_hash_lookup_overhead;
 	Overhead shader_reload_lookup_overhead;
 	Overhead shader_original_lookup_overhead;
@@ -139,7 +166,35 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 	LARGE_INTEGER texture_handle_info_lookup_overhead;
 	LARGE_INTEGER textureoverride_lookup_overhead;
 	LARGE_INTEGER resource_pool_lookup_overhead;
-	wchar_t buf[1024];
+
+	LARGE_INTEGER depth_buffer_detection_overhead;
+	LARGE_INTEGER matrix_analyzer_overhead;
+
+	LARGE_INTEGER dm_duplicate_draw_overhead;
+	LARGE_INTEGER dm_before_draw_overhead;
+	LARGE_INTEGER dm_switch_render_targets_overhead;
+	LARGE_INTEGER dm_switch_shader_resources_before_draw_overhead;
+	LARGE_INTEGER dm_switch_shader_resources_overhead;
+	LARGE_INTEGER dm_set_render_targets_overhead;
+	//LARGE_INTEGER dm_set_render_targets_loop_overhead;
+	//LARGE_INTEGER dm_set_render_targets_hooked_queryinterface_overhead;
+	LARGE_INTEGER dm_set_shader_resources_overhead;
+	LARGE_INTEGER dm_auto_convergence_overhead;
+	LARGE_INTEGER dm_update_stereo_params_overhead;
+	LARGE_INTEGER dm_run_frame_actions_overhead;
+	LARGE_INTEGER dm_query_hackertex_overhead;
+	LARGE_INTEGER dm_resource_copy_overhead;
+
+	LARGE_INTEGER dm_hooked_query_interface_overhead;
+
+	LARGE_INTEGER dm_finish_commandlist;
+	LARGE_INTEGER dm_execute_commandlist;
+	LARGE_INTEGER dm_state_cleared;
+
+	LARGE_INTEGER dm_get_shader_resources_overhead;
+	LARGE_INTEGER dm_get_render_targets_overhead;
+	
+	wchar_t buf[2048];
 
 	// The overlay overhead should be a subset of the present overhead, but
 	// given that it includes the overhead of drawing the profiling HUD we
@@ -172,6 +227,37 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 	textureoverride_lookup_overhead.QuadPart = Profiling::textureoverride_lookup_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
 	resource_pool_lookup_overhead.QuadPart = Profiling::resource_pool_lookup_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
 
+	depth_buffer_detection_overhead.QuadPart = Profiling::depth_buffer_detection_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	matrix_analyzer_overhead.QuadPart = Profiling::matrix_analyzer_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_duplicate_draw_overhead.QuadPart = Profiling::dm_duplicate_draw_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_before_draw_overhead.QuadPart = Profiling::dm_before_draw_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_switch_render_targets_overhead.QuadPart = Profiling::dm_switch_render_targets_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	//dm_set_render_targets_loop_overhead.QuadPart = Profiling::dm_set_render_targets_loop_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	//dm_set_render_targets_hooked_queryinterface_overhead.QuadPart = Profiling::dm_set_render_targets_hooked_queryinterface_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_switch_shader_resources_before_draw_overhead.QuadPart = Profiling::dm_switch_shader_resources_before_draw_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_switch_shader_resources_overhead.QuadPart = Profiling::dm_switch_shader_resources_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_set_render_targets_overhead.QuadPart = Profiling::dm_set_render_targets_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_set_shader_resources_overhead.QuadPart = Profiling::dm_set_shader_resources_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_auto_convergence_overhead.QuadPart = Profiling::dm_auto_convergence_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_update_stereo_params_overhead.QuadPart = Profiling::dm_update_stereo_params_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_run_frame_actions_overhead.QuadPart = Profiling::dm_run_frame_actions_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_query_hackertex_overhead.QuadPart = Profiling::dm_query_hackertex_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_resource_copy_overhead.QuadPart = Profiling::dm_resource_copy_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_hooked_query_interface_overhead.QuadPart = Profiling::dm_hooked_query_interface_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_finish_commandlist.QuadPart = Profiling::dm_finish_commandlist.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_execute_commandlist.QuadPart = Profiling::dm_execute_commandlist.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_state_cleared.QuadPart = Profiling::dm_state_cleared.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	dm_get_shader_resources_overhead.QuadPart = Profiling::dm_get_shader_resources_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	dm_get_render_targets_overhead.QuadPart = Profiling::dm_get_render_targets_overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+	
 	Profiling::text += L" (CPU Performance Summary):\n";
 	_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
 			    L"     Present overhead: %7.2fus/frame ~%ffps\n"
@@ -184,6 +270,27 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L" ShaderRegex overhead: %7.2fus/frame ~%ffps\n"
 			    L"Mouse cursor overhead: %7.2fus/frame ~%ffps\n"
 			    L"       NvAPI overhead: %7.2fus/frame ~%ffps\n"
+				L"Depth Detect overhead: %7.2fus/frame ~%ffps\n"
+				L"      Matrix overhead: %7.2fus/frame ~%ffps\n"
+				L"\n\n DirectMode overhead:\n\n"
+				L"   Dupe Draw overhead: %7.2fus/frame ~%ffps\n"
+				L" Before Draw overhead: %7.2fus/frame ~%ffps\n"
+				L" Switch RTVs overhead: %7.2fus/frame ~%ffps\n"
+				L"     SRVs before draw: %7.2fus/frame ~%ffps\n"
+				L"      SRVs after draw: %7.2fus/frame ~%ffps\n"
+				L"    Set RTVs overhead: %7.2fus/frame ~%ffps\n"
+				L"    Set SRVs overhead: %7.2fus/frame ~%ffps\n"
+				L"   Auto Conv overhead: %7.2fus/frame ~%ffps\n"
+				L"Stereo Param overhead: %7.2fus/frame ~%ffps\n"
+				L"Frame action overhead: %7.2fus/frame ~%ffps\n"
+				L"    Res Copy overhead: %7.2fus/frame ~%ffps\n"
+				L"   Query Tex overhead: %7.2fus/frame ~%ffps\n"
+				L"Hooked Query overhead: %7.2fus/frame ~%ffps\n"
+				L"   Finish CL overhead: %7.2fus/frame ~%ffps\n"
+				L"  Execute CL overhead: %7.2fus/frame ~%ffps\n"
+				L" State Clear overhead: %7.2fus/frame ~%ffps\n"
+				L"    Get SRVs overhead: %7.2fus/frame ~%ffps\n"
+				L"    Get RTVs overhead: %7.2fus/frame ~%ffps\n"
 			    ,
 			    (float)present_overhead.QuadPart / frames,
 			    60.0 * present_overhead.QuadPart / collection_duration.QuadPart,
@@ -213,7 +320,74 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    60.0 * cursor_overhead.QuadPart / collection_duration.QuadPart,
 
 			    (float)nvapi_overhead.QuadPart / frames,
-			    60.0 * nvapi_overhead.QuadPart / collection_duration.QuadPart
+			    60.0 * nvapi_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)depth_buffer_detection_overhead.QuadPart / frames,
+				60.0 * depth_buffer_detection_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)matrix_analyzer_overhead.QuadPart / frames,
+				60.0 * matrix_analyzer_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_duplicate_draw_overhead.QuadPart / frames,
+				60.0 * dm_duplicate_draw_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_before_draw_overhead.QuadPart / frames,
+				60.0 * dm_before_draw_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_switch_render_targets_overhead.QuadPart / frames,
+				60.0 * dm_switch_render_targets_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_switch_shader_resources_before_draw_overhead.QuadPart / frames,
+				60.0 * dm_switch_shader_resources_before_draw_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_switch_shader_resources_overhead.QuadPart / frames,
+				60.0 * dm_switch_shader_resources_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_set_render_targets_overhead.QuadPart / frames,
+				60.0 * dm_set_render_targets_overhead.QuadPart / collection_duration.QuadPart,
+
+				/*(float)dm_set_render_targets_loop_overhead.QuadPart / frames,
+				60.0 * dm_set_render_targets_loop_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_set_render_targets_hooked_queryinterface_overhead.QuadPart / frames,
+				60.0 * dm_set_render_targets_hooked_queryinterface_overhead.QuadPart / collection_duration.QuadPart,*/
+
+				(float)dm_set_shader_resources_overhead.QuadPart / frames,
+				60.0 * dm_set_shader_resources_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_auto_convergence_overhead.QuadPart / frames,
+				60.0 * dm_auto_convergence_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_update_stereo_params_overhead.QuadPart / frames,
+				60.0 * dm_update_stereo_params_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_run_frame_actions_overhead.QuadPart / frames,
+				60.0 * dm_run_frame_actions_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_resource_copy_overhead.QuadPart / frames,
+				60.0 * dm_resource_copy_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_query_hackertex_overhead.QuadPart / frames,
+				60.0 * dm_query_hackertex_overhead.QuadPart / collection_duration.QuadPart,
+
+					(float)dm_hooked_query_interface_overhead.QuadPart / frames,
+					60.0 * dm_hooked_query_interface_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_finish_commandlist.QuadPart / frames,
+				60.0 * dm_finish_commandlist.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_execute_commandlist.QuadPart / frames,
+				60.0 * dm_execute_commandlist.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_state_cleared.QuadPart / frames,
+				60.0 * dm_state_cleared.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_get_shader_resources_overhead.QuadPart / frames,
+				60.0 * dm_get_shader_resources_overhead.QuadPart / collection_duration.QuadPart,
+
+				(float)dm_get_render_targets_overhead.QuadPart / frames,
+				60.0 * dm_get_render_targets_overhead.QuadPart / collection_duration.QuadPart
+
 	);
 	Profiling::text += buf;
 
@@ -454,6 +628,34 @@ void Profiling::clear()
 	cursor_overhead.clear();
 	nvapi_overhead.clear();
 	freeze = false;
+
+	dm_duplicate_draw_overhead.clear();
+	dm_before_draw_overhead.clear();
+	dm_switch_render_targets_overhead.clear();
+	dm_switch_shader_resources_before_draw_overhead.clear();
+	dm_switch_shader_resources_overhead.clear();
+	dm_set_render_targets_overhead.clear();
+	//dm_set_render_targets_loop_overhead.clear();
+	//dm_set_render_targets_hooked_queryinterface_overhead.clear();
+	dm_set_shader_resources_overhead.clear();
+	dm_auto_convergence_overhead.clear();
+	dm_update_stereo_params_overhead.clear();
+	dm_run_frame_actions_overhead.clear();
+	dm_query_hackertex_overhead.clear();
+
+	dm_hooked_query_interface_overhead.clear();
+
+	dm_finish_commandlist.clear();
+	dm_execute_commandlist.clear();
+	dm_state_cleared.clear();
+
+	dm_resource_copy_overhead.clear();
+
+	dm_get_shader_resources_overhead.clear();
+	dm_get_render_targets_overhead.clear();
+
+	depth_buffer_detection_overhead.clear();
+	matrix_analyzer_overhead.clear();
 
 	shader_hash_lookup_overhead.clear();
 	shader_reload_lookup_overhead.clear();

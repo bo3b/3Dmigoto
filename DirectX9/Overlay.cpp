@@ -57,9 +57,9 @@ Overlay::Overlay(D3D9Wrapper::IDirect3DDevice9 *pDevice)
 	mFontNotifications.reset(new CD3DFont("Arial", 10, D3DFONT_BOLD));
 	mFontProfiling.reset(new CD3DFont("Courier", 5, D3DFONT_BOLD));
 
-	mFont->InitializeDeviceObjects(mHackerDevice->GetD3D9Device());
-	mFontNotifications->InitializeDeviceObjects(mHackerDevice->GetD3D9Device());
-	mFontProfiling->InitializeDeviceObjects(mHackerDevice->GetD3D9Device());
+	mFont->InitializeDeviceObjects(mHackerDevice->GetD3D9Device(), mHackerDevice->_ex);
+	mFontNotifications->InitializeDeviceObjects(mHackerDevice->GetD3D9Device(), mHackerDevice->_ex);
+	mFontProfiling->InitializeDeviceObjects(mHackerDevice->GetD3D9Device(), mHackerDevice->_ex);
 
 	mFont->RestoreDeviceObjects();
 	mFontNotifications->RestoreDeviceObjects();
@@ -135,6 +135,7 @@ HRESULT Overlay::InitDrawState(::IDirect3DSwapChain9 *pSwapChain)
 	::D3DSURFACE_DESC description;
 	back_buffer->GetDesc(&description);
 	mResolution = DirectX::XMUINT2(description.Width, description.Height);
+	//LogDebug("  Res - Width =%i, Height = %i\n", description.Width, description.Height);
 	hr = mHackerDevice->GetD3D9Device()->SetRenderTarget(0, back_buffer);
 	if (FAILED(hr))
 		return hr;
@@ -401,24 +402,21 @@ void Overlay::DrawProfiling(float *y)
 // stereo info of separation and convergence.
 // Desired format: "Sep:85  Conv:4.5"
 
-static void CreateStereoInfoString(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, wchar_t *info, CachedStereoValues *cachedStereoValues)
+static void CreateStereoInfoString(D3D9Wrapper::IDirect3DDevice9 *hackerDevice, wchar_t *info)
 {
 	// Rather than draw graphic bars, this will just be numeric.  Because
 	// convergence is essentially an arbitrary number.
 	float separation, convergence;
-	bool stereo = !!hackerDevice->mStereoHandle;
+	NvU8 stereo = false;
+	NvAPIOverride();
+	GetStereoEnabled(hackerDevice, &stereo);
 	if (stereo)
 	{
-		NvAPIOverride();
-		GetStereoEnabled(cachedStereoValues, &stereo);
+		GetStereoActive(hackerDevice, &stereo);
 		if (stereo)
 		{
-			GetStereoActive(hackerDevice, cachedStereoValues, &stereo);
-			if (stereo)
-			{
-				GetSeparation(hackerDevice, cachedStereoValues, &separation);
-				GetConvergence(hackerDevice, cachedStereoValues, &convergence);
-			}
+			GetSeparation(hackerDevice, &separation);
+			GetConvergence(hackerDevice, &convergence);
 		}
 	}
 
@@ -459,7 +457,7 @@ ULONG Overlay::ReferenceCount()
 	return ref;
 }
 
-void Overlay::DrawOverlay(CachedStereoValues *cachedStereoValues, ::IDirect3DSwapChain9 *pSwapChain)
+void Overlay::DrawOverlay(IDirect3DSwapChain9 *pSwapChain)
 {
 	Profiling::State profiling_state;
 	HRESULT hr;
@@ -502,7 +500,7 @@ void Overlay::DrawOverlay(CachedStereoValues *cachedStereoValues, ::IDirect3DSwa
 				DrawShaderInfoLines(&y);
 
 				// Bottom of screen
-				CreateStereoInfoString(mHackerDevice, osdString, cachedStereoValues);
+				CreateStereoInfoString(mHackerDevice, osdString);
 				wcstombs(c, osdString, MAX_PATH);
 				hr = mFont->GetTextExtent(c, &strSize);
 				if (FAILED(hr))

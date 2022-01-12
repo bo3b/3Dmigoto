@@ -269,8 +269,8 @@ static size_t Texture2DLength(
 
 	// At the moment we are only using the first mip-map level, but this
 	// should work if we wanted to use another:
-	UINT mip_width = max(pDesc->Width >> level, 1);
-	UINT mip_height = max(pDesc->Height >> level, 1);
+	UINT mip_width = _max(pDesc->Width >> level, 1);
+	UINT mip_height = _max(pDesc->Height >> level, 1);
 
 	block_size = CompressedFormatBlockSize(pDesc->Format);
 
@@ -300,9 +300,9 @@ static size_t Texture3DLength(
 
 	// At the moment we are only using the first mip-map level, but this
 	// should work if we wanted to use another:
-	UINT mip_width = max(pDesc->Width >> level, 1);
-	UINT mip_height = max(pDesc->Height >> level, 1);
-	UINT mip_depth = max(pDesc->Depth >> level, 1);
+	UINT mip_width = _max(pDesc->Width >> level, 1);
+	UINT mip_height = _max(pDesc->Height >> level, 1);
+	UINT mip_depth = _max(pDesc->Depth >> level, 1);
 
 	block_size = CompressedFormatBlockSize(pDesc->Format);
 

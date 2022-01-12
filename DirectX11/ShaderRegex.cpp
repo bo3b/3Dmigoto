@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <iterator>
-
+#include "HackerShader.h"
 ShaderRegexGroups shader_regex_groups;
 std::vector<ShaderRegexGroup*> shader_regex_group_index;
 uint32_t shader_regex_hash;
@@ -363,7 +363,72 @@ void ShaderRegexGroup::apply_regex_patterns(std::string *asm_text, bool *match, 
 		*patch = insert_declarations(asm_text, &declarations) || *patch;
 }
 
-void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
+void ShaderRegexGroup::link_command_lists_and_filter_index(HackerShader *pShader)
+{
+	link_command_lists_and_filter_index(pShader->mHash, pShader->mShaderOverride);
+	//ShaderOverride *shader_override = NULL;
+	//wstring ini_section, ini_line;
+	//CommandList::Commands::reverse_iterator i;
+
+	//// Only link the command lists if we have something in ours to link in,
+	//// because this will create ShaderOverride sections for shaders that
+	//// don't already have one, adding more work in the draw calls.
+
+	//if (command_list.commands.empty() && post_command_list.commands.empty() && filter_index == FLT_MAX)
+	//	return;
+
+	//if (pShader->mShaderOverride)
+	//	shader_override = pShader->mShaderOverride;
+	//else
+	//	shader_override = &G->mShaderOverrideMap[pShader->mHash];
+
+	//// Initialise the ShaderOverride's command lists if they aren't already:
+	//if (shader_override->command_list.ini_section.empty()) {
+	//	ini_section = command_list.ini_section + L".Match";
+	//	shader_override->command_list.ini_section = ini_section;
+	//	shader_override->post_command_list.ini_section = ini_section;
+	//	shader_override->post_command_list.post = true;
+	//}
+
+	//// Set the filter index for partner filtering:
+	//if (shader_override->filter_index == FLT_MAX)
+	//	shader_override->filter_index = filter_index;
+
+	//// If we have previously linked a command list (on any matched shader)
+	//// we will reuse the link command here, after checking that this
+	//// matched shader has not already been linked. Avoids the command lists
+	//// growing endlessly and eventually killing performance.
+	//if (link) {
+	//	for (i = shader_override->command_list.commands.rbegin();
+	//	         i != shader_override->command_list.commands.rend(); i++) {
+	//		if (*i == link)
+	//			return;
+	//	}
+	//	shader_override->command_list.commands.push_back(link);
+	//	if (post_link)
+	//		shader_override->post_command_list.commands.push_back(post_link);
+	//	return;
+	//} else if (post_link) {
+	//	for (i = shader_override->post_command_list.commands.rbegin();
+	//	         i != shader_override->post_command_list.commands.rend(); i++) {
+	//		if (*i == post_link)
+	//			return;
+	//	}
+	//	shader_override->post_command_list.commands.push_back(post_link);
+	//	return;
+	//}
+
+	//// This is the first shader this pattern has matched. Create a new
+	//// RunLinkedCommandList command and link it up:
+	//ini_line = L"[" + command_list.ini_section + L".Match] run = linked command list";
+
+	//if (!command_list.commands.empty())
+	//	link = LinkCommandLists(&shader_override->command_list, &command_list, &ini_line);
+
+	//if (!post_command_list.commands.empty())
+	//	post_link = LinkCommandLists(&shader_override->post_command_list, &post_command_list, &ini_line);
+}
+void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride *pShaderOverride)
 {
 	ShaderOverride *shader_override = NULL;
 	wstring ini_section, ini_line;
@@ -376,7 +441,10 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	if (command_list.commands.empty() && post_command_list.commands.empty() && filter_index == FLT_MAX)
 		return;
 
-	shader_override = &G->mShaderOverrideMap[shader_hash];
+	if (pShaderOverride)
+		shader_override = pShaderOverride;
+	else
+		shader_override = &G->mShaderOverrideMap[shaderHash];
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
@@ -396,7 +464,7 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	// growing endlessly and eventually killing performance.
 	if (link) {
 		for (i = shader_override->command_list.commands.rbegin();
-		         i != shader_override->command_list.commands.rend(); i++) {
+			i != shader_override->command_list.commands.rend(); i++) {
 			if (*i == link)
 				return;
 		}
@@ -404,9 +472,10 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 		if (post_link)
 			shader_override->post_command_list.commands.push_back(post_link);
 		return;
-	} else if (post_link) {
+	}
+	else if (post_link) {
 		for (i = shader_override->post_command_list.commands.rbegin();
-		         i != shader_override->post_command_list.commands.rend(); i++) {
+			i != shader_override->post_command_list.commands.rend(); i++) {
 			if (*i == post_link)
 				return;
 		}
@@ -425,41 +494,44 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 		post_link = LinkCommandLists(&shader_override->post_command_list, &post_command_list, &ini_line);
 }
 
-bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
+
+bool unlink_shader_regex_command_lists_and_filter_index(HackerShader *pShader)
 {
-	ShaderOverride *shader_override = NULL;
+	//ShaderOverride *shader_override = NULL;
 	CommandList::Commands::iterator i, next;
 	RunLinkedCommandList *link;
 	bool ret = false;
 
-	auto shader_override_i = G->mShaderOverrideMap.find(shader_hash);
-	if (shader_override_i == G->mShaderOverrideMap.end())
+	if (!pShader->mShaderOverride)
 		return false;
+	//auto shader_override_i = G->mShaderOverrideMap.find(shader_hash);
+	//if (shader_override_i == G->mShaderOverrideMap.end())
+		//return false;
 
-	shader_override = &shader_override_i->second;
+	//shader_override = &shader_override_i->second;
 
-	for (i = shader_override->command_list.commands.begin(), next = i;
-	    i != shader_override->command_list.commands.end(); i = next) {
+	for (i = pShader->mShaderOverride->command_list.commands.begin(), next = i;
+	    i != pShader->mShaderOverride->command_list.commands.end(); i = next) {
 		next++;
 		link = dynamic_cast<RunLinkedCommandList*>(i->get());
 		if (link) {
-			next = shader_override->command_list.commands.erase(i);
+			next = pShader->mShaderOverride->command_list.commands.erase(i);
 			ret = true;
 		}
 	}
 
-	for (i = shader_override->post_command_list.commands.begin(), next = i;
-	    i != shader_override->post_command_list.commands.end(); i = next) {
+	for (i = pShader->mShaderOverride->post_command_list.commands.begin(), next = i;
+	    i != pShader->mShaderOverride->post_command_list.commands.end(); i = next) {
 		next++;
 		link = dynamic_cast<RunLinkedCommandList*>(i->get());
 		if (link) {
-			next = shader_override->post_command_list.commands.erase(i);
+			next = pShader->mShaderOverride->post_command_list.commands.erase(i);
 			ret = true;
 		}
 	}
 
-	if (shader_override->filter_index != shader_override->backup_filter_index) {
-		shader_override->filter_index = shader_override->backup_filter_index;
+	if (pShader->mShaderOverride->filter_index != pShader->mShaderOverride->backup_filter_index) {
+		pShader->mShaderOverride->filter_index = pShader->mShaderOverride->backup_filter_index;
 		ret = true;
 	}
 
@@ -474,7 +546,97 @@ struct ShaderRegexCacheHeader {
 	uint32_t num_matches;
 };
 
-ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline)
+ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path)
+{
+	return load_shader_regex_cache(pShader->mHash, pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path);
+//	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
+//	HANDLE meta_f = INVALID_HANDLE_VALUE;
+//	HANDLE bin_f = INVALID_HANDLE_VALUE;
+//	ShaderRegexCacheHeader *header;
+//	ShaderRegexGroup *group;
+//	wchar_t path[MAX_PATH];
+//	uint32_t *match_ids;
+//	DWORD size, size2;
+//	byte *buf = NULL;
+//	size_t suffix;
+//	uint32_t i;
+//
+//	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", shader_cache_path, pShader->mHash, shader_type);
+//	wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
+//	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+//	if (meta_f == INVALID_HANDLE_VALUE)
+//		return ret;
+//
+//	size = GetFileSize(meta_f, 0);
+//	if (size < sizeof(ShaderRegexCacheHeader))
+//		goto out;
+//
+//	buf = new byte[size];
+//
+//	if (!ReadFile(meta_f, buf, size, &size2, NULL) || size != size2)
+//		goto out;
+//
+//	header = (ShaderRegexCacheHeader*)buf;
+//	match_ids = (uint32_t*)(buf + sizeof(ShaderRegexCacheHeader));
+//
+//	if (header->version != SHADER_REGEX_CACHE_VERSION
+//	 || header->shader_regex_hash != shader_regex_hash)
+//		goto out;
+//
+//	if (size != sizeof(ShaderRegexCacheHeader) + header->num_matches * sizeof(uint32_t))
+//		goto out;
+//
+//	// num_matches may be 0, which means the ShaderRegex didn't match the
+//	// shader, but we cache it anyway to skip processing the shader again.
+//	// We don't really need any special handling for this case, since
+//	// returning MATCH will already skip that handling in the caller, but
+//	// we return a special value so the caller can log it appropriately.
+//	if (header->num_matches == 0) {
+//		ret = ShaderRegexCache::NO_MATCH;
+//		goto out;
+//	}
+//
+//	for (i = 0; i < header->num_matches; i++) {
+//		// The ShaderRegex groups are sorted and since the cached hash
+//		// already matched the map should be identical to when the
+//		// cache was made, so we can use that to find the matching
+//		// groups without having to do an expensive lookup by name:
+//		if (match_ids[i] >= shader_regex_group_index.size())
+//			goto out;
+//		group = shader_regex_group_index[match_ids[i]];
+//
+//		LogInfo("ShaderRegexCache: %S %016I64x matches [%S]\n", shader_type, pShader->mHash, group->ini_section.c_str());
+//
+//		if (header->patched && tagline)
+//			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
+//
+//		group->link_command_lists_and_filter_index(pShader);
+//	}
+//
+//	if (header->patched) {
+//		wcscpy_s(path+suffix, MAX_PATH-suffix, L"bin");
+//		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+//		if (bin_f == INVALID_HANDLE_VALUE)
+//			goto out;
+//		size = GetFileSize(bin_f, 0);
+//		bytecode->resize(size);
+//		if (!size || !ReadFile(bin_f, bytecode->data(), size, &size2, NULL) || size != size2)
+//			goto out;
+//		ret = ShaderRegexCache::PATCH;
+//	} else
+//		ret = ShaderRegexCache::MATCH;
+//
+//out:
+//	if (buf)
+//		delete [] buf;
+//	if (bin_f != INVALID_HANDLE_VALUE)
+//		CloseHandle(bin_f);
+//	if (meta_f != INVALID_HANDLE_VALUE)
+//		CloseHandle(meta_f);
+//	return ret;
+}
+
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride *pShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path)
 {
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	HANDLE meta_f = INVALID_HANDLE_VALUE;
@@ -488,8 +650,8 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 	size_t suffix;
 	uint32_t i;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
-	wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", shader_cache_path, shaderHash, shader_type);
+	wcscpy_s(path + suffix, MAX_PATH - suffix, L"dat");
 	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (meta_f == INVALID_HANDLE_VALUE)
 		return ret;
@@ -507,7 +669,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 	match_ids = (uint32_t*)(buf + sizeof(ShaderRegexCacheHeader));
 
 	if (header->version != SHADER_REGEX_CACHE_VERSION
-	 || header->shader_regex_hash != shader_regex_hash)
+		|| header->shader_regex_hash != shader_regex_hash)
 		goto out;
 
 	if (size != sizeof(ShaderRegexCacheHeader) + header->num_matches * sizeof(uint32_t))
@@ -532,16 +694,16 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 			goto out;
 		group = shader_regex_group_index[match_ids[i]];
 
-		LogInfo("ShaderRegexCache: %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
+		LogInfo("ShaderRegexCache: %S %016I64x matches [%S]\n", shader_type, shaderHash, group->ini_section.c_str());
 
 		if (header->patched && tagline)
 			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
-		group->link_command_lists_and_filter_index(hash);
+		group->link_command_lists_and_filter_index(shaderHash, pShaderOverride);
 	}
 
 	if (header->patched) {
-		wcscpy_s(path+suffix, MAX_PATH-suffix, L"bin");
+		wcscpy_s(path + suffix, MAX_PATH - suffix, L"bin");
 		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (bin_f == INVALID_HANDLE_VALUE)
 			goto out;
@@ -550,12 +712,13 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 		if (!size || !ReadFile(bin_f, bytecode->data(), size, &size2, NULL) || size != size2)
 			goto out;
 		ret = ShaderRegexCache::PATCH;
-	} else
+	}
+	else
 		ret = ShaderRegexCache::MATCH;
 
 out:
 	if (buf)
-		delete [] buf;
+		delete[] buf;
 	if (bin_f != INVALID_HANDLE_VALUE)
 		CloseHandle(bin_f);
 	if (meta_f != INVALID_HANDLE_VALUE)
@@ -563,18 +726,19 @@ out:
 	return ret;
 }
 
+
 static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
-		bool patched, std::string *asm_text, std::wstring *tagline)
+		bool patched, std::string *asm_text, std::wstring *tagline, wchar_t *shader_cache_path)
 {
 	ShaderRegexCacheHeader header;
 	wchar_t path[MAX_PATH];
 	FILE *f = NULL;
 	size_t suffix;
 
-	if (!G->SHADER_CACHE_PATH[0] || (!G->CACHE_SHADERS && !G->EXPORT_FIXED))
+	if (!shader_cache_path[0] || (!G->CACHE_SHADERS && !G->EXPORT_FIXED))
 		return;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", shader_cache_path, hash, shader_type);
 
 	if (G->CACHE_SHADERS) {
 		// TODO: When we have a condition field in ShaderRegex: The evaluations
@@ -626,24 +790,75 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 	}
 }
 
-void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte> *bytecode)
+void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, const void* bytecode, SIZE_T bytecode_size, wchar_t *shader_cache_path)
 {
 	wchar_t path[MAX_PATH];
 	FILE *f = NULL;
 
-	if (!G->CACHE_SHADERS || !G->SHADER_CACHE_PATH[0])
+	if (!G->CACHE_SHADERS || !shader_cache_path[0])
 		return;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->SHADER_CACHE_PATH, hash, shader_type);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", shader_cache_path, hash, shader_type);
 
 	wfopen_ensuring_access(&f, path, L"wb");
 	if (!f)
 		return;
-	fwrite(bytecode->data(), 1, bytecode->size(), f);
+	fwrite(bytecode, 1, bytecode_size, f);
 	fclose(f);
 }
 
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline)
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, HackerShader *pShader, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm)
+{
+	return apply_shader_regex_groups(asm_text, shader_type, shader_model, pShader->mHash, pShader->mShaderOverride, tagline, shader_cache_path, all_dm);
+	//ShaderRegexGroups::iterator i;
+	//ShaderRegexGroup *group;
+	//bool patched = false;
+	//bool match, patch;
+	//vector<uint32_t> match_ids;
+	//uint32_t j;
+
+	//if (*shader_model == std::string("bin")) {
+	//	// This will update the data structure, because we may as well
+	//	// - it will save effort if we have to redo this again later.
+	//	if (!get_shader_model(asm_text, shader_model))
+	//		return false;
+	//}
+
+	//for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
+	//	group = &i->second;
+	//	// FIXME: Don't even disassemble if the shader model isn't in
+	//	// any of the regex groups and we aren't applying any other
+	//	// forms of deferred patches
+	//	if (!group->shader_models.count(*shader_model))
+	//		continue;
+
+	//	group->apply_regex_patterns(asm_text, &match, &patch);
+	//	if (!match)
+	//		continue;
+
+	//	if (!group->direct_mode)
+	//		*all_dm = false;
+
+	//	LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), pShader->mHash, group->ini_section.c_str());
+	//	patched = patched || patch;
+	//	match_ids.push_back(j);
+
+	//	if (patch && tagline)
+	//		tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
+
+	//	group->link_command_lists_and_filter_index(pShader);
+	//}
+
+	//// We save the cache metadata even if we didn't match anything. That
+	//// way we can skip checking for a match next time when we know there
+	//// won't be any. This only saves the metadata - the caller will use
+	//// save_shader_regex_cache_bin to save the assembled binary.
+	//save_shader_regex_cache_meta(pShader->mHash, shader_type, &match_ids, patched, asm_text, tagline, shader_cache_path);
+
+	//return patched;
+}
+
+bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride *pShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, bool * all_dm)
 {
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
@@ -661,7 +876,6 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 
 	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
 		group = &i->second;
-
 		// FIXME: Don't even disassemble if the shader model isn't in
 		// any of the regex groups and we aren't applying any other
 		// forms of deferred patches
@@ -672,21 +886,24 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 		if (!match)
 			continue;
 
-		LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), hash, group->ini_section.c_str());
+		if (!group->direct_mode)
+			*all_dm = false;
+
+		LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), shaderHash, group->ini_section.c_str());
 		patched = patched || patch;
 		match_ids.push_back(j);
 
 		if (patch && tagline)
 			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
-		group->link_command_lists_and_filter_index(hash);
+		group->link_command_lists_and_filter_index(shaderHash, pShaderOverride);
 	}
 
 	// We save the cache metadata even if we didn't match anything. That
 	// way we can skip checking for a match next time when we know there
 	// won't be any. This only saves the metadata - the caller will use
 	// save_shader_regex_cache_bin to save the assembled binary.
-	save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
+	save_shader_regex_cache_meta(shaderHash, shader_type, &match_ids, patched, asm_text, tagline, shader_cache_path);
 
 	return patched;
 }

@@ -29,10 +29,12 @@ InternalFuntionFloats internalFunctionFloats = {
 	{ InternalFunctionFloat::ACSTATE_LAST_CALCULATED_CONVERGENCE ,  0.0f},
 };
 unordered_map<BuiltInFunctionName, wstring> builtInFunctionDesc = {
-	{ BuiltInFunctionName::AUTOCONVERGENCE , L"insert desc here, including parameter def" }
+	{ BuiltInFunctionName::AUTOCONVERGENCE , L"insert desc here, including parameter def" },
+	{ BuiltInFunctionName::SCENEDEPTH , L"insert desc here, including parameter def" }
 };
 BuiltInFunctions builtInFunctions = {
-	{ BuiltInFunctionName::AUTOCONVERGENCE , new FunctionAutoConvergence() }
+	{ BuiltInFunctionName::AUTOCONVERGENCE , new FunctionAutoConvergence() },
+	{ BuiltInFunctionName::SCENEDEPTH , new FunctionSceneDepth() }
 };
 ResourceCopyOperations resourceCopyOperations;
 CommandListVariableFloats command_list_globals;
@@ -47,88 +49,107 @@ std::vector<CommandList*> registered_command_lists;
 std::unordered_set<CommandList*> command_lists_profiling;
 std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
-NvAPI_Status SetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float convergence)
+NvAPI_Status SetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, float convergence)
 {
-	cachedStereoValues->KnownConvergence = convergence;
+	device->lastKnownConvergence = convergence;
 	return Profiling::NvAPI_Stereo_SetConvergence(device->mStereoHandle, convergence);
 }
-NvAPI_Status SetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float seperation)
+NvAPI_Status SetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float seperation)
 {
-	cachedStereoValues->KnownSeparation = seperation;
+	device->lastKnownSeparation = seperation;
 	return Profiling::NvAPI_Stereo_SetSeparation(device->mStereoHandle, seperation);
 }
 
-NvAPI_Status GetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * convergence)
+NvAPI_Status GetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, float * convergence)
 {
 	NvAPI_Status nret;
-	if (cachedStereoValues->KnownConvergence != -1) {
-		*convergence = cachedStereoValues->KnownConvergence;
+	if (G->use_cached_stereo_values && device->lastKnownConvergence != -1) {
+		*convergence = device->lastKnownConvergence;
 		nret = NvAPI_Status::NVAPI_OK;
 	}
 	else {
 		nret = Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, convergence);
-		cachedStereoValues->KnownConvergence = *convergence;
+		device->lastKnownConvergence = *convergence;
 	}
 	return nret;
 }
 
-NvAPI_Status GetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * seperation)
+NvAPI_Status GetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float * seperation)
 {
 	NvAPI_Status nret;
-	if (cachedStereoValues->KnownSeparation != -1) {
-		*seperation = cachedStereoValues->KnownSeparation;
+	if (G->use_cached_stereo_values && device->lastKnownSeparation != -1) {
+		*seperation = device->lastKnownSeparation;
 		nret = NvAPI_Status::NVAPI_OK;
 	}
 	else {
 		nret = Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, seperation);
-		cachedStereoValues->KnownSeparation = *seperation;
+		device->lastKnownSeparation = *seperation;
 	}
 	return nret;
 }
 
-NvAPI_Status GetEyeSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * eyeseperation)
+NvAPI_Status GetEyeSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float * eyeseperation)
 {
 	NvAPI_Status nret;
-	if (cachedStereoValues->KnownEyeSeparation != -1) {
-		*eyeseperation = cachedStereoValues->KnownEyeSeparation;
+	if (G->use_cached_stereo_values && device->lastKnownEyeSeparation != -1) {
+		*eyeseperation = device->lastKnownEyeSeparation;
 		nret = NvAPI_Status::NVAPI_OK;
 	}
 	else {
 		nret = Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, eyeseperation);
-		cachedStereoValues->KnownEyeSeparation = *eyeseperation;
+		device->lastKnownEyeSeparation = *eyeseperation;
 	}
 	return nret;
 }
 
-NvAPI_Status GetStereoActive(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, bool * active)
+NvAPI_Status GetStereoActive(D3D9Wrapper::IDirect3DDevice9 *device, NvU8 * active)
 {
 	NvAPI_Status nret;
-	if (cachedStereoValues->StereoActiveIsKnown) {
-		*active = cachedStereoValues->KnownStereoActive;
+	if (G->use_cached_stereo_values && device->lastKnownStereoActive != -1) {
+		*active = device->lastKnownStereoActive != 0;
 		nret = NvAPI_Status::NVAPI_OK;
 	}
 	else {
 		NvU8 _active;
 		nret = Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &_active);
 		*active = !!_active;
-		cachedStereoValues->KnownStereoActive = *active;
-		cachedStereoValues->StereoActiveIsKnown = true;
+		device->lastKnownStereoActive = (*active) != 0;
 	}
 	return nret;
 }
-NvAPI_Status GetStereoEnabled(CachedStereoValues *cachedStereoValues, bool *enabled)
+NvAPI_Status GetStereoEnabled(D3D9Wrapper::IDirect3DDevice9 *device, NvU8 *enabled)
 {
 	NvAPI_Status nret;
-	if (cachedStereoValues->StereoEnabledIsKnown) {
-		*enabled = cachedStereoValues->KnownStereoEnabled;
+	if (G->use_cached_stereo_values && device->lastKnownStereoEnabled != 1) {
+		*enabled = device->lastKnownStereoEnabled != 0;
 		nret = NvAPI_Status::NVAPI_OK;
 	}
 	else {
 		NvU8 _enabled;
 		nret = Profiling::NvAPI_Stereo_IsEnabled(&_enabled);
 		*enabled = !!_enabled;
-		cachedStereoValues->KnownStereoEnabled = *enabled;
-		cachedStereoValues->StereoEnabledIsKnown = true;
+		device->lastKnownStereoEnabled = (*enabled) != 0;
+	}
+	return nret;
+}
+
+NvAPI_Status GetSLIEnabled(D3D9Wrapper::IDirect3DDevice9 *device, bool *enabled)
+{
+	NvAPI_Status nret;
+	if (G->use_cached_stereo_values && device->lastKnownSLIEnabled != 1) {
+		*enabled = device->lastKnownSLIEnabled != 0;
+		nret = NvAPI_Status::NVAPI_OK;
+	}
+	else {
+		NV_GET_CURRENT_SLI_STATE sli_state;
+		sli_state.version = NV_GET_CURRENT_SLI_STATE_VER;
+		nret = Profiling::NvAPI_D3D_GetCurrentSLIState(device->GetD3D9Device(), &sli_state);
+		if (nret != NVAPI_OK) {
+			LogInfo("Unable to retrieve SLI state from nvapi\n");
+			*enabled = false;
+		}
+		*enabled = sli_state.maxNumAFRGroups > 1;
+		device->lastKnownSLIEnabled = (*enabled) != 0;
 	}
 	return nret;
 }
@@ -274,7 +295,7 @@ static void RunCommandListComplete(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 	CommandList *command_list,
 	DrawCallInfo *call_info,
 	IDirect3DResource9 *resource,
-	bool post, CachedStereoValues *cachedStereoValues)
+	bool post)
 {
 	CommandListState state;
 	state.mHackerDevice = mHackerDevice;
@@ -282,11 +303,6 @@ static void RunCommandListComplete(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 	state.call_info = call_info;
 	state.resource = resource;
 	state.post = post;
-	CachedStereoValues _cachedStereoValues;
-	if (cachedStereoValues)
-		state.cachedStereoValues = cachedStereoValues;
-	else
-		state.cachedStereoValues = &_cachedStereoValues;
 	_RunCommandList(command_list, &state);
 	CommandListFlushState(&state);
 }
@@ -294,19 +310,19 @@ static void RunCommandListComplete(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 void RunCommandList(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 	CommandList *command_list,
 	DrawCallInfo *call_info,
-	bool post, CachedStereoValues *cachedStereoValues)
+	bool post)
 {
 	RunCommandListComplete(mHackerDevice, command_list,
-		call_info, NULL, post, cachedStereoValues);
+		call_info, NULL, post);
 }
 
 void RunResourceCommandList(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 	CommandList *command_list,
 	IDirect3DResource9 *resource,
-	bool post, CachedStereoValues *cachedStereoValues)
+	bool post)
 {
 	RunCommandListComplete(mHackerDevice, command_list,
-		NULL, resource, post, cachedStereoValues);
+		NULL, resource, post);
 }
 void optimise_command_lists(D3D9Wrapper::IDirect3DDevice9 *device)
 {
@@ -867,54 +883,54 @@ bail:
 	delete operation;
 	return false;
 }
-static bool ParseFrameAnalysisDump(const wchar_t *section,
-	const wchar_t *key, wstring *val,
-	CommandList *explicit_command_list,
-	CommandList *pre_command_list,
-	CommandList *post_command_list,
-	const wstring *ini_namespace)
-{
-	FrameAnalysisDumpCommand *operation = new FrameAnalysisDumpCommand();
-	wchar_t *buf;
-	size_t size = val->size() + 1;
-	wchar_t *target = NULL;
-
-	// parse_enum_option_string replaces spaces with NULLs, so it can't
-	// operate on the buffer in the wstring directly. I could potentially
-	// change it to work without modifying the string, but for now it's
-	// easier to just make a copy of the string:
-	buf = new wchar_t[size];
-	wcscpy_s(buf, size, val->c_str());
-
-	operation->analyse_options = parse_enum_option_string<wchar_t *, FrameAnalysisOptions>
-		(FrameAnalysisOptionNames, buf, &target);
-
-	if (!target)
-		goto bail;
-
-	if (!operation->target.ParseTarget(target, true, ini_namespace))
-		goto bail;
-
-	operation->target_name = L"[" + wstring(section) + L"]-" + wstring(target);
-	// target_name will be used in the filenames, so replace any reserved characters:
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'<', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'>', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L':', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'"', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'/', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'\\', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'|', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'?', L'_');
-	std::replace(operation->target_name.begin(), operation->target_name.end(), L'*', L'_');
-
-	delete[] buf;
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
-
-bail:
-	delete[] buf;
-	delete operation;
-	return false;
-}
+//static bool ParseFrameAnalysisDump(const wchar_t *section,
+//	const wchar_t *key, wstring *val,
+//	CommandList *explicit_command_list,
+//	CommandList *pre_command_list,
+//	CommandList *post_command_list,
+//	const wstring *ini_namespace)
+//{
+//	FrameAnalysisDumpCommand *operation = new FrameAnalysisDumpCommand();
+//	wchar_t *buf;
+//	size_t size = val->size() + 1;
+//	wchar_t *target = NULL;
+//
+//	// parse_enum_option_string replaces spaces with NULLs, so it can't
+//	// operate on the buffer in the wstring directly. I could potentially
+//	// change it to work without modifying the string, but for now it's
+//	// easier to just make a copy of the string:
+//	buf = new wchar_t[size];
+//	wcscpy_s(buf, size, val->c_str());
+//
+//	operation->analyse_options = parse_enum_option_string<wchar_t *, FrameAnalysisOptions>
+//		(FrameAnalysisOptionNames, buf, &target);
+//
+//	if (!target)
+//		goto bail;
+//
+//	if (!operation->target.ParseTarget(target, true, ini_namespace))
+//		goto bail;
+//
+//	operation->target_name = L"[" + wstring(section) + L"]-" + wstring(target);
+//	// target_name will be used in the filenames, so replace any reserved characters:
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'<', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'>', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L':', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'"', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'/', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'\\', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'|', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'?', L'_');
+//	std::replace(operation->target_name.begin(), operation->target_name.end(), L'*', L'_');
+//
+//	delete[] buf;
+//	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+//
+//bail:
+//	delete[] buf;
+//	delete operation;
+//	return false;
+//}
 static bool ParseShaderConstant(const wchar_t * target, wchar_t *shader_type, ConstantType *constant_type, int *idx, UINT *vector4Count)
 {
 	int ret, len;
@@ -962,7 +978,20 @@ static bool ParseShaderConstant(const wchar_t * target, wchar_t *shader_type, Co
 	}
 	return false;
 }
-
+static bool ParseFrameAnalysisDumpVertexDeclaration(const wchar_t *section,
+	const wchar_t *key, wstring *val,
+	CommandList *explicit_command_list,
+	CommandList *pre_command_list,
+	CommandList *post_command_list,
+	const wstring *ini_namespace)
+{
+	if (!wcscmp(val->c_str(), L"dump_vdecl"))
+	{
+		FrameAnalysisDumpVertexDeclarationCommand *operation = new FrameAnalysisDumpVertexDeclarationCommand();
+		return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	}
+	return false;
+}
 static bool ParseFrameAnalysisDumpConstants(const wchar_t *section,
 	const wchar_t *key, wstring *val,
 	CommandList *explicit_command_list,
@@ -997,6 +1026,60 @@ static bool ParseFrameAnalysisDumpConstants(const wchar_t *section,
 	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 
 bail:
+	delete operation;
+	return false;
+}
+static bool ParseFrameAnalysisDump(const wchar_t *section,
+	const wchar_t *key, wstring *val,
+	CommandList *explicit_command_list,
+	CommandList *pre_command_list,
+	CommandList *post_command_list,
+	const wstring *ini_namespace)
+{
+
+	if (ParseFrameAnalysisDumpConstants(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
+		return true;
+	if (ParseFrameAnalysisDumpVertexDeclaration(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
+		return true;
+
+	FrameAnalysisDumpCommand *operation = new FrameAnalysisDumpCommand();
+	wchar_t *buf;
+	size_t size = val->size() + 1;
+	wchar_t *target = NULL;
+
+	// parse_enum_option_string replaces spaces with NULLs, so it can't
+	// operate on the buffer in the wstring directly. I could potentially
+	// change it to work without modifying the string, but for now it's
+	// easier to just make a copy of the string:
+	buf = new wchar_t[size];
+	wcscpy_s(buf, size, val->c_str());
+
+	operation->analyse_options = parse_enum_option_string<wchar_t *, FrameAnalysisOptions>
+		(FrameAnalysisOptionNames, buf, &target);
+
+	if (!target)
+		goto bail;
+
+	if (!operation->target.ParseTarget(target, true, ini_namespace))
+		goto bail;
+
+	operation->target_name = L"[" + wstring(section) + L"]-" + wstring(target);
+	// target_name will be used in the filenames, so replace any reserved characters:
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'<', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'>', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L':', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'"', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'/', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'\\', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'|', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'?', L'_');
+	std::replace(operation->target_name.begin(), operation->target_name.end(), L'*', L'_');
+
+	delete[] buf;
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+
+bail:
+	delete[] buf;
 	delete operation;
 	return false;
 }
@@ -1055,8 +1138,8 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 	if (!wcscmp(key, L"analyse_options"))
 		return AddCommandToList(new FrameAnalysisChangeOptionsCommand(val), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 
-	if (!wcscmp(key, L"dump"))
-		return ParseFrameAnalysisDumpConstants(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+	//if (!wcscmp(key, L"dump"))
+		//return ParseFrameAnalysisDumpConstants(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"dump"))
 		return ParseFrameAnalysisDump(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
@@ -1194,8 +1277,10 @@ HRESULT DrawCommandVertexBufferPrepare(CommandListState *state, UINT vertexCount
 			D3DPOOL_DEFAULT,
 			&state->mHackerDevice->mClDrawVertexBuffer,
 			NULL);
-		if (FAILED(hr))
+		if (FAILED(hr)) {
+			COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, CreateVertexBuffer: %d\n", hr);
 			return hr;
+		}
 		else
 			++state->mHackerDevice->migotoResourceCount;
 
@@ -1207,12 +1292,16 @@ HRESULT DrawCommandVertexBufferPrepare(CommandListState *state, UINT vertexCount
 		} while (i < vertexCount);
 		VOID* pVoid;
 		hr = state->mHackerDevice->mClDrawVertexBuffer->Lock(0, 0, (void**)&pVoid, 0);
-		if (FAILED(hr))
+		if (FAILED(hr)) {
+			COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, Lock: %d\n", hr);
 			return hr;
+		}
 		std::memcpy(pVoid, &DrawVertices[0], sizeof(CUSTOMVERTEX_DRAWCOMMAND) * vertexCount);
 		hr = state->mHackerDevice->mClDrawVertexBuffer->Unlock();
-		if (FAILED(hr))
+		if (FAILED(hr)) {
+			COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, Unlock: %d\n", hr);
 			return hr;
+		}
 	}
 
 	if (state->mHackerDevice->mClDrawVertexDecl == NULL) {
@@ -1235,14 +1324,20 @@ HRESULT DrawCommandVertexBufferPrepare(CommandListState *state, UINT vertexCount
 			++state->mHackerDevice->migotoResourceCount;
 	}
 	hr = state->mOrigDevice->SetVertexDeclaration(state->mHackerDevice->mClDrawVertexDecl);
-	if (FAILED(hr))
+	if (FAILED(hr)) {
+		COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, SetVertexDeclaration: %d\n", hr);
 		return hr;
+	}
 	hr = state->mOrigDevice->SetStreamSourceFreq(0, 1);
-	if (FAILED(hr))
+	if (FAILED(hr)) {
+		COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, SetStreamSourceFreq: %d\n", hr);
 		return hr;
-	hr = state->mOrigDevice->SetStreamSource(0, state->mHackerDevice->mClDrawVertexBuffer, 0,  sizeof(CUSTOMVERTEX_DRAWCOMMAND));
-	if (FAILED(hr))
+	}
+	hr = state->mOrigDevice->SetStreamSource(0, state->mHackerDevice->mClDrawVertexBuffer, 0, sizeof(CUSTOMVERTEX_DRAWCOMMAND));
+	if (FAILED(hr)) {
+		COMMAND_LIST_LOG(state, "  Draw vertex buffer prepare failure, SetStreamSourceFreq: %d\n", hr);
 		return hr;
+	}
 	return D3D_OK;
 }
 inline bool SetDrawingSide(CommandListState *state, D3D9Wrapper::RenderPosition side)
@@ -1550,7 +1645,7 @@ bool PerDrawStereoOverrideCommand::update_val(CommandListState *state)
 
 	if (!staging_type)
 		return true;
-	if (staging_op.staging) {
+	if (staging_op.staging && staging_op.cached_resource) {
 		hr = staging_op.map(state, &mapping);
 		if (FAILED(hr)) {
 			if (hr == D3DERR_WASSTILLDRAWING)
@@ -1681,8 +1776,7 @@ bool DirectModeSetActiveEyeCommand::noop(bool post, bool ignore_cto_pre, bool ig
 float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState *state)
 {
 	float ret = 0.0f;
-
-	if (NVAPI_OK != GetSeparation(state->mHackerDevice, state->cachedStereoValues, &ret))//		state->mHackerDevice->GetSeparation(&ret))//Profiling::NvAPI_Stereo_GetSeparation(state->mHackerDevice->mStereoHandle, &ret))
+	if (NVAPI_OK != GetSeparation(state->mHackerDevice, &ret))//		state->mHackerDevice->GetSeparation(&ret))//Profiling::NvAPI_Stereo_GetSeparation(state->mHackerDevice->mStereoHandle, &ret))
 		COMMAND_LIST_LOG(state, "  Stereo_GetSeparation failed\n");
 
 	return ret;
@@ -1691,7 +1785,7 @@ float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState *state
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState *state, float val)
 {
 	NvAPIOverride();
-	if (NVAPI_OK != SetSeparation(state->mHackerDevice, state->cachedStereoValues, val))//state->mHackerDevice->SetSeparation(val))//Profiling::NvAPI_Stereo_SetSeparation(state->mHackerDevice->mStereoHandle, val))
+	if (NVAPI_OK != SetSeparation(state->mHackerDevice, val))//state->mHackerDevice->SetSeparation(val))//Profiling::NvAPI_Stereo_SetSeparation(state->mHackerDevice->mStereoHandle, val))
 		COMMAND_LIST_LOG(state, "  Stereo_SetSeparation failed\n");
 }
 
@@ -1699,7 +1793,7 @@ float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState *stat
 {
 	float ret = 0.0f;
 
-	if (NVAPI_OK != GetConvergence(state->mHackerDevice, state->cachedStereoValues, &ret))//state->mHackerDevice->GetConvergence(&ret))//Profiling::NvAPI_Stereo_GetConvergence(state->mHackerDevice->mStereoHandle, &ret))
+	if (NVAPI_OK != GetConvergence(state->mHackerDevice, &ret))//state->mHackerDevice->GetConvergence(&ret))//Profiling::NvAPI_Stereo_GetConvergence(state->mHackerDevice->mStereoHandle, &ret))
 		COMMAND_LIST_LOG(state, "  Stereo_GetConvergence failed\n");
 
 	return ret;
@@ -1708,7 +1802,7 @@ float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState *stat
 void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState *state, float val)
 {
 	NvAPIOverride();
-	if (NVAPI_OK != SetConvergence(state->mHackerDevice, state->cachedStereoValues, val))//state->mHackerDevice->SetConvergence(val))//Profiling::NvAPI_Stereo_SetConvergence(state->mHackerDevice->mStereoHandle, val))
+	if (NVAPI_OK != SetConvergence(state->mHackerDevice, val))//state->mHackerDevice->SetConvergence(val))//Profiling::NvAPI_Stereo_SetConvergence(state->mHackerDevice->mStereoHandle, val))
 		COMMAND_LIST_LOG(state, "  Stereo_SetConvergence failed\n");
 }
 
@@ -3010,7 +3104,7 @@ float CommandListOperandFloat::staging_op_val(CommandListState * state)
 	float tmp;
 	float ret = numeric_limits<float>::quiet_NaN();
 
-	if (staging_op.staging) {
+	if (staging_op.staging && staging_op.cached_resource) {
 		hr = staging_op.map(state, &mapping);
 		if (FAILED(hr)) {
 			if (hr == D3DERR_WASSTILLDRAWING)
@@ -3038,7 +3132,7 @@ float CommandListOperandFloat::staging_op_val(CommandListState * state)
 		else {
 			ret = tmp;
 		}
-
+		COMMAND_LIST_LOG(state, "  ret : %f\n", ret);
 		// To make auto-convergence as responsive as possible, we start
 		// the next transfer as soon as we have retrieved the value
 		// from the previous transfer. This should minimise the number
@@ -3499,8 +3593,8 @@ void GetTextureHeight(::IDirect3DBaseTexture9 *pTexture, float *val)
 }
 float CommandListOperandFloat::evaluate(CommandListState *state, D3D9Wrapper::IDirect3DDevice9 *device)
 {
-	NvU8 _stereo = false;
-	bool stereo = false;
+	NvU8 stereo = false;
+	bool sli = false;
 	float fret;
 	D3DVIEWPORT9 vport;
 	IDirect3DSurface9 *surface = NULL;
@@ -3532,33 +3626,34 @@ float CommandListOperandFloat::evaluate(CommandListState *state, D3D9Wrapper::ID
 		return (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
 	case ParamOverrideType::RAW_SEPARATION:
 		if (state)
-			GetSeparation(device, state->cachedStereoValues, &fret);
+			GetSeparation(device, &fret);
 		else
 			Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &fret);
 		return fret;
 	case ParamOverrideType::CONVERGENCE:
 		if (state)
-			GetConvergence(device, state->cachedStereoValues, &fret);
+			GetConvergence(device, &fret);
 		else
 			Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &fret);
 		return fret;
 	case ParamOverrideType::EYE_SEPARATION:
 		if (state)
-			GetEyeSeparation(device, state->cachedStereoValues, &fret);
+			GetEyeSeparation(device, &fret);
 		else
 			Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
 		return fret;
 	case ParamOverrideType::STEREO_ACTIVE:
 		if (state) {
-			GetStereoActive(device, state->cachedStereoValues, &stereo);
+			GetStereoActive(device, &stereo);
 			return stereo;
 		}
 		else {
-			Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &_stereo);
-			return !!_stereo;
+			Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &stereo);
+			return !!stereo;
 		}
 	case ParamOverrideType::SLI:
-		return device->sli_enabled();
+		GetSLIEnabled(device, &sli);
+		return sli;
 	case ParamOverrideType::HUNTING:
 		return (float)G->hunting;
 	case ParamOverrideType::FRAME_ANALYSIS:
@@ -3605,12 +3700,24 @@ float CommandListOperandFloat::evaluate(CommandListState *state, D3D9Wrapper::ID
 	case ParamOverrideType::CURSOR_MASK_HEIGHT:
 		GetTextureHeight(device->cursor_mask_tex, &fret);
 		return fret;
+	case ParamOverrideType::VIEWPORT_X:
+		device->GetD3D9Device()->GetViewport(&vport);
+		return (float)vport.X;
+	case ParamOverrideType::VIEWPORT_Y:
+		device->GetD3D9Device()->GetViewport(&vport);
+		return (float)vport.Y;
 	case ParamOverrideType::VIEWPORT_WIDTH:
 		device->GetD3D9Device()->GetViewport(&vport);
 		return (float)vport.Width;
 	case ParamOverrideType::VIEWPORT_HEIGHT:
 		device->GetD3D9Device()->GetViewport(&vport);
 		return (float)vport.Height;
+	case ParamOverrideType::VIEWPORT_MINZ:
+		device->GetD3D9Device()->GetViewport(&vport);
+		return (float)vport.MinZ;
+	case ParamOverrideType::VIEWPORT_MAXZ:
+		device->GetD3D9Device()->GetViewport(&vport);
+		return (float)vport.MaxZ;
 	case ParamOverrideType::VERTEX_SHADER_FLOAT:
 		return ShaderFloat(device, L'v', idx, component);
 	case ParamOverrideType::VERTEX_SHADER_INT:
@@ -3643,6 +3750,10 @@ float CommandListOperandFloat::evaluate(CommandListState *state, D3D9Wrapper::ID
 		return internalFunctionFloats[iff];
 	case ParamOverrideType::STEREO_PARAMS_UPDATED:
 		return device->stereo_params_updated_this_frame;
+	case ParamOverrideType::RENDER_STATE:
+		DWORD state;
+		device->GetRenderState((D3DRENDERSTATETYPE)idx, &state);
+		return (float)state;
 		// XXX: If updating this list, be sure to also update
 		// XXX: operand_allowed_in_context()
 	}
@@ -3741,6 +3852,7 @@ float CommandListOperandFloat::evaluate(CommandListState *state, D3D9Wrapper::ID
 bool CommandListOperandFloat::static_evaluate(float *ret, D3D9Wrapper::IDirect3DDevice9 *device)
 {
 	NvU8 stereo = false;
+	bool sli = false;
 
 	switch (type) {
 	case ParamOverrideType::VALUE:
@@ -3762,7 +3874,8 @@ bool CommandListOperandFloat::static_evaluate(float *ret, D3D9Wrapper::IDirect3D
 		break;
 	case ParamOverrideType::SLI:
 		if (device) {
-			*ret = device->sli_enabled();
+			GetSLIEnabled(device, &sli);
+			*ret = sli;
 			return true;
 		}
 		break;
@@ -3963,7 +4076,7 @@ int find_local_matrix(const wstring &name, CommandListScopeMatrices *scope, Comm
 	if (numSlots)
 		*numSlots = 16;
 	ret = swscanf_s(name.c_str(), L"%[^[][%u]%u%n", variable, _countof(variable), &slot, &num, &len1);
-	if (ret != 0 && ret != EOF && len1 == name.length()) {
+	if (ret == 3 && ret != EOF && len1 == name.length()) {
 		parsed = true;
 		if (startSlot) {
 			if (slot < 16)
@@ -3980,7 +4093,7 @@ int find_local_matrix(const wstring &name, CommandListScopeMatrices *scope, Comm
 	}
 	else {
 		ret = swscanf_s(name.c_str(), L"%[^[][%u]%n", variable, _countof(variable), &slot, &len1);
-		if (ret != 0 && ret != EOF && len1 == name.length()) {
+		if (ret == 2 && ret != EOF && len1 == name.length()) {
 			parsed = true;
 			if (startSlot) {
 				if (slot < 16)
@@ -4027,7 +4140,7 @@ bool parse_command_list_matrix_name(const wstring &name, const wstring *ini_name
 	wstring low_name(name);
 	std::transform(low_name.begin(), low_name.end(), low_name.begin(), ::towlower);
 	ret = swscanf_s(low_name.c_str(), L"%[^[][%u]%u%n", variable, _countof(variable), &slot, &num, &len1);
-	if (ret != 0 && ret != EOF && len1 == low_name.length()) {
+	if (ret == 3 && ret != EOF && len1 == low_name.length()) {
 		parsed = true;
 		if (startSlot) {
 			if (slot < 16)
@@ -4045,7 +4158,7 @@ bool parse_command_list_matrix_name(const wstring &name, const wstring *ini_name
 	}
 	else {
 		ret = swscanf_s(name.c_str(), L"%[^[][%u]%n", variable, _countof(variable), &slot, &len1);
-		if (ret != 0 && ret != EOF && len1 == name.length()) {
+		if (ret == 2 && ret != EOF && len1 == name.length()) {
 			parsed = true;
 			if (startSlot) {
 				if (slot < 16)
@@ -4520,10 +4633,13 @@ bool CommandListMatrixExpression::parse(const wstring * expression, const wstrin
 		return true;
 	}
 	catch (const CommandListSyntaxError &e) {
-		LogOverlay(LOG_WARNING_MONOSPACE,
-			"Syntax Error: %S\n"
+		LogDebug("Attempted to parse as expression as matrix : %S\n"
 			"              %*s: %S\n",
 			expression->c_str(), (int)e.pos + 1, "^", e.msg.c_str());
+		//LogOverlay(LOG_WARNING_MONOSPACE,
+		//	"Syntax Error: %S\n"
+		//	"              %*s: %S\n",
+		//	expression->c_str(), (int)e.pos + 1, "^", e.msg.c_str());
 		return false;
 	}
 }
@@ -4810,12 +4926,17 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 	case ParamOverrideType::PIXEL_SHADER_TEXTURE_WIDTH:
 	case ParamOverrideType::VERTEX_SHADER_TEXTURE_HEIGHT:
 	case ParamOverrideType::VERTEX_SHADER_TEXTURE_WIDTH:
+	case ParamOverrideType::VIEWPORT_X:
+	case ParamOverrideType::VIEWPORT_Y:
 	case ParamOverrideType::VIEWPORT_HEIGHT:
 	case ParamOverrideType::VIEWPORT_WIDTH:
+	case ParamOverrideType::VIEWPORT_MINZ:
+	case ParamOverrideType::VIEWPORT_MAXZ:
 	case ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATER:
 	case ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATEREQUAL:
 	case ParamOverrideType::INTERNAL_FUNCTION_FLOAT:
 	case ParamOverrideType::STEREO_PARAMS_UPDATED:
+	case ParamOverrideType::RENDER_STATE:
 		return true;
 	}
 	return false;
@@ -4851,7 +4972,7 @@ bool is_variable_array(const wstring &declaration, wstring *name, UINT *size)
 	int ret, len1;
 	wchar_t variable[MAX_PATH];
 	ret = swscanf_s(declaration.c_str(), L"%[^[][%u]%n", variable, _countof(variable), size, &len1);
-	if (ret != 0 && ret != EOF && len1 == declaration.length()) {
+	if (ret == 2 && ret != EOF && len1 == declaration.length()) {
 		if (!valid_variable_name(variable))
 			return false;
 		*name = wstring(variable);
@@ -4921,12 +5042,12 @@ bool parse_command_list_array_name(const wstring &name, const wstring *ini_names
 	wstring low_name(name);
 	std::transform(low_name.begin(), low_name.end(), low_name.begin(), ::towlower);
 	ret = swscanf_s(low_name.c_str(), L"%[^[][%u]%u%n", variable, _countof(variable), &slot, &num, &len1);
-	if (ret != 0 && ret != EOF && len1 == low_name.length()) {
+	if (ret == 3 && ret != EOF && len1 == low_name.length()) {
 		parsed = true;
 	}
 	else {
 		ret = swscanf_s(name.c_str(), L"%[^[][%u]%n", variable, _countof(variable), &slot, &len1);
-		if (ret != 0 && ret != EOF && len1 == name.length()) {
+		if (ret == 2 && ret != EOF && len1 == name.length()) {
 			parsed = true;
 			num = 1;
 		}
@@ -5011,12 +5132,12 @@ int find_local_variable_array(const wstring &name, CommandListScopeArrays *scope
 	num = 0;
 
 	ret = swscanf_s(name.c_str(), L"%[^[][%u]%u%n", variable, _countof(variable), &slot, &num, &len1);
-	if (ret != 0 && ret != EOF && len1 == name.length()) {
+	if (ret == 3 && ret != EOF && len1 == name.length()) {
 		parsed = true;
 	}
 	else {
 		ret = swscanf_s(name.c_str(), L"%[^[][%u]%n", variable, _countof(variable), &slot, &len1);
-		if (ret != 0 && ret != EOF && len1 == name.length()) {
+		if (ret == 2 && ret != EOF && len1 == name.length()) {
 			parsed = true;
 			num = 0;
 		}
@@ -5318,10 +5439,16 @@ bool CommandListOperandFloat::parse(const wstring *operand, const wstring *ini_n
 		return operand_allowed_in_context(type, scope);
 	}
 
+	ret = swscanf_s(operand->c_str(), L"rs_%u%n", &idx, &len1);
+	if (ret != 0 && ret != EOF && len1 == operand->length()) {
+		type = ParamOverrideType::RENDER_STATE;
+		return operand_allowed_in_context(type, scope);
+	}
+
 	// Try parsing operand as a variable array member:
 	wchar_t variable[MAX_PATH];
 	ret = swscanf_s(operand->c_str(), L"%[^[][%u]%n", variable, _countof(variable), &idx, &len1);
-	if (ret != 0 && ret != EOF && len1 == operand->length()) {
+	if (ret == 2 && ret != EOF && len1 == operand->length()) {
 		if (command_list && command_list->scope_matrices) {
 			CommandListScopeMatrices::iterator it_m;
 			for (it_m = command_list->scope_matrices->begin(); it_m != command_list->scope_matrices->end(); it_m++) {
@@ -5344,6 +5471,7 @@ bool CommandListOperandFloat::parse(const wstring *operand, const wstring *ini_n
 			var_ftarget = &matrix->second.fmatrix[idx];
 			return true;
 		}
+		LogDebug("blah \n");
 		if (command_list && command_list->scope_arrays) {
 			CommandListScopeArrays::iterator it_a;
 			for (it_a = command_list->scope_arrays->begin(); it_a != command_list->scope_arrays->end(); it_a++) {
@@ -5386,30 +5514,6 @@ bool CommandListOperandFloat::parse(const wstring *operand, const wstring *ini_n
 	ret = texture_filter_target.ParseTarget(operand->c_str(), true, ini_namespace);
 	if (ret) {
 		type = ParamOverrideType::TEXTURE;
-		return operand_allowed_in_context(type, scope);
-	}
-	ret = swscanf_s(operand->c_str(), L"scissor_%n", &len1);
-	if (ret == 1){
-		if (!wcscmp(operand->c_str() + len1, L"left"))
-			type = ParamOverrideType::SCISSOR_LEFT;
-		else if (!wcscmp(operand->c_str() + len1, L"top"))
-			type = ParamOverrideType::SCISSOR_TOP;
-		else if (!wcscmp(operand->c_str() + len1, L"right"))
-			type = ParamOverrideType::SCISSOR_RIGHT;
-		else if (!wcscmp(operand->c_str() + len1, L"bottom"))
-			type = ParamOverrideType::SCISSOR_BOTTOM;
-		else
-			return false;
-		return operand_allowed_in_context(type, scope);
-	}
-	ret = swscanf_s(operand->c_str(), L"r_dss_cmp_%n", &len1);
-	if (len1 == 10) {
-		if (!wcscmp(operand->c_str() + len1, L"greater"))
-			type = ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATER;
-		else if (!wcscmp(operand->c_str() + len1, L"greaterequal"))
-			type = ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATEREQUAL;
-		else
-			return false;
 		return operand_allowed_in_context(type, scope);
 	}
 	// Check interal function float
@@ -5572,6 +5676,30 @@ bool val_to_variable_array_assignment(wstring * val, vector<float> *fvals, UINT 
 			i += (end - (start_slot + i));
 			command->shader_constant_assignments.push_back(shader_command);
 			continue;
+		}
+		wchar_t resource[MAX_PATH];
+		ret = swscanf_s(_val.c_str(), L"s%u_%ls%n", &num, resource, _countof(resource), &len1);
+		if (ret != 0 && ret != EOF && len1 == _val.length()) {
+			VariableArrayFromStagedResourceAssignment staged_resource_command = VariableArrayFromStagedResourceAssignment();
+			if (staged_resource_command.staging_op.src.ParseTarget(resource, true, ini_namespace)) {
+				_num_slots = num;
+				auto first = (*fvals).begin() + start_slot + i;
+				int end;
+				if (start_slot + i + _num_slots > (*fvals).size()) {
+					end = (*fvals).size();
+				}
+				else {
+					end = start_slot + i + _num_slots;
+				}
+				auto last = (*fvals).begin() + end;
+				vector<float*> array_vars;
+				array_vars.resize((end - (start_slot + i)));
+				transform(first, last, array_vars.begin(), getPointer<float>);
+				staged_resource_command.vars = array_vars;
+				i += (end - (start_slot + i));
+				command->staged_resource_assignments.push_back(staged_resource_command);
+				continue;
+			}
 		}
 		CommandListVariableArray *value_arr;
 		UINT _start_slot, _num_slots;
@@ -5931,6 +6059,68 @@ bool ParseHelixShaderOverrideGetSampler(const wchar_t * section, const wchar_t *
 	delete command;
 	return false;
 }
+bool ParseHelixShaderOverrideSetVSStereoParams(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *post_command_list,
+	const wstring *ini_namespace, wchar_t shader_type)
+{
+	ResourceCopyOperation *command = new ResourceCopyOperation();
+	ResourceCopyOperation *post_command = new ResourceCopyOperation();
+	int reg = (int)_wtof(val->c_str());
+	if (!wcscmp(key, L"defvssampler") && (reg >= D3D9_VERTEX_INPUT_START_REG && reg < (D3D9_VERTEX_INPUT_START_REG + D3D9_VERTEX_INPUT_TEXTURE_SLOT_COUNT)))
+	{
+		command->options = ResourceCopyOptions::REFERENCE;
+		command->src.type = ResourceCopyTargetType::STEREO_PARAMS;
+		command->dst.type = ResourceCopyTargetType::SHADER_RESOURCE;
+		command->dst.shader_type = 'v';
+		command->dst.slot = reg;
+		command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+
+		post_command->options = ResourceCopyOptions::REFERENCE;
+		post_command->src.type = ResourceCopyTargetType::STEREO_PARAMS;
+		post_command->dst.type = ResourceCopyTargetType::SHADER_RESOURCE;
+		post_command->dst.shader_type = 'v';
+		post_command->dst.slot = G->helix_StereoParamsVertexReg;
+		post_command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		post_command_list->commands.push_back(std::shared_ptr<CommandListCommand>(post_command));
+		return true;
+	}
+	delete command;
+	delete post_command;
+	return false;
+}
+bool ParseHelixShaderOverrideSetPSStereoParams(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *post_command_list,
+	const wstring *ini_namespace, wchar_t shader_type)
+{
+	ResourceCopyOperation *command = new ResourceCopyOperation();
+	ResourceCopyOperation *post_command = new ResourceCopyOperation();
+	int reg = (int)_wtof(val->c_str());
+	if (!wcscmp(key, L"defpssampler") && (reg >= 0 && reg < D3D9_PIXEL_INPUT_TEXTURE_SLOT_COUNT))
+	{
+		command->options = ResourceCopyOptions::REFERENCE;
+		command->src.type = ResourceCopyTargetType::STEREO_PARAMS;
+		command->dst.type = ResourceCopyTargetType::SHADER_RESOURCE;
+		command->dst.shader_type = 'p';
+		command->dst.slot = reg;
+		command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+
+		post_command->options = ResourceCopyOptions::REFERENCE;
+		post_command->src.type = ResourceCopyTargetType::STEREO_PARAMS;
+		post_command->dst.type = ResourceCopyTargetType::SHADER_RESOURCE;
+		post_command->dst.shader_type = 'p';
+		post_command->dst.slot = G->helix_StereoParamsPixelReg;
+		post_command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		post_command_list->commands.push_back(std::shared_ptr<CommandListCommand>(post_command));
+		return true;
+	}
+	delete command;
+	delete post_command;
+	return false;
+}
 bool ParseHelixShaderOverrideGetConstant(const wchar_t * section, const wchar_t * key, wstring * val, const wstring * raw_line, CommandList * command_list, const wstring * ini_namespace, wchar_t shader_type)
 {
 	UINT ret, len1, reg;
@@ -5946,7 +6136,7 @@ bool ParseHelixShaderOverrideGetConstant(const wchar_t * section, const wchar_t 
 		if (ret != 0 && ret != EOF && len1 == val->length()) {
 			command->slot = reg;
 			command->vars.assign(4, 0);
-			wstring const_id(L"$helix_const" + wstring(1, con));
+			wstring const_id(L"$helix_getset_const" + wstring(1, con));
 			CommandListVariableArrays::iterator it = command_list_global_arrays.find(const_id);
 			if (it == command_list_global_arrays.end()) {
 				std::pair<CommandListVariableArrays::iterator, bool> inserted_array = command_list_global_arrays.emplace(const_id, CommandListVariableArray{ const_id, vector<float>(), VariableFlags() });
@@ -5986,7 +6176,7 @@ bool ParseHelixShaderOverrideSetConstant(const wchar_t * section, const wchar_t 
 			command->slot = reg;
 			command->vars.assign(4, 0);
 			VariableArrayFromArrayAssignment array_to_array;
-			wstring const_id(L"$helix_const" + wstring(1, con));
+			wstring const_id(L"$helix_getset_const" + wstring(1, con));
 			CommandListVariableArrays::iterator it = command_list_global_arrays.find(const_id);
 			if (it == command_list_global_arrays.end()) {
 				std::pair<CommandListVariableArrays::iterator, bool> inserted_array = command_list_global_arrays.emplace(const_id, CommandListVariableArray{ const_id, vector<float>(), VariableFlags() });
@@ -6104,7 +6294,6 @@ static DestResourceType* GetResourceFromPool(
 	DescType *desc,
 	bool override_create_mode = false,
 	StereoHandle stereo_handle = NULL,
-	HANDLE *pHandle = NULL,
 	ResourceCreationInfo *info = &ResourceCreationInfo())
 {
 	DestResourceType *resource = NULL;
@@ -6130,9 +6319,9 @@ static DestResourceType* GetResourceFromPool(
 				restore_create_mode = true;
 			}
 		}
-		hr = CreateResource(state->mOrigDevice, desc, pHandle, &resource);
+		hr = CreateResource(state->mOrigDevice, desc, &resource);
 		if (G->gForceStereo == 2 && !FAILED(hr)) {
-			HRESULT dmHR = DirectModeStereoizeResource(state, desc, pHandle, &resource, info->mode, &newHashedResource);
+			HRESULT dmHR = DirectModeStereoizeResource(state, desc, &resource, info->mode, &newHashedResource);
 			if (FAILED(dmHR)) {
 				LogInfo("Direct Mode resource not stereoized %S: 0x%x\n", ini_line->c_str(), dmHR);
 			}
@@ -6634,62 +6823,62 @@ void CustomResource::SubstantiateTextureCube(CommandListState *state)
 		LogResourceDesc(&desc);
 	}
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3DVERTEXBUFFER_DESC *desc, HANDLE *pSharedHandle, IDirect3DVertexBuffer9 **ppResource) {
-	return device->CreateVertexBuffer(desc->Size, desc->Usage, desc->FVF, desc->Pool, ppResource, pSharedHandle);
+HRESULT CreateResource(IDirect3DDevice9 *device, D3DVERTEXBUFFER_DESC *desc, IDirect3DVertexBuffer9 **ppResource) {
+	return device->CreateVertexBuffer(desc->Size, desc->Usage, desc->FVF, desc->Pool, ppResource, NULL);
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3DINDEXBUFFER_DESC *desc, HANDLE *pSharedHandle, IDirect3DIndexBuffer9 **ppResource) {
-	return device->CreateIndexBuffer(desc->Size, desc->Usage, desc->Format, desc->Pool, ppResource, pSharedHandle);
+HRESULT CreateResource(IDirect3DDevice9 *device, D3DINDEXBUFFER_DESC *desc, IDirect3DIndexBuffer9 **ppResource) {
+	return device->CreateIndexBuffer(desc->Size, desc->Usage, desc->Format, desc->Pool, ppResource, NULL);
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, HANDLE *pSharedHandle, IDirect3DTexture9 **ppResource) {
-	return device->CreateTexture(desc->Width, desc->Height, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, pSharedHandle);
+HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, IDirect3DTexture9 **ppResource) {
+	return device->CreateTexture(desc->Width, desc->Height, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, NULL);
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3D3DTEXTURE_DESC *desc, HANDLE *pSharedHandle, IDirect3DVolumeTexture9 **ppResource) {
-	return  device->CreateVolumeTexture(desc->Width, desc->Height, desc->Depth, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, pSharedHandle);
+HRESULT CreateResource(IDirect3DDevice9 *device, D3D3DTEXTURE_DESC *desc, IDirect3DVolumeTexture9 **ppResource) {
+	return  device->CreateVolumeTexture(desc->Width, desc->Height, desc->Depth, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, NULL);
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, HANDLE *pSharedHandle, IDirect3DCubeTexture9 **ppResource) {
-	return  device->CreateCubeTexture(desc->Width, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, pSharedHandle);
+HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, IDirect3DCubeTexture9 **ppResource) {
+	return  device->CreateCubeTexture(desc->Width, desc->Levels, desc->Usage, desc->Format, desc->Pool, ppResource, NULL);
 }
-HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, HANDLE *pSharedHandle, IDirect3DSurface9 **ppResource) {
+HRESULT CreateResource(IDirect3DDevice9 *device, D3D2DTEXTURE_DESC *desc, IDirect3DSurface9 **ppResource) {
 
 	if (desc->Usage & D3DUSAGE_RENDERTARGET)
-		return device->CreateRenderTarget(desc->Width, desc->Height, desc->Format, desc->MultiSampleType, desc->MultiSampleQuality, (desc->Usage & D3DUSAGE_DYNAMIC), ppResource, pSharedHandle);
+		return device->CreateRenderTarget(desc->Width, desc->Height, desc->Format, desc->MultiSampleType, desc->MultiSampleQuality, (desc->Usage & D3DUSAGE_DYNAMIC), ppResource, NULL);
 	else if (desc->Usage & D3DUSAGE_DEPTHSTENCIL)
-		return device->CreateDepthStencilSurface(desc->Width, desc->Height, desc->Format, desc->MultiSampleType, desc->MultiSampleQuality, (desc->Usage & D3DUSAGE_DYNAMIC), ppResource, pSharedHandle);
+		return device->CreateDepthStencilSurface(desc->Width, desc->Height, desc->Format, desc->MultiSampleType, desc->MultiSampleQuality, (desc->Usage & D3DUSAGE_DYNAMIC), ppResource, NULL);
 	else
-		return device->CreateOffscreenPlainSurface(desc->Width, desc->Height, desc->Format, desc->Pool, ppResource, pSharedHandle);
+		return device->CreateOffscreenPlainSurface(desc->Width, desc->Height, desc->Format, desc->Pool, ppResource, NULL);
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, HANDLE *pHandle, IDirect3DSurface9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, IDirect3DSurface9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 	HRESULT hr = D3D_OK;
 	if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO && state->mHackerDevice->HackerDeviceShouldDuplicateSurface(pDesc)) {
 		IDirect3DSurface9 *rightSurface;
-		hr = CreateResource(state->mOrigDevice, pDesc, pHandle, &rightSurface);
+		hr = CreateResource(state->mOrigDevice, pDesc, &rightSurface);
 		D3D9Wrapper::IDirect3DSurface9 *wrappedStereoSurface;
 		if (!FAILED(hr)) {
-			wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, rightSurface);
+			wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, rightSurface, pDesc->Width, pDesc->Height);
 		}
 		else {
-			wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, NULL);
+			wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, NULL, pDesc->Width, pDesc->Height);
 		}
 		*wrappedResource = (IDirect3DSurface9*)wrappedStereoSurface;
 	}
 	else {
-		D3D9Wrapper::IDirect3DSurface9 *wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, NULL);
+		D3D9Wrapper::IDirect3DSurface9 *wrappedStereoSurface = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(*wrappedResource, state->mHackerDevice, NULL, pDesc->Width, pDesc->Height);
 		*wrappedResource = (IDirect3DSurface9*)wrappedStereoSurface;
 	}
 	return hr;
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, HANDLE *pHandle, IDirect3DTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, IDirect3DTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 
 	if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO && state->mHackerDevice->HackerDeviceShouldDuplicateSurface(pDesc)) {
 		HRESULT hr;
 		IDirect3DTexture9 *rightTexture;
-		hr = CreateResource(state->mOrigDevice, pDesc, pHandle, &rightTexture);
+		hr = CreateResource(state->mOrigDevice, pDesc, &rightTexture);
 		D3D9Wrapper::IDirect3DTexture9 *wrappedStereoTexture;
 		if (!FAILED(hr)) {
-			wrappedStereoTexture = D3D9Wrapper::IDirect3DTexture9::GetDirect3DTexture9(*wrappedResource, state->mHackerDevice, rightTexture);
+			wrappedStereoTexture = D3D9Wrapper::IDirect3DTexture9::GetDirect3DTexture9(*wrappedResource, state->mHackerDevice, rightTexture, pDesc->Width, pDesc->Height);
 		}
 		else {
-			wrappedStereoTexture = D3D9Wrapper::IDirect3DTexture9::GetDirect3DTexture9(*wrappedResource, state->mHackerDevice, NULL);
+			wrappedStereoTexture = D3D9Wrapper::IDirect3DTexture9::GetDirect3DTexture9(*wrappedResource, state->mHackerDevice, NULL, pDesc->Width, pDesc->Height);
 		}
 		*wrappedResource = (IDirect3DTexture9*)wrappedStereoTexture;
 		return hr;
@@ -6699,17 +6888,17 @@ HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *
 	}
 
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, HANDLE *pHandle, IDirect3DCubeTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *pDesc, IDirect3DCubeTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 	if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO && state->mHackerDevice->HackerDeviceShouldDuplicateSurface(pDesc)) {
 		HRESULT hr;
 		IDirect3DCubeTexture9 *rightTexture;
-		hr = CreateResource(state->mOrigDevice, pDesc, pHandle, &rightTexture);
+		hr = CreateResource(state->mOrigDevice, pDesc, &rightTexture);
 		D3D9Wrapper::IDirect3DCubeTexture9 *wrappedStereoTexture;
 		if (!FAILED(hr)) {
-			wrappedStereoTexture = D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(*wrappedResource, state->mHackerDevice, rightTexture);
+			wrappedStereoTexture = D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(*wrappedResource, state->mHackerDevice, rightTexture, pDesc->Width);
 		}
 		else {
-			wrappedStereoTexture = D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(*wrappedResource, state->mHackerDevice, NULL);
+			wrappedStereoTexture = D3D9Wrapper::IDirect3DCubeTexture9::GetDirect3DCubeTexture9(*wrappedResource, state->mHackerDevice, NULL, pDesc->Width);
 		}
 		*wrappedResource = (IDirect3DCubeTexture9*)wrappedStereoTexture;
 		return hr;
@@ -6718,13 +6907,13 @@ HRESULT DirectModeStereoizeResource(CommandListState *state, D3D2DTEXTURE_DESC *
 		return E_NOTIMPL;
 	}
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3D3DTEXTURE_DESC *pDesc, HANDLE *pHandle, IDirect3DVolumeTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3D3DTEXTURE_DESC *pDesc, IDirect3DVolumeTexture9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 	return E_NOTIMPL;
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3DVERTEXBUFFER_DESC *pDesc, HANDLE *pHandle, IDirect3DVertexBuffer9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3DVERTEXBUFFER_DESC *pDesc, IDirect3DVertexBuffer9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 	return E_NOTIMPL;
 }
-HRESULT DirectModeStereoizeResource(CommandListState *state, D3DINDEXBUFFER_DESC *pDesc, HANDLE *pHandle, IDirect3DIndexBuffer9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
+HRESULT DirectModeStereoizeResource(CommandListState *state, D3DINDEXBUFFER_DESC *pDesc, IDirect3DIndexBuffer9 **wrappedResource, NVAPI_STEREO_SURFACECREATEMODE createMode, HashedResource *hashedResource) {
 	return E_NOTIMPL;
 }
 HRESULT GetResourceDesc(IDirect3DTexture9 *tex, D3D2DTEXTURE_DESC *desc) {
@@ -7051,7 +7240,44 @@ bail:
 	delete setShaderConstant;
 	return false;
 }
+bool ParseCommandListSetViewport(const wchar_t *section,
+	const wchar_t *key, wstring *val, CommandList *command_list,
+	const wstring *ini_namespace)
+{
+	if (!wcscmp(key, L"set_viewport")) {
+		SetViewportCommand *setViewport = new SetViewportCommand();
+		setViewport->vars.assign(6, 0);
+		VariableArrayAssignment *command;
+		if (!(val_to_variable_array_assignment(val, &setViewport->vars, 0, 6, command_list, ini_namespace, &command)))
+			goto bail;
+		else
+			setViewport->assign = command;
+		setViewport->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		command_list->commands.push_back(std::shared_ptr<CommandListCommand>(setViewport));
+		return true;
+	bail:
+		delete setViewport;
+		return false;
+	}
+	return false;
+}
 
+bool ParseCommandListSetRenderState(const wchar_t * section, const wchar_t * key, wstring * val, CommandList * command_list, const wstring * ini_namespace)
+{
+	int ret, len;
+	unsigned idx;
+	size_t length = wcslen(key);
+	ret = swscanf_s(key, L"rs_%u%n", &idx, &len);
+	if (ret == 1 && len == length) {
+		SetRenderStateCommand *setRenderState = new SetRenderStateCommand();
+		setRenderState->type = (D3DRENDERSTATETYPE)idx;
+		setRenderState->value = (DWORD)val;
+		setRenderState->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+		command_list->commands.push_back(std::shared_ptr<CommandListCommand>(setRenderState));
+		return true;
+	}
+	return false;
+}
 bool ParseRunBuiltInFunction(const wchar_t * section, const wchar_t * key, wstring * val, CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list, const wstring * ini_namespace)
 {
 	BuiltInFunctions::iterator res;
@@ -7463,6 +7689,653 @@ bool CommandPlaceholder::noop(bool post, bool ignore_cto_pre, bool ignore_cto_po
 	LogOverlay(LOG_WARNING, "WARNING: Command not terminated: %S\n", ini_line.c_str());
 	return true;
 }
+//IDirect3DResource9 *ResourceCopyTarget::GetResource(
+//	CommandListState *state,
+//	UINT *stride,        // Used by vertex buffers
+//	UINT *offset,        // Used by vertex & index buffers
+//	D3DFORMAT *format, // Used by index buffers
+//	UINT *buf_size,
+//	ResourceCopyTarget *dst,
+//	D3D9Wrapper::IDirect3DResource9 **wrapper)
+//{
+//	D3D9Wrapper::IDirect3DDevice9 *mHackerDevice = state->mHackerDevice;
+//	IDirect3DDevice9 *mOrigDevice = state->mOrigDevice;
+//
+//	::IDirect3DBaseTexture9 *tex = NULL;
+//	::IDirect3DSurface9 *sur = NULL;
+//	::IDirect3DVertexBuffer9 *vbuf = NULL;
+//	::IDirect3DIndexBuffer9 *ibuf = NULL;
+//
+//	if (wrapper)
+//		*wrapper = NULL;
+//	void *pContainer = NULL;
+//	DWORD usage_flags = 0;
+//
+//	switch (type) {
+//	case ResourceCopyTargetType::SHADER_RESOURCE:
+//	//	// FIXME: On win8 (or with evil update?), we should use
+//	//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+//
+//		switch (shader_type) {
+//		case L'v':
+//			mOrigDevice->GetTexture((D3DDMAPSAMPLER + 1 + slot), &tex);
+//			if (tex && wrapper) {
+//				auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+//				if (it != mHackerDevice->m_activeTextureStages.end()) {
+//					*wrapper = it->second;
+//				}
+//			}
+//			return tex;
+//		case L'p':
+//			mOrigDevice->GetTexture(slot, &tex);
+//			if (tex && wrapper) {
+//				auto it = mHackerDevice->m_activeTextureStages.find(slot);
+//				if (it != mHackerDevice->m_activeTextureStages.end()) {
+//					*wrapper = it->second;
+//				}
+//			}
+//			return tex;
+//		default:
+//			// Should not happen
+//			return NULL;
+//		}
+//		break;
+//	case ResourceCopyTargetType::VERTEX_BUFFER:
+//		// TODO: If copying this to a constant buffer, provide some
+//		// means to get the strides + offsets from within the shader.
+//		// Perhaps as an IniParam, or in another constant buffer?
+//		mOrigDevice->GetStreamSource(slot, &vbuf, offset, stride);
+//		if (state->call_info)
+//			*offset += state->call_info->StartVertex * *stride;
+//		if (vbuf && wrapper) {
+//			auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
+//			if (it != mHackerDevice->m_activeVertexBuffers.end()){
+//				D3D9Wrapper::activeVertexBuffer avb = it->second;
+//				*wrapper = avb.m_vertexBuffer;
+//			}
+//		}
+//		return vbuf;
+//	case ResourceCopyTargetType::INDEX_BUFFER:
+//		// TODO: Similar comment as vertex buffers above, provide a
+//		// means for a shader to get format + offset.
+//		mOrigDevice->GetIndices(&ibuf);
+//		*stride = d3d_format_bytes(*format);
+//		if (state->call_info)
+//			*offset = state->call_info->StartIndex * *stride;
+//		if (ibuf && wrapper) {
+//			*wrapper = mHackerDevice->m_activeIndexBuffer;
+//		}
+//		return ibuf;
+//
+//	case ResourceCopyTargetType::RENDER_TARGET:
+//		D3DCAPS9 pCaps;
+//		state->mOrigDevice->GetDeviceCaps(&pCaps);
+//		if (slot >= 0 && slot < pCaps.NumSimultaneousRTs)
+//			mOrigDevice->GetRenderTarget(slot, &sur);
+//		if (sur && wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//			*wrapper = mHackerDevice->m_activeRenderTargets[slot];
+//		}
+//		return sur;
+//
+//	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+//		mOrigDevice->GetDepthStencilSurface(&sur);
+//		if (sur && wrapper) {
+//			*wrapper = mHackerDevice->m_pActiveDepthStencil;
+//		}
+//		return sur;
+//
+//	case ResourceCopyTargetType::CUSTOM_RESOURCE:
+//		if (dst)
+//			usage_flags = dst->UsageFlags(state);
+//		custom_resource->Substantiate(state, state->mHackerDevice->mStereoHandle, usage_flags);
+//
+//		if (stride)
+//			*stride = custom_resource->stride;
+//		if (offset)
+//			*offset = custom_resource->offset;
+//		if (format)
+//			*format = custom_resource->format;
+//		if (buf_size)
+//			*buf_size = custom_resource->buf_size;
+//
+//		if (custom_resource->is_null) {
+//			// Optimisation to allow the resource to be set to null
+//			// without throwing away the cache so we don't
+//			// endlessly create & destroy temporary resources.
+//			//*view = NULL;
+//			return NULL;
+//		}
+//
+//		if (custom_resource->resource)
+//			custom_resource->resource->AddRef();
+//		return custom_resource->resource;
+//
+//	case ResourceCopyTargetType::STEREO_PARAMS:
+//		if (mHackerDevice->mStereoTexture)
+//			mHackerDevice->mStereoTexture->AddRef();
+//		return mHackerDevice->mStereoTexture;
+//
+//	case ResourceCopyTargetType::CURSOR_MASK:
+//		UpdateCursorResources(state);
+//		if (state->mHackerDevice->cursor_mask_tex)
+//			state->mHackerDevice->cursor_mask_tex->AddRef();
+//		return state->mHackerDevice->cursor_mask_tex;
+//
+//	case ResourceCopyTargetType::CURSOR_COLOR:
+//		UpdateCursorResources(state);
+//		if (state->mHackerDevice->cursor_color_tex)
+//			state->mHackerDevice->cursor_color_tex->AddRef();
+//		return state->mHackerDevice->cursor_color_tex;
+//
+//	case ResourceCopyTargetType::THIS_RESOURCE:
+//		if (state->this_target)
+//			return state->this_target->GetResource(state, stride, offset, format, buf_size, NULL, wrapper);
+//
+//		if (state->resource)
+//			state->resource->AddRef();
+//		return state->resource;
+//
+//	case ResourceCopyTargetType::SWAP_CHAIN:
+//		if (G->gForceStereo == 2) {
+//			if (G->bb_is_upscaling_bb) {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer;
+//				DirectModeGetFakeBackBuffer(state, 0, &wrappedBackBuffer);
+//				if (!wrappedBackBuffer)
+//					return NULL;
+//				if (wrapper)
+//					*wrapper = wrappedBackBuffer;
+//				return wrappedBackBuffer->GetD3DResource9();
+//			}
+//			else {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer;
+//				DirectModeGetRealBackBuffer(state, 0, &wrappedBackBuffer);
+//				if (!wrappedBackBuffer)
+//					return NULL;
+//				if (wrapper)
+//					*wrapper = wrappedBackBuffer;
+//				return wrappedBackBuffer->GetD3DResource9();
+//			}
+//		}else
+//		{
+//			if (G->bb_is_upscaling_bb && mHackerDevice->mFakeSwapChains.size() > 0 && mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers.size() > 0) {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers[0];
+//				if (wrapper)
+//					*wrapper = wrappedBackBuffer;
+//				wrappedBackBuffer->GetD3DResource9()->AddRef();
+//				return wrappedBackBuffer->GetD3DResource9();
+//			}
+//			else {
+//				if (G->SCREEN_UPSCALING > 0) {
+//					::IDirect3DSurface9 *realBB;
+//					mOrigDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, (IDirect3DSurface9**)&realBB);
+//					return realBB;
+//				}
+//				else {
+//					D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->deviceSwapChain->m_backBuffers[0];
+//					if (wrapper)
+//						*wrapper = wrappedBackBuffer;
+//					wrappedBackBuffer->GetD3DResource9()->AddRef();
+//					return wrappedBackBuffer->GetD3DResource9();
+//				}
+//			}
+//		}
+//	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
+//		if (G->gForceStereo == 2) {
+//			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer;
+//			DirectModeGetRealBackBuffer(state, 0, &wrappedBackBuffer);
+//			if (!wrappedBackBuffer)
+//				return NULL;
+//			if (wrapper)
+//				*wrapper = wrappedBackBuffer;
+//			return wrappedBackBuffer->GetD3DResource9();
+//		}
+//		else
+//		{
+//			if (G->SCREEN_UPSCALING > 0) {
+//				::IDirect3DSurface9 *realBB;
+//				mOrigDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, (IDirect3DSurface9**)&realBB);
+//				return realBB;
+//			}
+//			else {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->deviceSwapChain->m_backBuffers[0];
+//				if (wrapper)
+//					*wrapper = wrappedBackBuffer;
+//				wrappedBackBuffer->GetD3DResource9()->AddRef();
+//				return wrappedBackBuffer->GetD3DResource9();
+//			}
+//		}
+//	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
+//		if (G->gForceStereo == 2) {
+//			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer;
+//			DirectModeGetFakeBackBuffer(state, 0, &wrappedBackBuffer);
+//			if (!wrappedBackBuffer)
+//				return NULL;
+//			if (wrapper)
+//				*wrapper = wrappedBackBuffer;
+//			return wrappedBackBuffer->GetD3DResource9();
+//		}else
+//		{
+//			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = NULL;
+//			if (mHackerDevice->mFakeSwapChains.size() > 0 && mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers.size() > 0)
+//				wrappedBackBuffer = mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers[0];
+//			else
+//				return NULL;
+//			if (wrapper)
+//				*wrapper = wrappedBackBuffer;
+//			wrappedBackBuffer->GetD3DResource9()->AddRef();
+//			return wrappedBackBuffer->GetD3DResource9();
+//		}
+//	case ResourceCopyTargetType::REPLACEMENT_DEPTH_TEXTURE:
+//		if (!mHackerDevice->depthstencil_replacement || !(mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture))
+//			return NULL;
+//		if (!state->resolved_depth_replacement && mHackerDevice->depthstencil_replacement->depthstencil_replacement_multisampled) {
+//			mHackerDevice->depthstencil_replacement->resolveDepthReplacement();
+//			state->resolved_depth_replacement = true;
+//		}
+//		else if (!state->copied_depth_replacement && mHackerDevice->depthstencil_replacement->depthstencil_replacement_resolvedAA) {
+//			mHackerDevice->depthstencil_replacement->copyDepthSurfaceToTexture();
+//			state->copied_depth_replacement = true;
+//		}
+//		mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture->AddRef();
+//		if (wrapper)
+//			*wrapper = mHackerDevice->depthstencil_replacement;
+//		return mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture;
+//	case ResourceCopyTargetType::REPLACEMENT_DEPTH_SURFACE:
+//		if (!mHackerDevice->depthstencil_replacement || !(mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface))
+//			return NULL;
+//		mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface->AddRef();
+//		if (wrapper)
+//			*wrapper = mHackerDevice->depthstencil_replacement;
+//		return mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface;
+//	}
+//
+//	return NULL;
+//}
+//
+//void ResourceCopyTarget::SetResource(
+//	CommandListState *state,
+//	IDirect3DResource9 *res,
+//	UINT stride,
+//	UINT offset,
+//	D3DFORMAT format,
+//	UINT buf_size,
+//	D3D9Wrapper::IDirect3DResource9 **wrapper)
+//{
+//	IDirect3DDevice9 *mOrigDevice = state->mOrigDevice;
+//	D3D9Wrapper::IDirect3DDevice9 *mHackerDevice = state->mHackerDevice;
+//	IDirect3DVertexBuffer9 *vb;
+//	IDirect3DIndexBuffer9 *ib;
+//
+//	switch (type) {
+//	case ResourceCopyTargetType::SHADER_RESOURCE:
+//	//	// FIXME: On win8 (or with evil update?), we should use
+//	//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+//	//	buf = (ID3D11Buffer*)res;
+//		IDirect3DBaseTexture9 * tex;
+//		switch (shader_type) {
+//		case L'v':
+//			if (!res) {
+//				mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), NULL);
+//				if (wrapper) {
+//					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						it->second->Unbound(it->first);
+//						mHackerDevice->m_activeTextureStages.erase(it);
+//					}
+//				}
+//				return;
+//			}
+//			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
+//			mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), tex);
+//			if (wrapper) {
+//				if (*wrapper) {
+//					D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(*wrapper);
+//					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						if (wrappedTexture != it->second) {
+//							wrappedTexture->Bound(it->first);
+//							it->second->Unbound(it->first);
+//							it->second = wrappedTexture;
+//						}
+//					}
+//					else {
+//						wrappedTexture->Bound(D3DDMAPSAMPLER + 1 + slot);
+//						mHackerDevice->m_activeTextureStages.emplace((D3DDMAPSAMPLER + 1 + slot), wrappedTexture);
+//					}
+//				}
+//				else {
+//					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						it->second->Unbound(it->first);
+//						mHackerDevice->m_activeTextureStages.erase(it);
+//					}
+//				}
+//			}
+//			return;
+//
+//		case L'p':
+//
+//			if (!res) {
+//				mOrigDevice->SetTexture(slot, NULL);
+//				if (wrapper) {
+//					auto it = mHackerDevice->m_activeTextureStages.find(slot);
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						it->second->Unbound(it->first);
+//						mHackerDevice->m_activeTextureStages.erase(it);
+//					}
+//				}
+//				return;
+//			}
+//			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
+//			mOrigDevice->SetTexture((slot), tex);
+//			if (wrapper) {
+//				if (*wrapper) {
+//					D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(*wrapper);
+//					auto it = mHackerDevice->m_activeTextureStages.find(slot);
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						if (wrappedTexture != it->second) {
+//							wrappedTexture->Bound(slot);
+//							it->second->Unbound(slot);
+//							it->second = wrappedTexture;
+//						}
+//					}
+//					else {
+//						wrappedTexture->Bound(slot);
+//						mHackerDevice->m_activeTextureStages.emplace(slot, wrappedTexture);
+//					}
+//				}
+//				else {
+//					auto it = mHackerDevice->m_activeTextureStages.find(slot);
+//					if (it != mHackerDevice->m_activeTextureStages.end()) {
+//						it->second->Unbound(it->first);
+//						mHackerDevice->m_activeTextureStages.erase(it);
+//					}
+//				}
+//			}
+//			return;
+//		default:
+//	//		// Should not happen
+//			return;
+//		}
+//		break;
+//	case ResourceCopyTargetType::VERTEX_BUFFER:
+//		if (!res) {
+//			mOrigDevice->SetStreamSource(slot, NULL, offset, stride);
+//			if (wrapper) {
+//				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
+//				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
+//					it->second.m_vertexBuffer->Unbound();
+//					mHackerDevice->m_activeVertexBuffers.erase(it);
+//				}
+//			}
+//			return;
+//		}
+//
+//		vb = reinterpret_cast<IDirect3DVertexBuffer9*>(res);
+//		mOrigDevice->SetStreamSource(slot, vb, offset, stride);
+//		if (wrapper) {
+//			if (*wrapper) {
+//				D3D9Wrapper::IDirect3DVertexBuffer9 *wrappedVertexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DVertexBuffer9*>(*wrapper);
+//				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
+//				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
+//					if (wrappedVertexBuffer != it->second.m_vertexBuffer) {
+//						D3D9Wrapper::activeVertexBuffer avb;
+//						avb.m_offsetInBytes = offset;
+//						avb.m_pStride = stride;
+//						avb.m_vertexBuffer = wrappedVertexBuffer;
+//						wrappedVertexBuffer->Bound();
+//						it->second.m_vertexBuffer->Unbound();
+//						it->second = avb;
+//					}
+//					else {
+//						it->second.m_pStride = stride;
+//						it->second.m_offsetInBytes = offset;
+//					}
+//				}
+//				else {
+//					D3D9Wrapper::activeVertexBuffer avb;
+//					avb.m_offsetInBytes = offset;
+//					avb.m_pStride = offset;
+//					avb.m_vertexBuffer = wrappedVertexBuffer;
+//					wrappedVertexBuffer->Bound();
+//					mHackerDevice->m_activeVertexBuffers.emplace(slot, avb);
+//				}
+//			}
+//			else {
+//				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
+//				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
+//					it->second.m_vertexBuffer->Unbound();
+//					mHackerDevice->m_activeVertexBuffers.erase(it);
+//				}
+//			}
+//		}
+//		return;
+//	case ResourceCopyTargetType::INDEX_BUFFER:
+//
+//		if (!res) {
+//			mOrigDevice->SetIndices(NULL);
+//			if (wrapper) {
+//				if (mHackerDevice->m_activeIndexBuffer)
+//					mHackerDevice->m_activeIndexBuffer->Unbound();
+//				mHackerDevice->m_activeIndexBuffer = NULL;
+//			}
+//			return;
+//		}
+//		ib = reinterpret_cast<IDirect3DIndexBuffer9*>(res);
+//		mOrigDevice->SetIndices(ib);
+//		if (wrapper) {
+//			D3D9Wrapper::IDirect3DIndexBuffer9 *wrappedIndexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DIndexBuffer9*>(*wrapper);
+//			if (wrappedIndexBuffer != mHackerDevice->m_activeIndexBuffer) {
+//				if (wrappedIndexBuffer)
+//					wrappedIndexBuffer->Bound();
+//				if (mHackerDevice->m_activeIndexBuffer)
+//					mHackerDevice->m_activeIndexBuffer->Unbound();
+//				mHackerDevice->m_activeIndexBuffer = wrappedIndexBuffer;
+//			}
+//		}
+//		return;
+//	case ResourceCopyTargetType::RENDER_TARGET:
+//		D3DCAPS9 pCaps;
+//		state->mOrigDevice->GetDeviceCaps(&pCaps);
+//		if (!res) {
+//			if (slot > 0 && slot < pCaps.NumSimultaneousRTs)
+//				mOrigDevice->SetRenderTarget(slot, NULL);
+//			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)){
+//				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//				if (existingRT)
+//					existingRT->Unbound();
+//				mHackerDevice->m_activeRenderTargets[slot] = NULL;
+//			}
+//			return;
+//		}
+//		switch (res->GetType()) {
+//			IDirect3DSurface9 *pSurfaceLevel;
+//		case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+//			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//				mOrigDevice->SetRenderTarget(slot, reinterpret_cast<IDirect3DSurface9*>(res));
+//			}
+//			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(*wrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//				if (wrappedRT != existingRT) {
+//					if (wrappedRT)
+//						wrappedRT->Bound();
+//					if (existingRT)
+//						existingRT->Unbound();
+//					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//				}
+//			}
+//			return;
+//		case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+//			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//				(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
+//				mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
+//				pSurfaceLevel->Release();
+//			}
+//			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//				D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeRT = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(*wrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
+//				if (wrappedCubeRT)
+//					wrappedCubeRT->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedRT);
+//				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//				if (wrappedRT != existingRT) {
+//					if (wrappedRT)
+//						wrappedRT->Bound();
+//					if (existingRT)
+//						existingRT->Unbound();
+//					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//				}
+//				if (wrappedRT)
+//					wrappedRT->Release();
+//			}
+//			return;
+//		case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+//			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//				(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
+//				mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
+//				pSurfaceLevel->Release();
+//			}
+//			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//				D3D9Wrapper::IDirect3DTexture9 *wrappedTexRT = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(*wrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
+//				if (wrappedTexRT)
+//					wrappedTexRT->GetSurfaceLevel(0, &wrappedRT);
+//				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//				if (wrappedRT != existingRT) {
+//					if (wrappedRT)
+//						wrappedRT->Bound();
+//					if (existingRT)
+//						existingRT->Unbound();
+//					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//				}
+//				if (wrappedRT)
+//					wrappedRT->Release();
+//			}
+//			return;
+//		default:
+//			return;
+//		}
+//	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+//		IDirect3DSurface9 *pSurfaceLevel;
+//		if (!res) {
+//			mOrigDevice->SetDepthStencilSurface(NULL);
+//			if (wrapper) {
+//				if (mHackerDevice->m_pActiveDepthStencil)
+//					mHackerDevice->m_pActiveDepthStencil->Unbound();
+//				mHackerDevice->m_pActiveDepthStencil = NULL;
+//			}
+//			return;
+//		}
+//
+//		switch (res->GetType()) {
+//		case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+//			mOrigDevice->SetDepthStencilSurface(reinterpret_cast<IDirect3DSurface9*>(res));
+//			if (wrapper) {
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(*wrapper);
+//				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//					if (wrappedDS)
+//						wrappedDS->Bound();
+//					if (mHackerDevice->m_pActiveDepthStencil)
+//						mHackerDevice->m_pActiveDepthStencil->Unbound();
+//					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//				}
+//			}
+//			return;
+//		case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+//			(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
+//			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
+//			pSurfaceLevel->Release();
+//
+//			if (wrapper) {
+//				D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeDS = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(*wrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
+//				if (wrappedCubeDS)
+//					wrappedCubeDS->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedDS);
+//				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//					if (wrappedDS)
+//						wrappedDS->Bound();
+//					if (mHackerDevice->m_pActiveDepthStencil)
+//						mHackerDevice->m_pActiveDepthStencil->Unbound();
+//					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//				}
+//				if (wrappedDS)
+//					wrappedDS->Release();
+//			}
+//			return;
+//		case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+//			(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
+//			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
+//			pSurfaceLevel->Release();
+//			if (wrapper) {
+//				D3D9Wrapper::IDirect3DTexture9 *wrappedTexDS = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(*wrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
+//				if (wrappedTexDS)
+//					wrappedTexDS->GetSurfaceLevel(0, &wrappedDS);
+//				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//					if (wrappedDS)
+//						wrappedDS->Bound();
+//					if (mHackerDevice->m_pActiveDepthStencil)
+//						mHackerDevice->m_pActiveDepthStencil->Unbound();
+//					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//				}
+//				if (wrappedDS)
+//					wrappedDS->Release();
+//			}
+//			return;
+//		default:
+//			return;
+//		}
+//	case ResourceCopyTargetType::CUSTOM_RESOURCE:
+//		custom_resource->stride = stride;
+//		custom_resource->offset = offset;
+//		custom_resource->format = format;
+//		custom_resource->buf_size = buf_size;
+//
+//
+//		if (res == NULL) {
+//			// Optimisation to allow the resource to be set to null
+//			// without throwing away the cache so we don't
+//			// endlessly create & destroy temporary resources.
+//			custom_resource->is_null = true;
+//			return;
+//		}
+//		custom_resource->is_null = false;
+//
+//		// If we are passed our own resource (might happen if the
+//		// resource is used directly in the run() function, or if
+//		// someone assigned a resource to itself), don't needlessly
+//		// AddRef() and Release(), and definitely don't Release()
+//		// before AddRef()
+//
+//		if (custom_resource->resource != res) {
+//			if (custom_resource->resource)
+//				custom_resource->resource->Release();
+//			custom_resource->resource = res;
+//			if (custom_resource->resource)
+//				custom_resource->resource->AddRef();
+//		}
+//		break;
+//
+//	case ResourceCopyTargetType::THIS_RESOURCE:
+//		if (state->this_target)
+//			return state->this_target->SetResource(state, res, stride, offset, format, buf_size, wrapper);
+//		COMMAND_LIST_LOG(state, "  \"this\" target cannot be set outside of a checktextureoverride context\n");
+//		break;
+//	case ResourceCopyTargetType::STEREO_PARAMS:
+//	case ResourceCopyTargetType::SWAP_CHAIN:
+//	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
+//	case ResourceCopyTargetType::CPU:
+//		// Only way we could "set" a resource to the (fake) back buffer is by
+//		// copying to it. Might implement overwrites later, but no
+//		// pressing need. To write something to the back buffer, assign
+//		// it as a render target instead.
+//		//
+//		// We can't set values on the CPU directly from here, since the
+//		// values won't have finished transferring yet. These will be
+//		// set from elsewhere.
+//		break;
+//	}
+//}
 IDirect3DResource9 *ResourceCopyTarget::GetResource(
 	CommandListState *state,
 	UINT *stride,        // Used by vertex buffers
@@ -7470,44 +8343,48 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 	D3DFORMAT *format, // Used by index buffers
 	UINT *buf_size,
 	ResourceCopyTarget *dst,
-	D3D9Wrapper::IDirect3DResource9 **wrapper)
+	D3D9Wrapper::IDirect3DResource9 **ppWrapper)
 {
 	D3D9Wrapper::IDirect3DDevice9 *mHackerDevice = state->mHackerDevice;
 	IDirect3DDevice9 *mOrigDevice = state->mOrigDevice;
 
-	::IDirect3DBaseTexture9 *tex = NULL;
-	::IDirect3DSurface9 *sur = NULL;
-	::IDirect3DVertexBuffer9 *vbuf = NULL;
-	::IDirect3DIndexBuffer9 *ibuf = NULL;
+	IDirect3DBaseTexture9 *tex = NULL;
+	IDirect3DSurface9 *sur = NULL;
+	IDirect3DVertexBuffer9 *vbuf = NULL;
+	IDirect3DIndexBuffer9 *ibuf = NULL;
 
-	if (wrapper)
-		*wrapper = NULL;
+	if (ppWrapper)
+		*ppWrapper = NULL;
 	void *pContainer = NULL;
 	DWORD usage_flags = 0;
 
 	switch (type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-	//	// FIXME: On win8 (or with evil update?), we should use
-	//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+		//	// FIXME: On win8 (or with evil update?), we should use
+		//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
 
 		switch (shader_type) {
 		case L'v':
-			mOrigDevice->GetTexture((D3DDMAPSAMPLER + 1 + slot), &tex);
-			if (tex && wrapper) {
-				auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
-				if (it != mHackerDevice->m_activeTextureStages.end()) {
-					*wrapper = it->second;
+			if (ppWrapper) {
+				auto it = mHackerDevice->mDevice_state.mTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+				if (it != mHackerDevice->mDevice_state.mTextureStages.end()) {/// && std::find(it->second->migoto_bound_resource.begin(), it->second->migoto_bound_resource.end(), slot) == it->second->migoto_bound_resource.end())
+					*ppWrapper = it->second;
+					return (*ppWrapper)->GetD3DResource9();
 				}
+				return NULL;
 			}
+			mOrigDevice->GetTexture((D3DDMAPSAMPLER + 1 + slot), &tex);
 			return tex;
 		case L'p':
-			mOrigDevice->GetTexture(slot, &tex);
-			if (tex && wrapper) {
-				auto it = mHackerDevice->m_activeTextureStages.find(slot);
-				if (it != mHackerDevice->m_activeTextureStages.end()) {
-					*wrapper = it->second;
+			if (ppWrapper) {
+				auto it = mHackerDevice->mDevice_state.mTextureStages.find(slot);
+				if (it != mHackerDevice->mDevice_state.mTextureStages.end()) {// && std::find(it->second->migoto_bound_resource.begin(), it->second->migoto_bound_resource.end(), slot) == it->second->migoto_bound_resource.end())
+					*ppWrapper = it->second;
+					return (*ppWrapper)->GetD3DResource9();
 				}
+				return NULL;
 			}
+			mOrigDevice->GetTexture(slot, &tex);
 			return tex;
 		default:
 			// Should not happen
@@ -7518,44 +8395,69 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 		// TODO: If copying this to a constant buffer, provide some
 		// means to get the strides + offsets from within the shader.
 		// Perhaps as an IniParam, or in another constant buffer?
+		if (ppWrapper) {
+			auto it = mHackerDevice->mDevice_state.mVertexBuffers.find(slot);
+			if (it != mHackerDevice->mDevice_state.mVertexBuffers.end())// && std::find(it->second.m_vertexBuffer->migoto_bound_resource.begin(), it->second.m_vertexBuffer->migoto_bound_resource.end(), slot) == it->second.m_vertexBuffer->migoto_bound_resource.end())
+			{
+				D3D9Wrapper::activeVertexBuffer avb = it->second;
+				*ppWrapper = avb.m_vertexBuffer;
+				*offset = avb.m_offsetInBytes;
+				*stride = avb.m_pStride;
+				if (state->call_info)
+					*offset += state->call_info->StartVertex * *stride;
+				return (*ppWrapper)->GetD3DResource9();
+			}
+			return NULL;
+		}
 		mOrigDevice->GetStreamSource(slot, &vbuf, offset, stride);
 		if (state->call_info)
 			*offset += state->call_info->StartVertex * *stride;
-		if (vbuf && wrapper) {
-			auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
-			if (it != mHackerDevice->m_activeVertexBuffers.end()){
-				D3D9Wrapper::activeVertexBuffer avb = it->second;
-				*wrapper = avb.m_vertexBuffer;
-			}
-		}
 		return vbuf;
 	case ResourceCopyTargetType::INDEX_BUFFER:
 		// TODO: Similar comment as vertex buffers above, provide a
 		// means for a shader to get format + offset.
+		if (ppWrapper) {// && !mHackerDevice->mDevice_state.pIndexBuffer->migoto_bound_resource) {
+			*ppWrapper = mHackerDevice->mDevice_state.pIndexBuffer;
+			*stride = d3d_format_bytes(*format);
+			if (state->call_info)
+				*offset = state->call_info->StartIndex * *stride;
+			if (*ppWrapper)
+				return (*ppWrapper)->GetD3DResource9();
+			return NULL;
+		}
 		mOrigDevice->GetIndices(&ibuf);
 		*stride = d3d_format_bytes(*format);
 		if (state->call_info)
 			*offset = state->call_info->StartIndex * *stride;
-		if (ibuf && wrapper) {
-			*wrapper = mHackerDevice->m_activeIndexBuffer;
-		}
 		return ibuf;
 
 	case ResourceCopyTargetType::RENDER_TARGET:
+		if (ppWrapper)
+		{
+			if (slot < mHackerDevice->m_activeRenderTargets.size() && (slot >= 0))
+			{
+				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = mHackerDevice->m_activeRenderTargets[slot];
+				*ppWrapper = mHackerDevice->m_activeRenderTargets[slot];
+				if (*ppWrapper)
+					return (*ppWrapper)->GetD3DResource9();
+			}
+			return NULL;
+		}
 		D3DCAPS9 pCaps;
 		state->mOrigDevice->GetDeviceCaps(&pCaps);
 		if (slot >= 0 && slot < pCaps.NumSimultaneousRTs)
 			mOrigDevice->GetRenderTarget(slot, &sur);
-		if (sur && wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
-			*wrapper = mHackerDevice->m_activeRenderTargets[slot];
-		}
 		return sur;
 
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
-		mOrigDevice->GetDepthStencilSurface(&sur);
-		if (sur && wrapper) {
-			*wrapper = mHackerDevice->m_pActiveDepthStencil;
+
+		if (ppWrapper) {
+			*ppWrapper = mHackerDevice->m_pActiveDepthStencil;
+			if (*ppWrapper)
+				return (*ppWrapper)->GetD3DResource9();
+			return NULL;
 		}
+		mOrigDevice->GetDepthStencilSurface(&sur);
 		return sur;
 
 	case ResourceCopyTargetType::CUSTOM_RESOURCE:
@@ -7579,7 +8481,6 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 			//*view = NULL;
 			return NULL;
 		}
-
 		if (custom_resource->resource)
 			custom_resource->resource->AddRef();
 		return custom_resource->resource;
@@ -7603,8 +8504,9 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
 		if (state->this_target)
-			return state->this_target->GetResource(state, stride, offset, format, buf_size, NULL, wrapper);
-
+			return state->this_target->GetResource(state, stride, offset, format, buf_size, NULL, ppWrapper);
+		//if (ppWrapper)
+			//*ppWrapper = state->wrappedResource;
 		if (state->resource)
 			state->resource->AddRef();
 		return state->resource;
@@ -7616,8 +8518,8 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 				DirectModeGetFakeBackBuffer(state, 0, &wrappedBackBuffer);
 				if (!wrappedBackBuffer)
 					return NULL;
-				if (wrapper)
-					*wrapper = wrappedBackBuffer;
+				if (ppWrapper)
+					*ppWrapper = wrappedBackBuffer;
 				return wrappedBackBuffer->GetD3DResource9();
 			}
 			else {
@@ -7625,29 +8527,30 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 				DirectModeGetRealBackBuffer(state, 0, &wrappedBackBuffer);
 				if (!wrappedBackBuffer)
 					return NULL;
-				if (wrapper)
-					*wrapper = wrappedBackBuffer;
+				if (ppWrapper)
+					*ppWrapper = wrappedBackBuffer;
 				return wrappedBackBuffer->GetD3DResource9();
 			}
-		}else
+		}
+		else
 		{
 			if (G->bb_is_upscaling_bb && mHackerDevice->mFakeSwapChains.size() > 0 && mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers.size() > 0) {
 				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers[0];
-				if (wrapper)
-					*wrapper = wrappedBackBuffer;
+				if (ppWrapper)
+					*ppWrapper = wrappedBackBuffer;
 				wrappedBackBuffer->GetD3DResource9()->AddRef();
 				return wrappedBackBuffer->GetD3DResource9();
 			}
 			else {
 				if (G->SCREEN_UPSCALING > 0) {
-					::IDirect3DSurface9 *realBB;
+					IDirect3DSurface9 *realBB;
 					mOrigDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, (IDirect3DSurface9**)&realBB);
 					return realBB;
 				}
 				else {
 					D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->deviceSwapChain->m_backBuffers[0];
-					if (wrapper)
-						*wrapper = wrappedBackBuffer;
+					if (ppWrapper)
+						*ppWrapper = wrappedBackBuffer;
 					wrappedBackBuffer->GetD3DResource9()->AddRef();
 					return wrappedBackBuffer->GetD3DResource9();
 				}
@@ -7659,21 +8562,21 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 			DirectModeGetRealBackBuffer(state, 0, &wrappedBackBuffer);
 			if (!wrappedBackBuffer)
 				return NULL;
-			if (wrapper)
-				*wrapper = wrappedBackBuffer;
+			if (ppWrapper)
+				*ppWrapper = wrappedBackBuffer;
 			return wrappedBackBuffer->GetD3DResource9();
 		}
 		else
 		{
 			if (G->SCREEN_UPSCALING > 0) {
-				::IDirect3DSurface9 *realBB;
+				IDirect3DSurface9 *realBB;
 				mOrigDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, (IDirect3DSurface9**)&realBB);
 				return realBB;
 			}
 			else {
 				D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = mHackerDevice->deviceSwapChain->m_backBuffers[0];
-				if (wrapper)
-					*wrapper = wrappedBackBuffer;
+				if (ppWrapper)
+					*ppWrapper = wrappedBackBuffer;
 				wrappedBackBuffer->GetD3DResource9()->AddRef();
 				return wrappedBackBuffer->GetD3DResource9();
 			}
@@ -7684,56 +8587,66 @@ IDirect3DResource9 *ResourceCopyTarget::GetResource(
 			DirectModeGetFakeBackBuffer(state, 0, &wrappedBackBuffer);
 			if (!wrappedBackBuffer)
 				return NULL;
-			if (wrapper)
-				*wrapper = wrappedBackBuffer;
+			if (ppWrapper)
+				*ppWrapper = wrappedBackBuffer;
 			return wrappedBackBuffer->GetD3DResource9();
-		}else
+		}
+		else
 		{
 			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = NULL;
 			if (mHackerDevice->mFakeSwapChains.size() > 0 && mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers.size() > 0)
 				wrappedBackBuffer = mHackerDevice->mFakeSwapChains[0].mFakeBackBuffers[0];
 			else
 				return NULL;
-			if (wrapper)
-				*wrapper = wrappedBackBuffer;
+			if (ppWrapper)
+				*ppWrapper = wrappedBackBuffer;
 			wrappedBackBuffer->GetD3DResource9()->AddRef();
 			return wrappedBackBuffer->GetD3DResource9();
 		}
 	case ResourceCopyTargetType::REPLACEMENT_DEPTH_TEXTURE:
+		LogDebug("  get REPLACEMENT_DEPTH_TEXTURE.\n");
 		if (!mHackerDevice->depthstencil_replacement || !(mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture))
 			return NULL;
+		LogDebug("  resolved_depth_replacement REPLACEMENT_DEPTH_TEXTURE.\n");
 		if (!state->resolved_depth_replacement && mHackerDevice->depthstencil_replacement->depthstencil_replacement_multisampled) {
+			LogDebug("  resolveDepthReplacement REPLACEMENT_DEPTH_TEXTURE.\n");
 			mHackerDevice->depthstencil_replacement->resolveDepthReplacement();
 			state->resolved_depth_replacement = true;
 		}
 		else if (!state->copied_depth_replacement && mHackerDevice->depthstencil_replacement->depthstencil_replacement_resolvedAA) {
+			LogDebug("  copied_depth_replacement REPLACEMENT_DEPTH_TEXTURE.\n");
 			mHackerDevice->depthstencil_replacement->copyDepthSurfaceToTexture();
 			state->copied_depth_replacement = true;
 		}
+		LogDebug("  AddRef REPLACEMENT_DEPTH_TEXTURE.\n");
+
+		//if (mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture_wrapper)//{
+
+			//mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture_wrapper->AddRef();
+		if (ppWrapper)
+			*ppWrapper = mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture_wrapper;
+		//	}else
 		mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture->AddRef();
-		if (wrapper)
-			*wrapper = mHackerDevice->depthstencil_replacement;
+		LogDebug("  depthstencil_replacement_texture REPLACEMENT_DEPTH_TEXTURE.\n");
 		return mHackerDevice->depthstencil_replacement->depthstencil_replacement_texture;
 	case ResourceCopyTargetType::REPLACEMENT_DEPTH_SURFACE:
 		if (!mHackerDevice->depthstencil_replacement || !(mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface))
 			return NULL;
 		mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface->AddRef();
-		if (wrapper)
-			*wrapper = mHackerDevice->depthstencil_replacement;
+		if (ppWrapper)
+			*ppWrapper = mHackerDevice->depthstencil_replacement;
 		return mHackerDevice->depthstencil_replacement->depthstencil_replacement_surface;
 	}
 
 	return NULL;
 }
-
 void ResourceCopyTarget::SetResource(
 	CommandListState *state,
 	IDirect3DResource9 *res,
 	UINT stride,
 	UINT offset,
 	D3DFORMAT format,
-	UINT buf_size,
-	D3D9Wrapper::IDirect3DResource9 **wrapper)
+	UINT buf_size)
 {
 	IDirect3DDevice9 *mOrigDevice = state->mOrigDevice;
 	D3D9Wrapper::IDirect3DDevice9 *mHackerDevice = state->mHackerDevice;
@@ -7742,329 +8655,150 @@ void ResourceCopyTarget::SetResource(
 
 	switch (type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-	//	// FIXME: On win8 (or with evil update?), we should use
-	//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
-	//	buf = (ID3D11Buffer*)res;
+	{
+		//	// FIXME: On win8 (or with evil update?), we should use
+		//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+		//	buf = (ID3D11Buffer*)res;
 		IDirect3DBaseTexture9 * tex;
 		switch (shader_type) {
 		case L'v':
+		{
 			if (!res) {
 				mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), NULL);
-				if (wrapper) {
-					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						it->second->Unbound(it->first);
-						mHackerDevice->m_activeTextureStages.erase(it);
-					}
-				}
 				return;
 			}
 			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
 			mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), tex);
-			if (wrapper) {
-				if (*wrapper) {
-					D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(*wrapper);
-					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						if (wrappedTexture != it->second) {
-							wrappedTexture->Bound(it->first);
-							it->second->Unbound(it->first);
-							it->second = wrappedTexture;
-						}
-					}
-					else {
-						wrappedTexture->Bound(D3DDMAPSAMPLER + 1 + slot);
-						mHackerDevice->m_activeTextureStages.emplace((D3DDMAPSAMPLER + 1 + slot), wrappedTexture);
-					}
-				}
-				else {
-					auto it = mHackerDevice->m_activeTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						it->second->Unbound(it->first);
-						mHackerDevice->m_activeTextureStages.erase(it);
-					}
-				}
-			}
 			return;
-
+		}
+		break;
 		case L'p':
-
+		{
 			if (!res) {
 				mOrigDevice->SetTexture(slot, NULL);
-				if (wrapper) {
-					auto it = mHackerDevice->m_activeTextureStages.find(slot);
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						it->second->Unbound(it->first);
-						mHackerDevice->m_activeTextureStages.erase(it);
-					}
-				}
 				return;
 			}
 			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
 			mOrigDevice->SetTexture((slot), tex);
-			if (wrapper) {
-				if (*wrapper) {
-					D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(*wrapper);
-					auto it = mHackerDevice->m_activeTextureStages.find(slot);
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						if (wrappedTexture != it->second) {
-							wrappedTexture->Bound(slot);
-							it->second->Unbound(slot);
-							it->second = wrappedTexture;
-						}
-					}
-					else {
-						wrappedTexture->Bound(slot);
-						mHackerDevice->m_activeTextureStages.emplace(slot, wrappedTexture);
-					}
-				}
-				else {
-					auto it = mHackerDevice->m_activeTextureStages.find(slot);
-					if (it != mHackerDevice->m_activeTextureStages.end()) {
-						it->second->Unbound(it->first);
-						mHackerDevice->m_activeTextureStages.erase(it);
-					}
-				}
-			}
-			return;
-		default:
-	//		// Should not happen
 			return;
 		}
 		break;
-	case ResourceCopyTargetType::VERTEX_BUFFER:
-		if (!res) {
-			mOrigDevice->SetStreamSource(slot, NULL, offset, stride);
-			if (wrapper) {
-				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
-				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
-					it->second.m_vertexBuffer->Unbound();
-					mHackerDevice->m_activeVertexBuffers.erase(it);
-				}
-			}
+		default:
+			//		// Should not happen
 			return;
 		}
-
+	}
+	break;
+	case ResourceCopyTargetType::VERTEX_BUFFER:
+	{
+		if (!res) {
+			mOrigDevice->SetStreamSource(slot, NULL, offset, stride);
+			return;
+		}
 		vb = reinterpret_cast<IDirect3DVertexBuffer9*>(res);
 		mOrigDevice->SetStreamSource(slot, vb, offset, stride);
-		if (wrapper) {
-			if (*wrapper) {
-				D3D9Wrapper::IDirect3DVertexBuffer9 *wrappedVertexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DVertexBuffer9*>(*wrapper);
-				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
-				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
-					if (wrappedVertexBuffer != it->second.m_vertexBuffer) {
-						D3D9Wrapper::activeVertexBuffer avb;
-						avb.m_offsetInBytes = offset;
-						avb.m_pStride = stride;
-						avb.m_vertexBuffer = wrappedVertexBuffer;
-						wrappedVertexBuffer->Bound();
-						it->second.m_vertexBuffer->Unbound();
-						it->second = avb;
-					}
-					else {
-						it->second.m_pStride = stride;
-						it->second.m_offsetInBytes = offset;
-					}
-				}
-				else {
-					D3D9Wrapper::activeVertexBuffer avb;
-					avb.m_offsetInBytes = offset;
-					avb.m_pStride = offset;
-					avb.m_vertexBuffer = wrappedVertexBuffer;
-					wrappedVertexBuffer->Bound();
-					mHackerDevice->m_activeVertexBuffers.emplace(slot, avb);
-				}
-			}
-			else {
-				auto it = mHackerDevice->m_activeVertexBuffers.find(slot);
-				if (it != mHackerDevice->m_activeVertexBuffers.end()) {
-					it->second.m_vertexBuffer->Unbound();
-					mHackerDevice->m_activeVertexBuffers.erase(it);
-				}
-			}
-		}
 		return;
+	}
+	break;
 	case ResourceCopyTargetType::INDEX_BUFFER:
-
+	{
 		if (!res) {
 			mOrigDevice->SetIndices(NULL);
-			if (wrapper) {
-				if (mHackerDevice->m_activeIndexBuffer)
-					mHackerDevice->m_activeIndexBuffer->Unbound();
-				mHackerDevice->m_activeIndexBuffer = NULL;
-			}
 			return;
 		}
 		ib = reinterpret_cast<IDirect3DIndexBuffer9*>(res);
 		mOrigDevice->SetIndices(ib);
-		if (wrapper) {
-			D3D9Wrapper::IDirect3DIndexBuffer9 *wrappedIndexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DIndexBuffer9*>(*wrapper);
-			if (wrappedIndexBuffer != mHackerDevice->m_activeIndexBuffer) {
-				if (wrappedIndexBuffer)
-					wrappedIndexBuffer->Bound();
-				if (mHackerDevice->m_activeIndexBuffer)
-					mHackerDevice->m_activeIndexBuffer->Unbound();
-				mHackerDevice->m_activeIndexBuffer = wrappedIndexBuffer;
-			}
-		}
 		return;
+	}
+	break;
 	case ResourceCopyTargetType::RENDER_TARGET:
+	{
 		D3DCAPS9 pCaps;
 		state->mOrigDevice->GetDeviceCaps(&pCaps);
 		if (!res) {
 			if (slot > 0 && slot < pCaps.NumSimultaneousRTs)
+			{
 				mOrigDevice->SetRenderTarget(slot, NULL);
-			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)){
-				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
-				if (existingRT)
-					existingRT->Unbound();
-				mHackerDevice->m_activeRenderTargets[slot] = NULL;
 			}
 			return;
 		}
-		switch (res->GetType()) {
+		switch (res->GetType())
+		{
 			IDirect3DSurface9 *pSurfaceLevel;
 		case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+		{
 			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
 				mOrigDevice->SetRenderTarget(slot, reinterpret_cast<IDirect3DSurface9*>(res));
 			}
-			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
-				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(*wrapper);
-				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
-				if (wrappedRT != existingRT) {
-					if (wrappedRT)
-						wrappedRT->Bound();
-					if (existingRT)
-						existingRT->Unbound();
-					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
-				}
-			}
 			return;
+		}
+		break;
 		case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+		{
 			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
 				(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
 				mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
 				pSurfaceLevel->Release();
 			}
-			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
-				D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeRT = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(*wrapper);
-				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
-				if (wrappedCubeRT)
-					wrappedCubeRT->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedRT);
-				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
-				if (wrappedRT != existingRT) {
-					if (wrappedRT)
-						wrappedRT->Bound();
-					if (existingRT)
-						existingRT->Unbound();
-					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
-				}
-				if (wrappedRT)
-					wrappedRT->Release();
-			}
 			return;
+		}
+		break;
 		case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+		{
 			if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
 				(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
 				mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
 				pSurfaceLevel->Release();
 			}
-			if (wrapper && (slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
-				D3D9Wrapper::IDirect3DTexture9 *wrappedTexRT = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(*wrapper);
-				D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
-				if (wrappedTexRT)
-					wrappedTexRT->GetSurfaceLevel(0, &wrappedRT);
-				D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
-				if (wrappedRT != existingRT) {
-					if (wrappedRT)
-						wrappedRT->Bound();
-					if (existingRT)
-						existingRT->Unbound();
-					mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
-				}
-				if (wrappedRT)
-					wrappedRT->Release();
-			}
 			return;
+		}
+		break;
 		default:
 			return;
 		}
+	}
+	break;
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+	{
 		IDirect3DSurface9 *pSurfaceLevel;
 		if (!res) {
 			mOrigDevice->SetDepthStencilSurface(NULL);
-			if (wrapper) {
-				if (mHackerDevice->m_pActiveDepthStencil)
-					mHackerDevice->m_pActiveDepthStencil->Unbound();
-				mHackerDevice->m_pActiveDepthStencil = NULL;
-			}
 			return;
 		}
-
 		switch (res->GetType()) {
 		case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+		{
 			mOrigDevice->SetDepthStencilSurface(reinterpret_cast<IDirect3DSurface9*>(res));
-			if (wrapper) {
-				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(*wrapper);
-				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
-					if (wrappedDS)
-						wrappedDS->Bound();
-					if (mHackerDevice->m_pActiveDepthStencil)
-						mHackerDevice->m_pActiveDepthStencil->Unbound();
-					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
-				}
-			}
 			return;
+		}
+		break;
 		case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+		{
 			(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
 			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
 			pSurfaceLevel->Release();
-
-			if (wrapper) {
-				D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeDS = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(*wrapper);
-				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
-				if (wrappedCubeDS)
-					wrappedCubeDS->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedDS);
-				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
-					if (wrappedDS)
-						wrappedDS->Bound();
-					if (mHackerDevice->m_pActiveDepthStencil)
-						mHackerDevice->m_pActiveDepthStencil->Unbound();
-					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
-				}
-				if (wrappedDS)
-					wrappedDS->Release();
-			}
 			return;
+		}
+		break;
 		case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+		{
 			(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
 			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
 			pSurfaceLevel->Release();
-			if (wrapper) {
-				D3D9Wrapper::IDirect3DTexture9 *wrappedTexDS = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(*wrapper);
-				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
-				if (wrappedTexDS)
-					wrappedTexDS->GetSurfaceLevel(0, &wrappedDS);
-				if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
-					if (wrappedDS)
-						wrappedDS->Bound();
-					if (mHackerDevice->m_pActiveDepthStencil)
-						mHackerDevice->m_pActiveDepthStencil->Unbound();
-					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
-				}
-				if (wrappedDS)
-					wrappedDS->Release();
-			}
 			return;
+		}
+		break;
 		default:
 			return;
 		}
+	}
+	break;
 	case ResourceCopyTargetType::CUSTOM_RESOURCE:
+	{
 		custom_resource->stride = stride;
 		custom_resource->offset = offset;
 		custom_resource->format = format;
 		custom_resource->buf_size = buf_size;
-
 
 		if (res == NULL) {
 			// Optimisation to allow the resource to be set to null
@@ -8080,21 +8814,33 @@ void ResourceCopyTarget::SetResource(
 		// someone assigned a resource to itself), don't needlessly
 		// AddRef() and Release(), and definitely don't Release()
 		// before AddRef()
-
-		if (custom_resource->resource != res) {
-			if (custom_resource->resource)
+		if (custom_resource->resource != res)
+		{
+			if (custom_resource->resource) {
+				//if (custom_resource->wrappedResource)
+					//custom_resource->wrappedResource->Release();
+				//else
 				custom_resource->resource->Release();
+			}
 			custom_resource->resource = res;
-			if (custom_resource->resource)
+			//custom_resource->wrappedResource = pWrapper;
+			if (custom_resource->resource) {
+				//if (custom_resource->wrappedResource)
+					//custom_resource->wrappedResource->AddRef();
+				//else
 				custom_resource->resource->AddRef();
+			}
 		}
-		break;
-
+		return;
+	}
+	break;
 	case ResourceCopyTargetType::THIS_RESOURCE:
+	{
 		if (state->this_target)
-			return state->this_target->SetResource(state, res, stride, offset, format, buf_size, wrapper);
+			return state->this_target->SetResource(state, res, stride, offset, format, buf_size);
 		COMMAND_LIST_LOG(state, "  \"this\" target cannot be set outside of a checktextureoverride context\n");
-		break;
+	}
+	break;
 	case ResourceCopyTargetType::STEREO_PARAMS:
 	case ResourceCopyTargetType::SWAP_CHAIN:
 	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
@@ -8110,6 +8856,520 @@ void ResourceCopyTarget::SetResource(
 		break;
 	}
 }
+//void ResourceCopyTarget::SetResource(
+//	CommandListState *state,
+//	IDirect3DResource9 *res,
+//	UINT stride,
+//	UINT offset,
+//	D3DFORMAT format,
+//	UINT buf_size, 
+//	D3D9Wrapper::IDirect3DResource9 *pWrapper)
+//{
+//	IDirect3DDevice9 *mOrigDevice = state->mOrigDevice;
+//	D3D9Wrapper::IDirect3DDevice9 *mHackerDevice = state->mHackerDevice;
+//	IDirect3DVertexBuffer9 *vb;
+//	IDirect3DIndexBuffer9 *ib;
+//
+//	switch (type) {
+//	case ResourceCopyTargetType::SHADER_RESOURCE:
+//	{
+//		//	// FIXME: On win8 (or with evil update?), we should use
+//		//	// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+//		//	buf = (ID3D11Buffer*)res;
+//		IDirect3DBaseTexture9 * tex;
+//		switch (shader_type) {
+//		case L'v':
+//		{
+//			bool existing = false;
+//			auto it = mHackerDevice->mDevice_state.mTextureStages.find((D3DDMAPSAMPLER + 1 + slot));
+//			if (it != mHackerDevice->mDevice_state.mTextureStages.end())
+//				existing = true;
+//			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
+//			if (!res) {
+//				mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), NULL);
+//				if (existing)
+//				{
+//					it->second->Unbound();
+//					mHackerDevice->mDevice_state.mTextureStages.erase(it);
+//				}
+//				return;
+//			}
+//			mOrigDevice->SetTexture((D3DDMAPSAMPLER + 1 + slot), tex);
+//			if (pWrapper) {
+//				D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(pWrapper);
+//				if (existing) {
+//					if (wrappedTexture != it->second) {
+//						wrappedTexture->Bound();
+//						it->second->Unbound();
+//						it->second = wrappedTexture;
+//					}
+//				}
+//				else {
+//					wrappedTexture->Bound();
+//					mHackerDevice->mDevice_state.mTextureStages.emplace((D3DDMAPSAMPLER + 1 + slot), wrappedTexture);
+//				}
+//			}
+//			else if (existing)
+//			{
+//				it->second->Unbound();
+//				mHackerDevice->mDevice_state.mTextureStages.erase(it);
+//			}
+//			return;
+//		}
+//		break;
+//		case L'p':
+//		{
+//			bool existing = false;
+//			auto it = mHackerDevice->mDevice_state.mTextureStages.find(slot);
+//			if (it != mHackerDevice->mDevice_state.mTextureStages.end())
+//				existing = true;
+//			if (!res) {
+//				mOrigDevice->SetTexture(slot, NULL);
+//				if (existing)
+//				{
+//					it->second->Unbound();
+//					mHackerDevice->mDevice_state.mTextureStages.erase(it);
+//				}
+//				return;
+//			}
+//			tex = reinterpret_cast<IDirect3DBaseTexture9*>(res);
+//			mOrigDevice->SetTexture((slot), tex);
+//			if (pWrapper) {
+//				D3D9Wrapper::IDirect3DBaseTexture9 *wrappedTexture = reinterpret_cast<D3D9Wrapper::IDirect3DBaseTexture9*>(pWrapper);
+//				if (existing) {
+//					if (wrappedTexture != it->second) {
+//						wrappedTexture->Bound();
+//						it->second->Unbound();
+//						it->second = wrappedTexture;
+//					}
+//				}
+//				else {
+//					wrappedTexture->Bound();
+//					mHackerDevice->mDevice_state.mTextureStages.emplace(slot, wrappedTexture);
+//				}
+//			}
+//			else if (existing)
+//			{
+//				it->second->Unbound();
+//				mHackerDevice->mDevice_state.mTextureStages.erase(it);
+//			}
+//			return;
+//		}
+//		break;
+//		default:
+//			//		// Should not happen
+//			return;
+//		}
+//	}
+//	break;
+//	case ResourceCopyTargetType::VERTEX_BUFFER:
+//	{
+//		bool existing = false;
+//		auto it = mHackerDevice->mDevice_state.mVertexBuffers.find(slot);
+//		if (it != mHackerDevice->mDevice_state.mVertexBuffers.end())
+//			existing = true;
+//		if (!res) {
+//			mOrigDevice->SetStreamSource(slot, NULL, offset, stride);
+//			if (existing) {
+//				it->second.m_vertexBuffer->Unbound();
+//				mHackerDevice->mDevice_state.mVertexBuffers.erase(it);
+//			}
+//			return;
+//		}
+//		vb = reinterpret_cast<IDirect3DVertexBuffer9*>(res);
+//		mOrigDevice->SetStreamSource(slot, vb, offset, stride);
+//		if (pWrapper) {
+//			D3D9Wrapper::IDirect3DVertexBuffer9 *wrappedVertexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DVertexBuffer9*>(pWrapper);
+//			if (existing)
+//			{
+//				if (wrappedVertexBuffer != it->second.m_vertexBuffer) {
+//					D3D9Wrapper::activeVertexBuffer avb;
+//					avb.m_offsetInBytes = offset;
+//					avb.m_pStride = stride;
+//					avb.m_vertexBuffer = wrappedVertexBuffer;
+//					wrappedVertexBuffer->Bound();
+//					it->second.m_vertexBuffer->Unbound();
+//					it->second = avb;
+//				}
+//				else {
+//					it->second.m_pStride = stride;
+//					it->second.m_offsetInBytes = offset;
+//				}
+//			}
+//			else {
+//				D3D9Wrapper::activeVertexBuffer avb;
+//				avb.m_offsetInBytes = offset;
+//				avb.m_pStride = offset;
+//				avb.m_vertexBuffer = wrappedVertexBuffer;
+//				wrappedVertexBuffer->Bound();
+//				mHackerDevice->mDevice_state.mVertexBuffers.emplace(slot, avb);
+//			}
+//		}
+//		else if (existing) {
+//			it->second.m_vertexBuffer->Unbound();
+//			mHackerDevice->mDevice_state.mVertexBuffers.erase(it);
+//		}
+//		return;
+//	}
+//	break;
+//	case ResourceCopyTargetType::INDEX_BUFFER:
+//	{
+//		if (!res) {
+//			mOrigDevice->SetIndices(NULL);
+//			if (mHackerDevice->mDevice_state.pIndexBuffer)
+//			{
+//				mHackerDevice->mDevice_state.pIndexBuffer->Unbound();
+//				mHackerDevice->mDevice_state.pIndexBuffer = NULL;
+//			}
+//			return;
+//		}
+//		ib = reinterpret_cast<IDirect3DIndexBuffer9*>(res);
+//		mOrigDevice->SetIndices(ib);
+//		if (pWrapper)
+//		{
+//			D3D9Wrapper::IDirect3DIndexBuffer9 *wrappedIndexBuffer = reinterpret_cast<D3D9Wrapper::IDirect3DIndexBuffer9*>(pWrapper);
+//			if (mHackerDevice->mDevice_state.pIndexBuffer)
+//			{
+//				if (wrappedIndexBuffer != mHackerDevice->mDevice_state.pIndexBuffer) {
+//					wrappedIndexBuffer->Bound();
+//					mHackerDevice->mDevice_state.pIndexBuffer->Unbound();
+//					mHackerDevice->mDevice_state.pIndexBuffer = wrappedIndexBuffer;
+//				}
+//			}
+//			else
+//			{
+//				wrappedIndexBuffer->Bound();
+//				mHackerDevice->mDevice_state.pIndexBuffer = wrappedIndexBuffer;
+//			}
+//		}
+//		else if (mHackerDevice->mDevice_state.pIndexBuffer)
+//		{
+//			mHackerDevice->mDevice_state.pIndexBuffer->Unbound();
+//			mHackerDevice->mDevice_state.pIndexBuffer = NULL;
+//		}
+//		return;
+//	}
+//	break;
+//	case ResourceCopyTargetType::RENDER_TARGET:
+//	{
+//		D3DCAPS9 pCaps;
+//		state->mOrigDevice->GetDeviceCaps(&pCaps);
+//		if (!res) {
+//			if (slot > 0 && slot < pCaps.NumSimultaneousRTs)
+//			{
+//				mOrigDevice->SetRenderTarget(slot, NULL);
+//				if ((slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//					D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//					if (existingRT)
+//					{
+//						existingRT->Unbound();
+//						mHackerDevice->m_activeRenderTargets[slot] = NULL;
+//					}
+//				}
+//			}	
+//			return;
+//		}
+//		switch (res->GetType()) 
+//		{
+//			IDirect3DSurface9 *pSurfaceLevel;
+//			case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+//			{
+//				if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//					mOrigDevice->SetRenderTarget(slot, reinterpret_cast<IDirect3DSurface9*>(res));
+//					if ((slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) 
+//					{
+//						D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//						if (pWrapper)
+//						{
+//							D3D9Wrapper::IDirect3DSurface9 *wrappedRT = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(pWrapper);
+//							if (existingRT)
+//							{
+//								if (wrappedRT != existingRT) {
+//									wrappedRT->Bound();
+//									existingRT->Unbound();
+//									mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//								}
+//							}
+//							else {
+//								wrappedRT->Bound();
+//								mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//							}
+//						}
+//						else if (existingRT) {
+//							existingRT->Unbound();
+//							mHackerDevice->m_activeRenderTargets[slot] = NULL;
+//						}
+//					}
+//				}
+//				return;
+//			}
+//			break;
+//			case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+//			{
+//				if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//					(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
+//					mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
+//					pSurfaceLevel->Release();
+//					if ((slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//						D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//						if (pWrapper)
+//						{
+//							D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeRT = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(pWrapper);
+//							D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
+//							wrappedCubeRT->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedRT);
+//							if (wrappedRT)
+//							{
+//								if (existingRT)
+//								{
+//									if (wrappedRT != existingRT) {
+//										wrappedRT->Bound();
+//										existingRT->Unbound();
+//										mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//									}
+//								}
+//								else
+//								{
+//									wrappedRT->Bound();
+//									mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//								}
+//							}
+//							wrappedRT->Release();
+//						}
+//						else if (existingRT)
+//						{
+//							existingRT->Unbound();
+//							mHackerDevice->m_activeRenderTargets[slot] = NULL;
+//						}
+//					}
+//				}
+//				return;
+//			}
+//			break;
+//			case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+//			{
+//				if (slot >= 0 && slot < pCaps.NumSimultaneousRTs) {
+//					(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
+//					mOrigDevice->SetRenderTarget(slot, pSurfaceLevel);
+//					pSurfaceLevel->Release();
+//					if ((slot < mHackerDevice->m_activeRenderTargets.size()) && (slot > 0)) {
+//						D3D9Wrapper::IDirect3DSurface9 *existingRT = mHackerDevice->m_activeRenderTargets[slot];
+//						if (pWrapper)
+//						{
+//							D3D9Wrapper::IDirect3DTexture9 *wrappedTexRT = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(pWrapper);
+//							D3D9Wrapper::IDirect3DSurface9 *wrappedRT = NULL;
+//							wrappedTexRT->GetSurfaceLevel(0, &wrappedRT);
+//							if (wrappedRT)
+//							{
+//								if (existingRT)
+//								{
+//									if (wrappedRT != existingRT) {
+//										wrappedRT->Bound();
+//										existingRT->Unbound();
+//										mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//									}
+//								}
+//								else
+//								{
+//									wrappedRT->Bound();
+//									mHackerDevice->m_activeRenderTargets[slot] = wrappedRT;
+//								}
+//								wrappedRT->Release();
+//							}
+//						}
+//						else if (existingRT)
+//						{
+//							existingRT->Unbound();
+//							mHackerDevice->m_activeRenderTargets[slot] = NULL;
+//						}
+//					}
+//				}
+//				return;
+//			}
+//			break;
+//			default:
+//				return;
+//		}
+//	}
+//	break;
+//	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+//	{
+//		IDirect3DSurface9 *pSurfaceLevel;
+//		if (!res) {
+//			mOrigDevice->SetDepthStencilSurface(NULL);
+//			if (mHackerDevice->m_pActiveDepthStencil)
+//			{
+//				mHackerDevice->m_pActiveDepthStencil->Unbound();
+//				mHackerDevice->m_pActiveDepthStencil = NULL;
+//			}
+//			return;
+//		}
+//		switch (res->GetType()) {
+//		case D3DRESOURCETYPE::D3DRTYPE_SURFACE:
+//		{
+//			mOrigDevice->SetDepthStencilSurface(reinterpret_cast<IDirect3DSurface9*>(res));
+//			if (pWrapper)
+//			{
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = reinterpret_cast<D3D9Wrapper::IDirect3DSurface9*>(pWrapper);
+//				if (mHackerDevice->m_pActiveDepthStencil)
+//				{
+//					if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//						wrappedDS->Bound();
+//						mHackerDevice->m_pActiveDepthStencil->Unbound();
+//						mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//					}
+//				}
+//				else {
+//					wrappedDS->Bound();
+//					mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//				}
+//			}
+//			else if (mHackerDevice->m_pActiveDepthStencil)
+//			{
+//				mHackerDevice->m_pActiveDepthStencil->Unbound();
+//				mHackerDevice->m_pActiveDepthStencil = NULL;
+//			}
+//			return;
+//		}
+//		break;
+//		case D3DRESOURCETYPE::D3DRTYPE_CUBETEXTURE:
+//		{
+//			(reinterpret_cast<IDirect3DCubeTexture9*>(res))->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &pSurfaceLevel);
+//			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
+//			pSurfaceLevel->Release();
+//			if (pWrapper)
+//			{
+//				D3D9Wrapper::IDirect3DCubeTexture9 *wrappedCubeDS = reinterpret_cast<D3D9Wrapper::IDirect3DCubeTexture9*>(pWrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
+//				wrappedCubeDS->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X, 0, &wrappedDS);
+//				if (wrappedDS)
+//				{
+//					if (mHackerDevice->m_pActiveDepthStencil)
+//					{
+//						if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//							wrappedDS->Bound();
+//							mHackerDevice->m_pActiveDepthStencil->Unbound();
+//							mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//						}
+//					}
+//					else 
+//					{
+//						wrappedDS->Bound();
+//						mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//					}
+//					wrappedDS->Release();
+//				}
+//			}
+//			else if (mHackerDevice->m_pActiveDepthStencil)
+//			{
+//				mHackerDevice->m_pActiveDepthStencil->Unbound();
+//				mHackerDevice->m_pActiveDepthStencil = NULL;
+//			}
+//			return;
+//		}
+//		break;
+//		case D3DRESOURCETYPE::D3DRTYPE_TEXTURE:
+//		{
+//			(reinterpret_cast<IDirect3DTexture9*>(res))->GetSurfaceLevel(0, &pSurfaceLevel);
+//			mOrigDevice->SetDepthStencilSurface(pSurfaceLevel);
+//			pSurfaceLevel->Release();
+//			if (pWrapper)
+//			{
+//				D3D9Wrapper::IDirect3DTexture9 *wrappedTexDS = reinterpret_cast<D3D9Wrapper::IDirect3DTexture9*>(pWrapper);
+//				D3D9Wrapper::IDirect3DSurface9 *wrappedDS = NULL;
+//				wrappedTexDS->GetSurfaceLevel(0, &wrappedDS);
+//				if (wrappedDS)
+//				{
+//					if (mHackerDevice->m_pActiveDepthStencil)
+//					{
+//						if (wrappedDS != mHackerDevice->m_pActiveDepthStencil) {
+//							wrappedDS->Bound();
+//							mHackerDevice->m_pActiveDepthStencil->Unbound();
+//							mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//						}
+//					}
+//					else {
+//						wrappedDS->Bound();
+//						mHackerDevice->m_pActiveDepthStencil = wrappedDS;
+//					}
+//					wrappedDS->Release();
+//				}
+//			}
+//			else if (mHackerDevice->m_pActiveDepthStencil)
+//			{
+//				mHackerDevice->m_pActiveDepthStencil->Unbound();
+//				mHackerDevice->m_pActiveDepthStencil = NULL;
+//			}
+//			return;
+//		}
+//		break;
+//		default:
+//			return;
+//		}
+//	}
+//	break;
+//	case ResourceCopyTargetType::CUSTOM_RESOURCE:
+//	{
+//		custom_resource->stride = stride;
+//		custom_resource->offset = offset;
+//		custom_resource->format = format;
+//		custom_resource->buf_size = buf_size;
+//
+//		if (res == NULL) {
+//			// Optimisation to allow the resource to be set to null
+//			// without throwing away the cache so we don't
+//			// endlessly create & destroy temporary resources.
+//			custom_resource->is_null = true;
+//			return;
+//		}
+//		custom_resource->is_null = false;
+//
+//		// If we are passed our own resource (might happen if the
+//		// resource is used directly in the run() function, or if
+//		// someone assigned a resource to itself), don't needlessly
+//		// AddRef() and Release(), and definitely don't Release()
+//		// before AddRef()
+//		if (custom_resource->resource != res)
+//		{
+//			if (custom_resource->resource) {
+//				if (custom_resource->wrappedResource)
+//					custom_resource->wrappedResource->Release();
+//				else
+//					custom_resource->resource->Release();
+//			}
+//			custom_resource->resource = res;
+//			custom_resource->wrappedResource = pWrapper;
+//			if (custom_resource->resource) {
+//				if (custom_resource->wrappedResource)
+//					custom_resource->wrappedResource->AddRef();
+//				else
+//					custom_resource->resource->AddRef();
+//			}
+//		}
+//		return;
+//	}
+//	break;
+//	case ResourceCopyTargetType::THIS_RESOURCE:
+//	{
+//		if (state->this_target)
+//			return state->this_target->SetResource(state, res, stride, offset, format, buf_size, pWrapper);
+//		COMMAND_LIST_LOG(state, "  \"this\" target cannot be set outside of a checktextureoverride context\n");
+//	}
+//	break;
+//	case ResourceCopyTargetType::STEREO_PARAMS:
+//	case ResourceCopyTargetType::SWAP_CHAIN:
+//	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
+//	case ResourceCopyTargetType::CPU:
+//		// Only way we could "set" a resource to the (fake) back buffer is by
+//		// copying to it. Might implement overwrites later, but no
+//		// pressing need. To write something to the back buffer, assign
+//		// it as a render target instead.
+//		//
+//		// We can't set values on the CPU directly from here, since the
+//		// values won't have finished transferring yet. These will be
+//		// set from elsewhere.
+//		break;
+//	}
+//}
 DWORD ResourceCopyTarget::UsageFlags(CommandListState *state)
 {
 	switch (type) {
@@ -8191,7 +9451,7 @@ static ID3D9Buffer *RecreateCompatibleBuffer(
 	if (offset) {
 		*buf_dst_size = new_desc.Size;
 	}
-
+	//new_desc.Usage &= ~D3DUSAGE_NONSECURE;
 	if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		dst->custom_resource->OverrideBufferDesc(&new_desc);
 
@@ -8359,8 +9619,8 @@ static IDirect3DResource9* RecreateCompatibleSurfaces(
 	NVAPI_STEREO_SURFACECREATEMODE surfaceCreationMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_AUTO
 )
 {
-	HANDLE sharedHandle = NULL;
-	HANDLE *pSharedHandle = NULL;
+	//HANDLE sharedHandle = NULL;
+	//HANDLE *pSharedHandle = NULL;
 	D3D2DTEXTURE_DESC new_desc;
 	GetResourceDesc(src_resource, &new_desc);
 	if (!(new_desc.Usage & usage_flags)) {
@@ -8414,6 +9674,7 @@ static IDirect3DResource9* RecreateCompatibleSurfaces(
 	// generate mip-maps just clear it out:
 	//new_desc->MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
 	new_desc.Usage &= ~D3DUSAGE_AUTOGENMIPMAP;
+	//new_desc.Usage &= ~D3DUSAGE_NONSECURE;
 
 	if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		dst->custom_resource->OverrideSurfacesDesc(&new_desc, state);
@@ -8424,15 +9685,15 @@ static IDirect3DResource9* RecreateCompatibleSurfaces(
 	switch (new_desc.Type) {
 	case D3DRTYPE_SURFACE:
 		resourceFromPool = GetResourceFromPool<SourceResourceType, IDirect3DSurface9, D3D2DTEXTURE_DESC>
-			(ini_line, src_resource, (IDirect3DSurface9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, pSharedHandle, &info);
+			(ini_line, src_resource, (IDirect3DSurface9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, &info);
 		break;
 	case D3DRTYPE_TEXTURE:
 		resourceFromPool = GetResourceFromPool<SourceResourceType, IDirect3DTexture9, D3D2DTEXTURE_DESC>
-			(ini_line, src_resource, (IDirect3DTexture9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, pSharedHandle, &info);
+			(ini_line, src_resource, (IDirect3DTexture9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, &info);
 		break;
 	case D3DRTYPE_CUBETEXTURE:
 		resourceFromPool = GetResourceFromPool<SourceResourceType, IDirect3DCubeTexture9, D3D2DTEXTURE_DESC>
-			(ini_line, src_resource, (IDirect3DCubeTexture9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, pSharedHandle, &info);
+			(ini_line, src_resource, (IDirect3DCubeTexture9*)dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, &info);
 		break;
 	}
 	return resourceFromPool;
@@ -8451,8 +9712,8 @@ static IDirect3DVolumeTexture9* RecreateCompatibleVolumeTexture(
 	NVAPI_STEREO_SURFACECREATEMODE surfaceCreationMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_AUTO
 )
 {
-	HANDLE sharedHandle = NULL;
-	HANDLE *pSharedHandle = NULL;
+	//HANDLE sharedHandle = NULL;
+	//HANDLE *pSharedHandle = NULL;
 	D3D3DTEXTURE_DESC new_desc;
 	GetResourceDesc(src_resource, &new_desc);
 
@@ -8474,6 +9735,7 @@ static IDirect3DVolumeTexture9* RecreateCompatibleVolumeTexture(
 	// generate mip-maps just clear it out:
 	//new_desc->MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
 	new_desc.Usage &= ~D3DUSAGE_AUTOGENMIPMAP;
+	//new_desc.Usage &= ~D3DUSAGE_NONSECURE;
 
 	if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		dst->custom_resource->OverrideSurfacesDesc(&new_desc, state);
@@ -8481,7 +9743,7 @@ static IDirect3DVolumeTexture9* RecreateCompatibleVolumeTexture(
 	info.mode = surfaceCreationMode;
 
 	return GetResourceFromPool<IDirect3DVolumeTexture9, IDirect3DVolumeTexture9, D3D3DTEXTURE_DESC>
-		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, pSharedHandle, &info);
+		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc, override_create_mode, mStereoHandle, &info);
 }
 static void RecreateCompatibleResource(
 	wstring *ini_line,
@@ -8792,10 +10054,13 @@ HRESULT mapLock(IDirect3DVolume9 *vol, D3DLOCKED_BOX *pBox, void **mapping, DWOR
 }
 HRESULT ResourceStagingOperation::map(CommandListState *state, void **mapping)
 {
-	if (!cached_resource)
+	if (!cached_resource) {
+		LogDebug("map error: no cached resource.\n");
 		return E_FAIL;
-	DWORD flags = D3DLOCK_READONLY | D3DLOCK_DONOTWAIT;
-	HRESULT hr;
+	}
+	//DWORD flags = D3DLOCK_DONOTWAIT | D3DLOCK_NO_DIRTY_UPDATE | D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY;
+	DWORD flags = D3DLOCK_DONOTWAIT | D3DLOCK_READONLY;
+	//	HRESULT hr;
 	switch (cached_resource->GetType()) {
 	case D3DRTYPE_SURFACE:
 		return mapSurface<IDirect3DSurface9, IDirect3DSurface9, D3D2DTEXTURE_DESC, D3DLOCKED_RECT>(state, (IDirect3DSurface9*)cached_resource, mapping, flags);
@@ -8812,7 +10077,6 @@ HRESULT ResourceStagingOperation::map(CommandListState *state, void **mapping)
 	default:
 		return E_NOTIMPL;
 	}
-	return hr;
 }
 
 void ResourceStagingOperation::unmap(CommandListState *state)
@@ -9902,7 +11166,9 @@ static void ReverseStereoBlits(vector<IDirect3DTexture9*>dst_resources, vector<I
 		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, false);
 }
 static void DirectModeReverseStereoBlitSurfaceToSurface(IDirect3DSurface9 *left_surface, IDirect3DSurface9 *right_surface, IDirect3DSurface9 *dst_surface, CommandListState *state) {
-	if (state->mHackerDevice->sli_enabled()) {
+	bool sli = false;
+	GetSLIEnabled(state->mHackerDevice, &sli);
+	if (sli) {
 		IDirect3DSurface9 *origRT;
 		state->mOrigDevice->GetRenderTarget(0, &origRT);
 		state->mOrigDevice->SetRenderTarget(0, dst_surface);
@@ -10132,10 +11398,11 @@ void ClearSurfaceCommand::clear_surface(IDirect3DResource9 *resource, CommandLis
 		state->mOrigDevice->SetRenderTarget(0, surface);
 		state->mOrigDevice->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_RGBA((int)fval[0], (int)fval[1], (int)fval[2], (int)fval[3]), NULL, NULL);
 		state->mOrigDevice->SetRenderTarget(0, origRT);
-		origRT->Release();
+		if (origRT)
+			origRT->Release();
 	}
 	if (desc.Usage & D3DUSAGE_DEPTHSTENCIL) {
-		COMMAND_LIST_LOG(state, "  clearing DSV\n");
+		COMMAND_LIST_LOG(state, "  clearing DSV, %f\n", dsv_depth);
 		Profiling::surfaces_cleared++;
 		DWORD flags = (DWORD)0;
 		if (!clear_depth && !clear_stencil)
@@ -10147,11 +11414,17 @@ void ClearSurfaceCommand::clear_surface(IDirect3DResource9 *resource, CommandLis
 		IDirect3DSurface9 *origDS;
 		state->mOrigDevice->GetDepthStencilSurface(&origDS);
 		state->mOrigDevice->SetDepthStencilSurface(surface);
-		state->mOrigDevice->Clear(0, NULL, flags, NULL, dsv_depth, dsv_stencil);
+		//HRESULT hr = 
+		state->mOrigDevice->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, D3DCOLOR_RGBA(1, 1, 1, 1), 1.0, 1);
+		//if (FAILED(hr)) {
+		//	LogOverlay(LOG_WARNING, "failed\n");
+		//	COMMAND_LIST_LOG(state, "  failed\n");
+		//}
 		state->mOrigDevice->SetDepthStencilSurface(origDS);
-		origDS->Release();
+		if (origDS)
+			origDS->Release();
 	}
-	if (surface)
+	if (type != D3DRTYPE_SURFACE && surface)
 		surface->Release();
 }
 
@@ -10282,7 +11555,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 	IDirect3DResource9 **pp_cached_resource = &cached_resource;
 	ResourcePool *p_resource_pool = &resource_pool;
 
-	D3D9Wrapper::IDirect3DResource9 *wrapper = NULL;
+	//D3D9Wrapper::IDirect3DResource9 *wrapper = NULL;
 	UINT stride = 0;
 	UINT offset = 0;
 	D3DFORMAT format = D3DFMT_UNKNOWN;
@@ -10291,12 +11564,12 @@ void ResourceCopyOperation::run(CommandListState *state)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (src.type == ResourceCopyTargetType::EMPTY) {
-		dst.SetResource(state, NULL, 0, 0, D3DFMT_UNKNOWN, 0, NULL);
+		dst.SetResource(state, NULL, 0, 0, D3DFMT_UNKNOWN, 0);
 		return;
 	}
 
 	src_resource = src.GetResource(state, &stride, &offset, &format, &buf_src_size,
-		((options & ResourceCopyOptions::REFERENCE) ? &dst : NULL), &wrapper);
+		((options & ResourceCopyOptions::REFERENCE) ? &dst : NULL));
 
 	if (!src_resource) {
 		COMMAND_LIST_LOG(state, "  Copy source was NULL\n");
@@ -10306,7 +11579,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 			// this will make errors more obvious if we copy
 			// something that doesn't exist. This behaviour can be
 			// overridden with the unless_null keyword.
-			dst.SetResource(state, NULL, 0, 0, D3DFMT_UNKNOWN, 0, NULL);
+			dst.SetResource(state, NULL, 0, 0, D3DFMT_UNKNOWN, 0);
 		}
 		return;
 	}
@@ -10399,7 +11672,8 @@ void ResourceCopyOperation::run(CommandListState *state)
 					((IDirect3DTexture9*)dst_resource)->GetSurfaceLevel(0, &dst_surface);
 				}
 				LONG fallback = state->mHackerDevice->mParamTextureManager.mActive ? 0 : 1;
-				bool sli_enabled = state->mHackerDevice->sli_enabled();
+				bool sli_enabled;
+				GetSLIEnabled(state->mHackerDevice, &sli_enabled);
 				if (!fallback && sli_enabled && src_type != D3DRTYPE_TEXTURE) {
 					RecreateCompatibleResource(&(ini_line + L" (intermediate)"),
 						NULL, src_resource, (IDirect3DResource9**)&stereo2mono_intermediate,
@@ -10408,7 +11682,11 @@ void ResourceCopyOperation::run(CommandListState *state)
 						(ResourceCopyOptions)(options | ResourceCopyOptions::STEREO),
 						stride, offset, format, NULL);
 					IDirect3DSurface9 *stereo2mono_intermediate_surface = NULL;
-					stereo2mono_intermediate->GetSurfaceLevel(0, &stereo2mono_intermediate_surface);
+					//stereo2mono_intermediate->GetSurfaceLevel(0, &stereo2mono_intermediate_surface);
+					//NVDX_ObjectHandle handle;
+					//NvAPI_D3D9_GetSurfaceHandle(stereo2mono_intermediate_surface, &handle);
+					//NvU32 val = 1;
+					//Profiling::NvAPI_D3D_SetResourceHint(state->mOrigDevice, handle, NVAPI_D3D_SETRESOURCEHINT_CATEGORY::NVAPI_D3D_SRH_CATEGORY_SLI, NVAPI_D3D_SETRESOURCEHINT_SLI::NVAPI_D3D_SRH_SLI_APP_CONTROLLED_INTERFRAME_CONTENT_SYNC, &val);
 					IDirect3DSurface9 *origRT;
 					state->mOrigDevice->GetRenderTarget(0, &origRT);
 					state->mOrigDevice->SetRenderTarget(0, stereo2mono_intermediate_surface);
@@ -10419,6 +11697,10 @@ void ResourceCopyOperation::run(CommandListState *state)
 					ReverseStereoBlit(dst_surface, stereo2mono_intermediate_surface, state, fallback);
 				}
 				else {
+					//NVDX_ObjectHandle handle;
+					//NvAPI_D3D9_GetSurfaceHandle(dst_surface, &handle);
+					//NvU32 val = 1;
+					//Profiling::NvAPI_D3D_SetResourceHint(state->mOrigDevice, handle, NVAPI_D3D_SETRESOURCEHINT_CATEGORY::NVAPI_D3D_SRH_CATEGORY_SLI, NVAPI_D3D_SETRESOURCEHINT_SLI::NVAPI_D3D_SRH_SLI_APP_CONTROLLED_INTERFRAME_CONTENT_SYNC, &val);
 					ReverseStereoBlit(dst_surface, src_surface, state, fallback);
 				}
 				if (dst_type == D3DRTYPE_TEXTURE)
@@ -10457,7 +11739,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 		Profiling::resource_reference_copies++;
 		dst_resource = src_resource;
 	}
-	dst.SetResource(state, dst_resource, stride, offset, format, buf_dst_size, &wrapper);
+	dst.SetResource(state, dst_resource, stride, offset, format, buf_dst_size);
 
 	if (options & ResourceCopyOptions::SET_VIEWPORT)
 		SetViewportFromResource(state, dst_resource);
@@ -10612,11 +11894,11 @@ bool FunctionAutoConvergence::run(CommandListState *state, vector<CommandListVar
 	else
 	{
 		if (isnan(convergence))
-			GetConvergence(state->mHackerDevice, state->cachedStereoValues, &convergence);
+			GetConvergence(state->mHackerDevice, &convergence);
 		if (isnan(raw_sep))
-			GetSeparation(state->mHackerDevice, state->cachedStereoValues, &raw_sep);
+			GetSeparation(state->mHackerDevice, &raw_sep);
 		if (isnan(separation))
-			GetEyeSeparation(state->mHackerDevice, state->cachedStereoValues, &separation);
+			GetEyeSeparation(state->mHackerDevice, &separation);
 
 		if (prev_auto_convergence_enabled == 1.0f) {
 			current_convergence = *last_set_convergence;
@@ -10857,7 +12139,361 @@ bool FunctionAutoConvergence::run(CommandListState *state, vector<CommandListVar
 		return true;
 	}
 }
+//static int blah = 0;
+//static int blah2 = 0;
+bool FunctionSceneDepth::run(CommandListState *state, vector<CommandListVariableFloat*> *params)
+{
+	if (params->size() != 16)
+		return false;
+	float *last_set_scene_depth = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_SET_SCENE_DEPTH];
+	float *judder = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_JUDDER_SCENE_DEPTH];
+	float *judder_time = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_JUDDER_TIME_SCENE_DEPTH];
+	float *last_scene_depth1 = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH1];
+	float *last_scene_depth2 = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH2];
+	float *last_scene_depth3 = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH3];
+	float *last_scene_depth4 = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH4];
 
+	float *time = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_TIME_SCENE_DEPTH];
+	float *prev_time = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_PREV_TIME_SCENE_DEPTH];
+	float *correction_start = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_CORRECTION_START_SCENE_DEPTH];
+	float *last_calculated_scene_depth = &internalFunctionFloats[InternalFunctionFloat::ACSTATE_LAST_CALCULATED_SCENE_DEPTH];
+
+	*time = (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
+
+	float* scene_depth = &params->at(0)->fval;
+	float depth = params->at(1)->fval;
+	float _current_scene_depth = params->at(2)->fval;
+
+	//blah++;
+	//if (blah == 60)
+	//{
+	//	LogOverlay(LOG_WARNING, "depth : %f\n", depth);
+	//	blah = 0;
+	//}
+
+	float min_scene_depth = params->at(3)->fval;
+	float max_scene_depth_soft = params->at(4)->fval;
+	float max_scene_depth_hard = params->at(5)->fval;
+	float slow_scene_depth_rate = params->at(6)->fval;
+	float slow_scene_depth_threshold_near = params->at(7)->fval;
+	float slow_scene_depth_threshold_far = params->at(8)->fval;
+	float instant_scene_depth_threshold = params->at(9)->fval;
+	float anti_judder_threshold = params->at(10)->fval;
+	float prev_scene_depth_enabled = params->at(11)->fval;
+
+	float correction_rate_threshold = params->at(12)->fval;
+	float correction_period = params->at(13)->fval;
+	float *correcting = &params->at(14)->fval;
+	float get = params->at(15)->fval;
+
+	float target_scene_depth, scene_depth_difference;
+	float current_scene_depth;
+	float new_scene_depth;
+
+	float qnan = numeric_limits<float>::quiet_NaN();
+	if (get != 1.0) {
+		current_scene_depth = *last_set_scene_depth;
+		new_scene_depth = *last_calculated_scene_depth;
+		if (isnan(current_scene_depth) || isnan(new_scene_depth)) {
+			*scene_depth = qnan;
+			return false;
+		}
+		scene_depth_difference = new_scene_depth - current_scene_depth;
+		if (*correcting == 1.0) {
+			float remaining_time = (correction_period - (*time - *correction_start));
+			if (remaining_time <= 0) {
+				*scene_depth = new_scene_depth;
+				*correcting = 0.0f;
+			}
+			else {
+				float correction_rate = (abs(scene_depth_difference) / remaining_time);
+				float diff = correction_rate * (*time - *prev_time) * 2;
+				if (scene_depth_difference > 0) {
+					if (new_scene_depth <= (current_scene_depth + diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth + diff;
+					}
+				}
+				else {
+					if (new_scene_depth >= (current_scene_depth - diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth - diff;
+					}
+				}
+			}
+		}
+		else if (-scene_depth_difference > slow_scene_depth_threshold_near) {
+			float diff = slow_scene_depth_rate * (*time - *prev_time) * 2;
+			*scene_depth = max(new_scene_depth, current_scene_depth - diff);
+		}
+		else if (scene_depth_difference > slow_scene_depth_threshold_far) {
+			float diff = slow_scene_depth_rate * (*time - *prev_time) * 2;
+			*scene_depth = min(new_scene_depth, current_scene_depth + diff);
+		}
+		else {
+			//*auto_convergence = qnan;
+		}
+		*last_scene_depth4 = *last_scene_depth3;
+		*last_scene_depth3 = *last_scene_depth2;
+		*last_scene_depth2 = *last_scene_depth1;
+		*last_scene_depth1 = current_scene_depth;
+		*last_set_scene_depth = *scene_depth;
+		*prev_time = *time;
+		return true;
+	}
+	else
+	{
+		if (prev_scene_depth_enabled == 1.0f) {
+			current_scene_depth = *last_set_scene_depth;
+			if (isnan(current_scene_depth))
+				current_scene_depth = _current_scene_depth;
+			else
+				*last_set_scene_depth = qnan;
+		}
+		else {
+			current_scene_depth = _current_scene_depth;
+			*last_set_scene_depth = qnan;
+			*last_scene_depth1 = qnan;
+			*last_scene_depth2 = qnan;
+			*last_scene_depth3 = qnan;
+			*last_scene_depth4 = qnan;
+		}
+		if (isinf(depth)) {
+			// No depth buffer, auto-convergence cannot work. Bail now,
+			// otherwise we would set the hard maximum convergence limit
+			*scene_depth = qnan;
+			*judder = 0.0f;
+			return true;
+		}
+
+		// A lot of the maths below is experimental to try to find a good
+		// auto-convergence algorithm that works well with a wide variety of
+		// screen sizes, seating distances, and varying scenes in the game.
+
+		// Apply the max convergence now, before we apply the popout bias, on
+		// the theory that the max suitable convergence is going to vary based
+		// on screen size
+		target_scene_depth = min(depth, max_scene_depth_soft);
+
+		// Disabling this for now since we want the user popout bias to be
+		// saved in the d3dx_user.ini, meaning we can't calculate it on the
+		// GPU. TODO: Maybe bring this back once able to stage arbitrary buffers.
+		//if (user_convergence_delta) {
+		//	// User adjusted the convergence. Convert this to an equivalent
+		//	// popout bias for auto-convergence that we save in a buffer on
+		//	// the GPU. This is the below formula re-arranged:
+		//	target_popout_bias = (separation*(convergence - target_convergence)/(raw_sep*w));
+		//	target_popout_bias = min(max(target_popout_bias, -1), 1) - ini_popout_bias;
+		//	state[0].user_popout_bias = target_popout_bias;
+		//}
+
+		// Apply the popout bias. This experimental formula is derived by
+		// taking the nvidia formula with the perspective divide and the
+		// original x=0:
+		//
+		//   x' = x + separation * (depth - convergence) / depth
+		//   x' = separation * (depth - convergence) / depth
+		//
+		// That gives us our original stereo corrected X value using a
+		// convergence that would place the closest object at screen depth
+		// (barring the result of capping the convergence). We want to find a
+		// new convergence value that would instead position the object
+		// slightly popped out - to do so in a way that is comfortable
+		// regardless of scene, screen size, and player distance from the
+		// screen we apply the popout bias to the x', call it x''. Because we
+		// are modifying this post-separation, we will need to multiply by the
+		// raw separation value so that it scales with separation (otherwise we
+		// would always end with the full pop-out regardless of separation -
+		// which is actually kind of cool - people who like toyification might
+		// appreciate it, but we do want turning the stereo effect down to
+		// reduce the stereo effect):
+		//
+		//   x'' = x' - (popout_bias * raw_separation)
+		//
+		// Then we rearrange the nvidia formula and substitute in the two
+		// previous formulas to find the new convergence:
+		//
+		//   x'' = separation * (depth - convergence') / depth
+		//   convergence' = depth * (1 - (x'' / separation))
+		//   convergence' = depth * (((popout_bias * raw_separation) - x') / separation + 1)
+		//   convergence' = depth * popout * raw_separation / separation + convergence
+		//
+		//float new_convergence = depth * (ini_popout_bias + *user_popout_bias) * raw_sep / separation + target_convergence;
+		float new_scene_depth = target_scene_depth;
+		// Apply the minimum convergence now to ensure we can't go negative
+		// regardless of what the popout bias did, and a hard maximum
+		// convergence to prevent us going near infinity:
+		new_scene_depth = min(max(new_scene_depth, min_scene_depth), max_scene_depth_hard);
+		*last_calculated_scene_depth = new_scene_depth;
+		scene_depth_difference = new_scene_depth - current_scene_depth;
+		if (abs(scene_depth_difference) >= instant_scene_depth_threshold) {
+
+			// The anti-judder countermeasure aims to detect situations
+			// where the auto-convergence makes an adjustment that moves
+			// something on or off screen, that in turn triggers another
+			// auto-convergence correction causing an oscillation between
+			// two or more convergence values. In this situation we want to
+			// stop trying to set the convergence back to a value it
+			// recently was, but we also have to choose which state we stop
+			// in. To try to avoid the camera being obscured, we try to
+			// stop in the lower convergence state
+			bool any = false;
+			if (abs(new_scene_depth - *last_scene_depth1) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth2) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth3) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth4) < anti_judder_threshold)
+				any = true;
+			if (any) {
+				*judder = 1.0f;
+				*judder_time = *time;
+				if (new_scene_depth < current_scene_depth) {
+					*scene_depth = new_scene_depth;
+					*last_set_scene_depth = *scene_depth;
+					//*last_convergence.xyzw = float4(current_convergence, *last_convergence.xyz);
+					*last_scene_depth1 = current_scene_depth;
+					*last_scene_depth2 = *last_scene_depth1;
+					*last_scene_depth3 = *last_scene_depth2;
+					*last_scene_depth4 = *last_scene_depth3;
+					//*last_calculated_convergence = *auto_convergence;
+					return true;
+				}
+				// *last_calculated_convergence = *auto_convergence;
+				*scene_depth = qnan;
+				return true;
+			}
+
+			*scene_depth = new_scene_depth;
+		}
+		else if (*correcting == 0.0 && abs(scene_depth_difference) >= correction_rate_threshold) {
+
+			bool any = false;
+			if (abs(new_scene_depth - *last_scene_depth1) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth2) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth3) < anti_judder_threshold)
+				any = true;
+			if (abs(new_scene_depth - *last_scene_depth4) < anti_judder_threshold)
+				any = true;
+			if (any) {
+				*judder = 1.0f;
+				*judder_time = *time;
+				if (new_scene_depth < current_scene_depth) {
+					*scene_depth = new_scene_depth;
+					*last_set_scene_depth = *scene_depth;
+					*last_scene_depth1 = current_scene_depth;
+					*last_scene_depth2 = *last_scene_depth1;
+					*last_scene_depth3 = *last_scene_depth2;
+					*last_scene_depth4 = *last_scene_depth3;
+					//*last_calculated_convergence = *auto_convergence;
+					return true;
+				}
+				//*last_calculated_convergence = *auto_convergence;
+				*scene_depth = qnan;
+				return true;
+			}
+			*correction_start = *prev_time;
+			*correcting = 1.0f;
+			float remaining_time = (correction_period - (*time - *correction_start));
+			if (remaining_time <= 0) {
+				*scene_depth = new_scene_depth;
+				*correcting = 0.0f;
+			}
+			else {
+				float correction_rate = (abs(scene_depth_difference) / remaining_time);
+				float diff = correction_rate * (*time - *prev_time) * 2;
+				if (scene_depth_difference > 0) {
+					if (new_scene_depth <= (current_scene_depth + diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth + diff;
+					}
+				}
+				else {
+					if (new_scene_depth >= (current_scene_depth - diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth - diff;
+					}
+				}
+			}
+		}
+		else if (*correcting == 1.0) {
+			float remaining_time = (correction_period - (*time - *correction_start));
+			if (remaining_time <= 0) {
+				*scene_depth = new_scene_depth;
+				*correcting = 0.0f;
+			}
+			else {
+				float correction_rate = (abs(scene_depth_difference) / remaining_time);
+				float diff = correction_rate * (*time - *prev_time) * 2;
+				if (scene_depth_difference > 0) {
+					if (new_scene_depth <= (current_scene_depth + diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth + diff;
+					}
+				}
+				else {
+					if (new_scene_depth >= (current_scene_depth - diff)) {
+						*scene_depth = new_scene_depth;
+						*correcting = 0.0f;
+					}
+					else {
+						*scene_depth = current_scene_depth - diff;
+					}
+				}
+			}
+		}
+		else if (-scene_depth_difference > slow_scene_depth_threshold_near) {
+			// The *2 here is to compensate for the lag in setting the
+			// convergence due to the asynchronous transfer.
+			float diff = slow_scene_depth_rate * (*time - *prev_time) * 2;
+			*scene_depth = max(new_scene_depth, current_scene_depth - diff);
+		}
+		else if (scene_depth_difference > slow_scene_depth_threshold_far) {
+			// The *2 here is to compensate for the lag in setting the
+			// convergence due to the asynchronous transfer.
+			float diff = slow_scene_depth_rate * (*time - *prev_time) * 2;
+			*scene_depth = min(new_scene_depth, current_scene_depth + diff);
+		}
+		else {
+			*scene_depth = qnan;
+		}
+
+		//state[0].last_convergence.xyzw = float4(current_convergence, state[0].last_convergence.xyz);
+		*last_scene_depth4 = *last_scene_depth3;
+		*last_scene_depth3 = *last_scene_depth2;
+		*last_scene_depth2 = *last_scene_depth1;
+		*last_scene_depth1 = current_scene_depth;
+		*last_set_scene_depth = *scene_depth;
+		//*last_calculated_convergence = *auto_convergence;
+		*judder = 0.0f;
+		*prev_time = *time;
+		//blah2++;
+		////if (blah2 == 60)
+		//{
+		//	LogOverlay(LOG_WARNING, "scene_depth : %f\n", *scene_depth);
+		//	blah2 = 0;
+		//}
+		return true;
+	}
+}
 CustomFunction::CustomFunction()
 {
 }
@@ -10892,6 +12528,15 @@ CustomFunctionCommand::~CustomFunctionCommand()
 void CustomFunctionCommand::run(CommandListState *state)
 {
 	function->run(state, &params);
+}
+bool SetShaderConstant::optimise(D3D9Wrapper::IDirect3DDevice9 * device)
+{
+	if (expression.evaluatable)
+		return expression.optimise(device);
+	else {
+		//TO DO - implement optimize methods in additional DX9 commands
+		return false;
+	}
 }
 void SetShaderConstant::run(CommandListState *state)
 {
@@ -11183,6 +12828,11 @@ void VariableArrayAssignment::run(CommandListState *state)
 		(*it).run(state);
 		++it;
 	}
+	for (auto it = staged_resource_assignments.begin(); it != staged_resource_assignments.end();)
+	{
+		(*it).run(state);
+		++it;
+	}
 }
 
 void VariableArrayFromArrayAssignment::run(CommandListState *)
@@ -11363,4 +13013,108 @@ void FrameAnalysisDumpConstantsCommand::run(CommandListState *state)
 bool FrameAnalysisDumpConstantsCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+}
+void FrameAnalysisDumpVertexDeclarationCommand::run(CommandListState *state)
+{
+
+}
+bool FrameAnalysisDumpVertexDeclarationCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+{
+	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+}
+void SetViewportCommand::run(CommandListState *state)
+{
+	D3DVIEWPORT9 viewport;
+	HRESULT hr;
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+	if (!assign)
+	{
+		COMMAND_LIST_LOG(state, " unable to set viewport, unknown parameters \n");
+		LogOverlay(LOG_WARNING, " unable to set viewport, unknown parameters \n");
+		return;
+	}
+	if (vars.size() != 6)
+	{
+		COMMAND_LIST_LOG(state, " unable to set viewport, incorrect number of parameters = %i \n", vars.size());
+		LogOverlay(LOG_WARNING, " unable to set viewport, incorrect number of parameters = %i \n", vars.size());
+		return;
+	}
+	assign->run(state);
+	viewport.X = (DWORD)vars.at(0);
+	viewport.Y = (DWORD)vars.at(1);
+	viewport.Width = (DWORD)vars.at(2);
+	viewport.Height = (DWORD)vars.at(3);
+	viewport.MinZ = vars.at(4);
+	viewport.MaxZ = vars.at(5);
+	hr = state->mOrigDevice->SetViewport(&viewport);
+	if (FAILED(hr))
+	{
+		LogDebug(" failed to set viewport (%x), x = %i, y = %i, width = %i, height = %i, MinZ = %f, MaxZ = %f \n", hr, viewport.X, viewport.Y, viewport.Width, viewport.Height, viewport.MinZ, viewport.MaxZ);
+		LogOverlay(LOG_WARNING, " failed to set viewport (%x), x = %i, y = %i, width = %i, height = %i, MinZ = %f, MaxZ = %f \n", hr, viewport.X, viewport.Y, viewport.Width, viewport.Height, viewport.MinZ, viewport.MaxZ);
+	}
+	else
+	{
+		LogDebug(" viewport set, x = %i, y = %i, width = %i, height = %i, MinZ = %f, MaxZ = %f \n", viewport.X, viewport.Y, viewport.Width, viewport.Height, viewport.MinZ, viewport.MaxZ);
+		//LogOverlay(LOG_WARNING, "viewport set, x = %i, y = %i, width = %i, height = %i \n", viewport.X, viewport.Y, viewport.Width, viewport.Height);
+	}
+}
+
+void SetRenderStateCommand::run(CommandListState *state)
+{
+	state->mOrigDevice->SetRenderState(type, value);
+}
+
+void VariableArrayFromStagedResourceAssignment::run(CommandListState *state)
+{
+	void *mapping = NULL;
+	HRESULT hr;
+	float tmp;
+	float ret = numeric_limits<float>::quiet_NaN();
+
+	if (staging_op.staging && staging_op.cached_resource) {
+		hr = staging_op.map(state, &mapping);
+		if (FAILED(hr)) {
+			if (hr == D3DERR_WASSTILLDRAWING)
+				COMMAND_LIST_LOG(state, "  Transfer in progress...\n");
+			else
+				COMMAND_LIST_LOG(state, "  Unknown error: 0x%x\n", hr);
+			return;
+		}
+		// FIXME: Check if resource is at least 4 bytes (maybe we can
+		// use RowPitch, but MSDN contradicts itself so I'm not sure.
+		// Otherwise we can refer to the resource description)
+		//tmp = ((float*)mapping.pData)[0];
+		//for (auto i = nvapi_registered_resources.begin(); i != nvapi_registered_resources.end(); /* not hoisted */ /* no increment */)
+		//{
+		//	NvAPI_D3D9_UnregisterResource((*i));
+		//	i = nvapi_registered_resources.erase(i);
+		//}
+		for (UINT i = 0; i < vars.size(); i++)
+		{
+			tmp = ((float*)mapping)[i];
+			if (isnan(tmp)) {
+				COMMAND_LIST_LOG(state, "  Disregarding NAN\n");
+				continue;
+			}
+			else {
+				ret = tmp;
+			}
+			COMMAND_LIST_LOG(state, "  ret : %f\n", ret);
+			// To make auto-convergence as responsive as possible, we start
+			// the next transfer as soon as we have retrieved the value
+			// from the previous transfer. This should minimise the number
+			// of frames displayed with wrong convergence on scene changes.
+			*(vars.at(i)) = ret;
+			//if (depth >= 60) {
+				//LogOverlay(LOG_WARNING, "Depth(%i) = %f\n", i, ret);
+			//}
+		}
+		staging_op.unmap(state);
+		//if (depth >= 60) {
+			//depth = 0;
+		//}
+		//++depth;
+	}
+	staging_op.staging = true;
+	staging_op.run(state);
 }

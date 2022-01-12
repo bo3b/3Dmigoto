@@ -288,8 +288,10 @@ namespace nv {
 			// DSS MERGE NOTES: These values (and the StereoBytesPerPixel*8 below) were changed from upstream for some reason:
 			// UPSTREAM VERSION: static const D3DFORMAT StereoTexFormat = D3DFMT_A32B32G32R32F;
 			// UPSTREAM VERSION: static const int StereoBytesPerPixel = 16;
-			static const D3DFORMAT StereoTexFormat = D3DFMT_R32F;
-			static const int StereoBytesPerPixel = 4;
+			//static const D3DFORMAT StereoTexFormat = D3DFMT_R32F;
+			//static const int StereoBytesPerPixel = 4;
+			static const D3DFORMAT StereoTexFormat = D3DFMT_A32B32G32R32F;
+			static const int StereoBytesPerPixel = 16;
 
 			static StagingResource* CreateStagingResource(Device* pDevice, float eyeSep, float sep, float conv,
 				float tuneValue1, float tuneValue2, float tuneValue3, float tuneValue4)
@@ -538,28 +540,42 @@ namespace nv {
 
 			// vvvvv 3DMIGOTO ADDITION vvvvv
 			NvAPI_Status GetConvergence(StereoHandle stereoHandle, float *convergence) {
-				if (mKnownConvergence != -1) {
-					*convergence = mKnownConvergence;
+				if (mCachedConvergence != -1) {
+					*convergence = mCachedConvergence;
 					return NVAPI_OK;
 				}
 				else
 					return Profiling::NvAPI_Stereo_GetConvergence(stereoHandle, convergence);
 			}
 			NvAPI_Status GetSeparation(StereoHandle stereoHandle, float *separation) {
-				if (mKnownSeparation != -1) {
-					*separation = mKnownSeparation;
+				if (mCachedSeparation != -1) {
+					*separation = mCachedSeparation;
 					return NVAPI_OK;
 				}
 				else
 					return Profiling::NvAPI_Stereo_GetSeparation(stereoHandle, separation);
 			}
 			NvAPI_Status GetEyeSeparation(StereoHandle stereoHandle, float *eyesep) {
-				if (mKnownEyeSeparation != -1) {
-					*eyesep = mKnownEyeSeparation;
+				if (mCachedEyeSeparation != -1) {
+					*eyesep = mCachedEyeSeparation;
 					return NVAPI_OK;
 				}
 				else
 					return Profiling::NvAPI_Stereo_GetEyeSeparation(stereoHandle, eyesep);
+			}
+			bool IsStereoActive() const
+			{
+				if (mCachedStereoActive != -1) {
+					return mCachedStereoActive != 0;
+				}
+				else {
+					NvU8 stereoActive = 0;
+					if (NVAPI_OK != Profiling::NvAPI_Stereo_IsActivated(mStereoHandle, &stereoActive)) {
+						return false;
+					}
+					return stereoActive != 0;
+				}
+
 			}
 			// ^^^^^ 3DMIGOTO ADDITION ^^^^^
 
@@ -613,19 +629,19 @@ namespace nv {
 				return false;
 			}
 
-			bool IsStereoActive() const
-			{
-				// vvvvv 3DMIGOTO ADDITION vvvvv
-				if (mStereoActiveIsKnown)
-					return mKnownStereoActive;
-				// ^^^^^ 3DMIGOTO ADDITION ^^^^^
-				NvU8 stereoActive = 0;
-				if (NVAPI_OK != Profiling::NvAPI_Stereo_IsActivated(mStereoHandle, &stereoActive)) {
-					return false;
-				}
+			//bool IsStereoActive() const
+			//{
+			//	// vvvvv 3DMIGOTO ADDITION vvvvv
+			//	if (mStereoActiveIsKnown)
+			//		return mKnownStereoActive;
+			//	// ^^^^^ 3DMIGOTO ADDITION ^^^^^
+			//	NvU8 stereoActive = 0;
+			//	if (NVAPI_OK != Profiling::NvAPI_Stereo_IsActivated(mStereoHandle, &stereoActive)) {
+			//		return false;
+			//	}
 
-				return stereoActive != 0;
-			}
+			//	return stereoActive != 0;
+			//}
 
 			float GetConvergenceDepth() const { return mActive ? mConvergence : 1.0f; }
 
@@ -662,17 +678,22 @@ namespace nv {
 			// These are optimisation cases where we have already fetched these
 			// values from nvapi elsewhere this frame. nvapi can become a
 			// bottleneck if these values are fetched multiple times/frame.
-			float mKnownConvergence = -1.0f;
-			float mKnownSeparation = -1.0f;
-			float mKnownEyeSeparation = -1.0f;
-			bool mStereoActiveIsKnown = false;
-			bool mKnownStereoActive = false;
+			//float mKnownConvergence = -1.0f;
+			//float mKnownSeparation = -1.0f;
+			//float mKnownEyeSeparation = -1.0f;
+			//bool mStereoActiveIsKnown = false;
+			//bool mKnownStereoActive = false;
 			// ^^^^^ 3DMIGOTO ADDITION ^^^^^
 
 			StereoHandle mStereoHandle;
 			// 3DMIGITO REMOVAL bool mInitialized;
 			bool mActive;
 			bool mDeviceLost;
+
+			float mCachedConvergence = -1.0;
+			float mCachedSeparation = -1.0;
+			float mCachedEyeSeparation = -1.0;
+			int mCachedStereoActive = -1;
 		};
 
 #ifndef NO_STEREO_D3D9

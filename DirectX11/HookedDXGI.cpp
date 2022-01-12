@@ -22,6 +22,10 @@
 #include "util.h"
 #include "D3D11Wrapper.h"
 
+#include <d3d9.h>
+#include "FrameAnalysis.h"
+//#include <mfapi.h>
+
 
 // This class is for a different approach than the wrapping of the system objects
 // like we do with ID3D11Device for example.  When we wrap a COM object like that,
@@ -94,17 +98,34 @@ static HackerDevice* prepare_devices_for_dx12_warning(IUnknown *unknown_device)
 	LogInfo(" ID3D11Device: %p\n", d3d11_device);
 	LogInfo(" ID3D11DeviceContext: %p\n", d3d11_context);
 
-	dev_wrap = new HackerDevice((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
-	context_wrap = HackerContextFactory((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+	if (G->gForceStereo == 2)
+	{
+		HackerDeviceDirectMode *dev_wrap_dm = new HackerDeviceDirectMode((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+		HackerContextDirectMode *context_wrap_dm = HackerContextFactoryDM((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
 
-	LogInfo(" HackerDevice: %p\n", dev_wrap);
-	LogInfo(" HackerContext: %p\n", context_wrap);
+		LogInfo(" HackerDevice: %p\n", dev_wrap_dm);
+		LogInfo(" HackerContext: %p\n", context_wrap_dm);
 
-	dev_wrap->SetHackerContext(context_wrap);
-	context_wrap->SetHackerDevice(dev_wrap);
-	dev_wrap->Create3DMigotoResources();
-	context_wrap->Bind3DMigotoResources();
+		dev_wrap_dm->SetHackerContext(context_wrap_dm);
+		context_wrap_dm->SetHackerDevice(dev_wrap_dm);
+		dev_wrap_dm->Create3DMigotoResources();
+		context_wrap_dm->Bind3DMigotoResources();
 
+		dev_wrap = dev_wrap_dm;
+		context_wrap = context_wrap_dm;
+	}
+	else {
+		dev_wrap = new HackerDevice((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+		context_wrap = HackerContextFactory((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+
+		LogInfo(" HackerDevice: %p\n", dev_wrap);
+		LogInfo(" HackerContext: %p\n", context_wrap);
+
+		dev_wrap->SetHackerContext(context_wrap);
+		context_wrap->SetHackerDevice(dev_wrap);
+		dev_wrap->Create3DMigotoResources();
+		context_wrap->Bind3DMigotoResources();
+	}
 	// We're going to intentionally leak the D3D11 objects, because we have
 	// nothing to manage the reference to them and keep them alive - the
 	// Hacker wrappers don't, because they expect the game to.
@@ -210,8 +231,7 @@ static HackerDevice* sort_out_swap_chain_device_mess(IUnknown **device)
 
 	return hackerDevice;
 }
-
-void ForceDisplayMode(DXGI_MODE_DESC *BufferDesc)
+void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
 	// I don't know if we ever had a good reason for that, but it
@@ -233,17 +253,68 @@ void ForceDisplayMode(DXGI_MODE_DESC *BufferDesc)
 		LogInfo("->Forcing refresh rate to = %f\n",
 			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
 	}
-	if (G->SCREEN_WIDTH >= 0)
+	if (G->SCREEN_UPSCALING > 0)
 	{
-		BufferDesc->Width = G->SCREEN_WIDTH;
-		LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
-	}
-	if (G->SCREEN_HEIGHT >= 0)
-	{
-		BufferDesc->Height = G->SCREEN_HEIGHT;
-		LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
+		if (G->SCREEN_WIDTH >= 0)
+		{
+			BufferDesc->Width = G->SCREEN_WIDTH;
+			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
+		}
+		if (G->SCREEN_HEIGHT >= 0)
+		{
+			BufferDesc->Height = G->SCREEN_HEIGHT;
+			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
+		}
 	}
 }
+//void ForceDisplayMode(DXGI_MODE_DESC *BufferDesc)
+//{
+//	// Historically we have only forced the refresh rate when full-screen.
+//	// I don't know if we ever had a good reason for that, but it
+//	// complicates forcing the refresh rate in games that start windowed
+//	// and later switch to full screen, so now forcing it unconditionally
+//	// to see how that goes. Helps Unity games work with 3D TV Play.
+//	//
+//	// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
+//	// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
+//	if (G->SCREEN_REFRESH >= 0)
+//	{
+//		// FIXME: This may disable flipping (and use blitting instead)
+//		// if the forced numerator and denominator does not exactly
+//		// match a mode enumerated on the output. e.g. We would force
+//		// 60Hz as 60/1, but the display might actually use 60000/1001
+//		// for 60Hz and we would lose flipping and degrade performance.
+//		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
+//		BufferDesc->RefreshRate.Denominator = 1;
+//		LogInfo("->Forcing refresh rate to = %f\n",
+//			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
+//	}
+//	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (BufferDesc->Width <= G->SCREEN_WIDTH || BufferDesc->Height <= G->SCREEN_HEIGHT))
+//		//G->SCREEN_UPSCALING = 1;
+//
+//	if (G->SCREEN_UPSCALING > 0)
+//	{
+//		if (G->SCREEN_WIDTH > 0)
+//		{
+//			BufferDesc->Width = G->SCREEN_WIDTH;
+//			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
+//		}
+//		if (G->SCREEN_HEIGHT > 0)
+//		{
+//			BufferDesc->Height = G->SCREEN_HEIGHT;
+//			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
+//		}
+//	}
+//	else if (G->gForceStereo == 2 && G->gDirectMode > 1)
+//	{
+//		RECT window_rect;
+//		GetClientRect(G->hWnd, &window_rect);
+//		UINT window_width = (window_rect.right - window_rect.left);
+//		UINT window_height = (window_rect.bottom - window_rect.top);
+//		BufferDesc->Width = window_width;
+//		BufferDesc->Height = window_height;
+//	}
+//}
 
 
 // -----------------------------------------------------------------------------
@@ -267,13 +338,16 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
+	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (pDesc->BufferDesc.Width <= G->SCREEN_WIDTH || pDesc->BufferDesc.Height <= G->SCREEN_HEIGHT))
+		//G->SCREEN_UPSCALING = 1;
+
 	if (G->SCREEN_UPSCALING == 0 && G->SCREEN_FULLSCREEN > 0)
 	{
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
 
-	if (G->SCREEN_FULLSCREEN == 2 || G->SCREEN_UPSCALING > 0)
+	if (G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -340,15 +414,37 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
-
-		if (G->SCREEN_WIDTH >= 0)
+		if (G->SCREEN_UPSCALING > 0)
+		{
+			if (G->SCREEN_WIDTH > 0)
+			{
+				pDesc->Width = G->SCREEN_WIDTH;
+				LogInfo("->Forcing Width to = %d\n", pDesc->Width);
+			}
+			if (G->SCREEN_HEIGHT > 0)
+			{
+				pDesc->Height = G->SCREEN_HEIGHT;
+				LogInfo("->Forcing Height to = %d\n", pDesc->Height);
+			}
+		}
+		//else if (G->gForceStereo == 2 && G->gDirectMode > 1)
+		//{
+		//	RECT window_rect;
+		//	GetClientRect(G->hWnd, &window_rect);
+		//	UINT window_width = (window_rect.right - window_rect.left);
+		//	UINT window_height = (window_rect.bottom - window_rect.top);
+		//	pDesc->Width = window_width;
+		//	pDesc->Height = window_height;
+		//}
+		//
+		/*if (G->SCREEN_WIDTH >= 0)
 		{
 			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen width in CreateSwapChainForHwnd\n");
 		}
 		if (G->SCREEN_HEIGHT >= 0)
 		{
 			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen height in CreateSwapChainForHwnd\n");
-		}
+		}*/
 	}
 }
 
@@ -359,22 +455,71 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 // differences between the two, and we currently lack upscaling on the factory
 // 2 variants - we could likely go further and share more code if we wanted
 // though.
-
-void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc)
+//bool format_support_type_uav(DXGI_FORMAT format)
+//{
+//	switch (format)
+//	{
+//	case DXGI_FORMAT_R32G32B32A32_FLOAT:
+//	case DXGI_FORMAT_R32G32B32A32_UINT:
+//	case DXGI_FORMAT_R32G32B32A32_SINT:
+//	case DXGI_FORMAT_R16G16B16A16_FLOAT:
+//	case DXGI_FORMAT_R16G16B16A16_UNORM:
+//	case DXGI_FORMAT_R16G16B16A16_UINT:
+//	case DXGI_FORMAT_R16G16B16A16_SNORM:
+//	case DXGI_FORMAT_R16G16B16A16_SINT:
+//	case DXGI_FORMAT_R32G32_FLOAT:
+//	case DXGI_FORMAT_R32G32_UINT:
+//	case DXGI_FORMAT_R32G32_SINT:
+//	case DXGI_FORMAT_R10G10B10A2_UNORM:
+//	case DXGI_FORMAT_R10G10B10A2_UINT:
+//	case DXGI_FORMAT_R11G11B10_FLOAT:
+//	case DXGI_FORMAT_R8G8B8A8_UNORM:
+//	case DXGI_FORMAT_R8G8B8A8_UINT:
+//	case DXGI_FORMAT_R8G8B8A8_SNORM:
+//	case DXGI_FORMAT_R8G8B8A8_SINT:
+//	case DXGI_FORMAT_R16G16_FLOAT:
+//	case DXGI_FORMAT_R16G16_UNORM:
+//	case DXGI_FORMAT_R16G16_UINT:
+//	case DXGI_FORMAT_R16G16_SNORM:
+//	case DXGI_FORMAT_R16G16_SINT:
+//	case DXGI_FORMAT_R32_FLOAT:
+//	case DXGI_FORMAT_R32_UINT:
+//	case DXGI_FORMAT_R32_SINT:
+//	case DXGI_FORMAT_R8G8_UNORM:
+//	case DXGI_FORMAT_R8G8_UINT:
+//	case DXGI_FORMAT_R8G8_SNORM:
+//	case DXGI_FORMAT_R8G8_SINT:
+//	case DXGI_FORMAT_R16_FLOAT:
+//	case DXGI_FORMAT_R16_UNORM:
+//	case DXGI_FORMAT_R16_UINT:
+//	case DXGI_FORMAT_R16_SNORM:
+//	case DXGI_FORMAT_R16_SINT:
+//	case DXGI_FORMAT_R8_UNORM:
+//	case DXGI_FORMAT_R8_UINT:
+//	case DXGI_FORMAT_R8_SNORM:
+//	case DXGI_FORMAT_R8_SINT:
+//		return true;
+//	default:
+//		return false;
+//	}
+//}
+void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice)
 {
 	if (pDesc == nullptr)
 		return;
 
 	// Save window handle so we can translate mouse coordinates to the window:
 	G->hWnd = pDesc->OutputWindow;
-
-	if (G->SCREEN_UPSCALING > 0)
+	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (pDesc->BufferDesc.Width < G->SCREEN_WIDTH || pDesc->BufferDesc.Height < G->SCREEN_HEIGHT))
+		//G->SCREEN_UPSCALING = 1;
+	if (G->SCREEN_UPSCALING > 0 || G->gForceStereo == 2)
 	{
 		// Copy input swap chain desc in case it's modified
 		memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 
+		if (G->SCREEN_UPSCALING > 0)
 		// For the upscaling case, fullscreen has to be set after swap chain is created
-		pDesc->Windowed = true;
+			pDesc->Windowed = true;
 	}
 
 	// Required in case the software mouse and upscaling are on at the same time
@@ -390,6 +535,37 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 		LogInfo("Got resolution from swap chain: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
 	}
+	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (pDesc->BufferDesc.Width != G->SCREEN_WIDTH || pDesc->BufferDesc.Height != G->SCREEN_HEIGHT))
+	{
+		G->mResolutionInfo.lastSeenSwapChainWidth = pDesc->BufferDesc.Width;
+		G->mResolutionInfo.lastSeenSwapChainHeight = pDesc->BufferDesc.Height;
+		//G->mResolutionInfo.swap_chain_seen_non_native = true;
+		/*if (G->mResolutionInfo.lastSeenDSVWidth != -1)
+		{
+			G->mResolutionInfo.width = pDesc->BufferDesc.Width;
+			G->mResolutionInfo.height = pDesc->BufferDesc.Height;
+			LogInfo("  Got resolution from swap chain: %ix%i\n",
+				G->mResolutionInfo.width, G->mResolutionInfo.height);
+		}	*/
+	}
+
+	//if (G->gForceStereo == 2 && G->gDirectMode == 0)
+		//pDesc->BufferCount *= 2;
+
+	if (G->gForceStereo == 2) {
+		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible) {
+			if (pDevice)
+			{
+				UINT formatSupport = 0;
+				pDevice->CheckFormatSupport(pDesc->BufferDesc.Format, &formatSupport);
+				if (formatSupport & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW)
+					pDesc->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+			}
+			else //if (format_support_type_uav(pDesc->BufferDesc.Format))
+				pDesc->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+		}
+		pDesc->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
+	}
 
 	ForceDisplayParams(pDesc);
 }
@@ -397,7 +573,8 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 static void override_factory2_swap_chain(
 		_In_ const DXGI_SWAP_CHAIN_DESC1 **ppDesc,
 		_In_ DXGI_SWAP_CHAIN_DESC1 *descCopy,
-		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy)
+		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
+		ID3D11Device *pDevice)
 {
 	if (ppDesc && *ppDesc != nullptr)
 	{
@@ -414,19 +591,62 @@ static void override_factory2_swap_chain(
 			LogInfo("  Got resolution from swap chain: %ix%i\n",
 				G->mResolutionInfo.width, G->mResolutionInfo.height);
 		}
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
+		{
+			/*G->mResolutionInfo.swap_chain_seen_non_native = true;
+			G->mResolutionInfo.width = (*ppDesc)->Width;
+			G->mResolutionInfo.height = (*ppDesc)->Height;
+			LogInfo("  Got resolution from swap chain: %ix%i\n",
+			G->mResolutionInfo.width, G->mResolutionInfo.height);*/
+			G->mResolutionInfo.lastSeenSwapChainWidth = (*ppDesc)->Width;
+			G->mResolutionInfo.lastSeenSwapChainHeight = (*ppDesc)->Height;
+		}
 	}
-
+	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && ((*ppDesc)->Width < G->SCREEN_WIDTH || (*ppDesc)->Height < G->SCREEN_HEIGHT))
+	//	G->SCREEN_UPSCALING = 1;
 	// Inputs structures are const, so copy them to allow modification. The
 	// storage for the copies is allocated by the caller, but the caller
 	// doesn't directly use the copies themselves - we update the pointers
 	// to point at the copies instead, which allows the cases where these
 	// pointers were originally NULL to maintain that.
+	ForceDisplayParams1(descCopy, fullscreenCopy);
 	if (ppDesc && *ppDesc) {
 		memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
+		if (G->gForceStereo == 2) {
+			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible) {
+				if (pDevice)
+				{
+					UINT formatSupport = 0;
+					pDevice->CheckFormatSupport(descCopy->Format, &formatSupport);
+					if (formatSupport & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW)
+						descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+				}
+				else //if (format_support_type_uav(descCopy->Format))
+					descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+			}
+			descCopy->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
+		}
+	
+		//if (G->gForceStereo == 2) {
+
+		//	if (G->gDirectMode == 0)
+		//	{
+		//		//descCopy->Stereo = true;
+		//		//if (descCopy->BufferCount < 2)
+		//			//descCopy->BufferCount = 2;
+		//		//descCopy->SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+		//		//descCopy->Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+		//	}
+		//	else if (G->gDirectMode > 1)
+		//		descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+		//}
 		*ppDesc = descCopy;
 	}
-	ForceDisplayParams1(descCopy, fullscreenCopy);
-
+	//if (G->SCREEN_UPSCALING > 0)
+	//{
+		//if (descCopy->SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
+		//	descCopy->SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+	//}
 	// FIXME: Implement upscaling
 }
 
@@ -456,26 +676,26 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
-
-	if (G->SCREEN_UPSCALING == 0)		// Normal case
-	{
-		swapchainWrap = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
-		LogInfo("  HackerSwapChain %p created to wrap %p\n", swapchainWrap, origSwapChain);
-	}
-	else								// Upscaling case
-	{
-		swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
-			origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
-		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
-
-		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+		if (G->SCREEN_UPSCALING == 0)		// Normal case
 		{
-			// Some games react very strange (like render nothing) if set full screen state is called here)
-			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			swapchainWrap = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+			LogInfo("  HackerSwapChain %p created to wrap %p\n", swapchainWrap, origSwapChain);
 		}
-	}
+		else								// Upscaling case
+		{
+			swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+				origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
+			LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
+
+			if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+			{
+				// Some games react very strange (like render nothing) if set full screen state is called here)
+				// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+				// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+				origSwapChain->SetFullscreenState(TRUE, nullptr);
+			}
+		}
+	
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
 	if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
@@ -488,10 +708,241 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
+void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
+	IDXGISwapChain** ppSwapChain,
+	DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC* origSwapChainDesc)
+{
+	HackerContextDirectMode* hackerContext = NULL;
+	HackerSwapChain* swapchainWrap = NULL;
+	IDXGISwapChain1* origSwapChain = NULL;
 
+	if (!hackerDevice || !ppSwapChain || !*ppSwapChain)
+		return;
+
+	// Always upcast to IDXGISwapChain1 whenever possible.
+	// If the upcast fails, that means we have a normal IDXGISwapChain,
+	// but we'll still store it as an IDXGISwapChain1.  It's a little
+	// weird to reinterpret this way, but should cause no problems in
+	// the Win7 no platform_udpate case.
+	if (SUCCEEDED((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&origSwapChain))))
+		(*ppSwapChain)->Release();
+	else
+		origSwapChain = reinterpret_cast<IDXGISwapChain1*>(*ppSwapChain);
+
+	hackerContext = hackerDevice->GetHackerContext();
+
+	// Original swapchain has been successfully created. Now we want to
+	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
+		swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
+		LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
+
+		//	hackerDevice->AddRef();
+			//test = hackerDevice->Release();
+
+		if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING == 1 && !origSwapChainDesc->Windowed))
+		{
+			// Some games react very strange (like render nothing) if set full screen state is called here)
+			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+			origSwapChain->SetFullscreenState(TRUE, nullptr);
+		}
+	// For 3DMigoto's crash handler emergency switch to windowed mode function:
+	if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
+		last_fullscreen_swap_chain = origSwapChain;
+
+	// When creating a new swapchain, we can assume this is the game creating
+	// the most important object. Return the wrapped swapchain to the game so it
+	// will call our Present.
+	*ppSwapChain = swapchainWrap;
+
+	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
+}
+void wrap_swap_chain_d3d9(
+	IDXGIFactory *pFactory,
+	HackerDeviceDirectMode *hackerDevice,
+	IDirect3DSwapChain9Ex *pSwapChain,
+	DXGI_SWAP_CHAIN_DESC *overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, 
+	HackerSwapChain **ppHackerSwapChain)
+{
+	HackerContextDirectMode *hackerContext = NULL;
+	HackerSwapChain *swapchainWrap = NULL;
+	//IDXGISwapChain1 *origSwapChain = NULL;
+
+	if (!hackerDevice || !pSwapChain || !ppHackerSwapChain)
+		return;
+
+	//// Always upcast to IDXGISwapChain1 whenever possible.
+	//// If the upcast fails, that means we have a normal IDXGISwapChain,
+	//// but we'll still store it as an IDXGISwapChain1.  It's a little
+	//// weird to reinterpret this way, but should cause no problems in
+	//// the Win7 no platform_udpate case.
+	//if (SUCCEEDED((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&origSwapChain))))
+	//	(*ppSwapChain)->Release();
+	//else
+	//	origSwapChain = reinterpret_cast<IDXGISwapChain1*>(*ppSwapChain);
+
+	hackerContext = hackerDevice->GetHackerContext();
+
+	// Original swapchain has been successfully created. Now we want to
+	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
+
+	//if (G->SCREEN_UPSCALING == 0)		// Normal case
+	//{
+		swapchainWrap = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, origSwapChainDesc->BufferDesc.Width, origSwapChainDesc->BufferDesc.Height);
+		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", swapchainWrap, pSwapChain);
+	//}
+	//else								// Upscaling case
+	//{
+		//TO DO
+		//swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+		//	origSwapChainDesc, origSwapChainDesc->SwapEffect, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
+		//LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
+
+		//if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+		//{
+		//	// Some games react very strange (like render nothing) if set full screen state is called here)
+		//	// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+		//	// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+		//	origSwapChain->SetFullscreenState(TRUE, nullptr);
+		//}
+	//}
+
+	//// For 3DMigoto's crash handler emergency switch to windowed mode function:
+	//if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
+	//	last_fullscreen_swap_chain = origSwapChain;
+
+	// When creating a new swapchain, we can assume this is the game creating
+	// the most important object. Return the wrapped swapchain to the game so it
+	// will call our Present.
+	*ppHackerSwapChain = swapchainWrap;
+
+	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
+}
+//static void wrap_factory2_swap_chain(
+//		_In_ HackerDevice *hackerDevice,
+//		_Out_ IDXGISwapChain1 **ppSwapChain,
+//		const DXGI_SWAP_CHAIN_DESC1 *pDesc)
+//{
+//	HackerContext *hackerContext = NULL;
+//	HackerSwapChain *hackerSwapChain = NULL;
+//	IDXGISwapChain1 *origSwapChain = NULL;
+//
+//	if (!hackerDevice)
+//		return;
+//
+//	origSwapChain = *ppSwapChain;
+//	hackerContext = hackerDevice->GetHackerContext();
+//
+//	// TODO: Upscaling
+//	hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+//
+//	// When creating a new swapchain, we can assume this is the game creating
+//	// the most important object, and return the wrapped swapchain to the game
+//	// so it will call our Present.
+//	*ppSwapChain = hackerSwapChain;
+//
+//	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
+//}
+//static void wrap_factory2_swap_chain(
+//	_In_ HackerDeviceDirectMode* hackerDevice,
+//	_Out_ IDXGISwapChain1** ppSwapChain,
+//	DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc,
+//	DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc)
+//{
+//	HackerContextDirectMode* hackerContext = NULL;
+//	HackerSwapChain* hackerSwapChain = NULL;
+//	IDXGISwapChain1* origSwapChain = NULL;
+//
+//	if (!hackerDevice)
+//		return;
+//
+//	origSwapChain = *ppSwapChain;
+//	hackerContext = hackerDevice->GetHackerContext();
+//
+//	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, nullptr, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
+//	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+//
+//	//	hackerDevice->AddRef();
+//		//test = hackerDevice->Release();
+//
+//	if (G->SCREEN_UPSCALING == 2)
+//	{
+//		// Some games react very strange (like render nothing) if set full screen state is called here)
+//		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+//		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+//		origSwapChain->SetFullscreenState(TRUE, nullptr);
+//	}
+//	// When creating a new swapchain, we can assume this is the game creating
+//	// the most important object, and return the wrapped swapchain to the game
+//	// so it will call our Present.
+//	*ppSwapChain = hackerSwapChain;
+//
+//	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
+//}
+static void wrap_factory2_swap_chain_hwd_d3d9(
+	_In_ HackerDeviceDirectMode *hackerDevice,
+	IDirect3DSwapChain9Ex *pSwapChain,
+	DXGI_SWAP_CHAIN_DESC1 *overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC1 *origSwapChainDesc,
+	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *origFullscreenDesc,
+	IDXGIFactory *pFactory,
+	IDXGIOutput *pRestrictToOutput,
+	IUnknown *pCoreWindow,
+	HackerSwapChain **ppHackerSwapChain
+)
+{
+	HackerContextDirectMode *hackerContext = NULL;
+	HackerSwapChain *hackerSwapChain = NULL;
+	//IDirect3DSwapChain9Ex *origSwapChain = NULL;
+
+	if (!hackerDevice)
+		return;
+
+	//origSwapChain = *ppSwapChain;
+	hackerContext = hackerDevice->GetHackerContext();
+
+	// TODO: Upscaling
+	//hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+	//if (G->SCREEN_UPSCALING == 0)		// Normal case
+	//{
+		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, origSwapChainDesc->Width, origSwapChainDesc->Height);
+		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", hackerSwapChain, pSwapChain);
+	//}
+	//else								// Upscaling case
+	//{
+		//TO DO
+		//hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+		//	origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->SwapEffect, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
+		//LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
+
+		//if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		//{
+		//	// Some games react very strange (like render nothing) if set full screen state is called here)
+		//	// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+		//	// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+		//	origSwapChain->SetFullscreenState(TRUE, nullptr);
+		//}
+	//}
+
+	// For 3DMigoto's crash handler emergency switch to windowed mode function:
+	/*if (overrideSwapChainDesc && (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		last_fullscreen_swap_chain = origSwapChain;*/
+
+	// When creating a new swapchain, we can assume this is the game creating
+	// the most important object, and return the wrapped swapchain to the game
+	// so it will call our Present.
+	*ppHackerSwapChain = hackerSwapChain;
+
+	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
+}
 static void wrap_factory2_swap_chain(
-		_In_ HackerDevice *hackerDevice,
-		_Out_ IDXGISwapChain1 **ppSwapChain)
+	_In_ HackerDevice *hackerDevice,
+	_Out_ IDXGISwapChain1 **ppSwapChain,
+	DXGI_SWAP_CHAIN_DESC1 *overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC1 *origSwapChainDesc,
+	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *origFullscreenDesc)
 {
 	HackerContext *hackerContext = NULL;
 	HackerSwapChain *hackerSwapChain = NULL;
@@ -502,9 +953,31 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
+		if (G->SCREEN_UPSCALING == 0)		// Normal case
+		{
+			hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+			LogInfo("  HackerSwapChain %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+		}
+		else								// Upscaling case
+		{
+			hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+				origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
+			LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
 
-	// TODO: Upscaling
-	hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+			if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+			{
+				// Some games react very strange (like render nothing) if set full screen state is called here)
+				// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+				// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+				origSwapChain->SetFullscreenState(TRUE, nullptr);
+			}
+		}
+	
+	
+
+	// For 3DMigoto's crash handler emergency switch to windowed mode function:
+	if (overrideSwapChainDesc && (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		last_fullscreen_swap_chain = origSwapChain;
 
 	// When creating a new swapchain, we can assume this is the game creating
 	// the most important object, and return the wrapped swapchain to the game
@@ -513,8 +986,97 @@ static void wrap_factory2_swap_chain(
 
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
+static void wrap_factory2_swap_chain(
+	_In_ HackerDeviceDirectMode* hackerDevice,
+	_Out_ IDXGISwapChain1** ppSwapChain,
+	DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc,
+	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* origFullscreenDesc)
+{
+	HackerContextDirectMode* hackerContext = NULL;
+	HackerSwapChain* hackerSwapChain = NULL;
+	IDXGISwapChain1* origSwapChain = NULL;
 
+	if (!hackerDevice)
+		return;
 
+	origSwapChain = *ppSwapChain;
+	hackerContext = hackerDevice->GetHackerContext();
+
+		hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
+		LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+		if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING == 1 && origFullscreenDesc && !origFullscreenDesc->Windowed))
+		{
+			// Some games react very strange (like render nothing) if set full screen state is called here)
+			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+			origSwapChain->SetFullscreenState(TRUE, nullptr);
+		}
+	// For 3DMigoto's crash handler emergency switch to windowed mode function:
+	if (overrideSwapChainDesc && (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		last_fullscreen_swap_chain = origSwapChain;
+
+	// When creating a new swapchain, we can assume this is the game creating
+	// the most important object, and return the wrapped swapchain to the game
+	// so it will call our Present.
+	*ppSwapChain = hackerSwapChain;
+
+	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
+}
+static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_DESC1* pDescCopy, DXGI_SWAP_CHAIN_DESC1* pOrigDescCopy,
+	_Out_  IDXGISwapChain1** ppSwapChain, IDXGIFactory* pFactory,
+	IDXGIOutput* pRestrictToOutput,
+	IUnknown* pCoreWindow)
+{
+	HRESULT hr;
+	D3DPRESENT_PARAMETERS d3dpp;
+	ZeroMemory(&d3dpp, sizeof(d3dpp));
+	D3DDISPLAYMODEEX d3ddm;
+	ZeroMemory(&d3ddm, sizeof(d3ddm));
+
+	d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->Format);
+	d3dpp.Windowed = true;
+	if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
+		d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+	else
+		d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+
+	// (D3DFORMAT)MFMapDXGIFormatToDX9Format(pDesc->Format);
+	d3dpp.EnableAutoDepthStencil = false;
+	d3dpp.BackBufferCount = pDesc->BufferCount;
+	d3dpp.BackBufferHeight = pDesc->Height;
+	d3dpp.BackBufferWidth = pDesc->Width;// *2;
+	if (!d3dpp.Windowed)
+		d3dpp.FullScreen_RefreshRateInHz = 120;// pFullscreenDesc->RefreshRate.Numerator / pFullscreenDesc->RefreshRate.Denominator;
+	else
+		d3dpp.FullScreen_RefreshRateInHz = 0;
+	d3dpp.hDeviceWindow = G->hWnd;
+	d3dpp.MultiSampleQuality = 0;
+	//pDesc->SampleDesc.Quality;
+	d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+	d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+	d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
+
+	hr = pHackerDevice->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
+
+	if (FAILED(hr))
+	{
+		LogInfo("->Failed result %#x\n\n", hr);
+		return hr;
+		//goto out_release;
+	}
+	IDirect3DSwapChain9* pSwapChain = nullptr;
+	if (FAILED(hr = pHackerDevice->mD3D9Device->GetSwapChain(0, &pSwapChain)))
+	{
+		LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
+		return hr;
+		//goto out_release;
+	}
+	pSwapChain->Release();
+	HackerSwapChain* pHackerSwapChain = nullptr;
+	wrap_factory2_swap_chain_hwd_d3d9(pHackerDevice, reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDescCopy, pOrigDescCopy, nullptr, pFactory, pRestrictToOutput, pCoreWindow, &pHackerSwapChain);
+	*ppSwapChain = pHackerSwapChain;
+}
 // -----------------------------------------------------------------------------
 // Actual hook for any IDXGICreateSwapChainForHwnd calls the game makes.
 // This can only be called with Win7+platform_update or greater, using
@@ -565,15 +1127,49 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HackerDevice *hackerDevice = NULL;
 	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
 	DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreenCopy = { 0 };
-
+	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
+	
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForHwnd(%p) called\n", This);
 	LogInfo("  Device = %p\n", pDevice);
 	LogInfo("  SwapChain = %p\n", ppSwapChain);
 	LogInfo("  Description1 = %p\n", pDesc);
+	LogInfo("  AlphaMode = %i\n", pDesc->AlphaMode);
+	LogInfo("  BufferCount = %i\n", pDesc->BufferCount);
+	LogInfo("  BufferUsage = %i\n", pDesc->BufferUsage);
+	/*LogInfo("  BufferUsage DXGI_USAGE_BACK_BUFFER = %i \n", pDesc->BufferUsage & DXGI_USAGE_BACK_BUFFER);
+	LogInfo("  BufferUsage DXGI_USAGE_UNORDERED_ACCESS = %i \n", pDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS);
+	LogInfo("  BufferUsage DXGI_USAGE_SHARED = %i \n", pDesc->BufferUsage & DXGI_USAGE_SHARED);
+	LogInfo("  BufferUsage DXGI_USAGE_SHADER_INPUT = %i \n", pDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT);
+	LogInfo("  BufferUsage DXGI_USAGE_RENDER_TARGET_OUTPUT = %i \n", pDesc->BufferUsage & DXGI_USAGE_RENDER_TARGET_OUTPUT);
+	LogInfo("  BufferUsage DXGI_USAGE_READ_ONLY = %i \n", pDesc->BufferUsage & DXGI_USAGE_READ_ONLY);
+	LogInfo("  BufferUsage DXGI_USAGE_DISCARD_ON_PRESENT = %i \n", pDesc->BufferUsage & DXGI_USAGE_DISCARD_ON_PRESENT);
+	LogInfo("  BufferUsage DXGI_CPU_ACCESS_NONE = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_NONE);
+	LogInfo("  BufferUsage DXGI_CPU_ACCESS_DYNAMIC = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_DYNAMIC);
+	LogInfo("  BufferUsage DXGI_CPU_ACCESS_READ_WRITE = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_READ_WRITE);
+	LogInfo("  BufferUsage DXGI_CPU_ACCESS_SCRATCH = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_SCRATCH);
+	LogInfo("  BufferUsage DXGI_CPU_ACCESS_FIELD = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_FIELD);*/
+	//DXGI_FORMAT_R8G8B8A8_UNORM_SRGB
+	LogInfo("  Flags = %i\n", pDesc->Flags);
+	LogInfo("  Format = %i\n", pDesc->Format);
+	LogInfo("  Height = %i\n", pDesc->Height);
+	LogInfo("  Width = %i\n", pDesc->Width);
+	LogInfo("  SwapEffect = %i\n", pDesc->SwapEffect);
+	LogInfo("  Scaling = %i\n", pDesc->Scaling);
+	LogInfo("  Stereo = %i\n", pDesc->Stereo);
 	LogInfo("  FullScreenDescription = %p\n", pFullscreenDesc);
+	LogInfo("  RestrictToOutput = %p\n", pRestrictToOutput);
+
+	if (pFullscreenDesc)
+	{
+		LogInfo("  Windowed = %i\n", pFullscreenDesc->Windowed);
+		LogInfo("  Scaling = %i\n", pFullscreenDesc->Scaling);
+		LogInfo("  RefreshRate.Denominator = %f\n", pFullscreenDesc->RefreshRate.Denominator);
+		LogInfo("  RefreshRate.Numerator = %f\n", pFullscreenDesc->RefreshRate.Numerator);
+	}
 
 	// Save window handle so we can translate mouse coordinates to the window:
 	G->hWnd = hWnd;
+	HWND window = G->hWnd;
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
@@ -585,18 +1181,132 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	if (pFullscreenDesc)
 		memcpy(&fullscreenCopy, pFullscreenDesc, sizeof(DXGI_SWAP_CHAIN_FULLSCREEN_DESC));
 
-	override_factory2_swap_chain(&pDesc, &descCopy, &fullscreenCopy);
+	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
-	get_tls()->hooking_quirk_protection = true;
-	HRESULT hr = fnOrigCreateSwapChainForHwnd(This, pDevice, hWnd, pDesc, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
-	get_tls()->hooking_quirk_protection = false;
-	if (FAILED(hr))
+	override_factory2_swap_chain(&pDesc, &descCopy, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1());
+	HRESULT hr;
+	if (G->gForceStereo == 2)
 	{
-		LogInfo("->Failed result %#x\n\n", hr);
-		goto out_release;
+		if (G->gDirectMode == 0)
+		{
+			D3DPRESENT_PARAMETERS d3dpp;
+			ZeroMemory(&d3dpp, sizeof(d3dpp));
+			D3DDISPLAYMODEEX d3ddm;
+			ZeroMemory(&d3ddm, sizeof(d3ddm));
+
+			d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->Format);
+			if (pFullscreenDesc)
+			{
+				d3dpp.Windowed = pFullscreenDesc->Windowed;
+				if (!d3dpp.Windowed)
+				{
+					d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
+					d3ddm.Height = pDesc->Height;
+					d3ddm.Width = pDesc->Width;
+					d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->Format);
+						//(D3DFORMAT)MFMapDXGIFormatToDX9Format(pDesc->Format);
+					d3ddm.RefreshRate = 120;// pFullscreenDesc->RefreshRate.Numerator / pFullscreenDesc->RefreshRate.Denominator;
+					d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+				}
+			}
+			else
+				d3dpp.Windowed = true;
+			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
+				d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+			else
+				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+
+			// (D3DFORMAT)MFMapDXGIFormatToDX9Format(pDesc->Format);
+			d3dpp.EnableAutoDepthStencil = false;
+			d3dpp.BackBufferCount = pDesc->BufferCount;
+			d3dpp.BackBufferHeight = pDesc->Height;
+			d3dpp.BackBufferWidth = pDesc->Width;// *2;
+			if (!d3dpp.Windowed)
+				d3dpp.FullScreen_RefreshRateInHz = 120;// pFullscreenDesc->RefreshRate.Numerator / pFullscreenDesc->RefreshRate.Denominator;
+			else
+				d3dpp.FullScreen_RefreshRateInHz = 0;
+			d3dpp.hDeviceWindow = G->hWnd;
+			d3dpp.MultiSampleQuality = 0;
+			//pDesc->SampleDesc.Quality;
+			d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
+
+			hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
+
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+			IDirect3DSwapChain9* pSwapChain = nullptr;
+			if (FAILED(hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->mD3D9Device->GetSwapChain(0, &pSwapChain)))
+			{
+				LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
+				goto out_release;
+			}
+			pSwapChain->Release();
+			HackerSwapChain* pHackerSwapChain = nullptr;
+			wrap_factory2_swap_chain_hwd_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), &descCopy, &origDescCopy, pFullscreenDesc, This, pRestrictToOutput, nullptr, &pHackerSwapChain);
+			*ppSwapChain = pHackerSwapChain;
+			/*WNDCLASSEX wndClass;
+			LPCWSTR className = L"3Dmigoto";
+			wndClass.cbSize = sizeof(wndClass);
+			wndClass.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
+			wndClass.lpfnWndProc = (WNDPROC)GetWindowLong(G->hWnd, GWLP_WNDPROC);
+			wndClass.cbClsExtra = 0;
+			wndClass.cbWndExtra = 0;
+			wndClass.hInstance = GetModuleHandle(0);
+			wndClass.hIcon = 0;
+			wndClass.hCursor = NULL;
+			wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+			wndClass.lpszMenuName = NULL;
+			wndClass.lpszClassName = className;
+			wndClass.hIconSm = 0;
+			HRESULT rhr = RegisterClassEx(&wndClass);
+			window = CreateWindow(className, L"3Dmigoto hidden", WS_OVERLAPPEDWINDOW, 0, 0, pDesc->Width,
+				pDesc->Height, GetDesktopWindow(), NULL, GetModuleHandle(0), NULL);
+			fullscreenCopy.Windowed = true;*/
+		}
+		else
+		{
+			get_tls()->hooking_quirk_protection = true;
+			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, &descCopy, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+			get_tls()->hooking_quirk_protection = false;
+
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, pFullscreenDesc);
+		}
+	}
+	else {
+		get_tls()->hooking_quirk_protection = true;
+		hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, &descCopy, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+		get_tls()->hooking_quirk_protection = false;
+
+		if (FAILED(hr))
+		{
+			LogInfo("->Failed result %#x\n\n", hr);
+			goto out_release;
+		}
+
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, pFullscreenDesc);
 	}
 
-	wrap_factory2_swap_chain(hackerDevice, ppSwapChain);
+	
+	/*if (G->gForceStereo == 2 && G->gDirectMode == 0)
+	{
+		IDXGIDevice1* pDXGIDevice;
+		hr = hackerDevice->GetPassThroughOrigDevice1()->QueryInterface(__uuidof(IDXGIDevice1), (void **)&pDXGIDevice);
+		UINT latency;
+		pDXGIDevice->GetMaximumFrameLatency(&latency);
+		if (latency < 2)
+			pDXGIDevice->SetMaximumFrameLatency(2);
+	}*/
 
 	LogInfo("->return result %#x\n", hr);
 out_release:
@@ -638,32 +1348,58 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		// No known cases
 		return fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc, pRestrictToOutput, ppSwapChain);
 	}
-
+	HRESULT hr;
 	HackerDevice *hackerDevice = NULL;
 	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
 
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForCoreWindow(%p) called\n", This);
 	LogInfo("  Device = %p\n", pDevice);
 	LogInfo("  SwapChain = %p\n", ppSwapChain);
 	LogInfo("  Description1 = %p\n", pDesc);
 
+	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
+
 	// FIXME: Need the hWnd for mouse support
+
+	//ICoreWindowInterop::get_WindowHandle
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(&pDesc, &descCopy, NULL);
+	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
 
-	get_tls()->hooking_quirk_protection = true;
-	HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc, pRestrictToOutput, ppSwapChain);
-	get_tls()->hooking_quirk_protection = false;
-	if (FAILED(hr))
+	if (G->gForceStereo == 2)
 	{
-		LogInfo("->Failed result %#x\n\n", hr);
-		goto out_release;
+		if (G->gDirectMode == 1) {
+			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, &descCopy, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
+				goto out_release;
+		}
+		else
+		{
+			get_tls()->hooking_quirk_protection = true;
+			HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, &descCopy, pRestrictToOutput, ppSwapChain);
+			get_tls()->hooking_quirk_protection = false;
+
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, nullptr);
+		}
 	}
-
-	wrap_factory2_swap_chain(hackerDevice, ppSwapChain);
-
+	else {
+		get_tls()->hooking_quirk_protection = true;
+		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, &descCopy, pRestrictToOutput, ppSwapChain);
+		get_tls()->hooking_quirk_protection = false;
+		if (FAILED(hr))
+		{
+			LogInfo("->Failed result %#x\n\n", hr);
+			goto out_release;
+		}
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, nullptr);
+	}
 	LogInfo("->return result %#x\n", hr);
 out_release:
 	if (hackerDevice)
@@ -703,8 +1439,10 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		return fnOrigCreateSwapChainForComposition(This, pDevice, pDesc, pRestrictToOutput, ppSwapChain);
 	}
 
-	HackerDevice *hackerDevice = NULL;
+	HRESULT hr;
+	HackerDevice* hackerDevice = NULL;
 	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
 
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForComposition(%p) called\n", This);
 	LogInfo("  Device = %p\n", pDevice);
@@ -715,20 +1453,64 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(&pDesc, &descCopy, NULL);
+	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
+	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
-	get_tls()->hooking_quirk_protection = true;
-	HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc, pRestrictToOutput, ppSwapChain);
-	get_tls()->hooking_quirk_protection = false;
-	if (FAILED(hr))
+	// FIXME: Need the hWnd for mouse support
+
+	/*hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
+
+	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());*/
+
+	if (G->gForceStereo == 2)
 	{
-		LogInfo("->Failed result %#x\n\n", hr);
-		goto out_release;
+		if (G->gDirectMode == 1) {
+			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, &descCopy, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
+				goto out_release;
+		}
+		else
+		{
+			get_tls()->hooking_quirk_protection = true;
+			HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, &descCopy, pRestrictToOutput, ppSwapChain);
+			get_tls()->hooking_quirk_protection = false;
+
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, nullptr);
+		}
 	}
-
-	wrap_factory2_swap_chain(hackerDevice, ppSwapChain);
-
+	else {
+		get_tls()->hooking_quirk_protection = true;
+		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, &descCopy, pRestrictToOutput, ppSwapChain);
+		get_tls()->hooking_quirk_protection = false;
+		if (FAILED(hr))
+		{
+			LogInfo("->Failed result %#x\n\n", hr);
+			goto out_release;
+		}
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, nullptr);
+	}
 	LogInfo("->return result %#x\n", hr);
+
+	//get_tls()->hooking_quirk_protection = true;
+	//HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc, pRestrictToOutput, ppSwapChain);
+	//get_tls()->hooking_quirk_protection = false;
+	//if (FAILED(hr))
+	//{
+	//	LogInfo("->Failed result %#x\n\n", hr);
+	//	goto out_release;
+	//}
+
+	//if (G->gForceStereo == 2)
+	//	wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
+	//else
+	//	wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc);
+
+	//LogInfo("->return result %#x\n", hr);
 out_release:
 	if (hackerDevice)
 		hackerDevice->Release();
@@ -847,27 +1629,115 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	LogInfo("  Description = %p\n", pDesc);
 
 	HackerDevice *hackerDevice = NULL;
-	DXGI_SWAP_CHAIN_DESC origSwapChainDesc;
+	DXGI_SWAP_CHAIN_DESC origSwapChainDesc = *pDesc;
+
+	//pDevice->AddRef();
+	//ULONG test = pDevice->Release();
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_swap_chain(pDesc, &origSwapChainDesc);
+	//pDevice->AddRef();
+	//test = pDevice->Release();
 
-	get_tls()->hooking_quirk_protection = true;
-	HRESULT hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
-	get_tls()->hooking_quirk_protection = false;
-	if (FAILED(hr))
+	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1());
+	HRESULT hr;
+	if (G->gForceStereo == 2)
 	{
-		LogInfo("->Failed result %#x\n\n", hr);
-		goto out_release;
+		if (G->gDirectMode == 0)
+		{
+			D3DPRESENT_PARAMETERS d3dpp;
+			ZeroMemory(&d3dpp, sizeof(d3dpp));
+			D3DDISPLAYMODEEX d3ddm;
+			ZeroMemory(&d3ddm, sizeof(d3ddm));
+			d3dpp.Windowed = pDesc->Windowed;
+			d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->BufferDesc.Format);
+			if (!pDesc->Windowed)
+			{
+				d3dpp.FullScreen_RefreshRateInHz = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+
+				d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
+				d3ddm.Height = pDesc->BufferDesc.Height;
+				d3ddm.Width = pDesc->BufferDesc.Width;
+				d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+				d3ddm.RefreshRate = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+				d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+			}
+			else
+				d3dpp.FullScreen_RefreshRateInHz = 0;
+			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
+				d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+			else
+				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+
+			d3dpp.EnableAutoDepthStencil = false;
+			d3dpp.BackBufferCount = pDesc->BufferCount;
+			d3dpp.BackBufferHeight = pDesc->BufferDesc.Height;
+			d3dpp.BackBufferWidth = pDesc->BufferDesc.Width;// *2;
+
+			d3dpp.hDeviceWindow = G->hWnd;
+			d3dpp.MultiSampleQuality = 0;// pDesc->SampleDesc.Quality;
+			d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
+
+			hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
+
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+			IDirect3DSwapChain9* pSwapChain = nullptr;
+			if (FAILED(hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->mD3D9Device->GetSwapChain(0, &pSwapChain)))
+			{
+				LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
+				goto out_release;
+			}
+			pSwapChain->Release();
+
+			IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+			LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+			analyse_iunknown(retChain);
+
+			HackerSwapChain* pHackerSwapChain = nullptr;
+			wrap_swap_chain_d3d9(This, reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDesc, &origSwapChainDesc, &pHackerSwapChain);
+			*ppSwapChain = pHackerSwapChain;
+		}
+		else {
+			get_tls()->hooking_quirk_protection = true;
+			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+			get_tls()->hooking_quirk_protection = false;
+			if (FAILED(hr))
+			{
+				LogInfo("->Failed result %#x\n\n", hr);
+				goto out_release;
+			}
+
+			IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+			LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+			analyse_iunknown(retChain);
+
+			wrap_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc, &origSwapChainDesc);
+		}
 	}
+	else {
+	
+		get_tls()->hooking_quirk_protection = true;
+		hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+		get_tls()->hooking_quirk_protection = false;
+		if (FAILED(hr))
+		{
+			LogInfo("->Failed result %#x\n\n", hr);
+			goto out_release;
+		}
 
-	IDXGISwapChain *retChain = ppSwapChain ? *ppSwapChain : nullptr;
-	LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
-	analyse_iunknown(retChain);
+		IDXGISwapChain *retChain = ppSwapChain ? *ppSwapChain : nullptr;
+		LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+		analyse_iunknown(retChain);
 
-	wrap_swap_chain(hackerDevice, ppSwapChain, pDesc, &origSwapChainDesc);
+		wrap_swap_chain(hackerDevice, ppSwapChain, pDesc, &origSwapChainDesc);
 
+	}
 	LogInfo("->IDXGIFactory::CreateSwapChain return result %#x\n\n", hr);
 out_release:
 	if (hackerDevice)

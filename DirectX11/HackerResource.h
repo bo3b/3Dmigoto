@@ -1,0 +1,120 @@
+#pragma once
+#include "HackerContextDirectMode.h"
+#include "HookedResource.h"
+//DEFINE_GUID(IID_HackerTexture,
+//	0x2b14cd85, 0xc04e, 0x4235, 0x86, 0x17, 0x58, 0x98, 0x88, 0x66, 0xa0, 0xb6);
+static int GetNumMipLevels(int width, int height)
+{
+	int numLevels = 1;
+	while ((width > 1) || (height > 1))
+	{
+		width = max(width / 2, 1);
+		height = max(height / 2, 1);
+		++numLevels;
+	}
+
+	return numLevels;
+}
+enum RenderTargetStereoMode
+{
+	Array,
+	Duplication
+};
+class HackerResource
+{
+protected:
+	bool m_is_stereo;
+	void Delete();
+	HackerResource* hackerResource();
+	//SurfaceCreateMode mCreateMode;
+public:
+	//D3D11_RESOURCE_DIMENSION resourceDim;
+	bool m_init_deferred_views;
+	//virtual HRESULT STDMETHODCALLTYPE QueryInterface(
+	//		/* [in] */ REFIID riid,
+	//		/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject) = 0;
+
+	//virtual ULONG STDMETHODCALLTYPE AddRef(void) = 0;
+
+	//virtual ULONG STDMETHODCALLTYPE Release(void) = 0;
+
+	//virtual void STDMETHODCALLTYPE GetDevice(
+	//	/* [annotation] */
+	//	_Outptr_  ID3D11Device** ppDevice) = 0;
+
+	//virtual HRESULT STDMETHODCALLTYPE GetPrivateData(
+	//	/* [annotation] */
+	//	_In_  REFGUID guid,
+	//	/* [annotation] */
+	//	_Inout_  UINT* pDataSize,
+	//	/* [annotation] */
+	//	_Out_writes_bytes_opt_(*pDataSize)  void* pData) = 0;
+
+	//virtual HRESULT STDMETHODCALLTYPE SetPrivateData(
+	//	/* [annotation] */
+	//	_In_  REFGUID guid,
+	//	/* [annotation] */
+	//	_In_  UINT DataSize,
+	//	/* [annotation] */
+	//	_In_reads_bytes_opt_(DataSize)  const void* pData) = 0;
+
+	//virtual HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(
+	//	/* [annotation] */
+	//	_In_  REFGUID guid,
+	//	/* [annotation] */
+	//	_In_opt_  const IUnknown* pData) = 0;
+
+	//virtual void STDMETHODCALLTYPE GetType(
+	//	/* [annotation] */
+	//	_Out_  D3D11_RESOURCE_DIMENSION* pResourceDimension) = 0;
+
+	//virtual void STDMETHODCALLTYPE SetEvictionPriority(
+	//	/* [annotation] */
+	//	_In_  UINT EvictionPriority) = 0;
+
+	//virtual UINT STDMETHODCALLTYPE GetEvictionPriority(void) = 0;
+
+	RenderTargetStereoMode m_rt_stereo_mode;
+	//ID3D11Resource* mOrigResource;
+	//ID3D11Resource* mRightResource;
+	HackerDeviceDirectMode* mHackerDevice;
+
+	UINT mip_levels;
+	UINT array_size;
+	UINT height;
+	UINT width;
+
+	std::vector<HackerRenderTargetView*> mRTVs;
+	std::vector<HackerUnorderedAccessView*> mUAVs;
+	std::vector<HackerDepthStencilView*> mDSVs;
+	std::vector<HackerShaderResourceView*> mSRVs;
+
+	CRITICAL_SECTION mRTVsCS;
+	CRITICAL_SECTION mUAVsCS;
+	CRITICAL_SECTION mDSVsCS;
+	CRITICAL_SECTION mSRVsCS;
+
+	HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, bool stereoAllowed, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig = false);
+	
+	bool is_stereo();
+	void deferred_stereoize_create_views();
+
+	bool stereoAllowed;
+	bool deferredViews();
+
+	virtual void deferred_stereoize() = 0;
+	virtual HRESULT CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView **ppUAV, ID3D11UnorderedAccessView **ppUAVLeft, ID3D11UnorderedAccessView **ppUAVRight);
+	virtual void CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC *pNewDesc, ID3D11Resource **ppOrigResource, ID3D11RenderTargetView** ppRTVRight);
+	virtual void CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11DepthStencilView** ppDSVRight);
+	virtual void CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc);
+
+	bool possibleDepthBuffer;
+	HackerTexture2D *hackerTexture2D;
+
+	ID3D11Resource* origResource;
+	ID3D11Resource* rightResource;
+
+	ID3D11Resource* wrappedRealResource;
+
+	bool dm_game_3dvision_fix_stereo_sig;
+};

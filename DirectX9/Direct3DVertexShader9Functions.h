@@ -16,7 +16,7 @@ inline void D3D9Wrapper::IDirect3DVertexShader9::Delete()
 }
 D3D9Wrapper::IDirect3DVertexShader9::IDirect3DVertexShader9(::LPDIRECT3DVERTEXSHADER9 pVS, D3D9Wrapper::IDirect3DDevice9 *hackerDevice)
     : D3D9Wrapper::IDirect3DShader9((IUnknown*) pVS, hackerDevice, Vertex),
-	bound(false),
+	bound_count(0),
 	zero_d3d_ref_count(false)
 {
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pVS) {
@@ -77,7 +77,7 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DVertexShader9::Release(THIS)
     {
 		if (!gLogDebug) LogInfo("IDirect3DVertexShader9::Release handle=%p, counter=%d, internal counter = %d\n", m_pUnk, m_ulRef, ulRef);
 		zero_d3d_ref_count = true;
-		if (!bound)
+		if (bound_count == 0)
 			Delete();
     }
     return ulRef;

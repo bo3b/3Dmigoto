@@ -19,6 +19,10 @@
 #include <D3Dcompiler.h>
 #include <codecvt>
 
+#include <algorithm>
+#include <string>
+#include <cctype>
+
 #include "nvapi.h"
 #include "log.h"
 #include "util.h"
@@ -32,8 +36,12 @@
 #include "D3D_Shaders\stdafx.h"
 #include "ResourceHash.h"
 #include "ShaderRegex.h"
-#include "CommandList.h"
+#include "CommandList.h" 
 #include "Hunting.h"
+#include "HackerShader.h"
+
+//#include "DirectModeShaderPatch.h"
+//#include "HackerTexture2D.h"
 
 // A map to look up the HackerDevice from an IUnknown. The reason for using an
 // IUnknown as the key is that an ID3D11Device and IDXGIDevice are actually two
@@ -76,7 +84,6 @@
 // won't).
 typedef std::unordered_map<IUnknown *, HackerDevice *> DeviceMap;
 static DeviceMap device_map;
-
 // This will look up a HackerDevice corresponding to some unknown device object
 // (ID3D11Device*, IDXGIDevice*, etc). It will bump the refcount on the
 // returned interface.
@@ -100,6 +107,7 @@ HackerDevice* lookup_hacker_device(IUnknown *unknown)
 	// either way we no longer need to call lookup_hooked_device.
 	if (SUCCEEDED(unknown->QueryInterface(IID_HackerDevice, (void**)&ret))) {
 		LogInfo("lookup_hacker_device(%p): Supports HackerDevice\n", unknown);
+		//ret->Release();
 		return ret;
 	}
 
@@ -239,19 +247,21 @@ static void unregister_hacker_device(HackerDevice *hacker_device)
 }
 
 // -----------------------------------------------------------------------------------------------
-
-HackerDevice::HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) : 
+HackerDevice::HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) :
 	mStereoHandle(0), mStereoResourceView(0), mStereoTexture(0),
 	mIniResourceView(0), mIniTexture(0),
-	mZBufferResourceView(0)
+	mZBufferResourceView(0),
+	migotoResourceCount(0)
+	
 {
 	mOrigDevice1 = pDevice1;
 	mRealOrigDevice1 = pDevice1;
 	mOrigContext1 = pContext1;
+
 	// Must be done after mOrigDevice1 is set:
 	mUnknown = register_hacker_device(this);
-}
 
+}
 HRESULT HackerDevice::CreateStereoParamResources()
 {
 	HRESULT hr;
@@ -263,57 +273,78 @@ HRESULT HackerDevice::CreateStereoParamResources()
 	// mStereoHandle calls Begin() and End() on the immediate context.
 
 	// Todo: This call will fail if stereo is disabled. Proper notification?
-	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mOrigDevice1, &mStereoHandle);
-	if (nvret != NVAPI_OK)
-	{
-		mStereoHandle = 0;
-		LogInfo("HackerDevice::CreateStereoParamResources NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
-		return nvret;
-	}
-	mParamTextureManager.mStereoHandle = mStereoHandle;
-	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
+	
+		nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mOrigDevice1, &mStereoHandle);
+		if (nvret != NVAPI_OK)
+		{
+			mStereoHandle = 0;
+			LogInfo("HackerDevice::CreateStereoParamResources NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
+			return nvret;
+		}
+		mParamTextureManager.mStereoHandle = mStereoHandle;
+		//float test;
+		//nvret = NvAPI_Stereo_GetEyeSeparation(mStereoHandle, &test);
 
+		if (G->gDirectMode == 1)
+		{
+			nvret = NvAPI_Stereo_Activate(mStereoHandle);
+			if (nvret != NVAPI_OK)
+			{
+				mStereoHandle = 0;
+				LogInfo("HackerDevice::NvAPI_Stereo_Activate failed: %d\n", nvret);
+				return nvret;
+			}
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
+
+		LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
+	
 	// Create stereo parameter texture.
 	LogInfo("  creating stereo parameter texture.\n");
 
-	D3D11_TEXTURE2D_DESC desc;
-	memset(&desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
-	desc.Width = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexWidth;
-	desc.Height = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexHeight;
-	desc.MipLevels = 1;
-	desc.ArraySize = 1;
-	desc.Format = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexFormat;
-	desc.SampleDesc.Count = 1;
-	desc.SampleDesc.Quality = 0;
-	desc.Usage = D3D11_USAGE_DEFAULT;
-	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-	desc.CPUAccessFlags = 0;
-	desc.MiscFlags = 0;
-	hr = mOrigDevice1->CreateTexture2D(&desc, 0, &mStereoTexture);
-	if (FAILED(hr))
-	{
-		LogInfo("    call failed with result = %x.\n", hr);
-		return hr;
-	}
-	LogInfo("    stereo texture created, handle = %p\n", mStereoTexture);
-
+	
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
+		desc.Width = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexWidth;
+		desc.Height = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexHeight;
+		desc.MipLevels = 1;
+		desc.ArraySize = 1;
+		desc.Format = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexFormat;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		hr = mOrigDevice1->CreateTexture2D(&desc, 0, &mStereoTexture);
+		if (FAILED(hr))
+		{
+			LogInfo("    call failed with result = %x.\n", hr);
+			return hr;
+		}
+		migotoResourceCount++;
+		LogInfo("    stereo texture created, handle = %p\n", mStereoTexture);
+	
 	// Since we need to bind the texture to a shader input, we also need a resource view.
 	LogInfo("  creating stereo parameter resource view.\n");
-
-	D3D11_SHADER_RESOURCE_VIEW_DESC descRV;
-	memset(&descRV, 0, sizeof(D3D11_SHADER_RESOURCE_VIEW_DESC));
-	descRV.Format = desc.Format;
-	descRV.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-	descRV.Texture2D.MostDetailedMip = 0;
-	descRV.Texture2D.MipLevels = -1;
-	hr = mOrigDevice1->CreateShaderResourceView(mStereoTexture, &descRV, &mStereoResourceView);
-	if (FAILED(hr))
-	{
-		LogInfo("    call failed with result = %x.\n", hr);
-		return hr;
-	}
-
+		D3D11_SHADER_RESOURCE_VIEW_DESC descRV;
+		memset(&descRV, 0, sizeof(D3D11_SHADER_RESOURCE_VIEW_DESC));
+		descRV.Texture1D.MostDetailedMip = 0;
+		descRV.Texture1D.MipLevels = 1;
+		descRV.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+		descRV.Format = nv::stereo::ParamTextureManagerD3D11::Parms::StereoTexFormat;
+		hr = mOrigDevice1->CreateShaderResourceView(mStereoTexture, &descRV, &mStereoResourceView);
+		if (FAILED(hr))
+		{
+			LogInfo("    call failed with result = %x.\n", hr);
+			return hr;
+		}
+		migotoResourceCount++;
 	LogInfo("    stereo texture resource view created, handle = %p.\n", mStereoResourceView);
+
+	mStereoParams = mStereoResourceView;
+	mStereoParamsRes = mStereoTexture;
 	return S_OK;
 }
 
@@ -372,6 +403,7 @@ HRESULT HackerDevice::CreateIniParamResources()
 		LogInfo("    CreateTexture1D call failed with result = %x.\n", ret);
 		return ret;
 	}
+	migotoResourceCount++;
 	LogInfo("    IniParam texture created, handle = %p\n", mIniTexture);
 
 	// Since we need to bind the texture to a shader input, we also need a resource view.
@@ -387,7 +419,7 @@ HRESULT HackerDevice::CreateIniParamResources()
 		LogInfo("   CreateShaderResourceView call failed with result = %x.\n", ret);
 		return ret;
 	}
-
+	migotoResourceCount++;
 	LogInfo("    Iniparams resource view created, handle = %p.\n", mIniResourceView);
 	return S_OK;
 }
@@ -409,9 +441,11 @@ void HackerDevice::CreatePinkHuntingResources()
 		if (SUCCEEDED(hr))
 		{
 			hr = mOrigDevice1->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), NULL, &G->mPinkingShader);
-			CleanupShaderMaps(G->mPinkingShader);
+//			CleanupShaderMaps(G->mPinkingShader);
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
+			else
+				migotoResourceCount++;
 			blob->Release();
 		}
 	}
@@ -422,7 +456,7 @@ HRESULT HackerDevice::SetGlobalNVSurfaceCreationMode()
 	HRESULT hr;
 
 	// Override custom settings.
-	if (mStereoHandle && G->gSurfaceCreateMode >= 0)
+	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && (G->gForceStereo != 2 || G->gDirectMode == 1))
 	{
 		NvAPIOverride();
 		LogInfo("  setting custom surface creation mode.\n");
@@ -437,8 +471,12 @@ HRESULT HackerDevice::SetGlobalNVSurfaceCreationMode()
 
 	return S_OK;
 }
-
-
+void HackerDevice::Create3DMigotoResourcesCommon()
+{
+	CreateIniParamResources();
+	CreatePinkHuntingResources();
+	SetGlobalNVSurfaceCreationMode();
+}
 // With the addition of full DXGI support, this init sequence is too dangerous
 // to do at object creation time.  The NV CreateHandleFromIUnknown calls back
 // into this device, so we need to have it set up and ready.
@@ -456,9 +494,7 @@ void HackerDevice::Create3DMigotoResources()
 	LockResourceCreationMode();
 
 	CreateStereoParamResources();
-	CreateIniParamResources();
-	CreatePinkHuntingResources();
-	SetGlobalNVSurfaceCreationMode();
+	Create3DMigotoResourcesCommon();
 
 	UnlockResourceCreationMode();
 
@@ -517,7 +553,7 @@ ID3D11DeviceContext1* HackerDevice::GetPossiblyHookedOrigContext1()
 ID3D11DeviceContext1* HackerDevice::GetPassThroughOrigContext1()
 {
 	if (mHackerContext)
-		return mHackerContext->GetPassThroughOrigContext1();
+		return mHackerContext->GetActualPassThroughOrigContext1();
 
 	return mOrigContext1;
 }
@@ -556,7 +592,7 @@ void HackerDevice::HookDevice()
 
 // Currently, critical lock must be taken BEFORE this is called.
 
-static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
+void HackerDevice::RegisterForReload(HackerShader* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
 	ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, FILETIME timeStamp, wstring text, bool deferred_replacement_candidate)
 {
 	LogInfo("    shader registered for possible reloading: %016llx_%ls as %s - %ls\n", hash, shaderType.c_str(), shaderModel.c_str(), text.c_str());
@@ -567,16 +603,18 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	if (pClassLinkage)
 		pClassLinkage->AddRef();
 
-	G->mReloadedShaders[ppShader].hash = hash;
-	G->mReloadedShaders[ppShader].shaderType = shaderType;
-	G->mReloadedShaders[ppShader].shaderModel = shaderModel;
-	G->mReloadedShaders[ppShader].linkage = pClassLinkage;
-	G->mReloadedShaders[ppShader].byteCode = byteCode;
-	G->mReloadedShaders[ppShader].timeStamp = timeStamp;
-	G->mReloadedShaders[ppShader].replacement = NULL;
-	G->mReloadedShaders[ppShader].infoText = text;
-	G->mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
-	G->mReloadedShaders[ppShader].deferred_replacement_processed = false;
+	//G->mReloadedShaders[ppShader].hash = hash;
+	//ppShader->shaderType = shaderType;
+	ppShader->shaderModel = shaderModel;
+	ppShader->linkage = pClassLinkage;
+	ppShader->byteCode = byteCode;
+	ppShader->timeStamp = timeStamp;
+	ppShader->replacement = NULL;
+	ppShader->infoText = text;
+	ppShader->deferred_replacement_candidate = deferred_replacement_candidate;
+	ppShader->deferred_replacement_processed = false;
+	G->mReloadedShaders.emplace_back(ppShader);
+
 }
 
 
@@ -587,13 +625,13 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 // feature in the d3dx.ini.  Seems like it might be nice to have them named *_orig.bin, to
 // make them more clear.
 
-static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void *pShaderBytecode, SIZE_T pBytecodeLength)
+static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void *pShaderBytecode, SIZE_T pBytecodeLength, wchar_t *shader_cache_path)
 {
 	wchar_t path[MAX_PATH];
 	HANDLE f;
 	bool exists = false;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_CACHE_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", shader_cache_path, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -612,7 +650,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 			delete[] buf;
 			if (exists)
 				break;
-			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", G->SHADER_CACHE_PATH, hash, pShaderType, ++cnt);
+			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", shader_cache_path, hash, pShaderType, ++cnt);
 			f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		}
 	}
@@ -741,16 +779,20 @@ bail_close_handle:
 // This will load either *_replace.bin, or *.bin variants.
 
 static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wchar_t *shader_path, bool *pHLSL)
 {
 	wchar_t path[MAX_PATH];
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", shader_path, hash, pShaderType);
 	if (LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
+	{
+		if (pHLSL)
+			*pHLSL = true;
 		return true;
+	}
 
 	// If we can't find an HLSL compiled version, look for ASM assembled one.
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", shader_path, hash, pShaderType);
 	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp);
 }
 
@@ -760,13 +802,13 @@ static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
 
 static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 	__in const void *pShaderBytecode, SIZE_T pBytecodeLength, const char *pOverrideShaderModel,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine, wchar_t *shader_path)
 {
 	wchar_t path[MAX_PATH];
 	HANDLE f;
 	string shaderModel;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", shader_path, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -851,7 +893,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// Cache binary replacement.
 			if (G->CACHE_SHADERS && pCode)
 			{
-				swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+				swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", shader_path, hash, pShaderType);
 				FILE *fw;
 				wfopen_ensuring_access(&fw, path, L"wb");
 				if (fw)
@@ -891,13 +933,13 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 // So it should be clear by name, what type of file they are.  
 
 static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const void *pShaderBytecode, SIZE_T pBytecodeLength,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine, wchar_t *shader_path)
 {
 	wchar_t path[MAX_PATH];
 	HANDLE f;
 	string shaderModel;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", shader_path, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -949,7 +991,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 					{
 						// Write reassembled binary output as a cached shader.
 						FILE *fw;
-						swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH, hash, pShaderType);
+						swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", shader_path, hash, pShaderType);
 						wfopen_ensuring_access(&fw, path, L"wb");
 						if (fw)
 						{
@@ -998,7 +1040,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		string &pShaderModel, FILETIME &pTimeStamp,
 		wstring &pHeaderLine, const wchar_t *shaderType,
 		string &foundShaderModel, FILETIME &timeStamp,
-		const char *overrideShaderModel)
+		const char *overrideShaderModel, wchar_t *shader_path, wchar_t *shader_cache_path)
 {
 	wchar_t val[MAX_PATH];
 	string asmText;
@@ -1012,7 +1054,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		return NULL;
 
 	// Skip?
-	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->SHADER_PATH, hash, shaderType);
+	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", shader_path, hash, shaderType);
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
 		LogInfo("    skipping shader marked bad. %S\n", val);
 		return NULL;
@@ -1020,9 +1062,9 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	// Store HLSL export files in ShaderCache, auto-Fixed shaders in ShaderFixes
 	if (G->EXPORT_HLSL >= 1)
-		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_CACHE_PATH, hash, shaderType);
+		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", shader_cache_path, hash, shaderType);
 	else
-		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_PATH, hash, shaderType);
+		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", shader_path, hash, shaderType);
 
 	// If we can open the file already, it exists, and thus we should skip doing this slow operation again.
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
@@ -1167,7 +1209,6 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	return !!pCode;
 }
-
 // Fairly bold new strategy here for ReplaceShader. 
 // This is called at launch to replace any shaders that we might want patched to fix problems.
 // It would previously use both ShaderCache, and ShaderFixes both to fix shaders, but this is
@@ -1208,51 +1249,187 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 char* HackerDevice::_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *shaderType, const void *pShaderBytecode,
 	SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, FILETIME &timeStamp,
-	wstring &headerLine, const char *overrideShaderModel)
+	wstring &headerLine, const char *overrideShaderModel, wchar_t *shader_path, wchar_t *shader_cache_path, bool *pHLSL)
 {
 	foundShaderModel = "";
 	timeStamp = { 0 };
 
 	char *pCode = 0;
 
-	if (!G->SHADER_PATH[0] || !G->SHADER_CACHE_PATH[0])
+	if (!shader_path[0] || !shader_cache_path[0])
 		return NULL;
 
 	// Export every original game shader as a .bin file.
 	if (G->EXPORT_BINARY)
-		ExportOrigBinary(hash, shaderType, pShaderBytecode, BytecodeLength);
+		ExportOrigBinary(hash, shaderType, pShaderBytecode, BytecodeLength, shader_cache_path);
 
 	// Export every shader seen as an ASM text file.
 	if (G->EXPORT_SHADERS)
-		CreateAsmTextFile(G->SHADER_CACHE_PATH, hash, shaderType, pShaderBytecode, BytecodeLength, G->patch_cb_offsets);
+		CreateAsmTextFile(shader_cache_path, hash, shaderType, pShaderBytecode, BytecodeLength, G->patch_cb_offsets);
 
 
 	// Read the binary compiled shaders, as previously cached shaders.  This is how
 	// fixes normally ship, so that we just load previously compiled/assembled shaders.
-	if (LoadBinaryShaders(hash, shaderType, pCode, pCodeSize, foundShaderModel, timeStamp))
+	if (LoadBinaryShaders(hash, shaderType, pCode, pCodeSize, foundShaderModel, timeStamp, shader_path, pHLSL))
 		return pCode;
 
 	// Load previously created HLSL shaders, but only from ShaderFixes.
 	if (ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
-				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine)) {
+				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine, shader_path)) {
+		if (pHLSL)
+			*pHLSL = true;
 		return pCode;
 	}
 
 	// If still not found, look for replacement ASM text shaders.
 	if (ReplaceASMShader(hash, shaderType, pShaderBytecode, BytecodeLength,
-				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine)) {
+				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine, shader_path)) {
 		return pCode;
 	}
 
 	if (DecompileAndPossiblyPatchShader(hash, shaderType, pShaderBytecode, BytecodeLength,
 				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine,
-				shaderType, foundShaderModel, timeStamp, overrideShaderModel)) {
+				shaderType, foundShaderModel, timeStamp, overrideShaderModel, shader_path, shader_cache_path)) {
+		if (pHLSL)
+			*pHLSL = true;
 		return pCode;
 	}
 
 	return NULL;
 }
 
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, HackerVertexShader ** ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11VertexShader *pRealShader = nullptr;
+	LogDebug(" create vertex shader, size - %i \n", BytecodeLength);
+		hr = mOrigDevice1->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogInfo("    error replacing shader.\n");
+			return hr;
+		}
+		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr, nullptr);
+
+	return hr;
+}
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11PixelShader * pOrigShader,HackerPixelShader ** ppShaderWrapper)
+{
+	LogDebug(" create pixel shader \n");
+	ID3D11PixelShader *pRealShader = nullptr;
+	HRESULT hr = GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
+	}
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1);
+	
+	return hr;
+}
+template <class ID3D11Shader, class ID3D11ShaderWrapper,
+	HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+		__in const void *pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage *pClassLinkage,
+		__out_opt ID3D11Shader **ppShader)
+>
+static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDevice *pHackerDevice, UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+	ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ShaderOverride *pShaderOverride, ID3D11Shader * pOrigShader, ID3D11ShaderWrapper **ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11Shader *pRealShader = nullptr;
+	hr = (pHackerDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
+	}
+	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDevice, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr);
+	return hr;
+
+}
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11DomainShader * pOrigShader, HackerDomainShader ** ppShaderWrapper)
+{
+	LogDebug(" create domain shader \n");
+	return ReplaceShaderFromShaderFixesTemplate<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"ds", pShaderOverride, pOrigShader, ppShaderWrapper);
+}
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+	ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, HackerGeometryShader **ppShaderWrapper)
+{
+	LogDebug(" create geometry shader \n");
+	HRESULT hr;
+	ID3D11GeometryShader *pRealShader = nullptr;
+	hr = GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
+	}
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, -1, nullptr, 0);
+	return hr;
+}
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11HullShader * pOrigShader, HackerHullShader ** ppShaderWrapper)
+{
+	LogDebug(" create hull shader \n");
+	return ReplaceShaderFromShaderFixesTemplate<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"hs", pShaderOverride, pOrigShader, ppShaderWrapper);
+}
+
+HRESULT HackerDevice::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11ComputeShader * pOrigShader, HackerComputeShader ** ppShaderWrapper)
+{
+	LogDebug(" create compute shader \n");
+	ID3D11ComputeShader *pRealShader = nullptr;
+	HRESULT hr = GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
+	}
+	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr);
+	return hr;
+}
+void HackerDevice::Delete()
+{
+	unregister_hacker_device(this);
+	if (mIniResourceView)
+	{
+		long result = mIniResourceView->Release();
+		mIniResourceView = 0;
+		LogInfo("  releasing ini parameters resource view, result = %d\n", result);
+	}
+	if (mIniTexture)
+	{
+		long result = mIniTexture->Release();
+		mIniTexture = 0;
+		LogInfo("  releasing iniparams texture, result = %d\n", result);
+	}
+
+	for (auto& it : mAutoScissorBytecodePS) {
+		for (auto& _it : it.second)
+			_it.second->Release();
+		it.second.clear();
+	}
+	mAutoScissorBytecodePS.clear();
+	for (auto& it : mAutoScissorBytecodeGS) {
+		for (auto& _it : it.second)
+			_it.second->Release();
+		it.second.clear();
+	}
+	mAutoScissorBytecodeGS.clear();
+	for (auto& it : mAutoScissorBytecodeHS) {
+		for (auto& _it : it.second)
+			_it.second->Release();
+		it.second.clear();
+	}
+	mAutoScissorBytecodeHS.clear();
+	for (auto& it : mAutoScissorBytecodeDS) {
+		for (auto& _it : it.second)
+			_it.second->Release();
+		it.second.clear();
+	}
+	mAutoScissorBytecodeDS.clear();
+	if (G->mPinkingShader)
+	{
+		long result = G->mPinkingShader->Release();
+		G->mPinkingShader = 0;
+		LogInfo("  releasing G->mPinkingShader, result = %d\n", result);
+	}
+}
 // This function handles shaders replaced from ShaderFixes at load time with or
 // without hunting.
 //
@@ -1262,50 +1439,59 @@ char* HackerDevice::_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *sh
 //
 // When hunting is enabled we always save off the original shader because the
 // answer to "do we need the original?" is "...maybe?"
-template <class ID3D11Shader,
-	 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-			 __in const void *pShaderBytecode,
-			 __in SIZE_T BytecodeLength,
-			 __in_opt ID3D11ClassLinkage *pClassLinkage,
-			 __out_opt ID3D11Shader **ppShader)
-	 >
-HRESULT HackerDevice::ReplaceShaderFromShaderFixes(UINT64 hash,
-		const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader **ppShader,
-		wchar_t *shaderType)
+template <class ID3D11Shader, class ID3D11ShaderWrapper, 
+	HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+					 __in const void *pShaderBytecode,
+					 __in SIZE_T BytecodeLength,
+					 __in_opt ID3D11ClassLinkage *pClassLinkage,
+					 __out_opt ID3D11Shader **ppShader),
+	HRESULT(HackerDevice::*ReplaceShader)(
+		UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11Shader *pOrigShader, ID3D11ShaderWrapper **ppShaderWrapper)>
+	HRESULT HackerDevice::ReplaceShaderFromShaderFixes(UINT64 hash,
+		const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage,
+		wchar_t* shaderType, ID3D11ShaderWrapper** ppShaderWrapper)
 {
-	ShaderOverrideMap::iterator override;
-	const char *overrideShaderModel = NULL;
+	const char* overrideShaderModel = NULL;
 	SIZE_T replaceShaderSize;
 	string shaderModel;
 	wstring headerLine;
 	FILETIME ftWrite;
 	HRESULT hr = E_FAIL;
 
-	// Check if the user has overridden the shader model:
-	override = lookup_shaderoverride(hash);
-	if (override != G->mShaderOverrideMap.end()) {
-		if (override->second.model[0])
-			overrideShaderModel = override->second.model;
-	}
-
-	char *replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
+	ShaderOverride* pShaderOverride = nullptr;
+	char* replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
 			pShaderBytecode, BytecodeLength, replaceShaderSize,
-			shaderModel, ftWrite, headerLine, overrideShaderModel);
+			shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH, G->SHADER_CACHE_PATH);
+
 	if (!replaceShader)
 		return E_FAIL;
 
-	// Create the new shader.
-	LogDebug("    HackerDevice::Create%lsShader.  Device: %p\n", shaderType, this);
-
-	*ppShader = NULL; // Appease the static analysis gods
-	hr = (mOrigDevice1->*OrigCreateShader)(replaceShader, replaceShaderSize, pClassLinkage, ppShader);
-	if (FAILED(hr)) {
-		LogInfo("    error replacing shader.\n");
-		goto out_delete;
+	ShaderOverrideMap::iterator i;
+	i = lookup_shaderoverride(hash);
+	if (i != G->mShaderOverrideMap.end()) {
+		pShaderOverride = &i->second;
+		overrideShaderModel = pShaderOverride->model;
 	}
 
-	CleanupShaderMaps(*ppShader);
+	// Create the new shader.
+	LogDebug("    HackerDevice::Create%lsShader.  Device: %p\n", shaderType, this);
+	//*ppShader = NULL; // Appease the static analysis gods
+	ID3D11Shader* pRealShader = nullptr;
+
+	CleanupShaderMaps(*ppShaderWrapper);
+
+	// FIXME: We have some very similar data structures that we should merge together:
+	// mReloadedShaders and mOriginalShader.
+	ID3D11Shader* pOrigShader = KeepOriginalShader<ID3D11Shader, OrigCreateShader>
+		(hash, pShaderOverride, shaderType, pShaderBytecode, BytecodeLength, pClassLinkage);
+
+	hr = (this->*ReplaceShader)(hash, replaceShader, replaceShaderSize, pClassLinkage, pShaderOverride, pOrigShader, ppShaderWrapper);
+
+
+	if (FAILED(hr))
+		goto out_delete;
 
 	LogInfo("    shader successfully replaced.\n");
 
@@ -1319,21 +1505,49 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixes(UINT64 hash,
 			// event that the shader is deleted.
 			memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
 			EnterCriticalSectionPretty(&G->mCriticalSection);
-			RegisterForReload(*ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, ftWrite, headerLine, false);
+			RegisterForReload(*ppShaderWrapper, hash, shaderType, shaderModel, pClassLinkage, blob, ftWrite, headerLine, false);
 			LeaveCriticalSection(&G->mCriticalSection);
 		}
 	}
-
-	// FIXME: We have some very similar data structures that we should merge together:
-	// mReloadedShaders and mOriginalShader.
-	KeepOriginalShader<ID3D11Shader, OrigCreateShader>
-		(hash, shaderType, *ppShader, pShaderBytecode, BytecodeLength, pClassLinkage);
-
 out_delete:
 	delete replaceShader;
 	return hr;
 }
+template<class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader), HRESULT(HackerDevice::* ProcessShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), HRESULT(HackerDevice::* ReplaceShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, ID3D11ShaderWrapper** ppShaderWrapper)>
+HRESULT __stdcall HackerDevice::CreateShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, wchar_t* shaderType)
+{
+	HRESULT hr;
+	UINT64 hash;
 
+	if (!ppShader || !pShaderBytecode) {
+		// Let DX worry about the error code
+		return (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	}
+
+	// Calculate hash
+	hash = hash_shader(pShaderBytecode, BytecodeLength);
+	*ppShader = nullptr;
+	ID3D11ShaderWrapper* pHackerShader = nullptr;
+	hr = ReplaceShaderFromShaderFixes<ID3D11Shader, ID3D11ShaderWrapper, OrigCreateShader, ReplaceShader>
+		(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
+			shaderType, &pHackerShader);
+
+	if (hr != S_OK) {
+		hr = ProcessShaderNotFoundInShaderFixes<ID3D11Shader, ID3D11ShaderWrapper, OrigCreateShader, ProcessShader>
+			(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
+				shaderType, &pHackerShader);
+	}
+
+	if (hr == S_OK) {
+		if (pHackerShader)
+			*ppShader = reinterpret_cast<ID3D11Shader*>(pHackerShader);
+	}
+	if (FAILED(hr))
+		LogInfo("  failed to create shader = %x, handle = %p\n", hr, *ppShader);
+	else
+		LogInfo("  returns result = %x, handle = %p\n", hr, *ppShader);
+	return hr;
+}
 // This function handles shaders that were *NOT* replaced from ShaderFixes
 //
 // When hunting is disabled we don't save off the original shader unless we
@@ -1345,77 +1559,402 @@ out_delete:
 //
 // When hunting is enabled we always save off the original shader because the
 // answer to "do we need the original?" is "...maybe?"
-template <class ID3D11Shader,
-	 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-			 __in const void *pShaderBytecode,
-			 __in SIZE_T BytecodeLength,
-			 __in_opt ID3D11ClassLinkage *pClassLinkage,
-			 __out_opt ID3D11Shader **ppShader)
-	 >
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixes(UINT64 hash,
-		const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader **ppShader,
-		wchar_t *shaderType)
+template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+	__in const void* pShaderBytecode,
+	__in SIZE_T BytecodeLength,
+	__in_opt ID3D11ClassLinkage* pClassLinkage,
+	__out_opt ID3D11Shader** ppShader)
+	, HRESULT(HackerDevice::* ProcessShader)(
+		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper)>
+	HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixes(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, wchar_t* shaderType, ID3D11ShaderWrapper** ppShaderWrapper)
 {
+	LogDebug(" ProcessShaderNotFoundInShaderFixes, hash -  %016I64x\n", hash);
 	HRESULT hr;
+	//*ppShader = NULL; // Appease the static analysis gods
+	//ID3D11Shader *pRealShader = nullptr;
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut = 0;
+	std::wstring infoText = L"";
+	CleanupShaderMaps(*ppShaderWrapper);
 
-	*ppShader = NULL; // Appease the static analysis gods
-	hr = (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
-	if (FAILED(hr))
+	ShaderOverride *pShaderOverride = nullptr;
+	ShaderOverrideMap::iterator i;
+	i = lookup_shaderoverride(hash);
+	if (i != G->mShaderOverrideMap.end())
+		pShaderOverride = &i->second;
+
+	hr = (this->*ProcessShader)(hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, &bytecodeOut, &bytecodeSizeOut,  &infoText, ppShaderWrapper);
+	if (FAILED(hr)) {
+		LogDebug("Failed to process shader \n");
 		return hr;
-
-	CleanupShaderMaps(*ppShader);
+	}
 
 	// When in hunting mode, make a copy of the original binary, regardless.  This can be replaced, but we'll at least
 	// have a copy for every shader seen. If we are performing any sort of deferred shader replacement, such as pipline
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
-	if (G->hunting || !shader_regex_groups.empty()) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-			ID3DBlob* blob;
+	if (G->hunting) {
+		ID3DBlob* blob;
+		if (bytecodeSizeOut)
+		{
+			hr = D3DCreateBlob(bytecodeSizeOut, &blob);
+			if (SUCCEEDED(hr))
+				memcpy(blob->GetBufferPointer(), bytecodeOut.data(), blob->GetBufferSize());
+		}
+		else {
 			hr = D3DCreateBlob(BytecodeLength, &blob);
-			if (SUCCEEDED(hr)) {
+			if (SUCCEEDED(hr))
 				memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
-				RegisterForReload(*ppShader, hash, shaderType, "bin", pClassLinkage, blob, {0}, L"", true);
-
-				// Also add the original shader to the original shaders
-				// map so that if it is later replaced marking_mode =
-				// original and depth buffer filtering will work:
-				if (lookup_original_shader(*ppShader) == end(G->mOriginalShaders)) {
-					// Since we are both returning *and* storing this we need to
-					// bump the refcount to 2, otherwise it could get freed and we
-					// may get a crash later in RevertMissingShaders, especially
-					// easy to expose with the auto shader patching engine
-					// and reverting shaders:
-					(*ppShader)->AddRef();
-					G->mOriginalShaders[*ppShader] = *ppShader;
-				}
-			}
+		}
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+		RegisterForReload(*ppShaderWrapper, hash, shaderType, "bin", pClassLinkage, blob, { 0 }, infoText, true);
 		LeaveCriticalSection(&G->mCriticalSection);
 	}
 
 	return hr;
 }
-
-bool HackerDevice::NeedOriginalShader(UINT64 hash)
+// This function will run the ShaderRegex engine to automatically patch shaders
+// on the fly and/or insert command lists on the fly. This may seem like a
+// slightly unusual place to run this, but the reason is because of another
+// upcoming feature that may decide to patch shaders at the last possible
+// moment once the pipeline state is known, and this is the best point to do
+// that. Later we can look into running the ShaderRegex engine earlier (at
+// least on initial load when not hunting), but for now to keep things simpler
+// we will do all the auto patching from one place.
+//
+// We do want to avoid replacing a shader that has already been replaced from
+// ShaderFixes, either at shader creation time, or dynamically by the
+// mReloadedShaders map - user replaced shaders should always take priority
+// over automatically replaced shaders.
+bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride *pShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, ShaderRegexCache *pCacheRes)
 {
-	ShaderOverride *shaderOverride;
-	ShaderOverrideMap::iterator i;
+	string asm_text;
+	bool patch_regex = false;
+	HRESULT hr;
+	wstring tagline(L"//");
+	vector<char> asm_vector;
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+	*pCacheRes = load_shader_regex_cache(hash, pShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH);
+	switch (*pCacheRes) {
+	case ShaderRegexCache::NO_MATCH:
+		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shaderType, hash);
+		goto out_drop;
+	case ShaderRegexCache::MATCH:
+		LogInfo("Loaded %S %016I64x command list from ShaderRegex cache\n", shaderType, hash);
+		goto out_drop;
+	case ShaderRegexCache::PATCH:
+		LogInfo("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shaderType, hash);
+		break;
+	case ShaderRegexCache::NO_CACHE:
+		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shaderType, hash);
+		asm_text = BinaryToAsmText(pBytecode,
+			byteCodeLength,
+			G->patch_cb_offsets,
+			G->disassemble_undecipherable_custom_data);
+		if (asm_text.empty())
+			goto out_drop;
+		*shader_model = "bin";
+		try {
+			bool all_dm = false;
+			patch_regex = apply_shader_regex_groups(&asm_text, shaderType, shader_model, hash, pShaderOverride, &tagline, G->SHADER_CACHE_PATH, &all_dm);
+		}
+		catch (...) {
+			LogInfo("    *** Exception while patching shader\n");
+			goto out_drop;
+		}
 
+		if (!patch_regex) {
+			LogInfo("Patch did not apply\n");
+			goto out_drop;
+		}
+		LogInfo("Patch applied\n");
+		// No longer logging this since we can output to ShaderFixes
+		// via hunting if marking_actions = regex, or it could be
+		// disassembled from the regex cache with cmd_Decompiler
+		// LogInfo("Patched Shader:\n%s\n", asm_text.c_str());
+
+		asm_vector.assign(asm_text.begin(), asm_text.end());
+
+		try {
+			vector<AssemblerParseError> parse_errors;
+			hr = AssembleFluganWithSignatureParsing(&asm_vector, pPatched_bytecode, &parse_errors);
+			if (FAILED(hr)) {
+				LogInfo("    *** Assembling patched shader failed\n");
+				goto out_drop;
+			}
+			// Parse errors are currently being treated as non-fatal on
+			// creation time replacement and ShaderRegex for backwards
+			// compatibility (live shader reload is fatal).
+			for (auto &parse_error : parse_errors)
+				LogOverlay(LOG_NOTICE, "%016I64x-%S %S: %s\n",
+					hash, shaderType, tagline.c_str(), parse_error.what());
+		}
+		catch (const exception &e) {
+			LogOverlay(LOG_WARNING, "Error assembling ShaderRegex patched %016I64x-%S\n%S\n%s\n",
+				hash, shaderType, tagline.c_str(), e.what());
+			goto out_drop;
+		}
+	}
+	*pInfoText = tagline;
+
+	// Now that we've finished updating our data structures we can drop the
+	// critical section before calling into DirectX to bind the replacement
+	// shader. This was necessary to avoid a deadlock with the resource
+	// release tracker, but that now uses a different lock.
+	LeaveCriticalSection(&G->mCriticalSection);
+	return true;
+
+out_drop:
+	LeaveCriticalSection(&G->mCriticalSection);
+	return false;
+}
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerVertexShader ** ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11VertexShader *pRealShader = nullptr;
+	LogDebug(" create vertex shader \n");
+	std::string model;
+	bool shaderFix = false;
+	std::vector<byte> patchedBytecode;
+	ShaderRegexCache regexCacheRes;
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	{
+		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
+		{
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+			save_shader_regex_cache_bin(hash, L"vs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH);
+				
+		}
+		else {
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+		}
+		hr = mOrigDevice1->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+			return hr;
+		}
+		shaderFix = true;
+	}
+	else {
+		hr = mOrigDevice1->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create orig shader - %i \n", hr);
+			return hr;
+		}
+	}
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, nullptr, nullptr, nullptr);
+	return hr;
+}
+template <class ID3D11Shader,
+	HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+		__in const void *pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage *pClassLinkage,
+		__out_opt ID3D11Shader **ppShader)>
+	static HRESULT patchedShaderRegex(HackerDevice *pHackerDevice, UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, std::vector<byte> *pPatchedBytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSizeOut, const wchar_t *shaderType, ID3D11Shader **ppRealShader, ShaderRegexCache regexRes)
+{
+	if (regexRes == ShaderRegexCache::NO_CACHE)
+	{
+		*pBytecodeSizeOut = pPatchedBytecode->size();
+		pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+		memcpy(pBytecodeOut->data(), pPatchedBytecode->data(), *pBytecodeSizeOut);
+		save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH);
+	}
+	else {
+		*pBytecodeSizeOut = pPatchedBytecode->size();
+		pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+		memcpy(pBytecodeOut->data(), pPatchedBytecode->data(), *pBytecodeSizeOut);
+	}
+	HRESULT hr = (pHackerDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, ppRealShader);
+	if (FAILED(hr))
+		LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+	return hr;
+}
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerPixelShader ** ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11PixelShader* pRealShader = nullptr;
+	bool shaderFix = false;
+	std::string model;
+	std::vector<byte> patchedBytecode;
+	ShaderRegexCache regexRes;
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
+	{
+		LogDebug(" Process pixel shader, regex \n");
+		hr = patchedShaderRegex<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"ps", &pRealShader, regexRes);
+		if (FAILED(hr))
+			return hr;
+		shaderFix = true;
+	}
+	else {
+		hr = mOrigDevice1->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogDebug("Failed to create original pixel shader \n");
+			return hr;
+		}
+	}
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1);
+	return hr;
+}
+template<class ID3D11Shader, class HackerShader,
+	HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+		__in const void* pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage* pClassLinkage,
+		__out_opt ID3D11Shader** ppShader)
+>
+static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevice, const wchar_t* shaderType, UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+	SIZE_T* pBytecodeSizeOut, std::wstring *pInfoText, HackerShader** ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11Shader* pRealShader = nullptr;
+	LogDebug(" create rasterizer shader \n");
+	std::string model;
+	bool shaderFix = false;
+	std::vector<byte> patchedBytecode;
+	ShaderRegexCache regexCacheRes;
+	if (!G->hunting && !shader_regex_groups.empty() && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	{
+		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
+		{
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+			save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH);
+		}
+		else {
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+		}
+		hr = (pDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+			return hr;
+		}
+		shaderFix = true;
+	}
+	else {
+		hr = (pDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create orig shader - %i \n", hr);
+			return hr;
+		}
+	}
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, nullptr, nullptr);
+	return hr;
+}
+
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerGeometryShader ** ppShaderWrapper)
+{
+	HRESULT hr;
+	ID3D11GeometryShader* pRealShader = nullptr;
+	LogDebug(" create geometry shader \n");
+	std::string model;
+	bool shaderFix = false;
+	std::vector<byte> patchedBytecode;
+	ShaderRegexCache regexCacheRes;
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	{
+		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
+		{
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+			save_shader_regex_cache_bin(hash, L"gs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH);
+	
+		}
+		else {
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+		}
+		hr = mOrigDevice1->CreateGeometryShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+			return hr;
+		}
+		shaderFix = true;
+	}
+	else {
+		hr = mOrigDevice1->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+		{
+			LogDebug(" failed to create orig shader - %i \n", hr);
+			return hr;
+		}
+	}
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, nullptr, nullptr);
+	return hr;
+}
+
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerHullShader ** ppShaderWrapper)
+{
+	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
+}
+
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerDomainShader ** ppShaderWrapper)
+{
+	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, L"ds", hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
+}
+
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode *pBytecodeOut,
+	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerComputeShader ** ppShaderWrapper)
+{
+	ID3D11ComputeShader *pRealShader = nullptr;
+	std::string model;
+	bool shaderFix = false;
+	std::vector<byte> patchedBytecode;
+	HRESULT hr;
+	ShaderRegexCache regexCacheRes;
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	{
+		hr = patchedShaderRegex<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", &pRealShader, regexCacheRes);
+		if (FAILED(hr))
+			return hr;
+		shaderFix = true;
+	}
+	else
+	{
+		hr = mOrigDevice1->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr))
+			return hr;
+	}
+	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText);
+	return hr;
+}
+
+bool HackerDevice::NeedOriginalShader(ShaderOverride *pShaderOverride)
+{
 	if (G->hunting && (G->marking_mode == MarkingMode::ORIGINAL || G->config_reloadable || G->show_original_enabled))
 		return true;
 
-	i = lookup_shaderoverride(hash);
-	if (i == G->mShaderOverrideMap.end())
+	if (!pShaderOverride)
 		return false;
-	shaderOverride = &i->second;
 
-	if ((shaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE) ||
-		(shaderOverride->depth_filter == DepthBufferFilter::DEPTH_INACTIVE)) {
+	if ((pShaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE) ||
+		(pShaderOverride->depth_filter == DepthBufferFilter::DEPTH_INACTIVE)) {
 		return true;
 	}
 
-	if (shaderOverride->partner_hash)
+	if (pShaderOverride->partner_hash)
 		return true;
 
 	return false;
@@ -1437,44 +1976,18 @@ bool HackerDevice::NeedOriginalShader(UINT64 hash)
 //
 //   https://github.com/bo3b/3Dmigoto/issues/86
 //
-void CleanupShaderMaps(ID3D11DeviceChild *handle)
+void CleanupShaderMaps(HackerShader *handle)
 {
 	if (!handle)
 		return;
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-	{
-		ShaderMap::iterator i = lookup_shader_hash(handle);
-		if (i != G->mShaders.end()) {
-			LogInfo("Shader handle %p reused, previous hash was: %016llx\n", handle, i->second);
-			G->mShaders.erase(i);
-		}
+	ShaderReload::iterator i = lookup_reloaded_shader(handle);
+	if (i != G->mReloadedShaders.end()) {
+		LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
+		G->mReloadedShaders.erase(i);
 	}
-
-	{
-		ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
-		if (i != G->mReloadedShaders.end()) {
-			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
-			if (i->second.replacement)
-				i->second.replacement->Release();
-			if (i->second.byteCode)
-				i->second.byteCode->Release();
-			if (i->second.linkage)
-				i->second.linkage->Release();
-			G->mReloadedShaders.erase(i);
-		}
-	}
-
-	{
-		ShaderReplacementMap::iterator i = lookup_original_shader(handle);
-		if (i != G->mOriginalShaders.end()) {
-			LogInfo("Shader handle %p reused, releasing previous original shader\n", handle);
-			i->second->Release();
-			G->mOriginalShaders.erase(i);
-		}
-	}
-
 	LeaveCriticalSection(&G->mCriticalSection);
 }
 
@@ -1488,36 +2001,24 @@ template <class ID3D11Shader,
 			 __in_opt ID3D11ClassLinkage *pClassLinkage,
 			 __out_opt ID3D11Shader **ppShader)
 	 >
-void HackerDevice::KeepOriginalShader(UINT64 hash, wchar_t *shaderType,
-		ID3D11Shader *pShader,
+ID3D11Shader* HackerDevice::KeepOriginalShader(UINT64 hash, ShaderOverride *pShaderOverride, wchar_t *shaderType,
 		const void *pShaderBytecode,
 		SIZE_T BytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage)
 {
-	ID3D11Shader *originalShader = NULL;
+	ID3D11Shader *originalShader = nullptr;
 	HRESULT hr;
 
-	if (!NeedOriginalShader(hash))
-		return;
+	if (!NeedOriginalShader(pShaderOverride))
+		return nullptr;
 
 	LogInfoW(L"    keeping original shader for filtering: %016llx-%ls\n", hash, shaderType);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
-
-		hr = (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &originalShader);
-		CleanupShaderMaps(originalShader);
-		if (SUCCEEDED(hr))
-			G->mOriginalShaders[pShader] = originalShader;
-
-		// Unlike the *other* code path in CreateShader that can also
-		// fill out this structure, we do *not* bump the refcount on
-		// the originalShader here since we are *only* storing it, not
-		// also returning it to the game.
-
-	LeaveCriticalSection(&G->mCriticalSection);
+	hr = (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &originalShader);
+	if (SUCCEEDED(hr))
+		migotoResourceCount++;
+	return originalShader;
 }
-
-
 // -----------------------------------------------------------------------------------------------
 
 /*** IUnknown methods ***/
@@ -1532,44 +2033,14 @@ STDMETHODIMP_(ULONG) HackerDevice::Release(THIS)
 	ULONG ulRef = mOrigDevice1->Release();
 	LogDebug("HackerDevice::Release counter=%d, this=%p\n", ulRef, this);
 
-	if (ulRef <= 0)
+	if ((ulRef - migotoResourceCount) <= 0)
 	{
 		if (!gLogDebug)
 			LogInfo("HackerDevice::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 
-		unregister_hacker_device(this);
-
-		if (mStereoHandle)
-		{
-			int result = NvAPI_Stereo_DestroyHandle(mStereoHandle);
-			mStereoHandle = 0;
-			LogInfo("  releasing NVAPI stereo handle, result = %d\n", result);
-		}
-		if (mStereoResourceView)
-		{
-			long result = mStereoResourceView->Release();
-			mStereoResourceView = 0;
-			LogInfo("  releasing stereo parameters resource view, result = %d\n", result);
-		}
-		if (mStereoTexture)
-		{
-			long result = mStereoTexture->Release();
-			mStereoTexture = 0;
-			LogInfo("  releasing stereo texture, result = %d\n", result);
-		}
-		if (mIniResourceView)
-		{
-			long result = mIniResourceView->Release();
-			mIniResourceView = 0;
-			LogInfo("  releasing ini parameters resource view, result = %d\n", result);
-		}
-		if (mIniTexture)
-		{
-			long result = mIniTexture->Release();
-			mIniTexture = 0;
-			LogInfo("  releasing iniparams texture, result = %d\n", result);
-		}
+		Delete();
+		
 		delete this;
 		return 0L;
 	}
@@ -1692,11 +2163,11 @@ STDMETHODIMP HackerDevice::CreateUnorderedAccessView(THIS_
 
 STDMETHODIMP HackerDevice::CreateRenderTargetView(THIS_
 	/* [annotation] */
-	__in  ID3D11Resource *pResource,
+	__in  ID3D11Resource* pResource,
 	/* [annotation] */
-	__in_opt  const D3D11_RENDER_TARGET_VIEW_DESC *pDesc,
+	__in_opt  const D3D11_RENDER_TARGET_VIEW_DESC* pDesc,
 	/* [annotation] */
-	__out_opt  ID3D11RenderTargetView **ppRTView)
+	__out_opt  ID3D11RenderTargetView** ppRTView)
 {
 	LogDebug("HackerDevice::CreateRenderTargetView(%s@%p)\n", type_name(this), this);
 	return mOrigDevice1->CreateRenderTargetView(pResource, pDesc, ppRTView);
@@ -1704,11 +2175,11 @@ STDMETHODIMP HackerDevice::CreateRenderTargetView(THIS_
 
 STDMETHODIMP HackerDevice::CreateDepthStencilView(THIS_
 	/* [annotation] */
-	__in  ID3D11Resource *pResource,
+	__in  ID3D11Resource* pResource,
 	/* [annotation] */
-	__in_opt  const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc,
+	__in_opt  const D3D11_DEPTH_STENCIL_VIEW_DESC* pDesc,
 	/* [annotation] */
-	__out_opt  ID3D11DepthStencilView **ppDepthStencilView)
+	__out_opt  ID3D11DepthStencilView** ppDepthStencilView)
 {
 	LogDebug("HackerDevice::CreateDepthStencilView(%s@%p)\n", type_name(this), this);
 	return mOrigDevice1->CreateDepthStencilView(pResource, pDesc, ppDepthStencilView);
@@ -1716,18 +2187,18 @@ STDMETHODIMP HackerDevice::CreateDepthStencilView(THIS_
 
 STDMETHODIMP HackerDevice::CreateInputLayout(THIS_
 	/* [annotation] */
-	__in_ecount(NumElements)  const D3D11_INPUT_ELEMENT_DESC *pInputElementDescs,
+	__in_ecount(NumElements)  const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs,
 	/* [annotation] */
 	__in_range(0, D3D11_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT)  UINT NumElements,
 	/* [annotation] */
-	__in  const void *pShaderBytecodeWithInputSignature,
+	__in  const void* pShaderBytecodeWithInputSignature,
 	/* [annotation] */
 	__in  SIZE_T BytecodeLength,
 	/* [annotation] */
-	__out_opt  ID3D11InputLayout **ppInputLayout)
+	__out_opt  ID3D11InputLayout** ppInputLayout)
 {
 	HRESULT ret;
-	ID3DBlob *blob;
+	ID3DBlob* blob;
 
 	ret = mOrigDevice1->CreateInputLayout(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature,
 		BytecodeLength, ppInputLayout);
@@ -1755,43 +2226,43 @@ STDMETHODIMP HackerDevice::CreateInputLayout(THIS_
 
 STDMETHODIMP HackerDevice::CreateClassLinkage(THIS_
 	/* [annotation] */
-	__out  ID3D11ClassLinkage **ppLinkage)
+	__out  ID3D11ClassLinkage** ppLinkage)
 {
 	return mOrigDevice1->CreateClassLinkage(ppLinkage);
 }
 
 STDMETHODIMP HackerDevice::CreateBlendState(THIS_
 	/* [annotation] */
-	__in  const D3D11_BLEND_DESC *pBlendStateDesc,
+	__in  const D3D11_BLEND_DESC* pBlendStateDesc,
 	/* [annotation] */
-	__out_opt  ID3D11BlendState **ppBlendState)
+	__out_opt  ID3D11BlendState** ppBlendState)
 {
 	return mOrigDevice1->CreateBlendState(pBlendStateDesc, ppBlendState);
 }
 
 STDMETHODIMP HackerDevice::CreateDepthStencilState(THIS_
 	/* [annotation] */
-	__in  const D3D11_DEPTH_STENCIL_DESC *pDepthStencilDesc,
+	__in  const D3D11_DEPTH_STENCIL_DESC* pDepthStencilDesc,
 	/* [annotation] */
-	__out_opt  ID3D11DepthStencilState **ppDepthStencilState)
+	__out_opt  ID3D11DepthStencilState** ppDepthStencilState)
 {
 	return mOrigDevice1->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
 }
 
 STDMETHODIMP HackerDevice::CreateSamplerState(THIS_
 	/* [annotation] */
-	__in  const D3D11_SAMPLER_DESC *pSamplerDesc,
+	__in  const D3D11_SAMPLER_DESC* pSamplerDesc,
 	/* [annotation] */
-	__out_opt  ID3D11SamplerState **ppSamplerState)
+	__out_opt  ID3D11SamplerState** ppSamplerState)
 {
 	return mOrigDevice1->CreateSamplerState(pSamplerDesc, ppSamplerState);
 }
 
 STDMETHODIMP HackerDevice::CreateQuery(THIS_
 	/* [annotation] */
-	__in  const D3D11_QUERY_DESC *pQueryDesc,
+	__in  const D3D11_QUERY_DESC* pQueryDesc,
 	/* [annotation] */
-	__out_opt  ID3D11Query **ppQuery)
+	__out_opt  ID3D11Query** ppQuery)
 {
 	HRESULT hr = mOrigDevice1->CreateQuery(pQueryDesc, ppQuery);
 	if (G->hunting && SUCCEEDED(hr) && ppQuery && *ppQuery)
@@ -1801,9 +2272,9 @@ STDMETHODIMP HackerDevice::CreateQuery(THIS_
 
 STDMETHODIMP HackerDevice::CreatePredicate(THIS_
 	/* [annotation] */
-	__in  const D3D11_QUERY_DESC *pPredicateDesc,
+	__in  const D3D11_QUERY_DESC* pPredicateDesc,
 	/* [annotation] */
-	__out_opt  ID3D11Predicate **ppPredicate)
+	__out_opt  ID3D11Predicate** ppPredicate)
 {
 	HRESULT hr = mOrigDevice1->CreatePredicate(pPredicateDesc, ppPredicate);
 	if (G->hunting && SUCCEEDED(hr) && ppPredicate && *ppPredicate)
@@ -1813,9 +2284,9 @@ STDMETHODIMP HackerDevice::CreatePredicate(THIS_
 
 STDMETHODIMP HackerDevice::CreateCounter(THIS_
 	/* [annotation] */
-	__in  const D3D11_COUNTER_DESC *pCounterDesc,
+	__in  const D3D11_COUNTER_DESC* pCounterDesc,
 	/* [annotation] */
-	__out_opt  ID3D11Counter **ppCounter)
+	__out_opt  ID3D11Counter** ppCounter)
 {
 	HRESULT hr = mOrigDevice1->CreateCounter(pCounterDesc, ppCounter);
 	if (G->hunting && SUCCEEDED(hr) && ppCounter && *ppCounter)
@@ -1829,7 +2300,7 @@ STDMETHODIMP HackerDevice::OpenSharedResource(THIS_
 	/* [annotation] */
 	__in  REFIID ReturnedInterface,
 	/* [annotation] */
-	__out_opt  void **ppResource)
+	__out_opt  void** ppResource)
 {
 	return mOrigDevice1->OpenSharedResource(hResource, ReturnedInterface, ppResource);
 }
@@ -1838,7 +2309,7 @@ STDMETHODIMP HackerDevice::CheckFormatSupport(THIS_
 	/* [annotation] */
 	__in  DXGI_FORMAT Format,
 	/* [annotation] */
-	__out  UINT *pFormatSupport)
+	__out  UINT* pFormatSupport)
 {
 	return mOrigDevice1->CheckFormatSupport(Format, pFormatSupport);
 }
@@ -1849,37 +2320,37 @@ STDMETHODIMP HackerDevice::CheckMultisampleQualityLevels(THIS_
 	/* [annotation] */
 	__in  UINT SampleCount,
 	/* [annotation] */
-	__out  UINT *pNumQualityLevels)
+	__out  UINT* pNumQualityLevels)
 {
 	return mOrigDevice1->CheckMultisampleQualityLevels(Format, SampleCount, pNumQualityLevels);
 }
 
 STDMETHODIMP_(void) HackerDevice::CheckCounterInfo(THIS_
 	/* [annotation] */
-	__out  D3D11_COUNTER_INFO *pCounterInfo)
+	__out  D3D11_COUNTER_INFO* pCounterInfo)
 {
 	return mOrigDevice1->CheckCounterInfo(pCounterInfo);
 }
 
 STDMETHODIMP HackerDevice::CheckCounter(THIS_
 	/* [annotation] */
-	__in  const D3D11_COUNTER_DESC *pDesc,
+	__in  const D3D11_COUNTER_DESC* pDesc,
 	/* [annotation] */
-	__out  D3D11_COUNTER_TYPE *pType,
+	__out  D3D11_COUNTER_TYPE* pType,
 	/* [annotation] */
-	__out  UINT *pActiveCounters,
+	__out  UINT* pActiveCounters,
 	/* [annotation] */
 	__out_ecount_opt(*pNameLength)  LPSTR szName,
 	/* [annotation] */
-	__inout_opt  UINT *pNameLength,
+	__inout_opt  UINT* pNameLength,
 	/* [annotation] */
 	__out_ecount_opt(*pUnitsLength)  LPSTR szUnits,
 	/* [annotation] */
-	__inout_opt  UINT *pUnitsLength,
+	__inout_opt  UINT* pUnitsLength,
 	/* [annotation] */
 	__out_ecount_opt(*pDescriptionLength)  LPSTR szDescription,
 	/* [annotation] */
-	__inout_opt  UINT *pDescriptionLength)
+	__inout_opt  UINT* pDescriptionLength)
 {
 	return mOrigDevice1->CheckCounter(pDesc, pType, pActiveCounters, szName, pNameLength, szUnits,
 		pUnitsLength, szDescription, pDescriptionLength);
@@ -1888,7 +2359,7 @@ STDMETHODIMP HackerDevice::CheckCounter(THIS_
 STDMETHODIMP HackerDevice::CheckFeatureSupport(THIS_
 	D3D11_FEATURE Feature,
 	/* [annotation] */
-	__out_bcount(FeatureSupportDataSize)  void *pFeatureSupportData,
+	__out_bcount(FeatureSupportDataSize)  void* pFeatureSupportData,
 	UINT FeatureSupportDataSize)
 {
 	return mOrigDevice1->CheckFeatureSupport(Feature, pFeatureSupportData, FeatureSupportDataSize);
@@ -1898,9 +2369,9 @@ STDMETHODIMP HackerDevice::GetPrivateData(THIS_
 	/* [annotation] */
 	__in  REFGUID guid,
 	/* [annotation] */
-	__inout  UINT *pDataSize,
+	__inout  UINT* pDataSize,
 	/* [annotation] */
-	__out_bcount_opt(*pDataSize)  void *pData)
+	__out_bcount_opt(*pDataSize)  void* pData)
 {
 	return mOrigDevice1->GetPrivateData(guid, pDataSize, pData);
 }
@@ -1911,7 +2382,7 @@ STDMETHODIMP HackerDevice::SetPrivateData(THIS_
 	/* [annotation] */
 	__in  UINT DataSize,
 	/* [annotation] */
-	__in_bcount_opt(DataSize)  const void *pData)
+	__in_bcount_opt(DataSize)  const void* pData)
 {
 	return mOrigDevice1->SetPrivateData(guid, DataSize, pData);
 }
@@ -1920,7 +2391,7 @@ STDMETHODIMP HackerDevice::SetPrivateDataInterface(THIS_
 	/* [annotation] */
 	__in  REFGUID guid,
 	/* [annotation] */
-	__in_opt  const IUnknown *pData)
+	__in_opt  const IUnknown* pData)
 {
 	LogInfo("HackerDevice::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
@@ -1959,11 +2430,9 @@ STDMETHODIMP_(UINT) HackerDevice::GetExceptionMode(THIS)
 	return mOrigDevice1->GetExceptionMode();
 }
 
-
-
 // -----------------------------------------------------------------------------------------------
 
-static bool check_texture_override_iteration(TextureOverride *textureOverride)
+bool check_texture_override_iteration(TextureOverride *textureOverride)
 {
 	if (textureOverride->iterations.empty())
 		return true;
@@ -1984,10 +2453,10 @@ static bool check_texture_override_iteration(TextureOverride *textureOverride)
 // Only Texture2D surfaces can be square. Use template specialisation to skip
 // the check on other resource types:
 template <typename DescType>
-static bool is_square_surface(DescType *desc) {
+bool is_square_surface(DescType *desc) {
 	return false;
 }
-static bool is_square_surface(D3D11_TEXTURE2D_DESC *desc)
+bool is_square_surface(D3D11_TEXTURE2D_DESC *desc)
 {
 	return (desc && G->gSurfaceSquareCreateMode >= 0
 			&& desc->Width == desc->Height
@@ -2030,38 +2499,37 @@ static void override_resource_desc_common_2d_3d(DescType *desc, TextureOverride 
 	}
 }
 
-static void override_resource_desc(D3D11_BUFFER_DESC *desc, TextureOverride *textureOverride) {}
-static void override_resource_desc(D3D11_TEXTURE1D_DESC *desc, TextureOverride *textureOverride) {}
-static void override_resource_desc(D3D11_TEXTURE2D_DESC *desc, TextureOverride *textureOverride)
+void override_resource_desc(D3D11_BUFFER_DESC *desc, TextureOverride *textureOverride) {}
+void override_resource_desc(D3D11_TEXTURE1D_DESC *desc, TextureOverride *textureOverride) {}
+void override_resource_desc(D3D11_TEXTURE2D_DESC *desc, TextureOverride *textureOverride)
 {
 	override_resource_desc_common_2d_3d(desc, textureOverride);
 }
-static void override_resource_desc(D3D11_TEXTURE3D_DESC *desc, TextureOverride *textureOverride)
+void override_resource_desc(D3D11_TEXTURE3D_DESC *desc, TextureOverride *textureOverride)
 {
 	override_resource_desc_common_2d_3d(desc, textureOverride);
 }
-
 template <typename DescType>
 static const DescType* process_texture_override(uint32_t hash,
-		StereoHandle mStereoHandle,
-		const DescType *origDesc,
-		DescType *newDesc,
-		NVAPI_STEREO_SURFACECREATEMODE *oldMode)
+	StereoHandle mStereoHandle,
+	const DescType* origDesc,
+	DescType* newDesc,
+	NVAPI_STEREO_SURFACECREATEMODE* oldMode)
 {
-	NVAPI_STEREO_SURFACECREATEMODE newMode = (NVAPI_STEREO_SURFACECREATEMODE) -1;
+	NVAPI_STEREO_SURFACECREATEMODE newMode = (NVAPI_STEREO_SURFACECREATEMODE)-1;
 	TextureOverrideMatches matches;
-	TextureOverride *textureOverride = NULL;
+	TextureOverride* textureOverride = NULL;
 	const DescType* ret = origDesc;
 	unsigned i;
 
-	*oldMode = (NVAPI_STEREO_SURFACECREATEMODE) -1;
+	*oldMode = (NVAPI_STEREO_SURFACECREATEMODE)-1;
 
 	// Check for square surfaces. We used to do this after processing the
 	// StereoMode in TextureOverrides, but realistically we always want the
 	// TextureOverrides to be able to override this since they are more
 	// specific, so now we do this first.
 	if (is_square_surface(origDesc))
-		newMode = (NVAPI_STEREO_SURFACECREATEMODE) G->gSurfaceSquareCreateMode;
+		newMode = (NVAPI_STEREO_SURFACECREATEMODE)G->gSurfaceSquareCreateMode;
 
 	find_texture_overrides(hash, origDesc, &matches, NULL);
 
@@ -2084,14 +2552,14 @@ static const DescType* process_texture_override(uint32_t hash,
 				char buf[256];
 				StrResourceDesc(buf, 256, origDesc);
 				LogInfo("  %S matched resource with hash=%08x %s\n",
-						textureOverride->ini_section.c_str(), hash, buf);
+					textureOverride->ini_section.c_str(), hash, buf);
 			}
 
 			if (!check_texture_override_iteration(textureOverride))
 				continue;
 
 			if (textureOverride->stereoMode != -1)
-				newMode = (NVAPI_STEREO_SURFACECREATEMODE) textureOverride->stereoMode;
+				newMode = (NVAPI_STEREO_SURFACECREATEMODE)textureOverride->stereoMode;
 
 			override_resource_desc(newDesc, textureOverride);
 		}
@@ -2099,7 +2567,7 @@ static const DescType* process_texture_override(uint32_t hash,
 
 	LockResourceCreationMode();
 
-	if (newMode != (NVAPI_STEREO_SURFACECREATEMODE) -1) {
+	if (newMode != (NVAPI_STEREO_SURFACECREATEMODE)-1) {
 		Profiling::NvAPI_Stereo_GetSurfaceCreationMode(mStereoHandle, oldMode);
 		NvAPIOverride();
 		LogInfo("    setting custom surface creation mode %d\n", newMode);
@@ -2110,7 +2578,6 @@ static const DescType* process_texture_override(uint32_t hash,
 
 	return ret;
 }
-
 static void restore_old_surface_create_mode(NVAPI_STEREO_SURFACECREATEMODE oldMode, StereoHandle mStereoHandle)
 {
 	if (oldMode != (NVAPI_STEREO_SURFACECREATEMODE) - 1) {
@@ -2120,17 +2587,16 @@ static void restore_old_surface_create_mode(NVAPI_STEREO_SURFACECREATEMODE oldMo
 
 	UnlockResourceCreationMode();
 }
-
 STDMETHODIMP HackerDevice::CreateBuffer(THIS_
 	/* [annotation] */
-	__in  const D3D11_BUFFER_DESC *pDesc,
+	__in  const D3D11_BUFFER_DESC* pDesc,
 	/* [annotation] */
-	__in_opt  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	__in_opt  const D3D11_SUBRESOURCE_DATA* pInitialData,
 	/* [annotation] */
-	__out_opt  ID3D11Buffer **ppBuffer)
+	__out_opt  ID3D11Buffer** ppBuffer)
 {
 	D3D11_BUFFER_DESC newDesc;
-	const D3D11_BUFFER_DESC *pNewDesc = NULL;
+	const D3D11_BUFFER_DESC* pNewDesc = NULL;
 	NVAPI_STEREO_SURFACECREATEMODE oldMode;
 
 	LogDebug("HackerDevice::CreateBuffer called\n");
@@ -2153,25 +2619,25 @@ STDMETHODIMP HackerDevice::CreateBuffer(THIS_
 	if (hr == S_OK && ppBuffer && *ppBuffer)
 	{
 		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppBuffer];
-			new ResourceReleaseTracker(*ppBuffer);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
+		ResourceHandleInfo* handle_info = &G->mResources[*ppBuffer];
+		new ResourceReleaseTracker(*ppBuffer);
+		handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
 
-			// XXX: This is only used for hash tracking, which we
-			// don't enable for buffers for performance reasons:
-			// if (pDesc)
-			//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
+		// XXX: This is only used for hash tracking, which we
+		// don't enable for buffers for performance reasons:
+		// if (pDesc)
+		//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
 
 		LeaveCriticalSection(&G->mResourcesLock);
 		EnterCriticalSectionPretty(&G->mCriticalSection);
-			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
+		// For stat collection and hash contamination tracking:
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
 		LeaveCriticalSection(&G->mCriticalSection);
 	}
 	return hr;
@@ -2179,14 +2645,14 @@ STDMETHODIMP HackerDevice::CreateBuffer(THIS_
 
 STDMETHODIMP HackerDevice::CreateTexture1D(THIS_
 	/* [annotation] */
-	__in  const D3D11_TEXTURE1D_DESC *pDesc,
+	__in  const D3D11_TEXTURE1D_DESC* pDesc,
 	/* [annotation] */
-	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	__in_xcount_opt(pDesc->MipLevels* pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA* pInitialData,
 	/* [annotation] */
-	__out_opt  ID3D11Texture1D **ppTexture1D)
+	__out_opt  ID3D11Texture1D** ppTexture1D)
 {
 	D3D11_TEXTURE1D_DESC newDesc;
-	const D3D11_TEXTURE1D_DESC *pNewDesc = NULL;
+	const D3D11_TEXTURE1D_DESC* pNewDesc = NULL;
 	NVAPI_STEREO_SURFACECREATEMODE oldMode;
 	uint32_t data_hash, hash;
 
@@ -2209,48 +2675,28 @@ STDMETHODIMP HackerDevice::CreateTexture1D(THIS_
 	if (hr == S_OK && ppTexture1D && *ppTexture1D)
 	{
 		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture1D];
-			new ResourceReleaseTracker(*ppTexture1D);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
+		ResourceHandleInfo* handle_info = &G->mResources[*ppTexture1D];
+		new ResourceReleaseTracker(*ppTexture1D);
+		handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
 
-			// TODO: For hash tracking if we ever need it for Texture1Ds:
-			// if (pDesc)
-			// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
+		// TODO: For hash tracking if we ever need it for Texture1Ds:
+		// if (pDesc)
+		// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
 		LeaveCriticalSection(&G->mResourcesLock);
 		EnterCriticalSectionPretty(&G->mCriticalSection);
 
-			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
+		// For stat collection and hash contamination tracking:
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
 		LeaveCriticalSection(&G->mCriticalSection);
 	}
 	return hr;
 }
-
-static bool heuristic_could_be_possible_resolution(unsigned width, unsigned height)
-{
-	// Exclude very small resolutions:
-	if (width < 640 || height < 480)
-		return false;
-
-	// Assume square textures are not a resolution, like 3D Vision:
-	if (width == height)
-		return false;
-
-	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-	// shadow maps on ultra that are mistaken for the resolution. I don't
-	// think that 4 is ever a valid aspect radio, so exclude it:
-	if (width == height * 4)
-		return false;
-
-	return true;
-}
-
 STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 	/* [annotation] */
 	__in  const D3D11_TEXTURE2D_DESC *pDesc,
@@ -2262,7 +2708,7 @@ STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 	D3D11_TEXTURE2D_DESC newDesc;
 	const D3D11_TEXTURE2D_DESC *pNewDesc = NULL;
 	NVAPI_STEREO_SURFACECREATEMODE oldMode;
-
+	
 	LogDebug("HackerDevice::CreateTexture2D called with parameters\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
@@ -2275,18 +2721,42 @@ STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 			LogDebugNoNL(" %02hX", hex[i]);
 		LogDebug("\n");
 	}
-
 	// Rectangular depth stencil textures of at least 640x480 may indicate
 	// the game's resolution, for games that upscale to their swap chains:
 	if (pDesc &&
 		(pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) &&
-		G->mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
+		G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 	{
-		G->mResolutionInfo.width = pDesc->Width;
-		G->mResolutionInfo.height = pDesc->Height;
-		LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
-			G->mResolutionInfo.width, G->mResolutionInfo.height);
+		if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		{
+			bool bestGuessGameRes = PossibleGameResDepthStencilCreated(pDesc->Height, pDesc->Width);
+			if (G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+			{
+				if (bestGuessGameRes)
+				{
+					if (pDesc->Width != G->mResolutionInfo.width || pDesc->Height != G->mResolutionInfo.height)
+					{
+						G->mResolutionInfo.width = pDesc->Width;
+						G->mResolutionInfo.height = pDesc->Height;
+						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+							G->mResolutionInfo.width, G->mResolutionInfo.height);
+					}
+				}	
+			}
+			else if (G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth || G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight){
+				G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+				G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+				LogInfo("Got resolution from last seen swap chain: %ix%i\n",
+					G->mResolutionInfo.width, G->mResolutionInfo.height);
+			}
+		}
+		else {
+			G->mResolutionInfo.width = pDesc->Width;
+			G->mResolutionInfo.height = pDesc->Height;
+			LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
+				G->mResolutionInfo.width, G->mResolutionInfo.height);
+		}
 	}
 
 	// Hash based on raw texture data
@@ -2310,16 +2780,14 @@ STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 	hash = data_hash = CalcTexture2DDataHash(pDesc, pInitialData);
 	if (pDesc)
 		hash = CalcTexture2DDescHash(hash, pDesc);
-	LogDebug("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
+	LogDebug("  InitialData = %p, hash = %08lx \n", pInitialData, hash);
 
 	// Override custom settings?
 	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &oldMode);
-
 	// Actual creation:
 	HRESULT hr = mOrigDevice1->CreateTexture2D(pNewDesc, pInitialData, ppTexture2D);
 	restore_old_surface_create_mode(oldMode, mStereoHandle);
-	if (ppTexture2D) LogDebug("  returns result = %x, handle = %p\n", hr, *ppTexture2D);
-
+	
 	// Register texture. Every one seen.
 	if (hr == S_OK && ppTexture2D)
 	{
@@ -2339,8 +2807,11 @@ STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
 		LeaveCriticalSection(&G->mCriticalSection);
-	}
 
+	}else
+		LogDebug("  failed to create texture, result = %x \n", hr);
+
+	if (ppTexture2D && *ppTexture2D) LogDebug("  returns result = %x, handle = %p\n", hr, *ppTexture2D);
 	return hr;
 }
 
@@ -2367,14 +2838,14 @@ STDMETHODIMP HackerDevice::CreateTexture3D(THIS_
 	// Rectangular depth stencil textures of at least 640x480 may indicate
 	// the game's resolution, for games that upscale to their swap chains:
 	if (pDesc && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) &&
-		G->mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
-		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height)) {
+		G->mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL && 
+		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height)) 
+	{
 		G->mResolutionInfo.width = pDesc->Width;
 		G->mResolutionInfo.height = pDesc->Height;
 		LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
 	}
-
 	// Create hash code from raw texture data and description.
 	// Initial data is optional, so we might have zero data to add to the hash there.
 	uint32_t data_hash, hash;
@@ -2394,20 +2865,20 @@ STDMETHODIMP HackerDevice::CreateTexture3D(THIS_
 	if (hr == S_OK && ppTexture3D)
 	{
 		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture3D];
-			new ResourceReleaseTracker(*ppTexture3D);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
-			if (pDesc)
-				memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
+		ResourceHandleInfo* handle_info = &G->mResources[*ppTexture3D];
+		new ResourceReleaseTracker(*ppTexture3D);
+		handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
+		if (pDesc)
+			memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
 		LeaveCriticalSection(&G->mResourcesLock);
 		EnterCriticalSectionPretty(&G->mCriticalSection);
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
 		LeaveCriticalSection(&G->mCriticalSection);
 	}
 
@@ -2418,11 +2889,11 @@ STDMETHODIMP HackerDevice::CreateTexture3D(THIS_
 
 STDMETHODIMP HackerDevice::CreateShaderResourceView(THIS_
 	/* [annotation] */
-	__in  ID3D11Resource *pResource,
+	__in  ID3D11Resource* pResource,
 	/* [annotation] */
-	__in_opt  const D3D11_SHADER_RESOURCE_VIEW_DESC *pDesc,
+	__in_opt  const D3D11_SHADER_RESOURCE_VIEW_DESC* pDesc,
 	/* [annotation] */
-	__out_opt  ID3D11ShaderResourceView **ppSRView)
+	__out_opt  ID3D11ShaderResourceView** ppSRView)
 {
 	LogDebug("HackerDevice::CreateShaderResourceView called\n");
 
@@ -2432,7 +2903,7 @@ STDMETHODIMP HackerDevice::CreateShaderResourceView(THIS_
 	if (hr == S_OK && G->ZBufferHashToInject && ppSRView)
 	{
 		EnterCriticalSectionPretty(&G->mResourcesLock);
-		unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
+		unordered_map<ID3D11Resource*, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
 		if (i != G->mResources.end() && i->second.hash == G->ZBufferHashToInject)
 		{
 			LogInfo("  resource view of z buffer found: handle = %p, hash = %08lx\n", *ppSRView, i->second.hash);
@@ -2498,7 +2969,7 @@ static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T Bytecode
 	return hash;
 }
 
-static UINT64 hash_shader(const void *pShaderBytecode, SIZE_T BytecodeLength)
+UINT64 HackerDevice::hash_shader(const void *pShaderBytecode, SIZE_T BytecodeLength)
 {
 	UINT64 hash = 0;
 	struct dxbc_header *header = (struct dxbc_header *)pShaderBytecode;
@@ -2539,57 +3010,62 @@ fnv:
 }
 
 
-// C++ function template of common code shared by all CreateXXXShader functions:
-template <class ID3D11Shader,
-	 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-			 __in const void *pShaderBytecode,
-			 __in SIZE_T BytecodeLength,
-			 __in_opt ID3D11ClassLinkage *pClassLinkage,
-			 __out_opt ID3D11Shader **ppShader)
-	 >
-STDMETHODIMP HackerDevice::CreateShader(THIS_
-	/* [annotation] */
-	__in  const void *pShaderBytecode,
-	/* [annotation] */
-	__in  SIZE_T BytecodeLength,
-	/* [annotation] */
-	__in_opt  ID3D11ClassLinkage *pClassLinkage,
-	/* [annotation] */
-	__out_opt  ID3D11Shader **ppShader,
-	wchar_t *shaderType)
-{
-	HRESULT hr;
-	UINT64 hash;
-
-	if (!ppShader || !pShaderBytecode) {
-		// Let DX worry about the error code
-		return (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
-	}
-
-	// Calculate hash
-	hash = hash_shader(pShaderBytecode, BytecodeLength);
-
-	hr = ReplaceShaderFromShaderFixes<ID3D11Shader, OrigCreateShader>
-		(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
-		 ppShader, shaderType);
-
-	if (hr != S_OK) {
-		hr = ProcessShaderNotFoundInShaderFixes<ID3D11Shader, OrigCreateShader>
-			(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
-			 ppShader, shaderType);
-	}
-
-	if (hr == S_OK) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-			G->mShaders[*ppShader] = hash;
-			LogDebugW(L"    %ls: handle = %p, hash = %016I64x\n", shaderType, *ppShader, hash);
-		LeaveCriticalSection(&G->mCriticalSection);
-	}
-
-	LogInfo("  returns result = %x, handle = %p\n", hr, *ppShader);
-
-	return hr;
-}
+//// C++ function template of common code shared by all CreateXXXShader functions:
+//template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+//	__in const void* pShaderBytecode,
+//	__in SIZE_T BytecodeLength,
+//	__in_opt ID3D11ClassLinkage* pClassLinkage,
+//	__out_opt ID3D11Shader** ppShader),
+//	HRESULT(HackerDevice::* ProcessShader)(
+//		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+//		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+//		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper),
+//	HRESULT(HackerDevice::* ReplaceShader)(
+//		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+//		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, ID3D11ShaderWrapper** ppShaderWrapper)>
+//	STDMETHODIMP CreateShader(THIS_
+//		/* [annotation] */
+//		__in  const void* pShaderBytecode,
+//		/* [annotation] */
+//		__in  SIZE_T BytecodeLength,
+//		/* [annotation] */
+//		__in_opt  ID3D11ClassLinkage* pClassLinkage,
+//		/* [annotation] */
+//		__out_opt  ID3D11Shader** ppShader,
+//		wchar_t* shaderType)
+//{
+//	HRESULT hr;
+//	UINT64 hash;
+//
+//	if (!ppShader || !pShaderBytecode) {
+//		// Let DX worry about the error code
+//		return (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+//	}
+//
+//	// Calculate hash
+//	hash = hash_shader(pShaderBytecode, BytecodeLength);
+//	*ppShader = nullptr;
+//	ID3D11ShaderWrapper *pHackerShader = nullptr;
+//	hr = ReplaceShaderFromShaderFixes<ID3D11Shader, ID3D11ShaderWrapper, OrigCreateShader, ReplaceShader>
+//		(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
+//		 shaderType, &pHackerShader);
+//
+//	if (hr != S_OK) {
+//		hr = ProcessShaderNotFoundInShaderFixes<ID3D11Shader, ID3D11ShaderWrapper, OrigCreateShader, ProcessShader>
+//			(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
+//			 shaderType, &pHackerShader);
+//	}
+//
+//	if (hr == S_OK) {
+//		if (pHackerShader)
+//			*ppShader = reinterpret_cast<ID3D11Shader*>(pHackerShader);
+//	}
+//	if (FAILED(hr))
+//		LogInfo("  failed to create shader = %x, handle = %p\n", hr, *ppShader);
+//	else
+//		LogInfo("  returns result = %x, handle = %p\n", hr, *ppShader);
+//	return hr;
+//}
 
 STDMETHODIMP HackerDevice::CreateVertexShader(THIS_
 	/* [annotation] */
@@ -2603,7 +3079,7 @@ STDMETHODIMP HackerDevice::CreateVertexShader(THIS_
 {
 	LogInfo("HackerDevice::CreateVertexShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
 
-	return CreateShader<ID3D11VertexShader, &ID3D11Device::CreateVertexShader>
+	return CreateShader<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader, &HackerDevice::ProcessShaderNotFoundInShaderFixesVertex, &HackerDevice::ReplaceShaderFromShaderFixesVertex>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, L"vs");
 }
 
@@ -2619,7 +3095,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShader(THIS_
 {
 	LogInfo("HackerDevice::CreateGeometryShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11GeometryShader, &ID3D11Device::CreateGeometryShader>
+	return CreateShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader, &HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry, &HackerDevice::ReplaceShaderFromShaderFixesGeometry>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, L"gs");
 }
 
@@ -2648,10 +3124,149 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 	// TODO: This is another call that can create geometry and/or vertex
 	// shaders - hook them up and allow them to be overridden as well.
 
-	HRESULT hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration,
-		NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
-	LogInfo("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : NULL));
+	UINT64 hash;
+	if (!ppGeometryShader || !pShaderBytecode) {
+		// Let DX worry about the error code
+		return mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
+	}
 
+	// Calculate hash
+	hash = hash_shader(pShaderBytecode, BytecodeLength);
+	*ppGeometryShader = nullptr;
+	HackerGeometryShader* pHackerShader = nullptr;
+	const char* overrideShaderModel = NULL;
+	SIZE_T replaceShaderSize;
+	string shaderModel;
+	wstring headerLine;
+	FILETIME ftWrite;
+	HRESULT hr = E_FAIL;
+
+	ShaderOverride* pShaderOverride = nullptr;
+	char* replaceShader = nullptr;
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeOutSize = 0;
+	
+	ShaderOverrideMap::iterator i;
+	i = lookup_shaderoverride(hash);
+	if (i != G->mShaderOverrideMap.end()) {
+		pShaderOverride = &i->second;
+		overrideShaderModel = pShaderOverride->model;
+	}
+
+	// Create the new shader.
+	LogDebug("    HackerDevice::Create%lsShader.  Device: %p\n", L"gs", this);
+	ID3D11GeometryShader* pRealShader = nullptr;
+	CleanupShaderMaps(reinterpret_cast<HackerShader*>(*ppGeometryShader));
+
+	replaceShader = _ReplaceShaderFromShaderFixes(hash, L"gs",
+		pShaderBytecode, BytecodeLength, replaceShaderSize,
+		shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH, G->SHADER_CACHE_PATH);
+
+	HackerGeometryShader* pShaderWrapper = nullptr;
+	if (replaceShader)
+	{
+		ID3D11GeometryShader* pOrigShader = nullptr;
+		if (NeedOriginalShader(pShaderOverride))
+		{
+			LogInfoW(L"    keeping original shader for filtering: %016llx-%ls\n", hash, L"gs");
+			hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pOrigShader);
+			if (SUCCEEDED(hr))
+				migotoResourceCount++;
+		}
+		LogDebug(" create geometry shader \n");
+		ID3D11GeometryShader* pRealShader = nullptr;
+		std::wstring infoText = L"";
+		hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(replaceShader, replaceShaderSize, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pRealShader);
+		delete replaceShader;
+		if (FAILED(hr))
+			LogInfo("    error replacing shader.\n");
+		else {
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr);
+			LogInfo("    shader successfully replaced.\n");
+			if (G->hunting) {
+				// Hunting mode:  keep byteCode around for possible replacement or marking
+				ID3DBlob* blob;
+				hr = D3DCreateBlob(BytecodeLength, &blob);
+				if (SUCCEEDED(hr)) {
+					// We save the *original* shader bytecode, not the replaced shader,
+					// because we will use this in CopyToFixes and ShaderRegex in the
+					// event that the shader is deleted.
+					memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
+					EnterCriticalSectionPretty(&G->mCriticalSection);
+					RegisterForReload(pShaderWrapper, hash, L"gs", shaderModel, pClassLinkage, blob, ftWrite, headerLine, false);
+					LeaveCriticalSection(&G->mCriticalSection);
+				}
+			}
+		}
+	}
+	else
+	{
+		LogDebug(" ProcessShaderNotFoundInShaderFixes, hash -  %016I64x\n", hash);
+		std::wstring infoText = L"";
+		std::string model;
+		bool shaderFix = false;
+		std::vector<byte> patchedBytecode;
+		ShaderRegexCache regexCacheRes;
+		if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
+		{
+			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
+			{
+				bytecodeOutSize = patchedBytecode.size();
+				bytecodeOut.resize(bytecodeOutSize / 4);
+				memcpy(bytecodeOut.data(), patchedBytecode.data(), bytecodeOutSize);
+				save_shader_regex_cache_bin(hash, L"gs", bytecodeOut.data(), bytecodeOutSize, G->SHADER_CACHE_PATH);
+			}
+			else {
+				bytecodeOutSize = patchedBytecode.size();
+				bytecodeOut.resize(bytecodeOutSize / 4);
+				memcpy(bytecodeOut.data(), patchedBytecode.data(), bytecodeOutSize);
+			}
+			hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(bytecodeOut.data(), bytecodeOutSize, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pRealShader);
+			if (FAILED(hr))
+			{
+				LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+				hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pRealShader);
+				if (FAILED(hr))
+					LogDebug(" failed to create orig shader - %i \n", hr);
+			}
+			else
+				shaderFix = true;
+		}
+		else {
+			hr = mOrigDevice1->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pRealShader);
+			if (FAILED(hr))
+				LogDebug(" failed to create orig shader - %i \n", hr);
+		}
+	wrapShader:
+		if (FAILED(hr))
+			LogDebug("Failed to process shader \n");
+		else {
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr);
+			if (G->hunting ) {
+				ID3DBlob* blob;
+				if (bytecodeOutSize)
+				{
+					hr = D3DCreateBlob(bytecodeOutSize, &blob);
+					if (SUCCEEDED(hr))
+						memcpy(blob->GetBufferPointer(), bytecodeOut.data(), blob->GetBufferSize());
+				}
+				else {
+					hr = D3DCreateBlob(BytecodeLength, &blob);
+					if (SUCCEEDED(hr))
+						memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
+				}
+
+				EnterCriticalSectionPretty(&G->mCriticalSection);
+				RegisterForReload(pShaderWrapper, hash, L"gs", "bin", pClassLinkage, blob, { 0 }, infoText, true);
+				LeaveCriticalSection(&G->mCriticalSection);
+			}
+		}
+	}
+	*ppGeometryShader = reinterpret_cast<ID3D11GeometryShader*>(pShaderWrapper);
+	if (FAILED(hr))
+		LogInfo("  failed to create shader = %x, handle = %p\n", hr, *ppGeometryShader);
+	else
+		LogInfo("  returns result = %x, handle = %p\n", hr, *ppGeometryShader);
 	return hr;
 }
 
@@ -2667,7 +3282,7 @@ STDMETHODIMP HackerDevice::CreatePixelShader(THIS_
 {
 	LogInfo("HackerDevice::CreatePixelShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
 
-	return CreateShader<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>
+	return CreateShader<ID3D11PixelShader, HackerPixelShader, &ID3D11Device::CreatePixelShader,&HackerDevice::ProcessShaderNotFoundInShaderFixesPixel, &HackerDevice::ReplaceShaderFromShaderFixesPixel>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, L"ps");
 }
 
@@ -2683,7 +3298,7 @@ STDMETHODIMP HackerDevice::CreateHullShader(THIS_
 {
 	LogInfo("HackerDevice::CreateHullShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11HullShader, &ID3D11Device::CreateHullShader>
+	return CreateShader<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader, &HackerDevice::ProcessShaderNotFoundInShaderFixesHull, &HackerDevice::ReplaceShaderFromShaderFixesHull>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, L"hs");
 }
 
@@ -2699,7 +3314,7 @@ STDMETHODIMP HackerDevice::CreateDomainShader(THIS_
 {
 	LogInfo("HackerDevice::CreateDomainShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11DomainShader, &ID3D11Device::CreateDomainShader>
+	return CreateShader<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader, &HackerDevice::ProcessShaderNotFoundInShaderFixesDomain, &HackerDevice::ReplaceShaderFromShaderFixesDomain>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, L"ds");
 }
 
@@ -2715,7 +3330,7 @@ STDMETHODIMP HackerDevice::CreateComputeShader(THIS_
 {
 	LogInfo("HackerDevice::CreateComputeShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>
+	return CreateShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader, &HackerDevice::ProcessShaderNotFoundInShaderFixesCompute, &HackerDevice::ReplaceShaderFromShaderFixesCompute>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, L"cs");
 }
 
@@ -2774,7 +3389,7 @@ STDMETHODIMP HackerDevice::CreateDeferredContext(THIS_
 		HRESULT res = (*ppDeferredContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
 		if (FAILED(res))
 			origContext1 = static_cast<ID3D11DeviceContext1*>(*ppDeferredContext);
-		HackerContext *hackerContext = HackerContextFactory(mRealOrigDevice1, origContext1);
+		HackerContext* hackerContext = HackerContextFactory(mRealOrigDevice1, origContext1);;
 		hackerContext->SetHackerDevice(this);
 		hackerContext->Bind3DMigotoResources();
 
@@ -2909,7 +3524,7 @@ STDMETHODIMP_(void) HackerDevice::GetImmediateContext1(
 
 		analyse_iunknown(*ppImmediateContext);
 
-		mHackerContext = HackerContextFactory(mOrigDevice1, *ppImmediateContext);
+		mHackerContext = HackerContextFactory(mRealOrigDevice1, *ppImmediateContext);
 		mHackerContext->SetHackerDevice(this);
 		LogInfo("  mHackerContext %p created to wrap %p\n", mHackerContext, *ppImmediateContext);
 	}
@@ -2945,7 +3560,7 @@ STDMETHODIMP HackerDevice::CreateDeferredContext1(
 	if (ppDeferredContext)
 	{
 		analyse_iunknown(*ppDeferredContext);
-		HackerContext *hackerContext = HackerContextFactory(mRealOrigDevice1, *ppDeferredContext);
+		HackerContext* hackerContext = HackerContextFactory(mRealOrigDevice1, *ppDeferredContext);
 		hackerContext->SetHackerDevice(this);
 		hackerContext->Bind3DMigotoResources();
 
@@ -2976,7 +3591,25 @@ STDMETHODIMP HackerDevice::CreateRasterizerState1(
 	/* [annotation] */
 	_Out_opt_  ID3D11RasterizerState1 **ppRasterizerState)
 {
-	return mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
+	HRESULT hr;
+
+	if (pRasterizerDesc) LogDebug("HackerDevice::CreateRasterizerState called with\n"
+		"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
+		"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d\n",
+		pRasterizerDesc->FillMode, pRasterizerDesc->CullMode, pRasterizerDesc->DepthBias, pRasterizerDesc->DepthBiasClamp,
+		pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
+		pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
+
+	if (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable)
+	{
+		LogDebug("  disabling scissor mode.\n");
+		const_cast<D3D11_RASTERIZER_DESC1*>(pRasterizerDesc)->ScissorEnable = FALSE;
+	}
+
+	hr = mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
+
+	LogDebug("  returns result = %x\n", hr);
+	return hr;
 }
 
 STDMETHODIMP HackerDevice::CreateDeviceContextState(
@@ -3018,3 +3651,218 @@ STDMETHODIMP HackerDevice::OpenSharedResourceByName(
 	return mOrigDevice1->OpenSharedResourceByName(lpName, dwDesiredAccess, returnedInterface, ppResource);
 }
 
+HRESULT __stdcall HackerDevice::CreateBuffer(const D3D11_BUFFER_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Buffer** ppBuffer, SurfaceCreateMode createMode)
+{
+	return mOrigDevice1->CreateBuffer(pDesc, pInitialData, ppBuffer);
+}
+HRESULT __stdcall HackerDevice::CreateTexture1D(const D3D11_TEXTURE1D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture1D** ppTexture1D, SurfaceCreateMode createMode)
+{
+	return mOrigDevice1->CreateTexture1D(pDesc, pInitialData, ppTexture1D);
+}
+HRESULT __stdcall HackerDevice::CreateTexture2D(const D3D11_TEXTURE2D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture2D** ppTexture2D, SurfaceCreateMode createMode)
+{
+	return mOrigDevice1->CreateTexture2D(pDesc, pInitialData, ppTexture2D);
+}
+
+HRESULT __stdcall HackerDevice::CreateTexture3D(const D3D11_TEXTURE3D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode)
+{
+	return mOrigDevice1->CreateTexture3D(pDesc, pInitialData, ppTexture3D);
+}
+
+bool HackerDevice::heuristic_could_be_possible_resolution(unsigned width, unsigned height)
+{
+	// Exclude very small resolutions:
+	if (width < 640 || height < 480)
+		return false;
+
+	// Assume square textures are not a resolution, like 3D Vision:
+	if (width == height)
+		return false;
+
+	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+	// shadow maps on ultra that are mistaken for the resolution. I don't
+	// think that 4 is ever a valid aspect radio, so exclude it:
+	if (width == height * 4)
+		return false;
+
+	//GTA V seems to do something simlar, but with a height 4x the width
+	if (height == width * 4)
+		return false;
+
+	return true;
+}
+bool HackerDevice::PossibleGameResDepthStencilCreated(UINT Height, UINT Width)
+{
+	bool ret = false;
+	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	if (Height <= G->mResolutionInfo.lastSeenSwapChainHeight && Width <= G->mResolutionInfo.lastSeenSwapChainWidth)
+	{
+		bool foundExisting = false;
+		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+			if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
+			{
+				foundExisting = true;
+				if (Height >= iter->first.x && Width >= iter->first.y)
+					ret = true;
+				break;
+			}
+		}
+		if (!foundExisting)
+			ret = true;
+	}
+	G->mResolutionInfo.depthStencilSizes[DirectX::SimpleMath::Vector2(Height, Width)]++;
+	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	return ret;
+}
+void HackerDevice::PossibleGameResDepthStencilDeleted(UINT Height, UINT Width)
+{
+	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	UINT* pCount = &G->mResolutionInfo.depthStencilSizes[DirectX::SimpleMath::Vector2(Height, Width)];
+	(*pCount)--;
+	if ((*pCount) == 0)
+	{
+		G->mResolutionInfo.depthStencilSizes.erase(DirectX::SimpleMath::Vector2(Height, Width));
+		if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width && G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+		{
+			bool found = false;
+			for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+				if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
+				{
+					if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+					{
+						G->mResolutionInfo.width = iter->first.y;
+						G->mResolutionInfo.height = iter->first.x;
+						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+							G->mResolutionInfo.width, G->mResolutionInfo.height);
+					}
+
+					found = true;
+					break;
+				}
+			}
+			if (!found)
+			{
+				if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
+				{
+					G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+					G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+					LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
+						G->mResolutionInfo.width, G->mResolutionInfo.height);
+				}
+			}
+		}
+
+	}
+	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+}
+
+void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resource* src_resource, CommandListState<HackerDevice, HackerContext>* state)
+{
+	NvAPI_Status nvret;
+	D3D11_RESOURCE_DIMENSION src_dimension;
+	ID3D11Texture2D* src;
+	D3D11_TEXTURE2D_DESC srcDesc;
+	UINT item, level, index, width, height;
+	D3D11_BOX srcBox;
+	int fallbackside, fallback = 0;
+
+	src_resource->GetType(&src_dimension);
+	if (src_dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
+		// TODO: I think it should be possible to do this with all
+		// resource types (possibly including buffers from the
+		// discovery of the stereo parameters in the cb12 slot), but I
+		// need to test it and make sure it works first
+		LogInfo("Resource copy: Reverse stereo blit not supported on resource type %d\n", src_dimension);
+		return;
+	}
+
+	src = (ID3D11Texture2D*)src_resource;
+	src->GetDesc(&srcDesc);
+
+	// TODO: Resolve MSAA
+	// TODO: Use intermediate resource if copying from a texture with depth buffer bind flags
+
+	// If stereo is disabled the reverse stereo blit won't work and we
+	// would end up with the destination only updated on the left, which
+	// may lead to shaders reading stale or 0 data if they read from the
+	// right hand side. Use the fallback path to copy the source to both
+	// sides of the destination so that the right side will be up to date:
+	fallback = state->mHackerDevice->mParamTextureManager.mActive ? 0 : 1;
+
+	if (!fallback) {
+		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, true);
+		if (nvret != NVAPI_OK) {
+			LogInfo("Resource copying failed to enable reverse stereo blit\n");
+			// Fallback path: Copy 2D resource to both sides of the 2x
+			// width destination
+			fallback = 1;
+		}
+	}
+
+	for (fallbackside = 0; fallbackside < 1 + fallback; fallbackside++) {
+
+		// Set the source box as per the nvapi documentation:
+		srcBox.left = 0;
+		srcBox.top = 0;
+		srcBox.front = 0;
+		srcBox.right = width = srcDesc.Width;
+		srcBox.bottom = height = srcDesc.Height;
+		srcBox.back = 1;
+
+		// Perform the reverse stereo blit on all sub-resources and mip-maps:
+		for (item = 0; item < srcDesc.ArraySize; item++) {
+			for (level = 0; level < srcDesc.MipLevels; level++) {
+				index = D3D11CalcSubresource(level, item, max(srcDesc.MipLevels, 1));
+				srcBox.right = width >> level;
+				srcBox.bottom = height >> level;
+				state->mOrigContext1->CopySubresourceRegion(dst_resource, index,
+					fallbackside * srcBox.right, 0, 0,
+					src, index, &srcBox);
+			}
+		}
+	}
+
+	if (!fallback)
+		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, false);
+}
+
+//ID3D11Resource* HackerDevice::stereoParamsRes()
+//{
+//	return mStereoTexture;
+//}
+//
+//ID3D11ShaderResourceView* HackerDevice::stereoParamSRV()
+//{
+//	return mStereoResourceView;
+//}
+bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType)
+{
+	if (!all_dm)
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg));
+
+	return false;
+}
+bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, const wchar_t* shaderType)
+{
+	if (vPosReg >= 0)
+	{
+		if (!all_dm)
+			if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, maxReg, G->DMPerContextReg)))
+				LogDebug("Failed to patch bytecode of shader regex patch \n");
+			else
+				return true;
+		else
+			if (!(PatchD3D11ShaderReplacementDirectModeRasterizer(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize, maxReg, G->StereoParamsReg, G->DMPerContextReg)))
+				LogDebug("Failed to patch bytecode of shader regex patch \n");
+			else
+				return true;
+	}
+	else if (!all_dm)
+	{
+		if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg)))
+			LogDebug("Failed to patch bytecode of shader regex patch \n");
+		else
+			return true;
+	}
+	return false;
+}

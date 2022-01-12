@@ -77,6 +77,33 @@ namespace Profiling {
 	extern INT64 interval;
 	extern bool freeze;
 
+	extern Overhead dm_duplicate_draw_overhead;
+	extern Overhead dm_before_draw_overhead;
+	extern Overhead dm_switch_render_targets_overhead;
+	extern Overhead dm_switch_shader_resources_before_draw_overhead;
+	extern Overhead dm_switch_shader_resources_overhead;
+	extern Overhead dm_set_render_targets_overhead;
+	//extern Overhead dm_set_render_targets_loop_overhead;
+	//extern Overhead dm_set_render_targets_hooked_queryinterface_overhead;
+	extern Overhead dm_set_shader_resources_overhead;
+	extern Overhead dm_auto_convergence_overhead;
+	extern Overhead dm_update_stereo_params_overhead;
+	extern Overhead dm_run_frame_actions_overhead;
+	extern Overhead dm_query_hackertex_overhead;
+	extern Overhead dm_resource_copy_overhead;
+
+	extern Overhead dm_hooked_query_interface_overhead;
+
+	extern Overhead dm_finish_commandlist;
+	extern Overhead dm_execute_commandlist;
+	extern Overhead dm_state_cleared;
+
+	extern Overhead dm_get_shader_resources_overhead;
+	extern Overhead dm_get_render_targets_overhead;
+
+	extern Overhead depth_buffer_detection_overhead;
+	extern Overhead matrix_analyzer_overhead;
+
 	extern Overhead shader_hash_lookup_overhead;
 	extern Overhead shader_reload_lookup_overhead;
 	extern Overhead shader_original_lookup_overhead;

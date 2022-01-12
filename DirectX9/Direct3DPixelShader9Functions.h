@@ -16,7 +16,7 @@ inline void D3D9Wrapper::IDirect3DPixelShader9::HookPixelShader()
 }
 D3D9Wrapper::IDirect3DPixelShader9::IDirect3DPixelShader9(::LPDIRECT3DPIXELSHADER9 pPS, D3D9Wrapper::IDirect3DDevice9 *hackerDevice)
     : D3D9Wrapper::IDirect3DShader9((IUnknown*)pPS, hackerDevice, Pixel),
-	bound(false),
+	bound_count(0),
 	zero_d3d_ref_count(false)
 {
 	if ((G->enable_hooks >= EnableHooksDX9::ALL) && pPS) {
@@ -76,7 +76,7 @@ STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DPixelShader9::Release(THIS)
     {
 		if (!gLogDebug) LogInfo("IDirect3DPixelShader9::Release handle=%p, counter=%d, internal counter = %d\n", m_pUnk, m_ulRef, ulRef);
 		zero_d3d_ref_count = true;
-		if (!bound)
+		if (bound_count == 0)
 			Delete();
     }
     return ulRef;

@@ -8,8 +8,9 @@
 #include <WICTextureLoader.h>
 #include <algorithm>
 #include <sstream>
-#include "HackerDevice.h"
-#include "HackerContext.h"
+#include "HackerDeviceDirectMode.h"
+#include "HackerContextDirectMode.h"
+#include "HackerDepthStencilView.h"
 #include "Override.h"
 #include "D3D11Wrapper.h"
 #include "IniHandler.h"
@@ -18,7 +19,9 @@
 #include "cursor.h"
 
 #include <D3DCompiler.h>
-
+#include "HackerShader.h"
+#include "HackerRasterizerState.h"
+#include "HackerDXGI.h"
 CustomResources customResources;
 CustomShaders customShaders;
 ExplicitCommandListSections explicitCommandListSections;
@@ -29,7 +32,7 @@ std::unordered_set<CommandList*> command_lists_profiling;
 std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
-
+//#define D3D_COMPILE_STANDARD_FILE_INCLUDE ((ID3DInclude*)(UINT_PTR)1)
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
 // level of indentation for the current recursion level. Using a
 // macro instead of a function for this to concatenate static strings:
@@ -43,8 +46,8 @@ struct command_list_profiling_state {
 	LARGE_INTEGER cmd_start_time;
 	LARGE_INTEGER saved_recursive_time;
 };
-
-static inline void profile_command_list_start(CommandList *command_list, CommandListState *state,
+template <class HackerDevice, class HackerContext>
+static inline void profile_command_list_start(CommandList *command_list, CommandListState<HackerDevice, HackerContext> *state,
 		command_list_profiling_state *profiling_state)
 {
 	bool inserted;
@@ -65,8 +68,8 @@ static inline void profile_command_list_start(CommandList *command_list, Command
 
 	QueryPerformanceCounter(&profiling_state->list_start_time);
 }
-
-static inline void profile_command_list_end(CommandList *command_list, CommandListState *state,
+template <class HackerDevice, class HackerContext>
+static inline void profile_command_list_end(CommandList *command_list, CommandListState<HackerDevice, HackerContext> *state,
 		command_list_profiling_state *profiling_state)
 {
 	LARGE_INTEGER list_end_time, duration;
@@ -101,8 +104,8 @@ static inline void profile_command_list_cmd_start(CommandListCommand *cmd,
 
 	QueryPerformanceCounter(&profiling_state->cmd_start_time);
 }
-
-static inline void profile_command_list_cmd_end(CommandListCommand *cmd, CommandListState *state,
+template <class HackerDevice, class HackerContext>
+static inline void profile_command_list_cmd_end(CommandListCommand *cmd, CommandListState<HackerDevice, HackerContext> *state,
 		command_list_profiling_state *profiling_state)
 {
 	LARGE_INTEGER end_time;
@@ -119,8 +122,8 @@ static inline void profile_command_list_cmd_end(CommandListCommand *cmd, Command
 		cmd->pre_executions++;
 	}
 }
-
-static void _RunCommandList(CommandList *command_list, CommandListState *state, bool recursive=true)
+template <class HackerDevice, class HackerContext>
+static void _RunCommandList(CommandList *command_list, CommandListState<HackerDevice, HackerContext> *state, bool recursive=true)
 {
 	CommandList::Commands::iterator i;
 	command_list_profiling_state profiling_state;
@@ -153,8 +156,8 @@ static void _RunCommandList(CommandList *command_list, CommandListState *state, 
 		COMMAND_LIST_LOG(state, "}\n");
 	}
 }
-
-static void CommandListFlushState(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+static void CommandListFlushState(CommandListState<HackerDevice, HackerContext> *state)
 {
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	HRESULT hr;
@@ -171,7 +174,7 @@ static void CommandListFlushState(CommandListState *state)
 		Profiling::iniparams_updates++;
 	}
 }
-
+template <class HackerDevice, class HackerContext>
 static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -180,10 +183,12 @@ static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		ID3D11View *view,
 		bool post)
 {
-	CommandListState state;
+	CommandListState<HackerDevice, HackerContext> state;
 	state.mHackerDevice = mHackerDevice;
 	state.mHackerContext = mHackerContext;
-	state.mOrigDevice1 = mHackerDevice->GetPassThroughOrigDevice1();
+	//direct mode change - retrieving origDevice from the hacker context rather than device.
+	// In direct mode this actually points to the proxy device.
+	state.mOrigDevice1 = mHackerContext->GetPassThroughOrigDevice1();
 	state.mOrigContext1 = mHackerContext->GetPassThroughOrigContext1();
 
 	state.call_info = call_info;
@@ -194,7 +199,6 @@ static void RunCommandListComplete(HackerDevice *mHackerDevice,
 	_RunCommandList(command_list, &state);
 	CommandListFlushState(&state);
 }
-
 void RunCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -208,7 +212,6 @@ void RunCommandList(HackerDevice *mHackerDevice,
 	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
 			call_info, resource, NULL, post);
 }
-
 void RunResourceCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -218,7 +221,6 @@ void RunResourceCommandList(HackerDevice *mHackerDevice,
 	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
 			NULL, resource, NULL, post);
 }
-
 void RunViewCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -236,8 +238,35 @@ void RunViewCommandList(HackerDevice *mHackerDevice,
 	if (res)
 		res->Release();
 }
+void RunCommandList(HackerDeviceDirectMode* mHackerDevice, HackerContextDirectMode* mHackerContext, CommandList* command_list, DrawCallInfo* call_info, bool post)
+{
+	ID3D11Resource** resource = NULL;
+	if (call_info)
+		resource = (ID3D11Resource**)call_info->indirect_buffer;
 
-void optimise_command_lists(HackerDevice *device)
+	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+		call_info, resource, NULL, post);
+}
+void RunResourceCommandList(HackerDeviceDirectMode* mHackerDevice, HackerContextDirectMode* mHackerContext, CommandList* command_list, ID3D11Resource** resource, bool post)
+{
+	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+		NULL, resource, NULL, post);
+}
+void RunViewCommandList(HackerDeviceDirectMode* mHackerDevice, HackerContextDirectMode* mHackerContext, CommandList* command_list, ID3D11View* view, bool post)
+{
+	ID3D11Resource* res = NULL;
+
+	if (view)
+		view->GetResource(&res);
+
+	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+		NULL, &res, view, post);
+
+	if (res)
+		res->Release();
+}
+template <class HackerDevice>
+static void _optimise_command_lists(HackerDevice *device)
 {
 	bool making_progress;
 	bool ignore_cto_pre, ignore_cto_post;
@@ -249,8 +278,10 @@ void optimise_command_lists(HackerDevice *device)
 	start = GetTickCount();
 
 	for (CommandList *command_list : registered_command_lists) {
-		for (i = 0; i < command_list->commands.size(); i++)
+		for (i = 0; i < command_list->commands.size(); i++) //{
+			//LogDebug("command - %S", command_list->commands[i]->ini_line.c_str());
 			command_list->commands[i]->optimise(device);
+		//}
 	}
 
 	do {
@@ -312,6 +343,14 @@ void optimise_command_lists(HackerDevice *device)
 	dynamically_allocated_command_lists.clear();
 }
 
+void optimise_command_lists(HackerDeviceDirectMode* device)
+{
+	_optimise_command_lists(device);
+}
+void optimise_command_lists(HackerDevice* device)
+{
+	_optimise_command_lists(device);
+}
 static bool AddCommandToList(CommandListCommand *command,
 		CommandList *explicit_command_list,
 		CommandList *sensible_command_list,
@@ -831,6 +870,25 @@ bail:
 	delete operation;
 	return false;
 }
+//static bool ParseDirectModeScreenDepthOverride(const wchar_t *section,
+//	const wchar_t *key, wstring *val,
+//	CommandList *explicit_command_list,
+//	CommandList *pre_command_list,
+//	CommandList *post_command_list,
+//	const wstring *ini_namespace)
+//{
+//	DirectModeHudDepthOverride *operation = new DirectModeHudDepthOverride();
+//	// The scope is shared between pre & post, we use pre here since it is never NULL
+//	if (!operation->expression.parse(val, ini_namespace, pre_command_list->scope))
+//		goto bail;
+//
+//success:
+//	return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+//
+//bail:
+//	delete operation;
+//	return false;
+//}
 
 static bool ParseFrameAnalysisDump(const wchar_t *section,
 		const wchar_t *key, wstring *val,
@@ -930,6 +988,9 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 	if (!wcscmp(key, L"direct_mode_eye"))
 		return ParseDirectModeSetActiveEyeCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list);
 
+	//if (!wcscmp(key, L"hud_depth_override"))
+		//return ParseDirectModeScreenDepthOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+
 	if (!wcscmp(key, L"analyse_options"))
 		return AddCommandToList(new FrameAnalysisChangeOptionsCommand(val), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 
@@ -946,11 +1007,11 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 
 	return ParseDrawCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 }
-
-void CheckTextureOverrideCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void CheckTextureOverrideCommand::RunCheckTextureOverrideCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	TextureOverrideMatches matches;
-	ResourceCopyTarget *saved_this = NULL;
+	ResourceCopyTarget* saved_this = NULL;
 	bool saved_post;
 	unsigned i;
 
@@ -969,7 +1030,8 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 		for (i = 0; i < matches.size(); i++)
 			_RunCommandList(&matches[i]->post_command_list, state);
 		state->post = saved_post;
-	} else {
+	}
+	else {
 		for (i = 0; i < matches.size(); i++) {
 			if (state->post)
 				_RunCommandList(&matches[i]->post_command_list, state);
@@ -979,7 +1041,14 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 	}
 	state->this_target = saved_this;
 }
-
+void CheckTextureOverrideCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunCheckTextureOverrideCommand(state);
+}
+void CheckTextureOverrideCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunCheckTextureOverrideCommand(state);
+}
 bool CheckTextureOverrideCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	if (run_pre_and_post_together)
@@ -1057,8 +1126,8 @@ static bool UAVSupportsFloatClear(ID3D11UnorderedAccessView *uav)
 			return false;
 	}
 }
-
-void ResetPerFrameLimitsCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void ResetPerFrameLimitsCommand::RunResetPerFrameLimitsCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1068,8 +1137,17 @@ void ResetPerFrameLimitsCommand::run(CommandListState *state)
 	if (resource)
 		resource->copies_this_frame = 0;
 }
+void ResetPerFrameLimitsCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunResetPerFrameLimitsCommand(state);
+}
 
-void PresetCommand::run(CommandListState *state)
+void ResetPerFrameLimitsCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunResetPerFrameLimitsCommand(state);
+}
+template <class HackerDevice, class HackerContext>
+void PresetCommand::RunPresetCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1078,7 +1156,14 @@ void PresetCommand::run(CommandListState *state)
 	else
 		preset->Trigger(this);
 }
-
+void PresetCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunPresetCommand(state);
+}
+void PresetCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunPresetCommand(state);
+}
 static UINT get_index_count_from_current_ib(ID3D11DeviceContext *mOrigContext1)
 {
 	ID3D11Buffer *ib;
@@ -1102,8 +1187,8 @@ static UINT get_index_count_from_current_ib(ID3D11DeviceContext *mOrigContext1)
 
 	return 0;
 }
-
-void DrawCommand::do_indirect_draw_call(CommandListState *state, char *name,
+template<class HackerDevice, class HackerContext>
+void DrawCommand::do_indirect_draw_call(CommandListState<HackerDevice, HackerContext> *state, char *name,
 		void (__stdcall ID3D11DeviceContext::*IndirectDrawCall)(THIS_
 		ID3D11Buffer *pBufferForArgs,
 		UINT AlignedByteOffsetForArgs))
@@ -1132,18 +1217,79 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, char *name,
 
 	resource->Release();
 }
-
-void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
+template <class HackerDevice, class HackerContext>
+inline void DrawCommand::eval_args(int nargs, INT result[5], CommandListState<HackerDevice, HackerContext> *state)
 {
 	for (int i = 0; i < nargs; i++)
 		result[i] = (INT)args[i].evaluate(state);
 }
-
-void DrawCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+static void draw_from_caller(DrawCallInfo *info, CommandListState<HackerDevice, HackerContext>*state, wstring ini_section, ID3D11DeviceContext *mOrigContext1)
 {
-	HackerContext *mHackerContext = state->mHackerContext;
-	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	DrawCallInfo *info = state->call_info;
+	if (!info) {
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> NO ACTIVE DRAW CALL\n", ini_section.c_str());
+		return;
+	}
+	switch (info->type) {
+	case DrawCall::DrawIndexedInstanced:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
+		mOrigContext1->DrawIndexedInstanced(info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
+		return;
+	case DrawCall::DrawInstanced:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstanced(%u, %u, %u, %u)\n", ini_section.c_str(), info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
+		mOrigContext1->DrawInstanced(info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
+		return;
+	case DrawCall::DrawIndexed:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), info->IndexCount, info->FirstIndex, info->FirstVertex);
+		mOrigContext1->DrawIndexed(info->IndexCount, info->FirstIndex, info->FirstVertex);
+		return;
+	case DrawCall::Draw:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Draw(%u, %u)\n", ini_section.c_str(), info->VertexCount, info->FirstVertex);
+		mOrigContext1->Draw(info->VertexCount, info->FirstVertex);
+		return;
+	case DrawCall::DrawInstancedIndirect:
+		if (!info->indirect_buffer) {
+			LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawInstancedIndirect missing args\n");
+			return;
+		}
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+		mOrigContext1->DrawInstancedIndirect(*info->indirect_buffer, info->args_offset);
+		return;
+	case DrawCall::DrawIndexedInstancedIndirect:
+		if (!info->indirect_buffer) {
+			LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawIndexedInstancedIndirect missing args\n");
+			return;
+		}
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+		mOrigContext1->DrawIndexedInstancedIndirect(*info->indirect_buffer, info->args_offset);
+		return;
+	case DrawCall::DispatchIndirect:
+		if (!info->indirect_buffer) {
+			LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DispatchIndirect missing args\n");
+			return;
+		}
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DispatchIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+		mOrigContext1->DispatchIndirect(*info->indirect_buffer, info->args_offset);
+		return;
+	case DrawCall::Dispatch:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Dispatch(%u, %u, %u)\n", ini_section.c_str(), info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
+		mOrigContext1->Dispatch(info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
+		return;
+	case DrawCall::DrawAuto:
+		COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawAuto()\n", ini_section.c_str());
+		mOrigContext1->DrawAuto();
+		return;
+	default:
+		LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> unknown draw call type\n");
+		return;
+	}
+}
+template <class HackerDevice, class HackerContext>
+void DrawCommand::RunDrawCommand(CommandListState<HackerDevice, HackerContext>* state)
+{
+	//HackerContext* mHackerContext = state->mHackerContext;
+	ID3D11DeviceContext* mOrigContext1 = state->mOrigContext1;
+	DrawCallInfo* info = state->call_info;
 	UINT auto_count = 0;
 	INT eargs[5];
 
@@ -1162,115 +1308,126 @@ void DrawCommand::run(CommandListState *state)
 	Profiling::injected_draw_calls++;
 
 	switch (type) {
-		case DrawCommandType::DRAW:
-			eval_args(2, eargs, state);
-			COMMAND_LIST_LOG(state, "[%S] Draw(%u, %u)\n", ini_section.c_str(), eargs[0], eargs[1]);
-			mOrigContext1->Draw(eargs[0], eargs[1]);
+	case DrawCommandType::DRAW:
+		eval_args(2, eargs, state);
+		COMMAND_LIST_LOG(state, "[%S] Draw(%u, %u)\n", ini_section.c_str(), eargs[0], eargs[1]);
+		mOrigContext1->Draw(eargs[0], eargs[1]);
+		break;
+	case DrawCommandType::DRAW_AUTO:
+		COMMAND_LIST_LOG(state, "[%S] DrawAuto()\n", ini_section.c_str());
+		mOrigContext1->DrawAuto();
+		break;
+	case DrawCommandType::DRAW_INDEXED:
+		eval_args(3, eargs, state);
+		COMMAND_LIST_LOG(state, "[%S] DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), eargs[0], eargs[1], (INT)eargs[2]);
+		mOrigContext1->DrawIndexed(eargs[0], eargs[1], (INT)eargs[2]);
+		break;
+	case DrawCommandType::DRAW_INDEXED_INSTANCED:
+		eval_args(5, eargs, state);
+		COMMAND_LIST_LOG(state, "[%S] DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
+		mOrigContext1->DrawIndexedInstanced(eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
+		break;
+	case DrawCommandType::DRAW_INSTANCED:
+		eval_args(4, eargs, state);
+		COMMAND_LIST_LOG(state, "[%S] DrawInstanced(%u, %u, %u, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2], eargs[3]);
+		mOrigContext1->DrawInstanced(eargs[0], eargs[1], eargs[2], eargs[3]);
+		break;
+	case DrawCommandType::DISPATCH:
+		eval_args(3, eargs, state);
+		COMMAND_LIST_LOG(state, "[%S] Dispatch(%u, %u, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2]);
+		mOrigContext1->Dispatch(eargs[0], eargs[1], eargs[2]);
+		break;
+	case DrawCommandType::DRAW_INDEXED_INSTANCED_INDIRECT:
+		do_indirect_draw_call(state, "DrawIndexedInstancedIndirect", &ID3D11DeviceContext::DrawIndexedInstancedIndirect);
+		break;
+	case DrawCommandType::DRAW_INSTANCED_INDIRECT:
+		do_indirect_draw_call(state, "DrawInstancedIndirect", &ID3D11DeviceContext::DrawInstancedIndirect);
+		break;
+	case DrawCommandType::DISPATCH_INDIRECT:
+		do_indirect_draw_call(state, "DispatchIndirect", &ID3D11DeviceContext::DispatchIndirect);
+		break;
+	case DrawCommandType::FROM_CALLER:
+		draw_from_caller(info, state, ini_section, mOrigContext1);
+		break;
+		/*break;
+		if (!info) {
+			COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> NO ACTIVE DRAW CALL\n", ini_section.c_str());
 			break;
-		case DrawCommandType::DRAW_AUTO:
-			COMMAND_LIST_LOG(state, "[%S] DrawAuto()\n", ini_section.c_str());
-			mOrigContext1->DrawAuto();
-			break;
-		case DrawCommandType::DRAW_INDEXED:
-			eval_args(3, eargs, state);
-			COMMAND_LIST_LOG(state, "[%S] DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), eargs[0], eargs[1], (INT)eargs[2]);
-			mOrigContext1->DrawIndexed(eargs[0], eargs[1], (INT)eargs[2]);
-			break;
-		case DrawCommandType::DRAW_INDEXED_INSTANCED:
-			eval_args(5, eargs, state);
-			COMMAND_LIST_LOG(state, "[%S] DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
-			mOrigContext1->DrawIndexedInstanced(eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
-			break;
-		case DrawCommandType::DRAW_INSTANCED:
-			eval_args(4, eargs, state);
-			COMMAND_LIST_LOG(state, "[%S] DrawInstanced(%u, %u, %u, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2], eargs[3]);
-			mOrigContext1->DrawInstanced(eargs[0], eargs[1], eargs[2], eargs[3]);
-			break;
-		case DrawCommandType::DISPATCH:
-			eval_args(3, eargs, state);
-			COMMAND_LIST_LOG(state, "[%S] Dispatch(%u, %u, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2]);
-			mOrigContext1->Dispatch(eargs[0], eargs[1], eargs[2]);
-			break;
-		case DrawCommandType::DRAW_INDEXED_INSTANCED_INDIRECT:
-			do_indirect_draw_call(state, "DrawIndexedInstancedIndirect", &ID3D11DeviceContext::DrawIndexedInstancedIndirect);
-			break;
-		case DrawCommandType::DRAW_INSTANCED_INDIRECT:
-			do_indirect_draw_call(state, "DrawInstancedIndirect", &ID3D11DeviceContext::DrawInstancedIndirect);
-			break;
-		case DrawCommandType::DISPATCH_INDIRECT:
-			do_indirect_draw_call(state, "DispatchIndirect", &ID3D11DeviceContext::DispatchIndirect);
-			break;
-		case DrawCommandType::FROM_CALLER:
-			if (!info) {
-				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> NO ACTIVE DRAW CALL\n", ini_section.c_str());
+		}
+		switch (info->type) {
+			case DrawCall::DrawIndexedInstanced:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
+				mOrigContext1->DrawIndexedInstanced(info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
 				break;
-			}
-			switch (info->type) {
-				case DrawCall::DrawIndexedInstanced:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
-					mOrigContext1->DrawIndexedInstanced(info->IndexCount, info->InstanceCount, info->FirstIndex, info->FirstVertex, info->FirstInstance);
+			case DrawCall::DrawInstanced:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstanced(%u, %u, %u, %u)\n", ini_section.c_str(), info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
+				mOrigContext1->DrawInstanced(info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
+				break;
+			case DrawCall::DrawIndexed:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), info->IndexCount, info->FirstIndex, info->FirstVertex);
+				mOrigContext1->DrawIndexed(info->IndexCount, info->FirstIndex, info->FirstVertex);
+				break;
+			case DrawCall::Draw:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Draw(%u, %u)\n", ini_section.c_str(), info->VertexCount, info->FirstVertex);
+				mOrigContext1->Draw(info->VertexCount, info->FirstVertex);
+				break;
+			case DrawCall::DrawInstancedIndirect:
+				if (!info->indirect_buffer) {
+					LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawInstancedIndirect missing args\n");
 					break;
-				case DrawCall::DrawInstanced:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstanced(%u, %u, %u, %u)\n", ini_section.c_str(), info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
-					mOrigContext1->DrawInstanced(info->VertexCount, info->InstanceCount, info->FirstVertex, info->FirstInstance);
+				}
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+				mOrigContext1->DrawInstancedIndirect(*info->indirect_buffer, info->args_offset);
+				break;
+			case DrawCall::DrawIndexedInstancedIndirect:
+				if (!info->indirect_buffer) {
+					LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawIndexedInstancedIndirect missing args\n");
 					break;
-				case DrawCall::DrawIndexed:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), info->IndexCount, info->FirstIndex, info->FirstVertex);
-					mOrigContext1->DrawIndexed(info->IndexCount, info->FirstIndex, info->FirstVertex);
+				}
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+				mOrigContext1->DrawIndexedInstancedIndirect(*info->indirect_buffer, info->args_offset);
+				break;
+			case DrawCall::DispatchIndirect:
+				if (!info->indirect_buffer) {
+					LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DispatchIndirect missing args\n");
 					break;
-				case DrawCall::Draw:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Draw(%u, %u)\n", ini_section.c_str(), info->VertexCount, info->FirstVertex);
-					mOrigContext1->Draw(info->VertexCount, info->FirstVertex);
-					break;
-				case DrawCall::DrawInstancedIndirect:
-					if (!info->indirect_buffer) {
-						LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawInstancedIndirect missing args\n");
-						break;
-					}
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
-					mOrigContext1->DrawInstancedIndirect(*info->indirect_buffer, info->args_offset);
-					break;
-				case DrawCall::DrawIndexedInstancedIndirect:
-					if (!info->indirect_buffer) {
-						LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DrawIndexedInstancedIndirect missing args\n");
-						break;
-					}
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawIndexedInstancedIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
-					mOrigContext1->DrawIndexedInstancedIndirect(*info->indirect_buffer, info->args_offset);
-					break;
-				case DrawCall::DispatchIndirect:
-					if (!info->indirect_buffer) {
-						LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> DispatchIndirect missing args\n");
-						break;
-					}
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DispatchIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
-					mOrigContext1->DispatchIndirect(*info->indirect_buffer, info->args_offset);
-					break;
-				case DrawCall::Dispatch:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Dispatch(%u, %u, %u)\n", ini_section.c_str(), info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
-					mOrigContext1->Dispatch(info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
-					break;
-				case DrawCall::DrawAuto:
-					COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawAuto()\n", ini_section.c_str());
-					mOrigContext1->DrawAuto();
-					break;
-				default:
-					LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> unknown draw call type\n");
-					break;
-			}
-			break;
-		case DrawCommandType::AUTO_INDEX_COUNT:
-			auto_count = get_index_count_from_current_ib(mOrigContext1);
-			COMMAND_LIST_LOG(state, "[%S] drawindexed = auto -> DrawIndexed(%u, 0, 0)\n", ini_section.c_str(), auto_count);
-			if (auto_count)
-				mOrigContext1->DrawIndexed(auto_count, 0, 0);
-			else
-				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
-			break;
+				}
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DispatchIndirect(0x%p, %u)\n", ini_section.c_str(), *info->indirect_buffer, info->args_offset);
+				mOrigContext1->DispatchIndirect(*info->indirect_buffer, info->args_offset);
+				break;
+			case DrawCall::Dispatch:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> Dispatch(%u, %u, %u)\n", ini_section.c_str(), info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
+				mOrigContext1->Dispatch(info->ThreadGroupCountX, info->ThreadGroupCountY, info->ThreadGroupCountZ);
+				break;
+			case DrawCall::DrawAuto:
+				COMMAND_LIST_LOG(state, "[%S] Draw = from_caller -> DrawAuto()\n", ini_section.c_str());
+				mOrigContext1->DrawAuto();
+				break;
+			default:
+				LogOverlay(LOG_DIRE, "BUG: draw = from_caller -> unknown draw call type\n");
+				break;
+		}
+		break;*/
+	case DrawCommandType::AUTO_INDEX_COUNT:
+		auto_count = get_index_count_from_current_ib(mOrigContext1);
+		COMMAND_LIST_LOG(state, "[%S] drawindexed = auto -> DrawIndexed(%u, 0, 0)\n", ini_section.c_str(), auto_count);
+		if (auto_count)
+			mOrigContext1->DrawIndexed(auto_count, 0, 0);
+		else
+			COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
+		break;
 	}
 }
-
-void SkipCommand::run(CommandListState *state)
+void DrawCommand::run(CommandListState<HackerDevice, HackerContext>*state)
+{
+	RunDrawCommand(state);
+}
+void DrawCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunDrawCommand(state);
+}
+template <class HackerDevice, class HackerContext>
+void SkipCommand::RunSkipCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "[%S] handling = skip\n", ini_section.c_str());
 
@@ -1279,14 +1436,29 @@ void SkipCommand::run(CommandListState *state)
 	else
 		COMMAND_LIST_LOG(state, "  No active draw call to skip\n");
 }
-
-void AbortCommand::run(CommandListState *state)
+void SkipCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunSkipCommand(state);
+}
+void SkipCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunSkipCommand(state);
+}
+template <class HackerDevice, class HackerContext>
+void AbortCommand::RunAbortCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "[%S] handling = abort\n", ini_section.c_str());
 
 	state->aborted = true;
 }
-
+void AbortCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunAbortCommand(state);
+}
+void AbortCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunAbortCommand(state);
+}
 PerDrawStereoOverrideCommand::PerDrawStereoOverrideCommand(bool restore_on_post) :
 		staging_type(false),
 		val(FLT_MAX),
@@ -1294,8 +1466,8 @@ PerDrawStereoOverrideCommand::PerDrawStereoOverrideCommand(bool restore_on_post)
 		restore_on_post(restore_on_post),
 		did_set_value_on_pre(false)
 {}
-
-bool PerDrawStereoOverrideCommand::update_val(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+bool PerDrawStereoOverrideCommand::update_val(CommandListState<HackerDevice, HackerContext> *state)
 {
 	D3D11_MAPPED_SUBRESOURCE mapping;
 	HRESULT hr;
@@ -1338,16 +1510,9 @@ bool PerDrawStereoOverrideCommand::update_val(CommandListState *state)
 	staging_op.run(state);
 	return ret;
 }
-
-void PerDrawStereoOverrideCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void PerDrawStereoOverrideCommand::RunPerDrawStereoOverrideCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
-	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
-
-	if (!state->mHackerDevice->mStereoHandle) {
-		COMMAND_LIST_LOG(state, "  No Stereo Handle\n");
-		return;
-	}
-
 	if (restore_on_post) {
 		if (state->post) {
 			if (!did_set_value_on_pre)
@@ -1356,11 +1521,13 @@ void PerDrawStereoOverrideCommand::run(CommandListState *state)
 
 			COMMAND_LIST_LOG(state, "  Restoring %s = %f\n", stereo_param_name(), saved);
 			set_stereo_value(state, saved);
-		} else {
+		}
+		else {
 			if (staging_type) {
 				if (!(did_set_value_on_pre = update_val(state)))
 					return;
-			} else {
+			}
+			else {
 				val = expression.evaluate(state);
 				did_set_value_on_pre = true;
 			}
@@ -1368,7 +1535,7 @@ void PerDrawStereoOverrideCommand::run(CommandListState *state)
 			saved = get_stereo_value(state);
 
 			COMMAND_LIST_LOG(state, "  Setting per-draw call %s = %f * %f = %f\n",
-					stereo_param_name(), val, saved, val * saved);
+				stereo_param_name(), val, saved, val * saved);
 
 			// The original ShaderOverride code multiplied the new
 			// separation and convergence by the old ones, so I'm
@@ -1380,16 +1547,34 @@ void PerDrawStereoOverrideCommand::run(CommandListState *state)
 			// matter.
 			set_stereo_value(state, val * saved);
 		}
-	} else {
+	}
+	else {
 		if (staging_type) {
 			if (!update_val(state))
 				return;
-		} else
+		}
+		else
 			val = expression.evaluate(state);
 
 		COMMAND_LIST_LOG(state, "  Setting %s = %f\n", stereo_param_name(), val);
 		set_stereo_value(state, val);
 	}
+}
+void PerDrawStereoOverrideCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+
+	if (!state->mHackerDevice->mStereoHandle) {
+		COMMAND_LIST_LOG(state, "  No Stereo Handle\n");
+		return;
+	}
+
+	RunPerDrawStereoOverrideCommand(state);
+}
+void PerDrawStereoOverrideCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+	RunPerDrawStereoOverrideCommand(state);
 }
 
 bool PerDrawStereoOverrideCommand::optimise(HackerDevice *device)
@@ -1399,63 +1584,95 @@ bool PerDrawStereoOverrideCommand::optimise(HackerDevice *device)
 	return expression.optimise(device);
 }
 
-bool PerDrawStereoOverrideCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+bool PerDrawStereoOverrideCommand::optimise(HackerDeviceDirectMode* device)
 {
-	NvU8 enabled = false;
-
-	NvAPIOverride();
-	Profiling::NvAPI_Stereo_IsEnabled(&enabled);
-	return !enabled;
+	if (staging_type)
+		return false;
+	return expression.optimise(device);
 }
 
-void DirectModeSetActiveEyeCommand::run(CommandListState *state)
+bool PerDrawStereoOverrideCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+{
+	if (G->gForceStereo == 2)
+		return !G->dm_stereo_enabled;
+	else {
+		NvU8 enabled = false;
+
+		NvAPIOverride();
+		Profiling::NvAPI_Stereo_IsEnabled(&enabled);
+		return !enabled;
+	}
+}
+template <class HackerDevice, class HackerContext>
+void DirectModeSetActiveEyeCommand::RunDirectModeSetActiveEyeCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetActiveEye(state->mHackerDevice->mStereoHandle, eye))
 		COMMAND_LIST_LOG(state, "  Stereo_SetActiveEye failed\n");
 }
-
+void DirectModeSetActiveEyeCommand::run(CommandListState<HackerDevice, HackerContext>*state)
+{
+	RunDirectModeSetActiveEyeCommand(state);
+}
+void DirectModeSetActiveEyeCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunDirectModeSetActiveEyeCommand(state);
+}
 bool DirectModeSetActiveEyeCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
-	NvU8 enabled = false;
+	if (G->gForceStereo == 2)
+		return !G->dm_stereo_enabled;
+	else
+	{
+		NvU8 enabled = false;
 
-	NvAPIOverride();
-	Profiling::NvAPI_Stereo_IsEnabled(&enabled);
-	return !enabled;
+		NvAPIOverride();
+		Profiling::NvAPI_Stereo_IsEnabled(&enabled);
+		return !enabled;
 
-	// FIXME: Should also return false if direct mode is disabled...
-	// if only nvapi provided a GetDriverMode() API to determine that
+		// FIXME: Should also return false if direct mode is disabled...
+		// if only nvapi provided a GetDriverMode() API to determine that
+	}
 }
-
-float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState *state)
+float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	return G->dm_seperation;
+}
+float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<HackerDevice, HackerContext> *state)
 {
 	float ret = 0.0f;
-
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_GetSeparation(state->mHackerDevice->mStereoHandle, &ret))
-		COMMAND_LIST_LOG(state, "  Stereo_GetSeparation failed\n");
-
+			COMMAND_LIST_LOG(state, "  Stereo_GetSeparation failed\n");
 	return ret;
 }
-
-void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState *state, float val)
+void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
+{
+	G->dm_seperation = val;
+}
+void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>* state, float val)
 {
 	NvAPIOverride();
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSeparation(state->mHackerDevice->mStereoHandle, val))
 		COMMAND_LIST_LOG(state, "  Stereo_SetSeparation failed\n");
 }
-
-float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState *state)
+float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	return G->dm_convergence;
+}
+float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState<HackerDevice, HackerContext> *state)
 {
 	float ret = 0.0f;
-
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_GetConvergence(state->mHackerDevice->mStereoHandle, &ret))
 		COMMAND_LIST_LOG(state, "  Stereo_GetConvergence failed\n");
-
 	return ret;
 }
-
-void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState *state, float val)
+void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
+{
+	if (G->dm_auto_convergence < 2)
+		G->dm_convergence = val;
+}
+void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>*state, float val)
 {
 	NvAPIOverride();
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetConvergence(state->mHackerDevice->mStereoHandle, val))
@@ -1479,12 +1696,20 @@ FrameAnalysisChangeOptionsCommand::FrameAnalysisChangeOptionsCommand(wstring *va
 
 	delete [] buf;
 }
-
-void FrameAnalysisChangeOptionsCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void FrameAnalysisChangeOptionsCommand::RunFrameAnalysisChangeOptionsCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	state->mHackerContext->FrameAnalysisTrigger(analyse_options);
+}
+void FrameAnalysisChangeOptionsCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunFrameAnalysisChangeOptionsCommand(state);
+}
+void FrameAnalysisChangeOptionsCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunFrameAnalysisChangeOptionsCommand(state);
 }
 
 bool FrameAnalysisChangeOptionsCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
@@ -1618,11 +1843,11 @@ static void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resou
 			*stride = *buf_size;
 	}
 }
-
-void FrameAnalysisDumpCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void FrameAnalysisDumpCommand::RunFrameAnalysisDumpCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
-	ID3D11Resource *resource = NULL;
-	ID3D11View *view = NULL;
+	ID3D11Resource* resource = NULL;
+	ID3D11View* view = NULL;
 	UINT stride = 0;
 	UINT offset = 0;
 	UINT buf_size = 0;
@@ -1652,7 +1877,14 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 	if (view)
 		view->Release();
 }
-
+void FrameAnalysisDumpCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunFrameAnalysisDumpCommand(state);
+}
+void FrameAnalysisDumpCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunFrameAnalysisDumpCommand(state);
+}
 bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
@@ -1668,25 +1900,40 @@ UpscalingFlipBBCommand::~UpscalingFlipBBCommand()
 {
 	G->upscaling_command_list_using_explicit_bb_flip = false;
 }
-
-void UpscalingFlipBBCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void UpscalingFlipBBCommand::RunUpscalingFlipBBCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "[%S] special = upscaling_switch_bb\n", ini_section.c_str());
 
 	G->bb_is_upscaling_bb = false;
 }
-
-void Draw3DMigotoOverlayCommand::run(CommandListState *state)
+void UpscalingFlipBBCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunUpscalingFlipBBCommand(state);
+}
+void UpscalingFlipBBCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunUpscalingFlipBBCommand(state);
+}
+template <class HackerDevice, class HackerContext>
+void Draw3DMigotoOverlayCommand::RunDraw3DMigotoOverlayCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 
-	HackerSwapChain *mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
+	HackerSwapChain* mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 	if (mHackerSwapChain->mOverlay) {
-		mHackerSwapChain->mOverlay->DrawOverlay();
+		state->mHackerDevice->GetHackerSwapChain()->DrawOverlay();
 		G->suppress_overlay = true;
 	}
 }
-
+void Draw3DMigotoOverlayCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunDraw3DMigotoOverlayCommand(state);
+}
+void Draw3DMigotoOverlayCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunDraw3DMigotoOverlayCommand(state);
+}
 CustomShader::CustomShader() :
 	vs_override(false), hs_override(false), ds_override(false),
 	gs_override(false), ps_override(false), cs_override(false),
@@ -1705,7 +1952,11 @@ CustomShader::CustomShader() :
 	executions_this_frame(0),
 	sampler_override(0),
 	sampler_state(nullptr),
-	compile_flags(D3DCompileFlags::OPTIMIZATION_LEVEL3)
+	compile_flags(D3DCompileFlags::OPTIMIZATION_LEVEL3),
+	restore_viewports(true),
+	restore_om_state(true)//,
+	//rs_state_default_override(nullptr)
+	//dm_duplicate(false)
 {
 	int i;
 
@@ -1717,25 +1968,43 @@ CustomShader::CustomShader() :
 
 CustomShader::~CustomShader()
 {
-	if (vs)
+	/*if (vs) {
 		vs->Release();
-	if (hs)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (hs) {
 		hs->Release();
-	if (ds)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (ds) {
 		ds->Release();
-	if (gs)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (gs) {
 		gs->Release();
-	if (ps)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (ps) {
 		ps->Release();
-	if (cs)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (cs) {
 		cs->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
 
-	if (blend_state)
+	if (blend_state) {
 		blend_state->Release();
-	if (depth_stencil_state)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (depth_stencil_state) {
 		depth_stencil_state->Release();
-	if (rs_state)
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (rs_state) {
 		rs_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
 
 	if (vs_bytecode)
 		vs_bytecode->Release();
@@ -1749,8 +2018,11 @@ CustomShader::~CustomShader()
 		ps_bytecode->Release();
 	if (cs_bytecode)
 		cs_bytecode->Release();
-	if (sampler_state)
+	if (sampler_state) {
 		sampler_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}*/
+	release_resources();
 }
 
 static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3DBlob **ppBytecode)
@@ -1966,61 +2238,93 @@ err_close:
 err:
 	return true;
 }
-
-void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
+template <class HackerDevice>
+void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOrigDevice)
 {
-	if (substantiated)
+	if (substantiated)// && (pHackerDevice == mHackerDevice))
 		return;
 	substantiated = true;
 
+	//if (pHackerDevice != nullptr && (mHackerDevice != pHackerDevice))
+		//release_resources();
+
+	mHackerDevice = pHackerDevice;
+	HRESULT hr;
 	if (vs_bytecode) {
-		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
-		CleanupShaderMaps(vs);
+		hr = pOrigDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+//		CleanupShaderMaps(vs);
 		vs_bytecode->Release();
 		vs_bytecode = NULL;
 	}
 	if (hs_bytecode) {
-		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
-		CleanupShaderMaps(hs);
+		hr = pOrigDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+//		CleanupShaderMaps(hs);
 		hs_bytecode->Release();
 		hs_bytecode = NULL;
 	}
 	if (ds_bytecode) {
-		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
-		CleanupShaderMaps(ds);
+		hr = pOrigDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+		//	CleanupShaderMaps(ds);
 		ds_bytecode->Release();
 		ds_bytecode = NULL;
 	}
 	if (gs_bytecode) {
-		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
-		CleanupShaderMaps(gs);
+		hr = pOrigDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+//		CleanupShaderMaps(gs);
 		gs_bytecode->Release();
 		gs_bytecode = NULL;
 	}
 	if (ps_bytecode) {
-		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
-		CleanupShaderMaps(ps);
+		hr = pOrigDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+//		CleanupShaderMaps(ps);
 		ps_bytecode->Release();
 		ps_bytecode = NULL;
 	}
 	if (cs_bytecode) {
-		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
-		CleanupShaderMaps(cs);
+		hr = pOrigDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++; 
+//		CleanupShaderMaps(cs);
 		cs_bytecode->Release();
 		cs_bytecode = NULL;
 	}
 
-	if (blend_override == 1) // 2 will merge the blend state at draw time
-		mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+	if (blend_override == 1) { // 2 will merge the blend state at draw time
+		hr = pOrigDevice->CreateBlendState(&blend_desc, &blend_state);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+	}
 
 	if (depth_stencil_override == 1) // 2 will merge depth/stencil state at draw time
-		mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+	{
+		hr = pOrigDevice->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+	}
 
 	if (rs_override == 1) // 2 will merge rasterizer state at draw time
-		mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+	{
+		hr = pOrigDevice->CreateRasterizerState(&rs_desc, &rs_state);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+	}
 
 	if (sampler_override == 1)
-		mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state);
+	{
+		hr = pOrigDevice->CreateSamplerState(&sampler_desc, &sampler_state);
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+	}
 }
 
 // Similar to memcpy, but also takes a mask. Any bits in the mask that are set
@@ -2037,7 +2341,7 @@ static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
 		c_dest[i] = c_dest[i] & ~c_mask[i] | c_src[i] & c_mask[i];
 }
 
-void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask, ID3D11Device *mOrigDevice1)
+void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask)
 {
 	D3D11_BLEND_DESC src_desc;
 	int i;
@@ -2047,6 +2351,8 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 
 	if (blend_state)
 		blend_state->Release();
+	else
+		mHackerDevice->migotoResourceCount++;
 	blend_state = NULL;
 
 	if (src_state) {
@@ -2077,10 +2383,10 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 	}
 	blend_sample_mask = blend_sample_mask & ~blend_sample_mask_merge_mask | src_sample_mask & blend_sample_mask_merge_mask;
 
-	mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+	mHackerDevice->GetPassThroughOrigDevice1()->CreateBlendState(&blend_desc, &blend_state);
 }
 
-void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref, ID3D11Device *mOrigDevice1)
+void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref)
 {
 	D3D11_DEPTH_STENCIL_DESC src_desc;
 
@@ -2089,6 +2395,8 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 
 	if (depth_stencil_state)
 		depth_stencil_state->Release();
+	else
+		mHackerDevice->migotoResourceCount++;
 	depth_stencil_state = NULL;
 
 	if (src_state) {
@@ -2116,10 +2424,10 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 	memcpy_masked_merge(&depth_stencil_desc, &src_desc, &depth_stencil_mask, sizeof(D3D11_DEPTH_STENCIL_DESC));
 	stencil_ref = stencil_ref & ~stencil_ref_mask | src_stencil_ref & stencil_ref_mask;
 
-	mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+	mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
 }
 
-void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3D11Device *mOrigDevice1)
+void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state)
 {
 	D3D11_RASTERIZER_DESC src_desc;
 
@@ -2128,6 +2436,8 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 
 	if (rs_state)
 		rs_state->Release();
+	else
+		mHackerDevice->migotoResourceCount++;
 	rs_state = NULL;
 
 	if (src_state) {
@@ -2149,8 +2459,146 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 	}
 
 	memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
+	//rs_desc = src_desc;
+	//rs_desc.ScissorEnable = false;
+	//rs_desc = src_desc;
+	//rs_desc.ScissorEnable = false;
 
-	mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+	mHackerDevice->GetPassThroughOrigDevice1()->CreateRasterizerState(&rs_desc, &rs_state);
+}
+//void CustomShader::merge_rasterizer_states_dm(HackerRasterizerState *src_state, ID3D11RasterizerState **saved_state)
+//{
+//	HRESULT hr;
+//	if (rs_override != 2)
+//		return;
+//
+//	if (src_state)
+//	{
+//		src_state->mOrigRasterizerState->AddRef();
+//		*saved_state = src_state->mOrigRasterizerState;
+//		std::unordered_map<CustomShader*, ID3D11RasterizerState*>::iterator i = src_state->mMergedRasterStates.find(this);
+//		if (i == src_state->mMergedRasterStates.end()) {
+//			if (src_state->mOrigRasterizerState1)
+//			{
+//				D3D11_RASTERIZER_DESC1 src_desc1;
+//				D3D11_RASTERIZER_DESC1 rs_desc1;
+//				ID3D11RasterizerState1 *rs_state1 = nullptr;
+//				src_state->mOrigRasterizerState1->GetDesc1(&src_desc1);
+//				rs_desc1 = src_desc1;
+//				memcpy_masked_merge(&rs_desc1, &src_desc1, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
+//				hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRasterizerState1(&rs_desc1, &rs_state1);
+//				if (!FAILED(hr))
+//				{
+//					mHackerDevice->migotoResourceCount++;
+//					src_state->mMergedRasterStates[this] = rs_state1;
+//					rs_state = rs_state1;
+//				}	
+//			}
+//			else {
+//				D3D11_RASTERIZER_DESC src_desc;
+//				ID3D11RasterizerState *_rs_state = nullptr;
+//				src_state->mOrigRasterizerState->GetDesc(&src_desc);
+//				memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
+//				hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRasterizerState(&rs_desc, &_rs_state);
+//				if (!FAILED(hr))
+//				{
+//					mHackerDevice->migotoResourceCount++;
+//					src_state->mMergedRasterStates[this] = _rs_state;
+//					rs_state = _rs_state;
+//				}
+//			}
+//		}
+//		else
+//			rs_state = i->second;
+//	}
+//	else
+//	{
+//		*saved_state = nullptr;
+//		if (rs_state_default_override)
+//			rs_state = rs_state_default_override;
+//		else {
+//			D3D11_RASTERIZER_DESC src_desc;
+//			src_desc.FillMode = D3D11_FILL_SOLID;
+//			src_desc.CullMode = D3D11_CULL_BACK;
+//			src_desc.FrontCounterClockwise = FALSE;
+//			src_desc.DepthBias = 0;
+//			src_desc.SlopeScaledDepthBias = 0.0f;
+//			src_desc.DepthBiasClamp = 0.0f;
+//			src_desc.DepthClipEnable = TRUE;
+//			src_desc.ScissorEnable = FALSE;
+//			src_desc.MultisampleEnable = FALSE;
+//			src_desc.AntialiasedLineEnable = FALSE;
+//			memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
+//			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRasterizerState(&rs_desc, &rs_state_default_override);
+//			if (!FAILED(hr))
+//			{
+//				mHackerDevice->migotoResourceCount++;
+//				rs_state = rs_state_default_override;
+//			}	
+//		}
+//	}
+//}
+void CustomShader::release_resources()
+{
+	if (vs) {
+		vs->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (hs) {
+		hs->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (ds) {
+		ds->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (gs) {
+		gs->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (ps) {
+		ps->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (cs) {
+		cs->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+
+	if (blend_state) {
+		blend_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (depth_stencil_state) {
+		depth_stencil_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (rs_state) {
+		rs_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	/*if (rs_state_default_override)
+	{
+		rs_state_default_override->Release();
+		mHackerDevice->migotoResourceCount--;
+	}*/
+
+	if (vs_bytecode)
+		vs_bytecode->Release();
+	if (hs_bytecode)
+		hs_bytecode->Release();
+	if (ds_bytecode)
+		ds_bytecode->Release();
+	if (gs_bytecode)
+		gs_bytecode->Release();
+	if (ps_bytecode)
+		ps_bytecode->Release();
+	if (cs_bytecode)
+		cs_bytecode->Release();
+	if (sampler_state) {
+		sampler_state->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
 }
 
 struct saved_shader_inst
@@ -2172,20 +2620,21 @@ struct saved_shader_inst
 		}
 	}
 };
-
-void RunCustomShaderCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void RunCustomShaderCommand::_RunCustomShaderCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
-	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
-	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	ID3D11VertexShader *saved_vs = NULL;
-	ID3D11HullShader *saved_hs = NULL;
-	ID3D11DomainShader *saved_ds = NULL;
-	ID3D11GeometryShader *saved_gs = NULL;
-	ID3D11PixelShader *saved_ps = NULL;
-	ID3D11ComputeShader *saved_cs = NULL;
-	ID3D11BlendState *saved_blend = NULL;
-	ID3D11DepthStencilState *saved_depth_stencil = NULL;
-	ID3D11RasterizerState *saved_rs = NULL;
+	HackerContext* mHackerContext = state->mHackerContext;
+	ID3D11Device* mOrigDevice1 = state->mOrigDevice1;
+	ID3D11DeviceContext* mOrigContext1 = state->mOrigContext1;
+	ID3D11VertexShader* saved_vs = NULL;
+	ID3D11HullShader* saved_hs = NULL;
+	ID3D11DomainShader* saved_ds = NULL;
+	ID3D11GeometryShader* saved_gs = NULL;
+	ID3D11PixelShader* saved_ps = NULL;
+	ID3D11ComputeShader* saved_cs = NULL;
+	ID3D11BlendState* saved_blend = NULL;
+	ID3D11DepthStencilState* saved_depth_stencil = NULL;
+	ID3D11RasterizerState* saved_rs = NULL;
 	UINT num_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
 	FLOAT saved_blend_factor[4];
@@ -2209,14 +2658,15 @@ void RunCustomShaderCommand::run(CommandListState *state)
 		if (custom_shader->frame_no != G->frame_no) {
 			custom_shader->frame_no = G->frame_no;
 			custom_shader->executions_this_frame = 1;
-		} else if (custom_shader->executions_this_frame++ >= custom_shader->max_executions_per_frame) {
+		}
+		else if (custom_shader->executions_this_frame++ >= custom_shader->max_executions_per_frame) {
 			COMMAND_LIST_LOG(state, "  max_executions_per_frame exceeded\n");
 			Profiling::max_executions_per_frame_exceeded++;
 			return;
 		}
 	}
 
-	custom_shader->substantiate(mOrigDevice1);
+	custom_shader->substantiate(state->mHackerDevice, state->mOrigDevice1);
 
 	saved_shader_inst vs_inst, hs_inst, ds_inst, gs_inst, ps_inst, cs_inst;
 
@@ -2226,44 +2676,103 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	// we can avoid having to repeatedly save & restore the vertex shader
 	// by calling the next shader in sequence from the command list after
 	// the draw call.
+	//EyeBufferPair* pEyeBuffers = nullptr;
+	//if (G->gForceStereo == 2) {
+	//	pEyeBuffers = mHackerContext->dmPerEyeBuffers(state->mHackerContext->draw_eye);
+	//	if (state->call_info)
+	//		state->call_info->dm_call_info.eyeBufferPair = pEyeBuffers;
+	//}
 
 	if (custom_shader->vs_override) {
 		mOrigContext1->VSGetShader(&saved_vs, vs_inst.instances, &vs_inst.num_instances);
 		mOrigContext1->VSSetShader(custom_shader->vs, NULL, 0);
+		/*if (mHackerContext->defer_BindStereoVertex) {
+			mHackerContext->defer_BindStereoVertex = false;
+			mHackerContext->BindStereoResources<&ID3D11DeviceContext::VSSetShaderResources>();
+		}
+		if (G->gForceStereo == 2)
+			mHackerContext->BindBuffersVS(&mHackerContext->vsBoundPerEyeBuffer, pEyeBuffers, state->call_info);	*/
 	}
 	if (custom_shader->hs_override) {
 		mOrigContext1->HSGetShader(&saved_hs, hs_inst.instances, &hs_inst.num_instances);
 		mOrigContext1->HSSetShader(custom_shader->hs, NULL, 0);
+		//if (mHackerContext->defer_BindStereoHull) {
+		//	mHackerContext->defer_BindStereoHull = false;
+		//	mHackerContext->BindStereoResources<&ID3D11DeviceContext::HSSetShaderResources>();
+		//	//mOrigContext1->HSSetConstantBuffers(G->DMEyeAgnosticReg, 1, &state->mHackerDevice->eye_agnostic_buf);
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::PSSetConstantBuffers>();
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::HSSetConstantBuffers>();
+		//}
+
+		//if (G->gForceStereo == 2)
+		//	mHackerContext->BindBuffersHS(&mHackerContext->hsBoundPerEyeBuffer, pEyeBuffers, state->call_info);
 	}
 	if (custom_shader->ds_override) {
 		mOrigContext1->DSGetShader(&saved_ds, ds_inst.instances, &ds_inst.num_instances);
 		mOrigContext1->DSSetShader(custom_shader->ds, NULL, 0);
+		//if (mHackerContext->defer_BindStereoDomain) {
+		//	mHackerContext->defer_BindStereoDomain = false;
+		//	mHackerContext->BindStereoResources<&ID3D11DeviceContext::DSSetShaderResources>();
+		//	//mOrigContext1->DSSetConstantBuffers(G->DMEyeAgnosticReg, 1, &state->mHackerDevice->eye_agnostic_buf);
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::DSSetConstantBuffers>();
+		//}
+		//if (G->gForceStereo == 2)
+		//	mHackerContext->BindBuffersDS(&mHackerContext->dsBoundPerEyeBuffer, pEyeBuffers, state->call_info);
 	}
 	if (custom_shader->gs_override) {
 		mOrigContext1->GSGetShader(&saved_gs, gs_inst.instances, &gs_inst.num_instances);
 		mOrigContext1->GSSetShader(custom_shader->gs, NULL, 0);
+		//if (mHackerContext->defer_BindStereoGeometry) {
+		//	mHackerContext->defer_BindStereoGeometry = false;
+		//	mHackerContext->BindStereoResources<&ID3D11DeviceContext::GSSetShaderResources>();
+		//	//mOrigContext1->GSSetConstantBuffers(G->DMEyeAgnosticReg, 1, &state->mHackerDevice->eye_agnostic_buf);
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::GSSetConstantBuffers>();
+		//}
+		//if (G->gForceStereo == 2)
+		//	mHackerContext->BindBuffersGS(&mHackerContext->gsBoundPerEyeBuffer, pEyeBuffers, state->call_info);
 	}
 	if (custom_shader->ps_override) {
 		mOrigContext1->PSGetShader(&saved_ps, ps_inst.instances, &ps_inst.num_instances);
 		mOrigContext1->PSSetShader(custom_shader->ps, NULL, 0);
+		//if (mHackerContext->defer_BindStereoPixel) {
+		//	mHackerContext->defer_BindStereoPixel = false;
+		//	mHackerContext->BindStereoResources<&ID3D11DeviceContext::PSSetShaderResources>();
+		////	mOrigContext1->PSSetConstantBuffers(G->DMEyeAgnosticReg, 1, &state->mHackerDevice->eye_agnostic_buf);
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::PSSetConstantBuffers>();
+		//}
+		//if (G->gForceStereo == 2)
+		//	mHackerContext->BindBuffersPS(&mHackerContext->psBoundPerEyeBuffer, pEyeBuffers, state->call_info);
 	}
 	if (custom_shader->cs_override) {
 		mOrigContext1->CSGetShader(&saved_cs, cs_inst.instances, &cs_inst.num_instances);
 		mOrigContext1->CSSetShader(custom_shader->cs, NULL, 0);
+		//if (mHackerContext->defer_BindStereoCompute) {
+		//	mHackerContext->defer_BindStereoCompute = false;
+		//	mHackerContext->BindStereoResources<&ID3D11DeviceContext::CSSetShaderResources>();
+		//	//mOrigContext1->CSSetConstantBuffers(G->DMEyeAgnosticReg, 1, &state->mHackerDevice->eye_agnostic_buf);
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::PSSetConstantBuffers>();
+		//	//mHackerContext->BindStereoBuffers<&ID3D11DeviceContext::CSSetConstantBuffers>();
+		//}
+		//if (G->gForceStereo == 2)
+		//	mHackerContext->BindBuffersCS(&mHackerContext->csBoundPerEyeBuffer, pEyeBuffers, state->call_info);
 	}
 	if (custom_shader->blend_override) {
 		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
-		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask, mOrigDevice1);
+		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask);
 		mOrigContext1->OMSetBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
 	}
 	if (custom_shader->depth_stencil_override) {
 		mOrigContext1->OMGetDepthStencilState(&saved_depth_stencil, &saved_stencil_ref);
-		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref, mOrigDevice1);
+		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref);
 		mOrigContext1->OMSetDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
 	}
 	if (custom_shader->rs_override) {
+		//if (G->gForceStereo == 2)
+			//custom_shader->merge_rasterizer_states_dm(mHackerContext->mHackerRasterizerState, &saved_rs);
+		//else {
 		mOrigContext1->RSGetState(&saved_rs);
-		custom_shader->merge_rasterizer_states(saved_rs, mOrigDevice1);
+		custom_shader->merge_rasterizer_states(saved_rs);
+		//}
 		mOrigContext1->RSSetState(custom_shader->rs_state);
 	}
 	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
@@ -2277,9 +2786,11 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	// We save off the viewports unconditionally for now. We could
 	// potentially skip this by flagging if a command list may alter them,
 	// but that probably wouldn't buy us anything:
-	mOrigContext1->RSGetViewports(&num_viewports, saved_viewports);
+	if (custom_shader->restore_viewports)
+		mOrigContext1->RSGetViewports(&num_viewports, saved_viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
-	save_om_state(state->mOrigContext1, &om_state);
+	if (custom_shader->restore_om_state)
+		save_om_state(state->mOrigContext1, &om_state);
 
 	// Run the command lists. This should generally include a draw or
 	// dispatch call, or call out to another command list which does.
@@ -2288,6 +2799,13 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	saved_post = state->post;
 	state->post = false;
 	_RunCommandList(&custom_shader->command_list, state);
+	//if (G->gForceStereo == 2 && state->call_info && state->call_info->dm_call_info.duplicate) {
+	//	mHackerContext->SwitchResources(&state->call_info->dm_call_info);
+	//	//{
+	//	//	mOrigContext1->RSSetState(custom_shader->rs_state);
+	//	draw_from_caller(state->call_info, state, ini_line, state->mOrigContext1);
+	//}
+	//}
 	state->post = true;
 	_RunCommandList(&custom_shader->post_command_list, state);
 	state->post = saved_post;
@@ -2316,8 +2834,10 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	if (custom_shader->sampler_override)
 		mOrigContext1->PSSetSamplers(0, num_sampler, saved_sampler_states);
 
-	mOrigContext1->RSSetViewports(num_viewports, saved_viewports);
-	restore_om_state(mOrigContext1, &om_state);
+	if (custom_shader->restore_viewports)
+		mOrigContext1->RSSetViewports(num_viewports, saved_viewports);
+	if (custom_shader->restore_om_state)
+		restore_om_state(mOrigContext1, &om_state);
 
 	if (saved_vs)
 		saved_vs->Release();
@@ -2343,13 +2863,20 @@ void RunCustomShaderCommand::run(CommandListState *state)
 			saved_sampler_states[i]->Release();
 	}
 }
-
+void RunCustomShaderCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	_RunCustomShaderCommand(state);
+}
+void RunCustomShaderCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	_RunCustomShaderCommand(state);
+}
 bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	return (custom_shader->command_list.commands.empty() && custom_shader->post_command_list.commands.empty());
 }
-
-void RunExplicitCommandList::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void RunExplicitCommandList::_RunExplicitCommandList(CommandListState<HackerDevice, HackerContext>* state)
 {
 	bool saved_post;
 
@@ -2362,10 +2889,19 @@ void RunExplicitCommandList::run(CommandListState *state)
 		state->post = true;
 		_RunCommandList(&command_list_section->post_command_list, state);
 		state->post = saved_post;
-	} else if (state->post)
+	}
+	else if (state->post)
 		_RunCommandList(&command_list_section->post_command_list, state);
 	else
 		_RunCommandList(&command_list_section->command_list, state);
+}
+void RunExplicitCommandList::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	_RunExplicitCommandList(state);
+}
+void RunExplicitCommandList::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	_RunExplicitCommandList(state);
 }
 
 bool RunExplicitCommandList::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
@@ -2387,18 +2923,25 @@ LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line)
 	dst->commands.push_back(p);
 	return p;
 }
-
-void RunLinkedCommandList::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void RunLinkedCommandList::_RunLinkedCommandList(CommandListState<HackerDevice, HackerContext>* state)
 {
 	_RunCommandList(link, state, false);
 }
-
+void RunLinkedCommandList::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	_RunLinkedCommandList(state);
+}
+void RunLinkedCommandList::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	_RunLinkedCommandList(state);
+}
 bool RunLinkedCommandList::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	return link->commands.empty();
 }
-
-static void ProcessParamRTSize(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+static void ProcessParamRTSize(CommandListState<HackerDevice, HackerContext> *state)
 {
 	D3D11_RENDER_TARGET_VIEW_DESC view_desc;
 	D3D11_TEXTURE2D_DESC res_desc;
@@ -2416,7 +2959,9 @@ static void ProcessParamRTSize(CommandListState *state)
 	view->GetDesc(&view_desc);
 
 	if (view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2D &&
-	    view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2DMS)
+	    view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2DMS
+		&& view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY
+		&& view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2DARRAY)
 		goto out_release_view;
 
 	view->GetResource(&res);
@@ -2433,8 +2978,8 @@ static void ProcessParamRTSize(CommandListState *state)
 out_release_view:
 	view->Release();
 }
-
-static void UpdateScissorInfo(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+static void UpdateScissorInfo(CommandListState<HackerDevice,HackerContext> *state)
 {
 	UINT num = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 
@@ -2445,8 +2990,8 @@ static void UpdateScissorInfo(CommandListState *state)
 
 	state->scissor_valid = true;
 }
-
-float CommandListOperand::process_texture_filter(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+float CommandListOperand::process_texture_filter(CommandListState<HackerDevice, HackerContext> *state)
 {
 	TextureOverrideMatches matches;
 	TextureOverrideMatches::reverse_iterator rit;
@@ -2488,30 +3033,30 @@ float CommandListOperand::process_texture_filter(CommandListState *state)
 	// No match had a filter_index, but there was at least one match:
 	return 1.0;
 }
-
-float CommandListOperand::process_shader_filter(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+float CommandListOperand::process_shader_filter(CommandListState<HackerDevice, HackerContext> *state)
 {
 	HackerContext *mHackerContext = state->mHackerContext;
-	ID3D11DeviceChild *shader = NULL;
-
+	//ID3D11DeviceChild *shader = NULL;
+	HackerShader *shader = nullptr;
 	switch (shader_filter_target) {
 		case L'v':
-			shader = mHackerContext->mCurrentVertexShaderHandle;
+			shader = mHackerContext->mSetVertexShader;
 			break;
 		case L'h':
-			shader = mHackerContext->mCurrentHullShaderHandle;
+			shader = mHackerContext->mSetHullShader;
 			break;
 		case L'd':
-			shader = mHackerContext->mCurrentDomainShaderHandle;
+			shader = mHackerContext->mSetDomainShader;
 			break;
 		case L'g':
-			shader = mHackerContext->mCurrentGeometryShaderHandle;
+			shader = mHackerContext->mSetGeometryShader;
 			break;
 		case L'p':
-			shader = mHackerContext->mCurrentPixelShaderHandle;
+			shader = mHackerContext->mSetPixelShader;
 			break;
 		case L'c':
-			shader = mHackerContext->mCurrentComputeShaderHandle;
+			shader = mHackerContext->mSetComputeShader;
 			break;
 		default:
 			LogOverlay(LOG_DIRE, "BUG: Unknown shader filter type: \"%C\"\n", shader_filter_target);
@@ -2522,18 +3067,19 @@ float CommandListOperand::process_shader_filter(CommandListState *state)
 	if (!shader)
 		return -0.0;
 
-	ShaderMap::iterator shader_it = lookup_shader_hash(shader);
+	//ShaderMap::iterator shader_it = lookup_shader_hash(shader);
 
-	if (shader_it == G->mShaders.end())
-		return 0.0;
+	//if (shader_it == G->mShaders.end())
+		//return 0.0;
 
 	// Positive zero means shader bound with no ShaderOverride
-	ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
-	if (override == G->mShaderOverrideMap.end())
+	//ShaderOverrideMap::iterator override = lookup_shaderoverride(shader->mHash);
+	//if (override == G->mShaderOverrideMap.end())
+	if (!shader->mShaderOverride)
 		return 0.0;
 
-	if (override->second.filter_index != FLT_MAX)
-		return override->second.filter_index;
+	if (shader->mShaderOverride->filter_index != FLT_MAX)
+		return shader->mShaderOverride->filter_index;
 
 	// Matched ShaderOverride / ShaderRegex, but no filter_index:
 	return 1.0;
@@ -2544,8 +3090,8 @@ void CommandList::clear()
 	commands.clear();
 	static_vars.clear();
 }
-
-CommandListState::CommandListState() :
+template<class HackerDevice, class HackerContext>
+CommandListState<HackerDevice, HackerContext>::CommandListState() :
 	mHackerDevice(NULL),
 	mHackerContext(NULL),
 	mOrigDevice1(NULL),
@@ -2571,24 +3117,34 @@ CommandListState::CommandListState() :
 	memset(&cursor_info_ex, 0, sizeof(ICONINFO));
 	memset(&window_rect, 0, sizeof(RECT));
 }
-
-CommandListState::~CommandListState()
+template<class HackerDevice, class HackerContext>
+CommandListState<HackerDevice, HackerContext>::~CommandListState()
 {
 	if (cursor_info_ex.hbmMask)
 		DeleteObject(cursor_info_ex.hbmMask);
 	if (cursor_info_ex.hbmColor)
 		DeleteObject(cursor_info_ex.hbmColor);
-	if (cursor_mask_view)
+	if (cursor_mask_view) {
 		cursor_mask_view->Release();
+	//	mHackerDevice->migotoResourceCount--;
+	}
 	if (cursor_mask_tex)
+	{
 		cursor_mask_tex->Release();
+		//mHackerDevice->migotoResourceCount--;
+	}
 	if (cursor_color_view)
+	{
 		cursor_color_view->Release();
-	if (cursor_color_tex)
+		//mHackerDevice->migotoResourceCount--;
+	}
+	if (cursor_color_tex) {
 		cursor_color_tex->Release();
+		//mHackerDevice->migotoResourceCount--;
+	}
 }
-
-static void UpdateWindowInfo(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+static void UpdateWindowInfo(CommandListState<HackerDevice, HackerContext> *state)
 {
 	if (state->window_rect.right)
 		return;
@@ -2598,8 +3154,8 @@ static void UpdateWindowInfo(CommandListState *state)
 	else
 		LogDebug("UpdateWindowInfo: No hWnd\n");
 }
-
-static void UpdateCursorInfo(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+static void UpdateCursorInfo(CommandListState<HackerDevice, HackerContext> *state)
 {
 	if (state->cursor_info.cbSize)
 		return;
@@ -2613,8 +3169,8 @@ static void UpdateCursorInfo(CommandListState *state)
 	else
 		LogDebug("UpdateCursorInfo: No hWnd\n");
 }
-
-static void UpdateCursorInfoEx(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+static void UpdateCursorInfoEx(CommandListState<HackerDevice, HackerContext> *state)
 {
 	if (state->cursor_info_ex.hbmMask)
 		return;
@@ -2655,9 +3211,9 @@ static unsigned GetCursorFrame(HCURSOR cursor)
 	// count works well enough and means we have less state to track:
 	return (GetTickCount() * 6) / (period * 100) % frames;
 }
-
+template <class HackerDevice, class HackerContext>
 static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
-		HBITMAP hbitmap, CommandListState *state,
+		HBITMAP hbitmap, CommandListState<HackerDevice, HackerContext> *state,
 		ID3D11Texture2D **tex, ID3D11ShaderResourceView **view)
 {
 	D3D11_SHADER_RESOURCE_VIEW_DESC rv_desc;
@@ -2712,12 +3268,13 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	desc.MiscFlags = 0;
 
 	LockResourceCreationMode();
-	hr = state->mOrigDevice1->CreateTexture2D(&desc, &data, tex);
+	hr = state->mHackerDevice->CreateTexture2D(&desc, &data, tex, SurfaceCreateMode::Mono);
 	UnlockResourceCreationMode();
 	if (FAILED(hr)) {
 		LogInfo("Software Mouse: CreateTexture2D Failed: 0x%x\n", hr);
 		goto err_free;
 	}
+	//state->mHackerDevice->migotoResourceCount++;
 
 	rv_desc.Format = desc.Format;
 	rv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
@@ -2729,6 +3286,7 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 		LogInfo("Software Mouse: CreateShaderResourceView Failed: 0x%x\n", hr);
 		goto err_release_tex;
 	}
+	//state->mHackerDevice->migotoResourceCount++;
 
 	delete [] data.pSysMem;
 
@@ -2739,8 +3297,8 @@ err_release_tex:
 err_free:
 	delete [] data.pSysMem;
 }
-
-static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState *state,
+template<class HackerDevice, class HackerContext>
+static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState<HackerDevice, HackerContext> *state,
 		ID3D11Texture2D **tex, ID3D11ShaderResourceView **view)
 {
 	BITMAP bitmap_obj;
@@ -2752,13 +3310,13 @@ static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState *s
 
 	_CreateTextureFromBitmap(dc, &bitmap_obj, hbitmap, state, tex, view);
 }
-
+template<class HackerDevice, class HackerContext>
 static void CreateTextureFromAnimatedCursor(
 		HDC dc,
 		HCURSOR cursor,
 		UINT flags,
 		HBITMAP static_bitmap,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		ID3D11Texture2D **tex,
 		ID3D11ShaderResourceView **view
 		)
@@ -2805,8 +3363,8 @@ out_delete_ani_bitmap:
 out_delete_mem_dc:
 	DeleteDC(dc_mem);
 }
-
-static void UpdateCursorResources(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+static void UpdateCursorResources(CommandListState<HackerDevice, HackerContext> *state)
 {
 	HDC dc;
 	Profiling::State profiling_state;
@@ -2883,8 +3441,218 @@ static bool sli_enabled(HackerDevice *device)
 
 	return sli_state.maxNumAFRGroups > 1;
 }
-
-float CommandListOperand::evaluate(CommandListState *state, HackerDevice *device)
+//float CommandListOperand::EvaluateCommandListOperand(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device)
+//{
+//	NvU8 stereo = false;
+//	float fret;
+//
+//	if (state)
+//		device = state->mHackerDevice;
+//	else if (!device) {
+//		LogOverlay(LOG_DIRE, "BUG: CommandListOperand::evaluate called with neither state nor device\n");
+//		return 0;
+//	}
+//
+//	// XXX: If updating this list, be sure to also update
+//	// XXX: operand_allowed_in_context()
+//	switch (type) {
+//	case ParamOverrideType::VALUE:
+//		return val;
+//	case ParamOverrideType::INI_PARAM:
+//		return G->iniParams[param_idx].*param_component;
+//	case ParamOverrideType::VARIABLE:
+//		return *var_ftarget;
+//	case ParamOverrideType::RES_WIDTH:
+//		return (float)G->mResolutionInfo.width;
+//	case ParamOverrideType::RES_HEIGHT:
+//		return (float)G->mResolutionInfo.height;
+//	case ParamOverrideType::TIME:
+//		return (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
+//	case ParamOverrideType::RAW_SEPARATION:
+//		// We could use cached values of these (nvapi is known
+//		// to become a bottleneck with too many calls / frame),
+//		// but they need to be up to date, taking into account
+//		// any changes made via the command list already this
+//		// frame (this is used for snapshots and getting the
+//		// current convergence regardless of whether an
+//		// asynchronous transfer from the GPU has or has not
+//		// completed) - StereoParams is currently unsuitable
+//		// for this as it is only updated once / frame... We
+//		// could change it so that StereoParams is always up to
+//		// date - it would differ from the historical
+//		// behaviour, but I doubt it would break anything.
+//		// Otherwise we could have a separate cache. Whatever -
+//		// this is rarely used, so let's just go with this for
+//		// now and worry about optimisations only if it proves
+//		// to be a bottleneck in practice:
+//		if (G->gForceStereo == 2)
+//			fret = G->dm_seperation;
+//		else
+//			Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &fret);
+//		return fret;
+//	case ParamOverrideType::CONVERGENCE:
+//		if (G->gForceStereo == 2)
+//			fret = G->dm_convergence;
+//		else
+//			Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &fret);
+//		return fret;
+//	case ParamOverrideType::EYE_SEPARATION:
+//		if (G->gForceStereo == 2)
+//			fret = G->dm_eye_seperation;
+//		else
+//			Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
+//		return fret;
+//	case ParamOverrideType::STEREO_ACTIVE:
+//		if (G->gForceStereo == 2)
+//			return (float)G->dm_stereo_enabled;
+//		else {
+//			Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &stereo);
+//			return !!stereo;
+//		}
+//	case ParamOverrideType::STEREO_AVAILABLE:
+//		if (G->gForceStereo == 2)
+//			return (float)G->dm_stereo_enabled;
+//		else {
+//			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+//			return !!stereo;
+//		}
+//	case ParamOverrideType::SLI:
+//		return sli_enabled(device);
+//	case ParamOverrideType::HUNTING:
+//		return (float)G->hunting;
+//	case ParamOverrideType::FRAME_ANALYSIS:
+//		return G->analyse_frame;
+//	case ParamOverrideType::DEPTH_BUFFER_FUNC:
+//		return device->depth_buffer != nullptr ? (float)device->depth_buffer->depth_func() : (float)D3D11_COMPARISON_FUNC::D3D11_COMPARISON_LESS;
+//	case ParamOverrideType::NEAREST_W:
+//		return device->nearest_w;
+//	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+//		return G->dm_auto_convergence;
+//	case ParamOverrideType::NEAREST_W_ENABLED:
+//		return G->dm_nearest_w;
+//	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+//		return G->dm_hud_depth_max_offset_in;
+//		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
+//	//	return G->dm_hud_depth_override;
+//		// XXX: If updating this list, be sure to also update
+//	// XXX: operand_allowed_in_context()
+//	}
+//
+//	if (!state) {
+//		// FIXME: Some of these only use the state object for cache,
+//		// and could still be evaluated if we forgo the cache
+//		LogOverlay(LOG_WARNING, "BUG: Operand type %i cannot be evaluated outside of a command list\n", type);
+//		return 0;
+//	}
+//
+//	switch (type) {
+//	case ParamOverrideType::RT_WIDTH:
+//		ProcessParamRTSize(state);
+//		return state->rt_width;
+//	case ParamOverrideType::RT_HEIGHT:
+//		ProcessParamRTSize(state);
+//		return state->rt_height;
+//	case ParamOverrideType::WINDOW_WIDTH:
+//		UpdateWindowInfo(state);
+//		return (float)state->window_rect.right;
+//	case ParamOverrideType::WINDOW_HEIGHT:
+//		UpdateWindowInfo(state);
+//		return (float)state->window_rect.bottom;
+//	case ParamOverrideType::TEXTURE:
+//		return process_texture_filter(state);
+//	case ParamOverrideType::SHADER:
+//		return process_shader_filter(state);
+//	case ParamOverrideType::VERTEX_COUNT:
+//		if (state->call_info)
+//			return (float)state->call_info->VertexCount;
+//		return 0;
+//	case ParamOverrideType::INDEX_COUNT:
+//		if (state->call_info)
+//			return (float)state->call_info->IndexCount;
+//		return 0;
+//	case ParamOverrideType::INSTANCE_COUNT:
+//		if (state->call_info)
+//			return (float)state->call_info->InstanceCount;
+//		return 0;
+//	case ParamOverrideType::FIRST_VERTEX:
+//		if (state->call_info)
+//			return (float)state->call_info->FirstVertex;
+//		return 0;
+//	case ParamOverrideType::FIRST_INDEX:
+//		if (state->call_info)
+//			return (float)state->call_info->FirstIndex;
+//		return 0;
+//	case ParamOverrideType::FIRST_INSTANCE:
+//		if (state->call_info)
+//			return (float)state->call_info->FirstInstance;
+//		return 0;
+//	case ParamOverrideType::THREAD_GROUP_COUNT_X:
+//		if (state->call_info)
+//			return (float)state->call_info->ThreadGroupCountX;
+//		return 0;
+//	case ParamOverrideType::THREAD_GROUP_COUNT_Y:
+//		if (state->call_info)
+//			return (float)state->call_info->ThreadGroupCountY;
+//		return 0;
+//	case ParamOverrideType::THREAD_GROUP_COUNT_Z:
+//		if (state->call_info)
+//			return (float)state->call_info->ThreadGroupCountZ;
+//		return 0;
+//	case ParamOverrideType::INDIRECT_OFFSET:
+//		if (state->call_info)
+//			return (float)state->call_info->args_offset;
+//		return 0;
+//	case ParamOverrideType::DRAW_TYPE:
+//		if (state->call_info)
+//			return (float)state->call_info->type;
+//		return 0;
+//	case ParamOverrideType::CURSOR_VISIBLE:
+//		UpdateCursorInfo(state);
+//		return !!(state->cursor_info.flags & CURSOR_SHOWING);
+//	case ParamOverrideType::CURSOR_SCREEN_X:
+//		UpdateCursorInfo(state);
+//		return (float)state->cursor_info.ptScreenPos.x;
+//	case ParamOverrideType::CURSOR_SCREEN_Y:
+//		UpdateCursorInfo(state);
+//		return (float)state->cursor_info.ptScreenPos.y;
+//	case ParamOverrideType::CURSOR_WINDOW_X:
+//		UpdateCursorInfo(state);
+//		return (float)state->cursor_window_coords.x;
+//	case ParamOverrideType::CURSOR_WINDOW_Y:
+//		UpdateCursorInfo(state);
+//		return (float)state->cursor_window_coords.y;
+//	case ParamOverrideType::CURSOR_X:
+//		UpdateCursorInfo(state);
+//		UpdateWindowInfo(state);
+//		return (float)state->cursor_window_coords.x / (float)state->window_rect.right;
+//	case ParamOverrideType::CURSOR_Y:
+//		UpdateCursorInfo(state);
+//		UpdateWindowInfo(state);
+//		return (float)state->cursor_window_coords.y / (float)state->window_rect.bottom;
+//	case ParamOverrideType::CURSOR_HOTSPOT_X:
+//		UpdateCursorInfoEx(state);
+//		return (float)state->cursor_info_ex.xHotspot;
+//	case ParamOverrideType::CURSOR_HOTSPOT_Y:
+//		UpdateCursorInfoEx(state);
+//		return (float)state->cursor_info_ex.yHotspot;
+//	case ParamOverrideType::SCISSOR_LEFT:
+//		UpdateScissorInfo(state);
+//		return (float)state->scissor_rects[scissor].left;
+//	case ParamOverrideType::SCISSOR_TOP:
+//		UpdateScissorInfo(state);
+//		return (float)state->scissor_rects[scissor].top;
+//	case ParamOverrideType::SCISSOR_RIGHT:
+//		UpdateScissorInfo(state);
+//		return (float)state->scissor_rects[scissor].right;
+//	case ParamOverrideType::SCISSOR_BOTTOM:
+//		UpdateScissorInfo(state);
+//		return (float)state->scissor_rects[scissor].bottom;
+//	}
+//
+//	LogOverlay(LOG_DIRE, "BUG: Unhandled operand type %i\n", type);
+//	return 0;
+//}
+float CommandListOperand::evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device)
 {
 	NvU8 stereo = false;
 	float fret;
@@ -2899,57 +3667,57 @@ float CommandListOperand::evaluate(CommandListState *state, HackerDevice *device
 	// XXX: If updating this list, be sure to also update
 	// XXX: operand_allowed_in_context()
 	switch (type) {
-		case ParamOverrideType::VALUE:
-			return val;
-		case ParamOverrideType::INI_PARAM:
-			return G->iniParams[param_idx].*param_component;
-		case ParamOverrideType::VARIABLE:
-			return *var_ftarget;
-		case ParamOverrideType::RES_WIDTH:
-			return (float)G->mResolutionInfo.width;
-		case ParamOverrideType::RES_HEIGHT:
-			return (float)G->mResolutionInfo.height;
-		case ParamOverrideType::TIME:
-			return (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
-		case ParamOverrideType::RAW_SEPARATION:
-			// We could use cached values of these (nvapi is known
-			// to become a bottleneck with too many calls / frame),
-			// but they need to be up to date, taking into account
-			// any changes made via the command list already this
-			// frame (this is used for snapshots and getting the
-			// current convergence regardless of whether an
-			// asynchronous transfer from the GPU has or has not
-			// completed) - StereoParams is currently unsuitable
-			// for this as it is only updated once / frame... We
-			// could change it so that StereoParams is always up to
-			// date - it would differ from the historical
-			// behaviour, but I doubt it would break anything.
-			// Otherwise we could have a separate cache. Whatever -
-			// this is rarely used, so let's just go with this for
-			// now and worry about optimisations only if it proves
-			// to be a bottleneck in practice:
-			Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &fret);
-			return fret;
-		case ParamOverrideType::CONVERGENCE:
-			Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &fret);
-			return fret;
-		case ParamOverrideType::EYE_SEPARATION:
-			Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
-			return fret;
-		case ParamOverrideType::STEREO_ACTIVE:
-			Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &stereo);
-			return !!stereo;
-		case ParamOverrideType::STEREO_AVAILABLE:
-			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
-			return !!stereo;
-		case ParamOverrideType::SLI:
-			return sli_enabled(device);
-		case ParamOverrideType::HUNTING:
-			return (float)G->hunting;
-		case ParamOverrideType::FRAME_ANALYSIS:
-			return G->analyse_frame;
+	case ParamOverrideType::VALUE:
+		return val;
+	case ParamOverrideType::INI_PARAM:
+		return G->iniParams[param_idx].*param_component;
+	case ParamOverrideType::VARIABLE:
+		return *var_ftarget;
+	case ParamOverrideType::RES_WIDTH:
+		return (float)G->mResolutionInfo.width;
+	case ParamOverrideType::RES_HEIGHT:
+		return (float)G->mResolutionInfo.height;
+	case ParamOverrideType::TIME:
+		return (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
+	case ParamOverrideType::RAW_SEPARATION:
+		// We could use cached values of these (nvapi is known
+		// to become a bottleneck with too many calls / frame),
+		// but they need to be up to date, taking into account
+		// any changes made via the command list already this
+		// frame (this is used for snapshots and getting the
+		// current convergence regardless of whether an
+		// asynchronous transfer from the GPU has or has not
+		// completed) - StereoParams is currently unsuitable
+		// for this as it is only updated once / frame... We
+		// could change it so that StereoParams is always up to
+		// date - it would differ from the historical
+		// behaviour, but I doubt it would break anything.
+		// Otherwise we could have a separate cache. Whatever -
+		// this is rarely used, so let's just go with this for
+		// now and worry about optimisations only if it proves
+		// to be a bottleneck in practice:
+		Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &fret);
+		return fret;
+	case ParamOverrideType::CONVERGENCE:
+		Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &fret);
+		return fret;
+	case ParamOverrideType::EYE_SEPARATION:
+		Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
+		return fret;
+	case ParamOverrideType::STEREO_ACTIVE:
+		Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &stereo);
+		return !!stereo;
+	case ParamOverrideType::STEREO_AVAILABLE:
+		Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+		return !!stereo;
+	case ParamOverrideType::SLI:
+		return sli_enabled(device);
+	case ParamOverrideType::HUNTING:
+		return (float)G->hunting;
+	case ParamOverrideType::FRAME_ANALYSIS:
+		return G->analyse_frame;
 		// XXX: If updating this list, be sure to also update
-		// XXX: operand_allowed_in_context()
+	// XXX: operand_allowed_in_context()
 	}
 
 	if (!state) {
@@ -2960,155 +3728,444 @@ float CommandListOperand::evaluate(CommandListState *state, HackerDevice *device
 	}
 
 	switch (type) {
-		case ParamOverrideType::RT_WIDTH:
-			ProcessParamRTSize(state);
-			return state->rt_width;
-		case ParamOverrideType::RT_HEIGHT:
-			ProcessParamRTSize(state);
-			return state->rt_height;
-		case ParamOverrideType::WINDOW_WIDTH:
-			UpdateWindowInfo(state);
-			return (float)state->window_rect.right;
-		case ParamOverrideType::WINDOW_HEIGHT:
-			UpdateWindowInfo(state);
-			return (float)state->window_rect.bottom;
-		case ParamOverrideType::TEXTURE:
-			return process_texture_filter(state);
-		case ParamOverrideType::SHADER:
-			return process_shader_filter(state);
-		case ParamOverrideType::VERTEX_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->VertexCount;
-			return 0;
-		case ParamOverrideType::INDEX_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->IndexCount;
-			return 0;
-		case ParamOverrideType::INSTANCE_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->InstanceCount;
-			return 0;
-		case ParamOverrideType::FIRST_VERTEX:
-			if (state->call_info)
-				return (float)state->call_info->FirstVertex;
-			return 0;
-		case ParamOverrideType::FIRST_INDEX:
-			if (state->call_info)
-				return (float)state->call_info->FirstIndex;
-			return 0;
-		case ParamOverrideType::FIRST_INSTANCE:
-			if (state->call_info)
-				return (float)state->call_info->FirstInstance;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_X:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountX;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_Y:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountY;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_Z:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountZ;
-			return 0;
-		case ParamOverrideType::INDIRECT_OFFSET:
-			if (state->call_info)
-				return (float)state->call_info->args_offset;
-			return 0;
-		case ParamOverrideType::DRAW_TYPE:
-			if (state->call_info)
-				return (float)state->call_info->type;
-			return 0;
-		case ParamOverrideType::CURSOR_VISIBLE:
-			UpdateCursorInfo(state);
-			return !!(state->cursor_info.flags & CURSOR_SHOWING);
-		case ParamOverrideType::CURSOR_SCREEN_X:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_info.ptScreenPos.x;
-		case ParamOverrideType::CURSOR_SCREEN_Y:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_info.ptScreenPos.y;
-		case ParamOverrideType::CURSOR_WINDOW_X:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_window_coords.x;
-		case ParamOverrideType::CURSOR_WINDOW_Y:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_window_coords.y;
-		case ParamOverrideType::CURSOR_X:
-			UpdateCursorInfo(state);
-			UpdateWindowInfo(state);
-			return (float)state->cursor_window_coords.x / (float)state->window_rect.right;
-		case ParamOverrideType::CURSOR_Y:
-			UpdateCursorInfo(state);
-			UpdateWindowInfo(state);
-			return (float)state->cursor_window_coords.y / (float)state->window_rect.bottom;
-		case ParamOverrideType::CURSOR_HOTSPOT_X:
-			UpdateCursorInfoEx(state);
-			return (float)state->cursor_info_ex.xHotspot;
-		case ParamOverrideType::CURSOR_HOTSPOT_Y:
-			UpdateCursorInfoEx(state);
-			return (float)state->cursor_info_ex.yHotspot;
-		case ParamOverrideType::SCISSOR_LEFT:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].left;
-		case ParamOverrideType::SCISSOR_TOP:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].top;
-		case ParamOverrideType::SCISSOR_RIGHT:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].right;
-		case ParamOverrideType::SCISSOR_BOTTOM:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].bottom;
+	case ParamOverrideType::RT_WIDTH:
+		ProcessParamRTSize(state);
+		return state->rt_width;
+	case ParamOverrideType::RT_HEIGHT:
+		ProcessParamRTSize(state);
+		return state->rt_height;
+	case ParamOverrideType::WINDOW_WIDTH:
+		UpdateWindowInfo(state);
+		return (float)state->window_rect.right;
+	case ParamOverrideType::WINDOW_HEIGHT:
+		UpdateWindowInfo(state);
+		return (float)state->window_rect.bottom;
+	case ParamOverrideType::TEXTURE:
+		return process_texture_filter(state);
+	case ParamOverrideType::SHADER:
+		return process_shader_filter(state);
+	case ParamOverrideType::VERTEX_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->VertexCount;
+		return 0;
+	case ParamOverrideType::INDEX_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->IndexCount;
+		return 0;
+	case ParamOverrideType::INSTANCE_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->InstanceCount;
+		return 0;
+	case ParamOverrideType::FIRST_VERTEX:
+		if (state->call_info)
+			return (float)state->call_info->FirstVertex;
+		return 0;
+	case ParamOverrideType::FIRST_INDEX:
+		if (state->call_info)
+			return (float)state->call_info->FirstIndex;
+		return 0;
+	case ParamOverrideType::FIRST_INSTANCE:
+		if (state->call_info)
+			return (float)state->call_info->FirstInstance;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_X:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountX;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_Y:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountY;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_Z:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountZ;
+		return 0;
+	case ParamOverrideType::INDIRECT_OFFSET:
+		if (state->call_info)
+			return (float)state->call_info->args_offset;
+		return 0;
+	case ParamOverrideType::DRAW_TYPE:
+		if (state->call_info)
+			return (float)state->call_info->type;
+		return 0;
+	case ParamOverrideType::CURSOR_VISIBLE:
+		UpdateCursorInfo(state);
+		return !!(state->cursor_info.flags & CURSOR_SHOWING);
+	case ParamOverrideType::CURSOR_SCREEN_X:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_info.ptScreenPos.x;
+	case ParamOverrideType::CURSOR_SCREEN_Y:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_info.ptScreenPos.y;
+	case ParamOverrideType::CURSOR_WINDOW_X:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_window_coords.x;
+	case ParamOverrideType::CURSOR_WINDOW_Y:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_window_coords.y;
+	case ParamOverrideType::CURSOR_X:
+		UpdateCursorInfo(state);
+		UpdateWindowInfo(state);
+		return (float)state->cursor_window_coords.x / (float)state->window_rect.right;
+	case ParamOverrideType::CURSOR_Y:
+		UpdateCursorInfo(state);
+		UpdateWindowInfo(state);
+		return (float)state->cursor_window_coords.y / (float)state->window_rect.bottom;
+	case ParamOverrideType::CURSOR_HOTSPOT_X:
+		UpdateCursorInfoEx(state);
+		return (float)state->cursor_info_ex.xHotspot;
+	case ParamOverrideType::CURSOR_HOTSPOT_Y:
+		UpdateCursorInfoEx(state);
+		return (float)state->cursor_info_ex.yHotspot;
+	case ParamOverrideType::SCISSOR_LEFT:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].left;
+	case ParamOverrideType::SCISSOR_TOP:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].top;
+	case ParamOverrideType::SCISSOR_RIGHT:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].right;
+	case ParamOverrideType::SCISSOR_BOTTOM:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].bottom;
 	}
 
 	LogOverlay(LOG_DIRE, "BUG: Unhandled operand type %i\n", type);
 	return 0;
 }
+float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device)
+{
+	NvU8 stereo = false;
+	float fret;
 
-bool CommandListOperand::static_evaluate(float *ret, HackerDevice *device)
+	if (state)
+		device = state->mHackerDevice;
+	else if (!device) {
+		LogOverlay(LOG_DIRE, "BUG: CommandListOperand::evaluate called with neither state nor device\n");
+		return 0;
+	}
+
+	// XXX: If updating this list, be sure to also update
+	// XXX: operand_allowed_in_context()
+	switch (type) {
+	case ParamOverrideType::VALUE:
+		return val;
+	case ParamOverrideType::INI_PARAM:
+		return G->iniParams[param_idx].*param_component;
+	case ParamOverrideType::VARIABLE:
+		return *var_ftarget;
+	case ParamOverrideType::RES_WIDTH:
+		return (float)G->mResolutionInfo.width;
+	case ParamOverrideType::RES_HEIGHT:
+		return (float)G->mResolutionInfo.height;
+	case ParamOverrideType::TIME:
+		return (float)(GetTickCount() - G->ticks_at_launch) / 1000.0f;
+	case ParamOverrideType::RAW_SEPARATION:
+		// We could use cached values of these (nvapi is known
+		// to become a bottleneck with too many calls / frame),
+		// but they need to be up to date, taking into account
+		// any changes made via the command list already this
+		// frame (this is used for snapshots and getting the
+		// current convergence regardless of whether an
+		// asynchronous transfer from the GPU has or has not
+		// completed) - StereoParams is currently unsuitable
+		// for this as it is only updated once / frame... We
+		// could change it so that StereoParams is always up to
+		// date - it would differ from the historical
+		// behaviour, but I doubt it would break anything.
+		// Otherwise we could have a separate cache. Whatever -
+		// this is rarely used, so let's just go with this for
+		// now and worry about optimisations only if it proves
+		// to be a bottleneck in practice:
+		return G->dm_seperation;
+	case ParamOverrideType::CONVERGENCE:
+		return G->dm_convergence;
+	case ParamOverrideType::EYE_SEPARATION:
+		return G->dm_eye_seperation;
+	case ParamOverrideType::STEREO_ACTIVE:
+		return (float)G->dm_stereo_enabled;
+	case ParamOverrideType::STEREO_AVAILABLE:
+		return (float)G->dm_stereo_enabled;
+	case ParamOverrideType::SLI:
+		return sli_enabled(device);
+	case ParamOverrideType::HUNTING:
+		return (float)G->hunting;
+	case ParamOverrideType::FRAME_ANALYSIS:
+		return G->analyse_frame;
+	case ParamOverrideType::DEPTH_BUFFER_FUNC:
+		return device->depth_buffer != nullptr ? (float)device->depth_buffer->depth_func() : (float)D3D11_COMPARISON_FUNC::D3D11_COMPARISON_LESS;
+	case ParamOverrideType::NEAREST_W:
+		return device->nearest_w;
+	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+		return G->dm_auto_convergence;
+	case ParamOverrideType::NEAREST_W_ENABLED:
+		return G->dm_nearest_w;
+	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+		return G->dm_hud_depth_max_offset_in;
+		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
+	//	return G->dm_hud_depth_override;
+		// XXX: If updating this list, be sure to also update
+	// XXX: operand_allowed_in_context()
+	}
+
+	if (!state) {
+		// FIXME: Some of these only use the state object for cache,
+		// and could still be evaluated if we forgo the cache
+		LogOverlay(LOG_WARNING, "BUG: Operand type %i cannot be evaluated outside of a command list\n", type);
+		return 0;
+	}
+
+	switch (type) {
+	case ParamOverrideType::RT_WIDTH:
+		ProcessParamRTSize(state);
+		return state->rt_width;
+	case ParamOverrideType::RT_HEIGHT:
+		ProcessParamRTSize(state);
+		return state->rt_height;
+	case ParamOverrideType::WINDOW_WIDTH:
+		UpdateWindowInfo(state);
+		return (float)state->window_rect.right;
+	case ParamOverrideType::WINDOW_HEIGHT:
+		UpdateWindowInfo(state);
+		return (float)state->window_rect.bottom;
+	case ParamOverrideType::TEXTURE:
+		return process_texture_filter(state);
+	case ParamOverrideType::SHADER:
+		return process_shader_filter(state);
+	case ParamOverrideType::VERTEX_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->VertexCount;
+		return 0;
+	case ParamOverrideType::INDEX_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->IndexCount;
+		return 0;
+	case ParamOverrideType::INSTANCE_COUNT:
+		if (state->call_info)
+			return (float)state->call_info->InstanceCount;
+		return 0;
+	case ParamOverrideType::FIRST_VERTEX:
+		if (state->call_info)
+			return (float)state->call_info->FirstVertex;
+		return 0;
+	case ParamOverrideType::FIRST_INDEX:
+		if (state->call_info)
+			return (float)state->call_info->FirstIndex;
+		return 0;
+	case ParamOverrideType::FIRST_INSTANCE:
+		if (state->call_info)
+			return (float)state->call_info->FirstInstance;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_X:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountX;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_Y:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountY;
+		return 0;
+	case ParamOverrideType::THREAD_GROUP_COUNT_Z:
+		if (state->call_info)
+			return (float)state->call_info->ThreadGroupCountZ;
+		return 0;
+	case ParamOverrideType::INDIRECT_OFFSET:
+		if (state->call_info)
+			return (float)state->call_info->args_offset;
+		return 0;
+	case ParamOverrideType::DRAW_TYPE:
+		if (state->call_info)
+			return (float)state->call_info->type;
+		return 0;
+	case ParamOverrideType::CURSOR_VISIBLE:
+		UpdateCursorInfo(state);
+		return !!(state->cursor_info.flags & CURSOR_SHOWING);
+	case ParamOverrideType::CURSOR_SCREEN_X:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_info.ptScreenPos.x;
+	case ParamOverrideType::CURSOR_SCREEN_Y:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_info.ptScreenPos.y;
+	case ParamOverrideType::CURSOR_WINDOW_X:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_window_coords.x;
+	case ParamOverrideType::CURSOR_WINDOW_Y:
+		UpdateCursorInfo(state);
+		return (float)state->cursor_window_coords.y;
+	case ParamOverrideType::CURSOR_X:
+		UpdateCursorInfo(state);
+		UpdateWindowInfo(state);
+		return (float)state->cursor_window_coords.x / (float)state->window_rect.right;
+	case ParamOverrideType::CURSOR_Y:
+		UpdateCursorInfo(state);
+		UpdateWindowInfo(state);
+		return (float)state->cursor_window_coords.y / (float)state->window_rect.bottom;
+	case ParamOverrideType::CURSOR_HOTSPOT_X:
+		UpdateCursorInfoEx(state);
+		return (float)state->cursor_info_ex.xHotspot;
+	case ParamOverrideType::CURSOR_HOTSPOT_Y:
+		UpdateCursorInfoEx(state);
+		return (float)state->cursor_info_ex.yHotspot;
+	case ParamOverrideType::SCISSOR_LEFT:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].left;
+	case ParamOverrideType::SCISSOR_TOP:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].top;
+	case ParamOverrideType::SCISSOR_RIGHT:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].right;
+	case ParamOverrideType::SCISSOR_BOTTOM:
+		UpdateScissorInfo(state);
+		return (float)state->scissor_rects[scissor].bottom;
+	}
+
+	LogOverlay(LOG_DIRE, "BUG: Unhandled operand type %i\n", type);
+	return 0;
+}
+//template<class HackerDevice, class HackerContext>
+//static bool _static_evaluate(float* ret, HackerDevice* device)
+//{
+//	NvU8 stereo = false;
+//
+//	switch (type) {
+//	case ParamOverrideType::VALUE:
+//		*ret = val;
+//		return true;
+//	case ParamOverrideType::RAW_SEPARATION:
+//	case ParamOverrideType::CONVERGENCE:
+//	case ParamOverrideType::EYE_SEPARATION:
+//	case ParamOverrideType::NEAREST_W:
+//	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+//	case ParamOverrideType::NEAREST_W_ENABLED:
+//	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+//		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
+//	case ParamOverrideType::STEREO_ACTIVE:
+//		if (G->gForceStereo == 2)
+//		{
+//			if (!G->dm_stereo_enabled) {
+//				*ret = 0.0;
+//				return true;
+//			}
+//		}
+//		else {
+//			NvAPIOverride();
+//			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+//			if (!stereo) {
+//				*ret = 0.0;
+//				return true;
+//			}
+//		}
+//		break;
+//	case ParamOverrideType::STEREO_AVAILABLE:
+//		if (G->gForceStereo == 2)
+//			*ret = (float)G->dm_stereo_enabled;
+//		else
+//		{
+//			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+//			*ret = stereo;
+//		}
+//		return true;
+//	case ParamOverrideType::SLI:
+//		if (device) {
+//			*ret = sli_enabled(device);
+//			return true;
+//		}
+//		break;
+//	case ParamOverrideType::HUNTING:
+//	case ParamOverrideType::FRAME_ANALYSIS:
+//		if (G->hunting == HUNTING_MODE_DISABLED) {
+//			*ret = 0;
+//			return true;
+//		}
+//		break;
+//	}
+//
+//	return false;
+//}
+bool CommandListOperand::static_evaluate(float* ret, HackerDevice* device)
 {
 	NvU8 stereo = false;
 
 	switch (type) {
-		case ParamOverrideType::VALUE:
-			*ret = val;
+	case ParamOverrideType::VALUE:
+		*ret = val;
+		return true;
+	case ParamOverrideType::RAW_SEPARATION:
+	case ParamOverrideType::CONVERGENCE:
+	case ParamOverrideType::EYE_SEPARATION:
+	case ParamOverrideType::STEREO_ACTIVE:
+		NvAPIOverride();
+		Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+		if (!stereo) {
+			*ret = 0.0;
 			return true;
-		case ParamOverrideType::RAW_SEPARATION:
-		case ParamOverrideType::CONVERGENCE:
-		case ParamOverrideType::EYE_SEPARATION:
-		case ParamOverrideType::STEREO_ACTIVE:
-			NvAPIOverride();
-			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
-			if (!stereo) {
-				*ret = 0.0;
-				return true;
-			}
-			break;
-		case ParamOverrideType::STEREO_AVAILABLE:
-			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
-			*ret = stereo;
+		}
+	break;
+	case ParamOverrideType::STEREO_AVAILABLE:
+		Profiling::NvAPI_Stereo_IsEnabled(&stereo);
+		*ret = stereo;
+		return true;
+	case ParamOverrideType::SLI:
+		if (device) {
+			*ret = sli_enabled(device);
 			return true;
-		case ParamOverrideType::SLI:
-			if (device) {
-				*ret = sli_enabled(device);
-				return true;
-			}
-			break;
-		case ParamOverrideType::HUNTING:
-		case ParamOverrideType::FRAME_ANALYSIS:
-			if (G->hunting == HUNTING_MODE_DISABLED) {
-				*ret = 0;
-				return true;
-			}
-			break;
+		}
+		break;
+	case ParamOverrideType::HUNTING:
+	case ParamOverrideType::FRAME_ANALYSIS:
+		if (G->hunting == HUNTING_MODE_DISABLED) {
+			*ret = 0;
+			return true;
+		}
+		break;
 	}
 
 	return false;
 }
+bool CommandListOperand::static_evaluate(float *ret, HackerDeviceDirectMode *device)
+{
+	NvU8 stereo = false;
 
-bool CommandListOperand::optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement)
+	switch (type) {
+	case ParamOverrideType::VALUE:
+		*ret = val;
+		return true;
+	case ParamOverrideType::RAW_SEPARATION:
+	case ParamOverrideType::CONVERGENCE:
+	case ParamOverrideType::EYE_SEPARATION:
+	case ParamOverrideType::NEAREST_W:
+	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+	case ParamOverrideType::NEAREST_W_ENABLED:
+	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+	case ParamOverrideType::STEREO_ACTIVE:
+		if (!G->dm_stereo_enabled) {
+			*ret = 0.0;
+			return true;
+		}
+		break;
+	case ParamOverrideType::STEREO_AVAILABLE:
+		*ret = (float)G->dm_stereo_enabled;
+		return true;
+	case ParamOverrideType::SLI:
+		if (device) {
+			*ret = sli_enabled(device);
+			return true;
+		}
+		break;
+	case ParamOverrideType::HUNTING:
+	case ParamOverrideType::FRAME_ANALYSIS:
+		if (G->hunting == HUNTING_MODE_DISABLED) {
+			*ret = 0;
+			return true;
+		}
+		break;
+	}
+
+	return false;
+}
+template <class HackerDevice>
+bool CommandListOperand::_optimise(HackerDevice* device, std::shared_ptr<CommandListEvaluatable>* replacement)
 {
 	if (type == ParamOverrideType::VALUE)
 		return false;
@@ -3122,7 +4179,15 @@ bool CommandListOperand::optimise(HackerDevice *device, std::shared_ptr<CommandL
 	type = ParamOverrideType::VALUE;
 	return true;
 }
+bool CommandListOperand::optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement)
+{
+	return _optimise(device, replacement);
+}
 
+bool CommandListOperand::optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement)
+{
+	return _optimise(device, replacement);
+}
 static const wchar_t *operator_tokens[] = {
 	// Three character tokens first:
 	L"===", L"!==",
@@ -3608,17 +4673,17 @@ bool CommandListExpression::parse(const wstring *expression, const wstring *ini_
 		return false;
 	}
 }
-
-float CommandListExpression::evaluate(CommandListState *state, HackerDevice *device)
+template<class HackerDevice, class HackerContext>
+float CommandListExpression::evaluate(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device)
 {
 	return evaluatable->evaluate(state, device);
 }
-
+template<class HackerDevice>
 bool CommandListExpression::static_evaluate(float *ret, HackerDevice *device)
 {
 	return evaluatable->static_evaluate(ret, device);
 }
-
+template<class HackerDevice>
 bool CommandListExpression::optimise(HackerDevice *device)
 {
 	std::shared_ptr<CommandListEvaluatable> replacement;
@@ -3738,15 +4803,23 @@ CommandListSyntaxTree::Walk CommandListSyntaxTree::walk()
 
 	return ret;
 }
-
-float CommandListOperator::evaluate(CommandListState *state, HackerDevice *device)
+template<class HackerDevice, class HackerContext>
+float CommandListOperator::_evaluate(CommandListState<HackerDevice, HackerContext>* state, HackerDevice* device)
 {
 	if (lhs) // Binary operator
 		return evaluate(lhs->evaluate(state, device), rhs->evaluate(state, device));
 	return evaluate(std::numeric_limits<float>::quiet_NaN(), rhs->evaluate(state, device));
 }
-
-bool CommandListOperator::static_evaluate(float *ret, HackerDevice *device)
+float CommandListOperator::evaluate(CommandListState<HackerDevice, HackerContext> *state, HackerDevice *device)
+{
+	return _evaluate(state, device);
+}
+float CommandListOperator::evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device)
+{
+	return _evaluate(state, device);
+}
+template<class HackerDevice>
+float CommandListOperator::_static_evaluate(float* ret, HackerDevice* device)
 {
 	float lhs_static = std::numeric_limits<float>::quiet_NaN(), rhs_static;
 	bool is_static;
@@ -3763,8 +4836,16 @@ bool CommandListOperator::static_evaluate(float *ret, HackerDevice *device)
 
 	return false;
 }
-
-bool CommandListOperator::optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement)
+bool CommandListOperator::static_evaluate(float *ret, HackerDevice *device)
+{
+	return _static_evaluate(ret, device);
+}
+bool CommandListOperator::static_evaluate(float* ret, HackerDeviceDirectMode* device)
+{
+	return _static_evaluate(ret, device);
+}
+template<class HackerDevice>
+bool CommandListOperator::_optimise(HackerDevice* device, std::shared_ptr<CommandListEvaluatable>* replacement)
 {
 	std::shared_ptr<CommandListEvaluatable> lhs_replacement;
 	std::shared_ptr<CommandListEvaluatable> rhs_replacement;
@@ -3798,7 +4879,14 @@ bool CommandListOperator::optimise(HackerDevice *device, std::shared_ptr<Command
 	*replacement = dynamic_pointer_cast<CommandListEvaluatable>(operand);
 	return true;
 }
-
+bool CommandListOperator::optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement)
+{
+	return _optimise(device, replacement);
+}
+bool CommandListOperator::optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement)
+{
+	return _optimise(device, replacement);
+}
 CommandListSyntaxTree::Walk CommandListOperator::walk()
 {
 	Walk ret;
@@ -3815,10 +4903,10 @@ CommandListSyntaxTree::Walk CommandListOperator::walk()
 
 	return ret;
 }
-
-void ParamOverride::run(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+void ParamOverride::RunParamOverride(CommandListState<HackerDevice, HackerContext>* state)
 {
-	float *dest = &(G->iniParams[param_idx].*param_component);
+	float* dest = &(G->iniParams[param_idx].*param_component);
 	float orig = *dest;
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
@@ -3829,8 +4917,16 @@ void ParamOverride::run(CommandListState *state)
 
 	state->update_params |= (*dest != orig);
 }
-
-void VariableAssignment::run(CommandListState *state)
+void ParamOverride::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunParamOverride(state);
+}
+void ParamOverride::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunParamOverride(state);
+}
+template<class HackerDevice, class HackerContext>
+void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state)
 {
 	float orig = var->fval;
 
@@ -3843,8 +4939,21 @@ void VariableAssignment::run(CommandListState *state)
 	if (var->flags & VariableFlags::PERSIST)
 		G->user_config_dirty |= (var->fval != orig);
 }
+void VariableAssignment::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunVariableAssignment(state);
+}
+void VariableAssignment::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunVariableAssignment(state);
+}
 
 bool AssignmentCommand::optimise(HackerDevice *device)
+{
+	return expression.optimise(device);
+}
+
+bool AssignmentCommand::optimise(HackerDeviceDirectMode* device)
 {
 	return expression.optimise(device);
 }
@@ -3860,8 +4969,12 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 		case ParamOverrideType::VALUE:
 		case ParamOverrideType::INI_PARAM:
 		case ParamOverrideType::VARIABLE:
+		case ParamOverrideType::RT_WIDTH:
+		case ParamOverrideType::RT_HEIGHT:
 		case ParamOverrideType::RES_WIDTH:
 		case ParamOverrideType::RES_HEIGHT:
+		case ParamOverrideType::WINDOW_WIDTH:
+		case ParamOverrideType::WINDOW_HEIGHT:
 		case ParamOverrideType::TIME:
 		case ParamOverrideType::RAW_SEPARATION:
 		case ParamOverrideType::CONVERGENCE:
@@ -3870,6 +4983,12 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 		case ParamOverrideType::STEREO_AVAILABLE:
 		case ParamOverrideType::SLI:
 		case ParamOverrideType::HUNTING:
+		case ParamOverrideType::DEPTH_BUFFER_FUNC:
+		case ParamOverrideType::NEAREST_W:
+		case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+		case ParamOverrideType::NEAREST_W_ENABLED:
+		case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 			return true;
 	}
 	return false;
@@ -4143,20 +5262,22 @@ void ResourcePool::emplace(uint32_t hash, ID3D11Resource *resource, ID3D11Device
 	cache.emplace(hash, pair<ID3D11Resource*, ID3D11Device*>{resource, device});
 }
 
-template <typename ResourceType,
+template <class HackerDevice, class HackerContext, typename ResourceType,
 	 typename DescType,
-	HRESULT (__stdcall ID3D11Device::*CreateResource)(THIS_
+	HRESULT (__stdcall HackerDevice::*CreateResource)(THIS_
 	      const DescType *pDesc,
 	      const D3D11_SUBRESOURCE_DATA *pInitialData,
-	      ResourceType **ppTexture)
+	      ResourceType **ppTexture,  
+			SurfaceCreateMode createMode)
 	>
 static ResourceType* GetResourceFromPool(
 		wstring *ini_line,
 		ResourceType *src_resource,
 		ResourceType *dst_resource,
 		ResourcePool *resource_pool,
-		CommandListState *state,
-		DescType *desc)
+		CommandListState<HackerDevice, HackerContext> *state,
+		DescType *desc, 
+		NVAPI_STEREO_SURFACECREATEMODE newMode)
 {
 	ResourceType *resource = NULL;
 	DescType old_desc;
@@ -4197,7 +5318,7 @@ static ResourceType* GetResourceFromPool(
 	LogInfo("Creating cached resource %S\n", ini_line->c_str());
 	Profiling::resources_created++;
 
-	hr = (state->mOrigDevice1->*CreateResource)(desc, NULL, &resource);
+	hr = (state->mHackerDevice->*CreateResource)(desc, NULL, &resource, (SurfaceCreateMode)newMode);
 	if (FAILED(hr)) {
 		LogInfo("Resource copy failed %S: 0x%x\n", ini_line->c_str(), hr);
 		LogResourceDesc(desc);
@@ -4222,6 +5343,7 @@ static ResourceType* GetResourceFromPool(
 CustomResource::CustomResource() :
 	resource(NULL),
 	device(NULL),
+	hacker_device(NULL),
 	view(NULL),
 	is_null(true),
 	substantiated(false),
@@ -4239,15 +5361,15 @@ CustomResource::CustomResource() :
 	override_bind_flags(CustomResourceBindFlags::INVALID),
 	override_misc_flags(ResourceMiscFlags::INVALID),
 	override_format((DXGI_FORMAT)-1),
-	override_width(-1),
-	override_height(-1),
-	override_depth(-1),
-	override_mips(-1),
-	override_array(-1),
-	override_msaa(-1),
-	override_msaa_quality(-1),
-	override_byte_width(-1),
-	override_stride(-1),
+	_override_width(false),
+	_override_height(false),
+	_override_depth(false),
+	_override_mips(false),
+	_override_array(false),
+	_override_msaa(false),
+	_override_msaa_quality(false),
+	_override_byte_width(false),
+	_override_stride(false),
 	width_multiply(1.0f),
 	height_multiply(1.0f),
 	initial_data(NULL),
@@ -4257,9 +5379,15 @@ CustomResource::CustomResource() :
 CustomResource::~CustomResource()
 {
 	if (resource)
+	{
 		resource->Release();
+		hacker_device->migotoResourceCount--;
+	}
 	if (view)
+	{
 		view->Release();
+		hacker_device->migotoResourceCount--;
+	}
 	free(initial_data);
 }
 
@@ -4288,8 +5416,8 @@ bool CustomResource::OverrideSurfaceCreationMode(StereoHandle mStereoHandle, NVA
 
 	return false;
 }
-
-void CustomResource::Substantiate(ID3D11Device *mOrigDevice1, StereoHandle mStereoHandle,
+template<class HackerDevice, class HackerContext>
+void CustomResource::Substantiate(CommandListState<HackerDevice, HackerContext> *state, StereoHandle mStereoHandle,
 		D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags)
 {
 	NVAPI_STEREO_SURFACECREATEMODE orig_mode = NVAPI_STEREO_SURFACECREATEMODE_AUTO;
@@ -4332,23 +5460,23 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1, StereoHandle mSter
 	restore_create_mode = OverrideSurfaceCreationMode(mStereoHandle, &orig_mode);
 
 	if (!filename.empty()) {
-		LoadFromFile(mOrigDevice1);
+		LoadFromFile(state);
 	} else {
 		switch (override_type) {
 			case CustomResourceType::BUFFER:
 			case CustomResourceType::STRUCTURED_BUFFER:
 			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, NULL, 0);
+				SubstantiateBuffer(state, NULL, 0);
 				break;
 			case CustomResourceType::TEXTURE1D:
-				SubstantiateTexture1D(mOrigDevice1);
+				SubstantiateTexture1D(state);
 				break;
 			case CustomResourceType::TEXTURE2D:
 			case CustomResourceType::CUBE:
-				SubstantiateTexture2D(mOrigDevice1);
+				SubstantiateTexture2D(state);
 				break;
 			case CustomResourceType::TEXTURE3D:
-				SubstantiateTexture3D(mOrigDevice1);
+				SubstantiateTexture3D(state);
 				break;
 		}
 	}
@@ -4358,8 +5486,8 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1, StereoHandle mSter
 
 	UnlockResourceCreationMode();
 }
-
-void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
+template<class HackerDevice, class HackerContext>
+void CustomResource::LoadBufferFromFile(CommandListState<HackerDevice, HackerContext> *state)
 {
 	DWORD size, read_size;
 	void *buf = NULL;
@@ -4383,15 +5511,15 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 		goto out_delete;
 	}
 
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
+	SubstantiateBuffer(state, &buf, size);
 
 out_delete:
 	free(buf);
 out_close:
 	CloseHandle(f);
 }
-
-void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
+template<class HackerDevice, class HackerContext>
+void CustomResource::LoadFromFile(CommandListState<HackerDevice, HackerContext> *state)
 {
 	wstring ext;
 	HRESULT hr;
@@ -4400,7 +5528,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		case CustomResourceType::BUFFER:
 		case CustomResourceType::STRUCTURED_BUFFER:
 		case CustomResourceType::RAW_BUFFER:
-			return LoadBufferFromFile(mOrigDevice1);
+			return LoadBufferFromFile(state);
 	}
 
 	// This code path doesn't get a chance to override the resource
@@ -4429,30 +5557,32 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
+		hr = DirectX::CreateDDSTextureFromFileEx(state->mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 				false, &resource, NULL, NULL);
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateWICTextureFromFileEx(mOrigDevice1,
+		hr = DirectX::CreateWICTextureFromFileEx(state->mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 				false, &resource, NULL);
 	}
 	if (SUCCEEDED(hr)) {
-		device = mOrigDevice1;
+		hacker_device = state->mHackerDevice;
+		device = state->mOrigDevice1;
+		hacker_device->migotoResourceCount++;
 		is_null = false;
 		// TODO:
 		// format = ...
 	} else
 		LogOverlay(LOG_WARNING, "Failed to load custom texture resource %S: 0x%x\n", filename.c_str(), hr);
 }
-
-void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
+template<class HackerDevice, class HackerContext>
+void CustomResource::SubstantiateBuffer(CommandListState<HackerDevice, HackerContext>* state, void** buf, DWORD size)
 {
-	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = NULL;
-	ID3D11Buffer *buffer;
+	D3D11_SUBRESOURCE_DATA data = { 0 }, * pInitialData = NULL;
+	ID3D11Buffer* buffer;
 	D3D11_BUFFER_DESC desc;
 	HRESULT hr;
 
@@ -4482,14 +5612,14 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 			desc.StructureByteStride = size;
 	}
 
-	OverrideBufferDesc(&desc);
+	OverrideBufferDesc(state, &desc);
 
 	if (desc.ByteWidth > 0) {
 		// Fill in size from the file/initial data, allowing for an
 		// override to make it larger or smaller, which may involve
 		// reallocating the buffer from the caller.
 		if (desc.ByteWidth > size) {
-			void *new_buf = realloc(*buf, desc.ByteWidth);
+			void* new_buf = realloc(*buf, desc.ByteWidth);
 			if (!new_buf) {
 				LogInfo("Out of memory enlarging buffer: [%S]\n", name.c_str());
 				return;
@@ -4502,22 +5632,25 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 		pInitialData = &data;
 	}
 
-	hr = mOrigDevice1->CreateBuffer(&desc, pInitialData, &buffer);
+	hr = state->mHackerDevice->CreateBuffer(&desc, pInitialData, &buffer, (SurfaceCreateMode)((int)override_mode - 1));
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
+		hacker_device = state->mHackerDevice;
+		hacker_device->migotoResourceCount++;
 		LogDebugResourceDesc(&desc);
 		resource = (ID3D11Resource*)buffer;
-		device = mOrigDevice1;
+		device = state->mOrigDevice1;
 		is_null = false;
-		OverrideOutOfBandInfo(&format, &stride);
+		OverrideOutOfBandInfo(state, &format, &stride);
 	} else {
 		LogOverlay(LOG_NOTICE, "Failed to substantiate custom %S [%S]: 0x%x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), hr);
 		LogResourceDesc(&desc);
 	}
 }
-void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
+template<class HackerDevice, class HackerContext>
+void CustomResource::SubstantiateTexture1D(CommandListState<HackerDevice, HackerContext> *state)
 {
 	ID3D11Texture1D *tex1d;
 	D3D11_TEXTURE1D_DESC desc;
@@ -4527,15 +5660,17 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
-	OverrideTexDesc(&desc);
+	OverrideTexDesc(state, &desc);
 
-	hr = mOrigDevice1->CreateTexture1D(&desc, NULL, &tex1d);
+	hr = state->mHackerDevice->CreateTexture1D(&desc, NULL, &tex1d, (SurfaceCreateMode)((int)override_mode - 1));
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
+		hacker_device = state->mHackerDevice;
+		hacker_device->migotoResourceCount++;
 		LogDebugResourceDesc(&desc);
 		resource = (ID3D11Resource*)tex1d;
-		device = mOrigDevice1;
+		device = state->mOrigDevice1;
 		is_null = false;
 	} else {
 		LogOverlay(LOG_NOTICE, "Failed to substantiate custom %S [%S]: 0x%x\n",
@@ -4543,7 +5678,8 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 		LogResourceDesc(&desc);
 	}
 }
-void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
+template<class HackerDevice, class HackerContext>
+void CustomResource::SubstantiateTexture2D(CommandListState<HackerDevice, HackerContext> *state)
 {
 	ID3D11Texture2D *tex2d;
 	D3D11_TEXTURE2D_DESC desc;
@@ -4553,15 +5689,17 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
-	OverrideTexDesc(&desc);
+	OverrideTexDesc(state, &desc);
 
-	hr = mOrigDevice1->CreateTexture2D(&desc, NULL, &tex2d);
+	hr = state->mHackerDevice->CreateTexture2D(&desc, NULL, &tex2d, (SurfaceCreateMode)((int)override_mode - 1));
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
+		hacker_device = state->mHackerDevice;
+		hacker_device->migotoResourceCount++;
 		LogDebugResourceDesc(&desc);
 		resource = (ID3D11Resource*)tex2d;
-		device = mOrigDevice1;
+		device = state->mOrigDevice1;
 		is_null = false;
 	} else {
 		LogOverlay(LOG_NOTICE, "Failed to substantiate custom %S [%S]: 0x%x\n",
@@ -4569,7 +5707,8 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 		LogResourceDesc(&desc);
 	}
 }
-void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
+template<class HackerDevice, class HackerContext>
+void CustomResource::SubstantiateTexture3D(CommandListState<HackerDevice, HackerContext> *state)
 {
 	ID3D11Texture3D *tex3d;
 	D3D11_TEXTURE3D_DESC desc;
@@ -4579,15 +5718,17 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
-	OverrideTexDesc(&desc);
+	OverrideTexDesc(state, &desc);
 
-	hr = mOrigDevice1->CreateTexture3D(&desc, NULL, &tex3d);
+	hr = state->mHackerDevice->CreateTexture3D(&desc, NULL, &tex3d, (SurfaceCreateMode)((int)override_mode - 1));
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
+		hacker_device = state->mHackerDevice;
+		hacker_device->migotoResourceCount++;
 		LogDebugResourceDesc(&desc);
 		resource = (ID3D11Resource*)tex3d;
-		device = mOrigDevice1;
+		device = state->mOrigDevice1;
 		is_null = false;
 	} else {
 		LogOverlay(LOG_NOTICE, "Failed to substantiate custom %S [%S]: 0x%x\n",
@@ -4595,8 +5736,8 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 		LogResourceDesc(&desc);
 	}
 }
-
-void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc)
+template<class HackerDevice, class HackerContext>
+void CustomResource::OverrideBufferDesc(CommandListState<HackerDevice, HackerContext> *state, D3D11_BUFFER_DESC *desc)
 {
 	switch (override_type) {
 		case CustomResourceType::STRUCTURED_BUFFER:
@@ -4607,30 +5748,30 @@ void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc)
 			break;
 	}
 
-	if (override_stride != -1)
-		desc->StructureByteStride = override_stride;
+	if (_override_stride)
+		desc->StructureByteStride = (UINT)override_stride.evaluate(state);
 	else if (override_format != (DXGI_FORMAT)-1 && override_format != DXGI_FORMAT_UNKNOWN)
 		desc->StructureByteStride = dxgi_format_size(override_format);
 
-	if (override_byte_width != -1)
-		desc->ByteWidth = override_byte_width;
-	else if (override_array != -1)
-		desc->ByteWidth = desc->StructureByteStride * override_array;
+	if (_override_byte_width)
+		desc->ByteWidth = (UINT)override_byte_width.evaluate(state);
+	else if (_override_array)
+		desc->ByteWidth = (UINT)(desc->StructureByteStride * override_array.evaluate(state));
 
 	if (override_bind_flags != CustomResourceBindFlags::INVALID)
 		desc->BindFlags = (D3D11_BIND_FLAG)override_bind_flags;
 	if (override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = (D3D11_RESOURCE_MISC_FLAG)override_misc_flags;
 }
-
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc)
+template<class HackerDevice, class HackerContext>
+void CustomResource::OverrideTexDesc(CommandListState<HackerDevice, HackerContext> *state, D3D11_TEXTURE1D_DESC *desc)
 {
-	if (override_width != -1)
-		desc->Width = override_width;
-	if (override_mips != -1)
-		desc->MipLevels = override_mips;
-	if (override_array != -1)
-		desc->ArraySize = override_array;
+	if (_override_width)
+		desc->Width = (UINT)override_width.evaluate(state);
+	if (_override_mips)
+		desc->MipLevels = (UINT)override_mips.evaluate(state);
+	if (_override_array)
+		desc->ArraySize = (UINT)override_array.evaluate(state);
 	if (override_format != (DXGI_FORMAT)-1)
 		desc->Format = override_format;
 
@@ -4641,28 +5782,28 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc)
 	if (override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = (D3D11_RESOURCE_MISC_FLAG)override_misc_flags;
 }
-
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc)
+template<class HackerDevice, class HackerContext>
+void CustomResource::OverrideTexDesc(CommandListState<HackerDevice, HackerContext> *state, D3D11_TEXTURE2D_DESC *desc)
 {
-	if (override_width != -1)
-		desc->Width = override_width;
-	if (override_height != -1)
-		desc->Height = override_height;
-	if (override_mips != -1)
-		desc->MipLevels = override_mips;
+	if (_override_width)
+		desc->Width = (UINT)override_width.evaluate(state);
+	if (_override_height)
+		desc->Height = (UINT)override_height.evaluate(state);
+	if (_override_mips)
+		desc->MipLevels = (UINT)override_mips.evaluate(state);
 	if (override_format != (DXGI_FORMAT)-1)
 		desc->Format = override_format;
-	if (override_array != -1)
-		desc->ArraySize = override_array;
-	if (override_msaa != -1)
-		desc->SampleDesc.Count = override_msaa;
-	if (override_msaa_quality != -1)
-		desc->SampleDesc.Quality = override_msaa_quality;
+	if (_override_array)
+		desc->ArraySize = (UINT)override_array.evaluate(state);
+	if (_override_msaa)
+		desc->SampleDesc.Count = (UINT)override_msaa.evaluate(state);
+	if (_override_msaa_quality)
+		desc->SampleDesc.Quality = (UINT)override_msaa_quality.evaluate(state);
 
 	if (override_type == CustomResourceType::CUBE) {
 		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
-		if (override_array != -1)
-			desc->ArraySize = override_array * 6;
+		if (_override_array)
+			desc->ArraySize = (UINT)(override_array.evaluate(state) * 6);
 	}
 
 	desc->Width = (UINT)(desc->Width * width_multiply);
@@ -4673,17 +5814,17 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc)
 	if (override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = (D3D11_RESOURCE_MISC_FLAG)override_misc_flags;
 }
-
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc)
+template<class HackerDevice, class HackerContext>
+void CustomResource::OverrideTexDesc(CommandListState<HackerDevice, HackerContext> *state, D3D11_TEXTURE3D_DESC *desc)
 {
-	if (override_width != -1)
-		desc->Width = override_width;
-	if (override_height != -1)
-		desc->Height = override_height;
-	if (override_depth != -1)
-		desc->Height = override_depth;
-	if (override_mips != -1)
-		desc->MipLevels = override_mips;
+	if (_override_width)
+		desc->Width = (UINT)override_width.evaluate(state);
+	if (_override_height)
+		desc->Height = (UINT)override_height.evaluate(state);
+	if (_override_depth)
+		desc->Height = (UINT)override_depth.evaluate(state);
+	if (_override_mips)
+		desc->MipLevels = (UINT)override_mips.evaluate(state);
 	if (override_format != (DXGI_FORMAT)-1)
 		desc->Format = override_format;
 
@@ -4695,44 +5836,14 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc)
 	if (override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = (D3D11_RESOURCE_MISC_FLAG)override_misc_flags;
 }
-
-void CustomResource::OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride)
+template<class HackerDevice, class HackerContext>
+void CustomResource::OverrideOutOfBandInfo(CommandListState<HackerDevice, HackerContext> *state, DXGI_FORMAT *format, UINT *stride)
 {
 	if (override_format != (DXGI_FORMAT)-1)
 		*format = override_format;
-	if (override_stride != -1)
-		*stride = override_stride;
+	if (_override_stride)
+		*stride = (UINT)override_stride.evaluate(state);
 }
-
-// Returns 1 for definite dsv formats
-// Returns 2 for typeless variants of dsv formats (have a stencil buffer)
-// Returns -1 for possible typecast depth formats, but with no stencil buffer they may not be
-static int is_dsv_format(DXGI_FORMAT fmt)
-{
-	switch(fmt)
-	{
-		case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-		case DXGI_FORMAT_D32_FLOAT:
-		case DXGI_FORMAT_D24_UNORM_S8_UINT:
-		case DXGI_FORMAT_D16_UNORM:
-			return 1;
-		case DXGI_FORMAT_R32G8X24_TYPELESS:
-		case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
-		case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
-		case DXGI_FORMAT_R24G8_TYPELESS:
-		case DXGI_FORMAT_R24_UNORM_X8_TYPELESS:
-		case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-			return 2;
-		case DXGI_FORMAT_R32_TYPELESS:
-		case DXGI_FORMAT_R32_FLOAT:
-		case DXGI_FORMAT_R16_TYPELESS:
-		case DXGI_FORMAT_R16_UNORM:
-			return -1;
-		default:
-			return 0;
-	}
-}
-
 
 // Transfer a resource from one device to another. First came across this
 // possibility in DOAXVV where showing the news creates a new temporary device
@@ -4753,6 +5864,7 @@ static int is_dsv_format(DXGI_FORMAT fmt)
 //
 // TODO: Refactor this - the four cases are very similar with some differences
 //
+
 static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID3D11DeviceContext *dst_ctx, ID3D11Resource *src_res, wstring *name)
 {
 	ID3D11Device *src_dev = NULL;
@@ -4802,7 +5914,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 				goto err;
 			if (buf_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				buf_desc.Usage = D3D11_USAGE_DEFAULT;
-
+	
 			dst_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Buffer\n";
@@ -5014,6 +6126,270 @@ err:
 	dst_res = NULL;
 	goto out;
 }
+static ID3D11Resource* inter_device_resource_transfer(HackerDeviceDirectMode* hacker_dst_dev, ID3D11DeviceContext* dst_ctx, ID3D11Resource* src_res, wstring* name)
+{
+	ID3D11Device* src_dev = NULL;
+	HackerDeviceDirectMode* hacker_src_dev = NULL;
+	ID3D11DeviceContext* src_ctx = NULL;
+	ID3D11Resource* stg_res = NULL;
+	ID3D11Resource* dtg_res = NULL;
+	ID3D11Resource* dst_res = NULL;
+	D3D11_RESOURCE_DIMENSION dimension;
+	D3D11_MAPPED_SUBRESOURCE src_map;
+	UINT item, level, index;
+	const char* reason = "";
+
+	Profiling::inter_device_copies++;
+
+	// Not really anything sensible we can do with the resource creation
+	// mode in the general case here as yet - if we copy via the CPU we
+	// will lose the 2nd perspective, but we have no way to even know if
+	// one even exists. There are some limited situations we could copy a
+	// stereo texture between devices (reverse stereo blit -> stereo
+	// header), but let's wait until we have a proven need before we try
+	// anything heroic that probably won't work anyway. Tbh we might be
+	// better off just trying to avoid getting down this code path - maybe
+	// just discarding resources for re-substantiation and re-running
+	// Contants will be sufficient in most cases
+	LockResourceCreationMode();
+
+	src_res->GetDevice(&src_dev);
+	reason = "Source device unavailable\n";
+	if (!src_dev)
+		goto err;
+
+	hacker_src_dev = reinterpret_cast<HackerDeviceDirectMode*>(src_dev);
+
+	src_dev->GetImmediateContext(&src_ctx);
+	reason = "Source context unavailable\n";
+	if (!src_ctx)
+		goto err;
+
+	src_res->GetType(&dimension);
+	switch (dimension) {
+	case D3D11_RESOURCE_DIMENSION_BUFFER:
+	{
+		ID3D11Buffer* buf = (ID3D11Buffer*)src_res;
+		D3D11_BUFFER_DESC buf_desc;
+		buf->GetDesc(&buf_desc);
+
+		reason = "Dynamic Buffers unsupported\n";
+		if (buf_desc.Usage == D3D11_USAGE_DYNAMIC)
+			goto err;
+		if (buf_desc.Usage == D3D11_USAGE_IMMUTABLE)
+			buf_desc.Usage = D3D11_USAGE_DEFAULT;
+
+		hacker_dst_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&dst_res, SurfaceCreateMode::Auto);
+		if (!dst_res) {
+			reason = "Error creating final destination Buffer\n";
+			LogResourceDesc(&buf_desc);
+			goto err;
+		}
+
+		buf_desc.Usage = D3D11_USAGE_STAGING;
+		buf_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		buf_desc.BindFlags = 0;
+		hacker_src_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&stg_res, SurfaceCreateMode::Auto);
+		if (!stg_res) {
+			reason = "Error creating source staging Buffer\n";
+			LogResourceDesc(&buf_desc);
+			goto err;
+		}
+		src_ctx->CopyResource(stg_res, src_res);
+
+		// Buffers only have a single subresource:
+		index = 0;
+		reason = "Error mapping source staging Buffer\n";
+		if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
+			goto err;
+		dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+		src_ctx->Unmap(stg_res, index);
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+	{
+		ID3D11Texture1D* tex1d = (ID3D11Texture1D*)src_res;
+		D3D11_TEXTURE1D_DESC tex1d_desc;
+		tex1d->GetDesc(&tex1d_desc);
+
+		reason = "Dynamic Texture1Ds unsupported\n";
+		if (tex1d_desc.Usage == D3D11_USAGE_DYNAMIC)
+			goto err;
+		if (tex1d_desc.Usage == D3D11_USAGE_IMMUTABLE)
+			tex1d_desc.Usage = D3D11_USAGE_DEFAULT;
+
+		// It's not clear to me from the UpdateSubresource documentation if the
+		// reason depth/stencil buffers aren't supported is down to the bind flags,
+		// or the format... For now, erring on the side of throwing an error either
+		// way, but trying to continue if it is just the format
+		if ((tex1d_desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)) {
+			reason = "depth/stencil buffers unsupported";
+			goto err;
+		}
+		if (is_dsv_format(tex1d_desc.Format) > 0) {
+			LogOverlay(LOG_NOTICE, "Inter-device transfer of [%S] with depth/stencil format %s may or may not work. Please report success/failure.\n",
+				name->c_str(), TexFormatStr(tex1d_desc.Format));
+		}
+
+		hacker_dst_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&dst_res, SurfaceCreateMode::Auto);
+		if (!dst_res) {
+			reason = "Error creating final destination Texture1D\n";
+			LogResourceDesc(&tex1d_desc);
+			goto err;
+		}
+
+		tex1d_desc.Usage = D3D11_USAGE_STAGING;
+		tex1d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		tex1d_desc.BindFlags = 0;
+		tex1d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
+		hacker_src_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&stg_res, SurfaceCreateMode::Auto);
+		if (!stg_res) {
+			reason = "Error creating staging Texture1D\n";
+			LogResourceDesc(&tex1d_desc);
+			goto err;
+		}
+		src_ctx->CopyResource(stg_res, src_res);
+
+		for (item = 0; item < tex1d_desc.ArraySize; item++) {
+			for (level = 0; level < tex1d_desc.MipLevels; level++) {
+				index = D3D11CalcSubresource(level, item, max(tex1d_desc.MipLevels, 1));
+				reason = "Error mapping source staging Texture1D\n";
+				if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
+					goto err;
+				dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+				src_ctx->Unmap(stg_res, index);
+			}
+		}
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+	{
+		ID3D11Texture2D* tex2d = (ID3D11Texture2D*)src_res;
+		D3D11_TEXTURE2D_DESC tex2d_desc;
+		tex2d->GetDesc(&tex2d_desc);
+
+		reason = "Dynamic Texture2Ds unsupported\n";
+		if (tex2d_desc.Usage == D3D11_USAGE_DYNAMIC)
+			goto err;
+		if (tex2d_desc.Usage == D3D11_USAGE_IMMUTABLE)
+			tex2d_desc.Usage = D3D11_USAGE_DEFAULT;
+
+		if (tex2d_desc.SampleDesc.Count > 1) {
+			// Not sure how to handle this one - I'd be surprised if it works for map/unmap
+			// and while we can resolve MSAA (for supported formats) on the source device,
+			// what do we do to restore the lost samples on the destination?
+			reason = "MSAA resources unsupported";
+			goto err;
+		}
+
+		// It's not clear to me from the UpdateSubresource documentation if the
+		// reason depth/stencil buffers aren't supported is down to the bind flags,
+		// or the format... For now, erring on the side of throwing an error either
+		// way, but trying to continue if it is just the format
+		if ((tex2d_desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)) {
+			reason = "depth/stencil buffers unsupported";
+			goto err;
+		}
+		if (is_dsv_format(tex2d_desc.Format) > 0) {
+			LogOverlay(LOG_NOTICE, "Inter-device transfer of [%S] with depth/stencil format %s may or may not work. Please report success/failure.\n",
+				name->c_str(), TexFormatStr(tex2d_desc.Format));
+		}
+
+		hacker_dst_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&dst_res, SurfaceCreateMode::Auto);
+		if (!dst_res) {
+			reason = "Error creating final destination Texture2D\n";
+			LogResourceDesc(&tex2d_desc);
+			goto err;
+		}
+
+		tex2d_desc.Usage = D3D11_USAGE_STAGING;
+		tex2d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		tex2d_desc.BindFlags = 0;
+		tex2d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
+		hacker_src_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&stg_res, SurfaceCreateMode::Auto);
+		if (!stg_res) {
+			reason = "Error creating staging Texture2D\n";
+			LogResourceDesc(&tex2d_desc);
+			goto err;
+		}
+		src_ctx->CopyResource(stg_res, src_res);
+
+		for (item = 0; item < tex2d_desc.ArraySize; item++) {
+			for (level = 0; level < tex2d_desc.MipLevels; level++) {
+				index = D3D11CalcSubresource(level, item, max(tex2d_desc.MipLevels, 1));
+				reason = "Error mapping source staging Texture2D\n";
+				if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
+					goto err;
+				dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+				src_ctx->Unmap(stg_res, index);
+			}
+		}
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+	{
+		ID3D11Texture3D* tex3d = (ID3D11Texture3D*)src_res;
+		D3D11_TEXTURE3D_DESC tex3d_desc;
+		tex3d->GetDesc(&tex3d_desc);
+
+		reason = "Dynamic Texture3Ds unsupported\n";
+		if (tex3d_desc.Usage == D3D11_USAGE_DYNAMIC)
+			goto err;
+		if (tex3d_desc.Usage == D3D11_USAGE_IMMUTABLE)
+			tex3d_desc.Usage = D3D11_USAGE_DEFAULT;
+
+		hacker_dst_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&dst_res, SurfaceCreateMode::Auto);
+		if (!dst_res) {
+			reason = "Error creating final destination Texture3D\n";
+			LogResourceDesc(&tex3d_desc);
+			goto err;
+		}
+
+		tex3d_desc.Usage = D3D11_USAGE_STAGING;
+		tex3d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		tex3d_desc.BindFlags = 0;
+		tex3d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
+		hacker_src_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&stg_res, SurfaceCreateMode::Auto);
+		if (!stg_res) {
+			reason = "Error creating staging Texture3D\n";
+			LogResourceDesc(&tex3d_desc);
+			goto err;
+		}
+		src_ctx->CopyResource(stg_res, src_res);
+
+		for (level = 0; level < tex3d_desc.MipLevels; level++) {
+			// 3D Textures cannot be arrays, so only mip-map level counts for subresource index:
+			index = level;
+			reason = "Error mapping source staging Texture3D\n";
+			if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
+				goto err;
+			dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+			src_ctx->Unmap(stg_res, index);
+		}
+		break;
+	}
+	default:
+		reason = "Unknown dimension\n";
+		goto err;
+	}
+
+out:
+	if (stg_res)
+		stg_res->Release();
+	if (src_ctx)
+		src_ctx->Release();
+	if (src_dev)
+		src_dev->Release();
+	UnlockResourceCreationMode();
+	return dst_res;
+
+err:
+	LogOverlay(LOG_DIRE, "Inter-device transfer of [%S] failed: %s\n", name->c_str(), reason);
+	if (dst_res)
+		dst_res->Release();
+	dst_res = NULL;
+	goto out;
+}
 
 void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1)
 {
@@ -5047,19 +6423,24 @@ void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOr
 	// TODO: Option to discard all custom resources and re-run [Constants]
 	//       on new device (for convoluted startup sequences)
 	LogInfo("Device mismatch, transferring [%S] to new device\n", name.c_str());
-	new_resource = inter_device_resource_transfer(
-			mOrigDevice1, mOrigContext1, resource, &name);
+	new_resource = inter_device_resource_transfer(mOrigDevice1, mOrigContext1, resource, &name);
 
 	// Expire cache:
-	resource->Release();
-	if (view)
+	if (resource) {
+		resource->Release();
+		hacker_device->migotoResourceCount--;
+	}
+	if (view) {
 		view->Release();
+		hacker_device->migotoResourceCount--;
+	}
 	view = NULL;
 
 	if (new_resource) {
 		// Inter-device copy succeeded, switch to the new resource:
 		resource = new_resource;
 		device = mOrigDevice1;
+		hacker_device->migotoResourceCount++;
 	} else {
 		// Inter-device copy failed / skipped. Flag resource for
 		// re-substantiation (if possible for this resource):
@@ -5069,7 +6450,66 @@ void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOr
 		is_null = true;
 	}
 }
+void CustomResource::expire(HackerDeviceDirectMode *mHackerDevice, ID3D11Device* mOrigDevice1, ID3D11DeviceContext* mOrigContext1)
+{
+	ID3D11Resource* new_resource = NULL;
 
+	if (!resource || is_null)
+		return;
+
+	// Check for device mismatches and handle via expiring cached
+	// resources, flagging for re-substantiation and/or performing
+	// inter-device transfers if necessary. We cache the device rather than
+	// querying it from the resource via GetDevice(), because if ReShade is
+	// in use GetDevice() will return the real device, but we will compare
+	// it with the ReShade device and think there has been a device swap
+	// when there has not been.
+	if (device == mOrigDevice1)
+		return;
+
+	// Attempt to transfer resource to new device by staging to the CPU and
+	// back. Rather slow, but ensures the contents are up to date.
+	// TODO: Search other custom resources for references to this resource
+	//       and update those. Not urgent as yet, but will be important if
+	//       we allow the === and !== operators to check if one custom
+	//       resource matches another.
+	// TODO: Track if resource is dirty (used as render/depth target/UAV,
+	//       ever assigned or copied to) and re-substantiate if clean.
+	// TODO: Use sharable resources to skip copy back to CPU (limited to 2D
+	//       non-mip-mapped resources)
+	// TODO: Option to skip inter-device copies instead of transfer
+	// TODO: Option to discard individual resources instead of transfer
+	// TODO: Option to discard all custom resources and re-run [Constants]
+	//       on new device (for convoluted startup sequences)
+	LogInfo("Device mismatch, transferring [%S] to new device\n", name.c_str());
+	new_resource = inter_device_resource_transfer(mHackerDevice, mOrigContext1, resource, &name);
+
+	// Expire cache:
+	if (resource) {
+		resource->Release();
+		hacker_device->migotoResourceCount--;
+	}
+	if (view) {
+		view->Release();
+		hacker_device->migotoResourceCount--;
+	}
+	view = NULL;
+
+	if (new_resource) {
+		// Inter-device copy succeeded, switch to the new resource:
+		resource = new_resource;
+		device = mOrigDevice1;
+		hacker_device->migotoResourceCount++;
+	}
+	else {
+		// Inter-device copy failed / skipped. Flag resource for
+		// re-substantiation (if possible for this resource):
+		substantiated = false;
+		resource = NULL;
+		device = NULL;
+		is_null = true;
+	}
+}
 bool ResourceCopyTarget::ParseTarget(const wchar_t *target,
 		bool is_source, const wstring *ini_namespace)
 {
@@ -5221,6 +6661,16 @@ bool ResourceCopyTarget::ParseTarget(const wchar_t *target,
 		return true;
 	}
 
+	if (is_source && !wcscmp(target, L"depth_buffer")) {
+		type = ResourceCopyTargetType::DEPTH_BUFFER;
+		return true;
+	}
+
+	if (is_source && !wcscmp(target, L"shader_matrix")) {
+		type = ResourceCopyTargetType::SHADER_MATRIX;
+		return true;
+	}
+
 	return false;
 
 check_shader_type:
@@ -5319,7 +6769,7 @@ bool ParseCommandListResourceCopyDirective(const wchar_t *section,
 			(operation->options & ResourceCopyOptions::REFERENCE)) {
 		// Fucking C++ making this line 3x longer than it should be:
 		operation->src.custom_resource->bind_flags = (D3D11_BIND_FLAG)
-			(operation->src.custom_resource->bind_flags | operation->dst.BindFlags(NULL, &misc_flags));
+			(operation->src.custom_resource->bind_flags | operation->dst.BindFlags<HackerDevice, HackerContext>(NULL, &misc_flags));
 		operation->src.custom_resource->misc_flags = (D3D11_RESOURCE_MISC_FLAG)
 			(operation->src.custom_resource->misc_flags | misc_flags);
 	}
@@ -5518,8 +6968,8 @@ IfCommand::IfCommand(const wchar_t *section) :
 	registered_command_lists.push_back(false_commands_pre.get());
 	registered_command_lists.push_back(false_commands_post.get());
 }
-
-void IfCommand::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void IfCommand::RunIfCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	if (expression.evaluate(state)) {
 		COMMAND_LIST_LOG(state, "%S: true {\n", ini_line.c_str());
@@ -5530,7 +6980,8 @@ void IfCommand::run(CommandListState *state)
 			_RunCommandList(true_commands_pre.get(), state, false);
 		state->extra_indent--;
 		COMMAND_LIST_LOG(state, "} endif\n");
-	} else {
+	}
+	else {
 		COMMAND_LIST_LOG(state, "%S: false\n", ini_line.c_str());
 		if (!has_nested_else_if) {
 			COMMAND_LIST_LOG(state, "[%S] else {\n", section.c_str());
@@ -5546,12 +6997,22 @@ void IfCommand::run(CommandListState *state)
 		}
 	}
 }
-
+void IfCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunIfCommand(state);
+}
+void IfCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunIfCommand(state);
+}
 bool IfCommand::optimise(HackerDevice *device)
 {
 	return expression.optimise(device);
 }
-
+bool IfCommand::optimise(HackerDeviceDirectMode* device)
+{
+	return expression.optimise(device);
+}
 bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	float static_val;
@@ -5562,7 +7023,7 @@ bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 		return true;
 	}
 
-	is_static = expression.static_evaluate(&static_val);
+	is_static = expression.static_evaluate<HackerDevice>(&static_val);
 	if (is_static) {
 		if (static_val) {
 			false_commands_pre->clear();
@@ -5578,7 +7039,11 @@ bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 	return true_commands_pre->commands.empty() && false_commands_pre->commands.empty();
 }
 
-void CommandPlaceholder::run(CommandListState*)
+void CommandPlaceholder::run(CommandListState<HackerDevice, HackerContext>*)
+{
+	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
+}
+void CommandPlaceholder::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*)
 {
 	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
 }
@@ -5590,7 +7055,7 @@ bool CommandPlaceholder::noop(bool post, bool ignore_cto_pre, bool ignore_cto_po
 }
 
 ID3D11Resource *ResourceCopyTarget::GetResource(
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		ID3D11View **view,   // Used by textures, render targets, depth/stencil buffers & UAVs
 		UINT *stride,        // Used by vertex buffers
 		UINT *offset,        // Used by vertex & index buffers
@@ -5598,7 +7063,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 		UINT *buf_size,      // Used when creating a view of the buffer
 		ResourceCopyTarget *dst) // Used to get bind flags when substantiating a custom resource
 {
-	HackerDevice *mHackerDevice = state->mHackerDevice;
+	//HackerDevice *mHackerDevice = state->mHackerDevice;
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	ID3D11Resource *res = NULL;
@@ -5781,7 +7246,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 
 		if (dst)
 			bind_flags = dst->BindFlags(state, &misc_flags);
-		custom_resource->Substantiate(mOrigDevice1, mHackerDevice->mStereoHandle, bind_flags, misc_flags);
+		custom_resource->Substantiate(state, state->mHackerDevice->mStereoHandle, bind_flags, misc_flags);
 
 		if (stride)
 			*stride = custom_resource->stride;
@@ -5808,20 +7273,20 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 		return custom_resource->resource;
 
 	case ResourceCopyTargetType::STEREO_PARAMS:
-		if (mHackerDevice->mStereoResourceView)
-			mHackerDevice->mStereoResourceView->AddRef();
-		*view = mHackerDevice->mStereoResourceView;
-		if (mHackerDevice->mStereoTexture)
-			mHackerDevice->mStereoTexture->AddRef();
-		return mHackerDevice->mStereoTexture;
-
+		*view = state->mHackerDevice->mStereoParams;
+		if (*view)
+			(*view)->AddRef();
+		res = state->mHackerDevice->mStereoParamsRes;
+		if (res)
+			res->AddRef();
+		return res;
 	case ResourceCopyTargetType::INI_PARAMS:
-		if (mHackerDevice->mIniResourceView)
-			mHackerDevice->mIniResourceView->AddRef();
-		*view = mHackerDevice->mIniResourceView;
-		if (mHackerDevice->mIniTexture)
-			mHackerDevice->mIniTexture->AddRef();
-		return mHackerDevice->mIniTexture;
+		if (state->mHackerDevice->mIniResourceView)
+			state->mHackerDevice->mIniResourceView->AddRef();
+		*view = state->mHackerDevice->mIniResourceView;
+		if (state->mHackerDevice->mIniTexture)
+			state->mHackerDevice->mIniTexture->AddRef();
+		return state->mHackerDevice->mIniTexture;
 
 	case ResourceCopyTargetType::CURSOR_MASK:
 		UpdateCursorResources(state);
@@ -5859,20 +7324,21 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 
 	case ResourceCopyTargetType::SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
+			HackerSwapChain* mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 			if (mHackerSwapChain) {
 				if (G->bb_is_upscaling_bb)
 					mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 				else
 					mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
-			} else
+			}
+			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to swap chain\n");
 		}
 		return res;
 
 	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
+			HackerSwapChain* mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 			if (mHackerSwapChain)
 				mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
@@ -5882,20 +7348,321 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 
 	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
+			HackerSwapChain* mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 			if (mHackerSwapChain)
 				mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to fake swap chain\n");
+			
 		}
 		return res;
 	}
 
 	return NULL;
 }
+ID3D11Resource* ResourceCopyTarget::GetResource(
+	CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state,
+	ID3D11View** view,   // Used by textures, render targets, depth/stencil buffers & UAVs
+	UINT* stride,        // Used by vertex buffers
+	UINT* offset,        // Used by vertex & index buffers
+	DXGI_FORMAT* format, // Used by index buffers
+	UINT* buf_size,      // Used when creating a view of the buffer
+	ResourceCopyTarget* dst) // Used to get bind flags when substantiating a custom resource
+{
+	//HackerDevice *mHackerDevice = state->mHackerDevice;
+	ID3D11Device* mOrigDevice1 = state->mOrigDevice1;
+	ID3D11DeviceContext* mOrigContext1 = state->mOrigContext1;
+	ID3D11Resource* res = NULL;
+	ID3D11Buffer* buf = NULL;
+	ID3D11Buffer* so_bufs[D3D11_SO_STREAM_COUNT];
+	ID3D11ShaderResourceView* resource_view = NULL;
+	ID3D11RenderTargetView* render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
+	ID3D11DepthStencilView* depth_view = NULL;
+	ID3D11UnorderedAccessView* unordered_view = NULL;
+	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
+	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
+	unsigned i;
 
+	switch (type) {
+	case ResourceCopyTargetType::CONSTANT_BUFFER:
+		// FIXME: On win8 (or with evil update?), we should use
+		// Get/SetConstantBuffers1 and copy the offset into the buffer as well
+		switch (shader_type) {
+		case L'v':
+			mOrigContext1->VSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		case L'h':
+			mOrigContext1->HSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		case L'd':
+			mOrigContext1->DSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		case L'g':
+			mOrigContext1->GSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		case L'p':
+			mOrigContext1->PSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		case L'c':
+			mOrigContext1->CSGetConstantBuffers(slot, 1, &buf);
+			return buf;
+		default:
+			// Should not happen
+			return NULL;
+		}
+		break;
+
+	case ResourceCopyTargetType::SHADER_RESOURCE:
+		switch (shader_type) {
+		case L'v':
+			mOrigContext1->VSGetShaderResources(slot, 1, &resource_view);
+			break;
+		case L'h':
+			mOrigContext1->HSGetShaderResources(slot, 1, &resource_view);
+			break;
+		case L'd':
+			mOrigContext1->DSGetShaderResources(slot, 1, &resource_view);
+			break;
+		case L'g':
+			mOrigContext1->GSGetShaderResources(slot, 1, &resource_view);
+			break;
+		case L'p':
+			mOrigContext1->PSGetShaderResources(slot, 1, &resource_view);
+			break;
+		case L'c':
+			mOrigContext1->CSGetShaderResources(slot, 1, &resource_view);
+			break;
+		default:
+			// Should not happen
+			return NULL;
+		}
+
+		if (!resource_view)
+			return NULL;
+
+		resource_view->GetResource(&res);
+		if (!res) {
+			resource_view->Release();
+			return NULL;
+		}
+
+		*view = resource_view;
+		return res;
+
+		// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
+		// TODO: 	break;
+
+	case ResourceCopyTargetType::VERTEX_BUFFER:
+		// TODO: If copying this to a constant buffer, provide some
+		// means to get the strides + offsets from within the shader.
+		// Perhaps as an IniParam, or in another constant buffer?
+		mOrigContext1->IAGetVertexBuffers(slot, 1, &buf, stride, offset);
+		return buf;
+
+	case ResourceCopyTargetType::INDEX_BUFFER:
+		// TODO: Similar comment as vertex buffers above, provide a
+		// means for a shader to get format + offset.
+		mOrigContext1->IAGetIndexBuffer(&buf, format, offset);
+		if (stride && format)
+			*stride = dxgi_format_size(*format);
+		return buf;
+
+	case ResourceCopyTargetType::STREAM_OUTPUT:
+		// XXX: Does not give us the offset
+		mOrigContext1->SOGetTargets(slot + 1, so_bufs);
+
+		// Release any buffers we aren't after:
+		for (i = 0; i < slot; i++) {
+			if (so_bufs[i]) {
+				so_bufs[i]->Release();
+				so_bufs[i] = NULL;
+			}
+		}
+
+		return so_bufs[slot];
+
+	case ResourceCopyTargetType::RENDER_TARGET:
+		mOrigContext1->OMGetRenderTargets(slot + 1, render_view, NULL);
+
+		// Release any views we aren't after:
+		for (i = 0; i < slot; i++) {
+			if (render_view[i]) {
+				render_view[i]->Release();
+				render_view[i] = NULL;
+			}
+		}
+
+		if (!render_view[slot])
+			return NULL;
+
+		render_view[slot]->GetResource(&res);
+		if (!res) {
+			render_view[slot]->Release();
+			return NULL;
+		}
+
+		*view = render_view[slot];
+		return res;
+
+	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+		mOrigContext1->OMGetRenderTargets(0, NULL, &depth_view);
+		if (!depth_view)
+			return NULL;
+
+		depth_view->GetResource(&res);
+		if (!res) {
+			depth_view->Release();
+			return NULL;
+		}
+
+		// Depth buffers can't be buffers
+
+		*view = depth_view;
+		return res;
+
+	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+		switch (shader_type) {
+		case L'p':
+			// XXX: Not clear if the start slot is ok like this from the docs?
+			// Particularly, what happens if we retrieve a subsequent UAV?
+			mOrigContext1->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, slot, 1, &unordered_view);
+			break;
+		case L'c':
+			mOrigContext1->CSGetUnorderedAccessViews(slot, 1, &unordered_view);
+			break;
+		default:
+			// Should not happen
+			return NULL;
+		}
+
+		if (!unordered_view)
+			return NULL;
+
+		unordered_view->GetResource(&res);
+		if (!res) {
+			unordered_view->Release();
+			return NULL;
+		}
+
+		*view = unordered_view;
+		return res;
+
+	case ResourceCopyTargetType::CUSTOM_RESOURCE:
+		custom_resource->expire(state->mHackerDevice, mOrigDevice1, mOrigContext1);
+
+		if (dst)
+			bind_flags = dst->BindFlags(state, &misc_flags);
+		custom_resource->Substantiate(state, state->mHackerDevice->mStereoHandle, bind_flags, misc_flags);
+
+		if (stride)
+			*stride = custom_resource->stride;
+		if (offset)
+			*offset = custom_resource->offset;
+		if (format)
+			*format = custom_resource->format;
+		if (buf_size)
+			*buf_size = custom_resource->buf_size;
+
+		if (custom_resource->is_null) {
+			// Optimisation to allow the resource to be set to null
+			// without throwing away the cache so we don't
+			// endlessly create & destroy temporary resources.
+			*view = NULL;
+			return NULL;
+		}
+
+		if (custom_resource->view)
+			custom_resource->view->AddRef();
+		*view = custom_resource->view;
+		if (custom_resource->resource)
+			custom_resource->resource->AddRef();
+		return custom_resource->resource;
+
+	case ResourceCopyTargetType::STEREO_PARAMS:
+		*view = state->mHackerDevice->mStereoParams;
+		if (*view)
+			(*view)->AddRef();
+		res = state->mHackerDevice->mStereoParamsRes;
+		if (res)
+			res->AddRef();
+		return res;
+	case ResourceCopyTargetType::INI_PARAMS:
+		if (state->mHackerDevice->mIniResourceView)
+			state->mHackerDevice->mIniResourceView->AddRef();
+		*view = state->mHackerDevice->mIniResourceView;
+		if (state->mHackerDevice->mIniTexture)
+			state->mHackerDevice->mIniTexture->AddRef();
+		return state->mHackerDevice->mIniTexture;
+
+	case ResourceCopyTargetType::CURSOR_MASK:
+		UpdateCursorResources(state);
+		if (state->cursor_mask_view)
+			state->cursor_mask_view->AddRef();
+		*view = state->cursor_mask_view;
+		if (state->cursor_mask_tex)
+			state->cursor_mask_tex->AddRef();
+		return state->cursor_mask_tex;
+
+	case ResourceCopyTargetType::CURSOR_COLOR:
+		UpdateCursorResources(state);
+		if (state->cursor_color_view)
+			state->cursor_color_view->AddRef();
+		*view = state->cursor_color_view;
+		if (state->cursor_color_tex)
+			state->cursor_color_tex->AddRef();
+		return state->cursor_color_tex;
+
+	case ResourceCopyTargetType::THIS_RESOURCE:
+		if (state->this_target)
+			return state->this_target->GetResource(state, view, stride, offset, format, buf_size);
+
+		if (state->resource) {
+			if (state->view)
+				state->view->AddRef();
+			*view = state->view;
+			if (*state->resource)
+				(*state->resource)->AddRef();
+			return (*state->resource);
+		}
+
+		COMMAND_LIST_LOG(state, "  \"this\"  is not valid in this context\n");
+		return NULL;
+
+	case ResourceCopyTargetType::SWAP_CHAIN:
+	{
+		state->mHackerDevice->GetHackerSwapChain()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+	}
+	return res;
+
+	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
+	{
+		state->mHackerDevice->GetHackerSwapChain()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+	}
+	return res;
+
+	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
+	{
+		state->mHackerDevice->GetHackerSwapChain()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+	}
+	return res;
+	case ResourceCopyTargetType::DEPTH_BUFFER:
+		if (state->mHackerDevice->depth_buffer)
+		{
+			state->mHackerDevice->depth_buffer->GetDepthBufferViewAndResource(&resource_view, &res);
+			*view = resource_view;
+		}
+		return res;
+	case ResourceCopyTargetType::SHADER_MATRIX:
+		if (state->mHackerDevice->matrix_copied_buffer)
+			state->mHackerDevice->matrix_copied_buffer->AddRef();
+		return state->mHackerDevice->matrix_copied_buffer;
+	}
+
+	return NULL;
+}
+template <class HackerDevice, class HackerContext>
 void ResourceCopyTarget::SetResource(
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		ID3D11Resource *res,
 		ID3D11View *view,
 		UINT stride,
@@ -6124,8 +7891,8 @@ void ResourceCopyTarget::SetResource(
 		break;
 	}
 }
-
-D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState *state, D3D11_RESOURCE_MISC_FLAG *misc_flags)
+template <class HackerDevice, class HackerContext>
+D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState<HackerDevice, HackerContext> *state, D3D11_RESOURCE_MISC_FLAG *misc_flags)
 {
 	switch(type) {
 		case ResourceCopyTargetType::CONSTANT_BUFFER:
@@ -6177,8 +7944,8 @@ D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState *state, D3D11_RES
 	// Shouldn't happen. No return value makes sense, so raise an exception
 	throw(std::range_error("Bad 3DMigoto ResourceCopyTarget"));
 }
-
-void ResourceCopyTarget::FindTextureOverrides(CommandListState *state, bool *resource_found, TextureOverrideMatches *matches)
+template <class HackerDevice, class HackerContext>
+void ResourceCopyTarget::FindTextureOverrides(CommandListState<HackerDevice, HackerContext> *state, bool *resource_found, TextureOverrideMatches *matches)
 {
 	TextureOverrideMap::iterator i;
 	ID3D11Resource *resource = NULL;
@@ -6234,7 +8001,7 @@ static bool IsCoersionToStructuredBufferRequired(ID3D11View *view, UINT stride,
 			D3D11_BIND_DEPTH_STENCIL |
 			D3D11_BIND_UNORDERED_ACCESS));
 }
-
+template <class HackerDevice, class HackerContext>
 static ID3D11Buffer *RecreateCompatibleBuffer(
 		wstring *ini_line,
 		ResourceCopyTarget *dst, // May be NULL
@@ -6244,11 +8011,12 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 		ID3D11View *src_view,
 		D3D11_BIND_FLAG bind_flags,
 		D3D11_RESOURCE_MISC_FLAG misc_flags,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		UINT stride,
 		UINT offset,
 		DXGI_FORMAT format,
-		UINT *buf_dst_size)
+		UINT *buf_dst_size, 
+	NVAPI_STEREO_SURFACECREATEMODE newMode)
 {
 	D3D11_BUFFER_DESC new_desc;
 	ID3D11Buffer *buffer = NULL;
@@ -6326,194 +8094,10 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 	}
 
 	if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE)
-		dst->custom_resource->OverrideBufferDesc(&new_desc);
+		dst->custom_resource->OverrideBufferDesc(state, &new_desc);
 
-	return GetResourceFromPool<ID3D11Buffer, D3D11_BUFFER_DESC, &ID3D11Device::CreateBuffer>
-		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc);
-}
-
-static DXGI_FORMAT MakeTypeless(DXGI_FORMAT fmt)
-{
-	switch(fmt)
-	{
-		case DXGI_FORMAT_R32G32B32A32_FLOAT:
-		case DXGI_FORMAT_R32G32B32A32_UINT:
-		case DXGI_FORMAT_R32G32B32A32_SINT:
-			return DXGI_FORMAT_R32G32B32A32_TYPELESS;
-
-		case DXGI_FORMAT_R32G32B32_FLOAT:
-		case DXGI_FORMAT_R32G32B32_UINT:
-		case DXGI_FORMAT_R32G32B32_SINT:
-			return DXGI_FORMAT_R32G32B32_TYPELESS;
-
-		case DXGI_FORMAT_R16G16B16A16_FLOAT:
-		case DXGI_FORMAT_R16G16B16A16_UNORM:
-		case DXGI_FORMAT_R16G16B16A16_UINT:
-		case DXGI_FORMAT_R16G16B16A16_SNORM:
-		case DXGI_FORMAT_R16G16B16A16_SINT:
-			return DXGI_FORMAT_R16G16B16A16_TYPELESS;
-
-		case DXGI_FORMAT_R32G32_FLOAT:
-		case DXGI_FORMAT_R32G32_UINT:
-		case DXGI_FORMAT_R32G32_SINT:
-			return DXGI_FORMAT_R32G32_TYPELESS;
-
-		case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-		case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
-		case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
-			return DXGI_FORMAT_R32G8X24_TYPELESS;
-
-		case DXGI_FORMAT_R10G10B10A2_UNORM:
-		case DXGI_FORMAT_R10G10B10A2_UINT:
-			return DXGI_FORMAT_R10G10B10A2_TYPELESS;
-
-		case DXGI_FORMAT_R8G8B8A8_UNORM:
-		case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
-		case DXGI_FORMAT_R8G8B8A8_UINT:
-		case DXGI_FORMAT_R8G8B8A8_SNORM:
-		case DXGI_FORMAT_R8G8B8A8_SINT:
-			return DXGI_FORMAT_R8G8B8A8_TYPELESS;
-
-		case DXGI_FORMAT_R16G16_FLOAT:
-		case DXGI_FORMAT_R16G16_UNORM:
-		case DXGI_FORMAT_R16G16_UINT:
-		case DXGI_FORMAT_R16G16_SNORM:
-		case DXGI_FORMAT_R16G16_SINT:
-			return DXGI_FORMAT_R16G16_TYPELESS;
-
-		case DXGI_FORMAT_D32_FLOAT:
-		case DXGI_FORMAT_R32_FLOAT:
-		case DXGI_FORMAT_R32_UINT:
-		case DXGI_FORMAT_R32_SINT:
-			return DXGI_FORMAT_R32_TYPELESS;
-
-		case DXGI_FORMAT_D24_UNORM_S8_UINT:
-		case DXGI_FORMAT_R24_UNORM_X8_TYPELESS:
-		case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-			return DXGI_FORMAT_R24G8_TYPELESS;
-
-		case DXGI_FORMAT_R8G8_UNORM:
-		case DXGI_FORMAT_R8G8_UINT:
-		case DXGI_FORMAT_R8G8_SNORM:
-		case DXGI_FORMAT_R8G8_SINT:
-			return DXGI_FORMAT_R8G8_TYPELESS;
-
-		case DXGI_FORMAT_R16_FLOAT:
-		case DXGI_FORMAT_D16_UNORM:
-		case DXGI_FORMAT_R16_UNORM:
-		case DXGI_FORMAT_R16_UINT:
-		case DXGI_FORMAT_R16_SNORM:
-		case DXGI_FORMAT_R16_SINT:
-			return DXGI_FORMAT_R16_TYPELESS;
-
-		case DXGI_FORMAT_R8_UNORM:
-		case DXGI_FORMAT_R8_UINT:
-		case DXGI_FORMAT_R8_SNORM:
-		case DXGI_FORMAT_R8_SINT:
-			return DXGI_FORMAT_R8_TYPELESS;
-
-		case DXGI_FORMAT_BC1_UNORM:
-		case DXGI_FORMAT_BC1_UNORM_SRGB:
-			return DXGI_FORMAT_BC1_TYPELESS;
-
-		case DXGI_FORMAT_BC2_UNORM:
-		case DXGI_FORMAT_BC2_UNORM_SRGB:
-			return DXGI_FORMAT_BC2_TYPELESS;
-
-		case DXGI_FORMAT_BC3_UNORM:
-		case DXGI_FORMAT_BC3_UNORM_SRGB:
-			return DXGI_FORMAT_BC3_TYPELESS;
-
-		case DXGI_FORMAT_BC4_UNORM:
-		case DXGI_FORMAT_BC4_SNORM:
-			return DXGI_FORMAT_BC4_TYPELESS;
-
-		case DXGI_FORMAT_BC5_UNORM:
-		case DXGI_FORMAT_BC5_SNORM:
-			return DXGI_FORMAT_BC5_TYPELESS;
-
-		case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB:
-			return DXGI_FORMAT_B8G8R8A8_TYPELESS;
-
-		case DXGI_FORMAT_B8G8R8X8_UNORM_SRGB:
-			return DXGI_FORMAT_B8G8R8X8_TYPELESS;
-
-		case DXGI_FORMAT_BC6H_UF16:
-		case DXGI_FORMAT_BC6H_SF16:
-			return DXGI_FORMAT_BC6H_TYPELESS;
-
-		case DXGI_FORMAT_BC7_UNORM:
-		case DXGI_FORMAT_BC7_UNORM_SRGB:
-			return DXGI_FORMAT_BC7_TYPELESS;
-
-		case DXGI_FORMAT_R11G11B10_FLOAT:
-		default:
-			return fmt;
-	}
-}
-
-static DXGI_FORMAT MakeDSVFormat(DXGI_FORMAT fmt)
-{
-	switch(fmt)
-	{
-		case DXGI_FORMAT_R32G8X24_TYPELESS:
-		case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-		case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
-		case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
-			return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
-
-		case DXGI_FORMAT_R32_TYPELESS:
-		case DXGI_FORMAT_D32_FLOAT:
-		case DXGI_FORMAT_R32_FLOAT:
-			return DXGI_FORMAT_D32_FLOAT;
-
-		case DXGI_FORMAT_R24G8_TYPELESS:
-		case DXGI_FORMAT_D24_UNORM_S8_UINT:
-		case DXGI_FORMAT_R24_UNORM_X8_TYPELESS:
-		case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-			return DXGI_FORMAT_D24_UNORM_S8_UINT;
-
-		case DXGI_FORMAT_R16_TYPELESS:
-		case DXGI_FORMAT_D16_UNORM:
-		case DXGI_FORMAT_R16_UNORM:
-			return DXGI_FORMAT_D16_UNORM;
-
-		default:
-			return EnsureNotTypeless(fmt);
-	}
-}
-
-static DXGI_FORMAT MakeNonDSVFormat(DXGI_FORMAT fmt)
-{
-	// TODO: Add a keyword to return the stencil side of a combined
-	// depth/stencil resource instead of the depth side
-	switch(fmt)
-	{
-		case DXGI_FORMAT_R32G8X24_TYPELESS:
-		case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-		case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
-		case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
-			return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-
-		case DXGI_FORMAT_R32_TYPELESS:
-		case DXGI_FORMAT_D32_FLOAT:
-		case DXGI_FORMAT_R32_FLOAT:
-			return DXGI_FORMAT_R32_FLOAT;
-
-		case DXGI_FORMAT_R24G8_TYPELESS:
-		case DXGI_FORMAT_D24_UNORM_S8_UINT:
-		case DXGI_FORMAT_R24_UNORM_X8_TYPELESS:
-		case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-			return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
-
-		case DXGI_FORMAT_R16_TYPELESS:
-		case DXGI_FORMAT_D16_UNORM:
-		case DXGI_FORMAT_R16_UNORM:
-			return DXGI_FORMAT_R16_UNORM;
-
-		default:
-			return EnsureNotTypeless(fmt);
-	}
+	return GetResourceFromPool<HackerDevice, HackerContext, ID3D11Buffer, D3D11_BUFFER_DESC, &HackerDevice::CreateBuffer>
+		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc, newMode);
 }
 
 // MSAA resolving only makes sense for Texture2D types, and the SampleDesc
@@ -6529,12 +8113,13 @@ static void Texture2DDescResolveMSAA(D3D11_TEXTURE2D_DESC *desc)
 	desc->SampleDesc.Quality = 0;
 }
 
-template <typename ResourceType,
+template <class HackerDevice, class HackerContext, typename ResourceType,
 	 typename DescType,
-	HRESULT (__stdcall ID3D11Device::*CreateTexture)(THIS_
+	HRESULT (__stdcall HackerDevice::*CreateTexture)(THIS_
 	      const DescType *pDesc,
 	      const D3D11_SUBRESOURCE_DATA *pInitialData,
-	      ResourceType **ppTexture)
+	      ResourceType **ppTexture, 
+		SurfaceCreateMode createMode)
 	>
 static ResourceType* RecreateCompatibleTexture(
 		wstring *ini_line,
@@ -6543,9 +8128,10 @@ static ResourceType* RecreateCompatibleTexture(
 		ResourceType *dst_resource,
 		ResourcePool *resource_pool,
 		D3D11_BIND_FLAG bind_flags,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		StereoHandle mStereoHandle,
-		ResourceCopyOptions options)
+		ResourceCopyOptions options,
+		NVAPI_STEREO_SURFACECREATEMODE newMode)
 {
 	DescType new_desc;
 
@@ -6584,12 +8170,12 @@ static ResourceType* RecreateCompatibleTexture(
 	new_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
 
 	if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE)
-		dst->custom_resource->OverrideTexDesc(&new_desc);
+		dst->custom_resource->OverrideTexDesc(state, &new_desc);
 
-	return GetResourceFromPool<ResourceType, DescType, CreateTexture>
-		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc);
+	return GetResourceFromPool<HackerDevice, HackerContext, ResourceType, DescType, CreateTexture>
+		(ini_line, src_resource, dst_resource, resource_pool, state, &new_desc, newMode);
 }
-
+template <class HackerDevice, class HackerContext>
 static void RecreateCompatibleResource(
 		wstring *ini_line,
 		ResourceCopyTarget *dst, // May be NULL
@@ -6598,7 +8184,7 @@ static void RecreateCompatibleResource(
 		ResourcePool *resource_pool,
 		ID3D11View *src_view,
 		ID3D11View **dst_view,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		StereoHandle mStereoHandle,
 		ResourceCopyOptions options,
 		UINT stride,
@@ -6607,6 +8193,7 @@ static void RecreateCompatibleResource(
 		UINT *buf_dst_size)
 {
 	NVAPI_STEREO_SURFACECREATEMODE orig_mode = NVAPI_STEREO_SURFACECREATEMODE_AUTO;
+	NVAPI_STEREO_SURFACECREATEMODE new_mode = NVAPI_STEREO_SURFACECREATEMODE_AUTO;
 	D3D11_RESOURCE_DIMENSION src_dimension;
 	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
 	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
@@ -6630,9 +8217,11 @@ static void RecreateCompatibleResource(
 		if (options & ResourceCopyOptions::STEREO) {
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO);
+			new_mode = NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO;
 		} else {
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO);
+			new_mode = NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
 		}
 	} else if (dst && dst->type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
 		restore_create_mode = dst->custom_resource->OverrideSurfaceCreationMode(mStereoHandle, &orig_mode);
@@ -6642,22 +8231,22 @@ static void RecreateCompatibleResource(
 	switch (src_dimension) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
 			res = RecreateCompatibleBuffer(ini_line, dst, (ID3D11Buffer*)src_resource, (ID3D11Buffer*)*dst_resource,
-				resource_pool, src_view, bind_flags, misc_flags, state, stride, offset, format, buf_dst_size);
+				resource_pool, src_view, bind_flags, misc_flags, state, stride, offset, format, buf_dst_size, new_mode);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			res = RecreateCompatibleTexture<ID3D11Texture1D, D3D11_TEXTURE1D_DESC, &ID3D11Device::CreateTexture1D>
+			res = RecreateCompatibleTexture<HackerDevice, HackerContext, ID3D11Texture1D, D3D11_TEXTURE1D_DESC, &HackerDevice::CreateTexture1D>
 				(ini_line, dst, (ID3D11Texture1D*)src_resource, (ID3D11Texture1D*)*dst_resource, resource_pool,
-				 bind_flags, state, mStereoHandle, options);
+				 bind_flags, state, mStereoHandle, options, new_mode);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			res = RecreateCompatibleTexture<ID3D11Texture2D, D3D11_TEXTURE2D_DESC, &ID3D11Device::CreateTexture2D>
+			res = RecreateCompatibleTexture<HackerDevice, HackerContext, ID3D11Texture2D, D3D11_TEXTURE2D_DESC, &HackerDevice::CreateTexture2D>
 				(ini_line, dst, (ID3D11Texture2D*)src_resource, (ID3D11Texture2D*)*dst_resource, resource_pool,
-				 bind_flags, state, mStereoHandle, options);
+				 bind_flags, state, mStereoHandle, options, new_mode);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			res = RecreateCompatibleTexture<ID3D11Texture3D, D3D11_TEXTURE3D_DESC, &ID3D11Device::CreateTexture3D>
+			res = RecreateCompatibleTexture<HackerDevice, HackerContext, ID3D11Texture3D, D3D11_TEXTURE3D_DESC, &HackerDevice::CreateTexture3D>
 				(ini_line, dst, (ID3D11Texture3D*)src_resource, (ID3D11Texture3D*)*dst_resource, resource_pool,
-				 bind_flags, state, mStereoHandle, options);
+				 bind_flags, state, mStereoHandle, options, new_mode);
 			break;
 	}
 
@@ -7040,7 +8629,7 @@ static D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutTex3DDesc(
 }
 
 
-template <typename ViewType,
+template <class HackerDevice, class HackerContext, typename ViewType,
 	 typename DescType,
 	 HRESULT (__stdcall ID3D11Device::*CreateView)(THIS_
 			 ID3D11Resource *pResource,
@@ -7049,7 +8638,7 @@ template <typename ViewType,
 	>
 static ID3D11View* _CreateCompatibleView(
 		ID3D11Resource *resource,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		UINT stride,
 		UINT offset,
 		DXGI_FORMAT format,
@@ -7128,11 +8717,11 @@ static ID3D11View* _CreateCompatibleView(
 
 	return view;
 }
-
+template <class HackerDevice, class HackerContext>
 static ID3D11View* CreateCompatibleView(
 		ResourceCopyTarget *dst,
 		ID3D11Resource *resource,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		UINT stride,
 		UINT offset,
 		DXGI_FORMAT format,
@@ -7141,22 +8730,22 @@ static ID3D11View* CreateCompatibleView(
 {
 	switch (dst->type) {
 		case ResourceCopyTargetType::SHADER_RESOURCE:
-			return _CreateCompatibleView<ID3D11ShaderResourceView,
+			return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11ShaderResourceView,
 			       D3D11_SHADER_RESOURCE_VIEW_DESC,
 			       &ID3D11Device::CreateShaderResourceView>
 				       (resource, state, stride, offset, format, buf_src_size, options);
 		case ResourceCopyTargetType::RENDER_TARGET:
-			return _CreateCompatibleView<ID3D11RenderTargetView,
+			return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11RenderTargetView,
 			       D3D11_RENDER_TARGET_VIEW_DESC,
 			       &ID3D11Device::CreateRenderTargetView>
 				       (resource, state, stride, offset, format, buf_src_size, options);
 		case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
-			return _CreateCompatibleView<ID3D11DepthStencilView,
+			return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11DepthStencilView,
 			       D3D11_DEPTH_STENCIL_VIEW_DESC,
 			       &ID3D11Device::CreateDepthStencilView>
 				       (resource, state, stride, offset, format, buf_src_size, options);
 		case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-			return _CreateCompatibleView<ID3D11UnorderedAccessView,
+			return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11UnorderedAccessView,
 			       D3D11_UNORDERED_ACCESS_VIEW_DESC,
 			       &ID3D11Device::CreateUnorderedAccessView>
 				       (resource, state, stride, offset, format, buf_src_size, options);
@@ -7167,8 +8756,8 @@ static ID3D11View* CreateCompatibleView(
 	}
 	return NULL;
 }
-
-static void SetViewportFromResource(CommandListState *state, ID3D11Resource *resource)
+template <class HackerDevice, class HackerContext>
+static void SetViewportFromResource(CommandListState<HackerDevice, HackerContext> *state, ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
 	ID3D11Texture1D *tex1d;
@@ -7230,22 +8819,22 @@ ResourceStagingOperation::ResourceStagingOperation()
 	staging = false;
 	ini_line = L"  Beginning transfer to CPU...";
 }
-
-HRESULT ResourceStagingOperation::map(CommandListState *state, D3D11_MAPPED_SUBRESOURCE *mapping)
+template <class HackerDevice, class HackerContext>
+HRESULT ResourceStagingOperation::map(CommandListState<HackerDevice, HackerContext> *state, D3D11_MAPPED_SUBRESOURCE *mapping)
 {
 	if (!cached_resource)
 		return E_FAIL;
 
 	return state->mOrigContext1->Map(cached_resource, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, mapping);
 }
-
-void ResourceStagingOperation::unmap(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void ResourceStagingOperation::unmap(CommandListState<HackerDevice, HackerContext> *state)
 {
 	if (cached_resource)
 		state->mOrigContext1->Unmap(cached_resource, 0);
 }
-
-static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState *state)
+template <class HackerDevice, class HackerContext>
+static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState<HackerDevice, HackerContext> *state)
 {
 	UINT item, level, index, support;
 	D3D11_RESOURCE_DIMENSION dst_dimension;
@@ -7278,79 +8867,79 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 		}
 	}
 }
-
-static void ReverseStereoBlit(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState *state)
-{
-	NvAPI_Status nvret;
-	D3D11_RESOURCE_DIMENSION src_dimension;
-	ID3D11Texture2D *src;
-	D3D11_TEXTURE2D_DESC srcDesc;
-	UINT item, level, index, width, height;
-	D3D11_BOX srcBox;
-	int fallbackside, fallback = 0;
-
-	src_resource->GetType(&src_dimension);
-	if (src_dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
-		// TODO: I think it should be possible to do this with all
-		// resource types (possibly including buffers from the
-		// discovery of the stereo parameters in the cb12 slot), but I
-		// need to test it and make sure it works first
-		LogInfo("Resource copy: Reverse stereo blit not supported on resource type %d\n", src_dimension);
-		return;
-	}
-
-	src = (ID3D11Texture2D*)src_resource;
-	src->GetDesc(&srcDesc);
-
-	// TODO: Resolve MSAA
-	// TODO: Use intermediate resource if copying from a texture with depth buffer bind flags
-
-	// If stereo is disabled the reverse stereo blit won't work and we
-	// would end up with the destination only updated on the left, which
-	// may lead to shaders reading stale or 0 data if they read from the
-	// right hand side. Use the fallback path to copy the source to both
-	// sides of the destination so that the right side will be up to date:
-	fallback = state->mHackerDevice->mParamTextureManager.mActive ? 0 : 1;
-
-	if (!fallback) {
-		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, true);
-		if (nvret != NVAPI_OK) {
-			LogInfo("Resource copying failed to enable reverse stereo blit\n");
-			// Fallback path: Copy 2D resource to both sides of the 2x
-			// width destination
-			fallback = 1;
-		}
-	}
-
-	for (fallbackside = 0; fallbackside < 1 + fallback; fallbackside++) {
-
-		// Set the source box as per the nvapi documentation:
-		srcBox.left = 0;
-		srcBox.top = 0;
-		srcBox.front = 0;
-		srcBox.right = width = srcDesc.Width;
-		srcBox.bottom = height = srcDesc.Height;
-		srcBox.back = 1;
-
-		// Perform the reverse stereo blit on all sub-resources and mip-maps:
-		for (item = 0; item < srcDesc.ArraySize; item++) {
-			for (level = 0; level < srcDesc.MipLevels; level++) {
-				index = D3D11CalcSubresource(level, item, max(srcDesc.MipLevels, 1));
-				srcBox.right = width >> level;
-				srcBox.bottom = height >> level;
-				state->mOrigContext1->CopySubresourceRegion(dst_resource, index,
-						fallbackside * srcBox.right, 0, 0,
-						src, index, &srcBox);
-			}
-		}
-	}
-
-	if (!fallback)
-		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, false);
-}
-
+//template <class HackerDevice, class HackerContext>
+//static void ReverseStereoBlit(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState<HackerDevice, HackerContext> *state)
+//{
+//	NvAPI_Status nvret;
+//	D3D11_RESOURCE_DIMENSION src_dimension;
+//	ID3D11Texture2D *src;
+//	D3D11_TEXTURE2D_DESC srcDesc;
+//	UINT item, level, index, width, height;
+//	D3D11_BOX srcBox;
+//	int fallbackside, fallback = 0;
+//
+//	src_resource->GetType(&src_dimension);
+//	if (src_dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
+//		// TODO: I think it should be possible to do this with all
+//		// resource types (possibly including buffers from the
+//		// discovery of the stereo parameters in the cb12 slot), but I
+//		// need to test it and make sure it works first
+//		LogInfo("Resource copy: Reverse stereo blit not supported on resource type %d\n", src_dimension);
+//		return;
+//	}
+//
+//	src = (ID3D11Texture2D*)src_resource;
+//	src->GetDesc(&srcDesc);
+//
+//	// TODO: Resolve MSAA
+//	// TODO: Use intermediate resource if copying from a texture with depth buffer bind flags
+//
+//	// If stereo is disabled the reverse stereo blit won't work and we
+//	// would end up with the destination only updated on the left, which
+//	// may lead to shaders reading stale or 0 data if they read from the
+//	// right hand side. Use the fallback path to copy the source to both
+//	// sides of the destination so that the right side will be up to date:
+//	fallback = state->mHackerDevice->mParamTextureManager.mActive ? 0 : 1;
+//
+//	if (!fallback) {
+//		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, true);
+//		if (nvret != NVAPI_OK) {
+//			LogInfo("Resource copying failed to enable reverse stereo blit\n");
+//			// Fallback path: Copy 2D resource to both sides of the 2x
+//			// width destination
+//			fallback = 1;
+//		}
+//	}
+//
+//	for (fallbackside = 0; fallbackside < 1 + fallback; fallbackside++) {
+//
+//		// Set the source box as per the nvapi documentation:
+//		srcBox.left = 0;
+//		srcBox.top = 0;
+//		srcBox.front = 0;
+//		srcBox.right = width = srcDesc.Width;
+//		srcBox.bottom = height = srcDesc.Height;
+//		srcBox.back = 1;
+//
+//		// Perform the reverse stereo blit on all sub-resources and mip-maps:
+//		for (item = 0; item < srcDesc.ArraySize; item++) {
+//			for (level = 0; level < srcDesc.MipLevels; level++) {
+//				index = D3D11CalcSubresource(level, item, max(srcDesc.MipLevels, 1));
+//				srcBox.right = width >> level;
+//				srcBox.bottom = height >> level;
+//				state->mOrigContext1->CopySubresourceRegion(dst_resource, index,
+//						fallbackside * srcBox.right, 0, 0,
+//						src, index, &srcBox);
+//			}
+//		}
+//	}
+//
+//	if (!fallback)
+//		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, false);
+//}
+template <class HackerDevice, class HackerContext>
 static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
-		CommandListState *state, UINT stride, UINT *offset,
+		CommandListState<HackerDevice, HackerContext> *state, UINT stride, UINT *offset,
 		UINT buf_src_size, UINT buf_dst_size)
 {
 	// We are copying a buffer for use in a constant buffer and the size of
@@ -7415,10 +9004,10 @@ static UINT get_resource_bind_flags(ID3D11Resource *resource)
 	}
 	return 0;
 }
-
+template <class HackerDevice, class HackerContext>
 ID3D11View* ClearViewCommand::create_best_view(
 		ID3D11Resource *resource,
-		CommandListState *state,
+		CommandListState<HackerDevice, HackerContext> *state,
 		UINT stride,
 		UINT offset,
 		DXGI_FORMAT format,
@@ -7440,7 +9029,7 @@ ID3D11View* ClearViewCommand::create_best_view(
 	// If the user specified "depth" and/or "stencil" they gave us
 	// the answer:
 	if (clear_depth || clear_stencil) {
-		return _CreateCompatibleView<ID3D11DepthStencilView,
+		return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11DepthStencilView,
 		       D3D11_DEPTH_STENCIL_VIEW_DESC,
 		       &ID3D11Device::CreateDepthStencilView>
 			       (resource, state, stride, offset, format, buf_src_size, options);
@@ -7449,7 +9038,7 @@ ID3D11View* ClearViewCommand::create_best_view(
 	// If the user specified "int" or used a hex string then it
 	// must be a UAV and we must be doing an int clear on it:
 	if (clear_uav_uint) {
-		return _CreateCompatibleView<ID3D11UnorderedAccessView,
+		return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11UnorderedAccessView,
 		       D3D11_UNORDERED_ACCESS_VIEW_DESC,
 		       &ID3D11Device::CreateUnorderedAccessView>
 			       (resource, state, stride, offset, format, buf_src_size, options);
@@ -7462,19 +9051,19 @@ ID3D11View* ClearViewCommand::create_best_view(
 	// methods.
 	bind_flags = get_resource_bind_flags(resource);
 	if (bind_flags & D3D11_BIND_DEPTH_STENCIL) {
-		return _CreateCompatibleView<ID3D11DepthStencilView,
+		return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11DepthStencilView,
 		       D3D11_DEPTH_STENCIL_VIEW_DESC,
 		       &ID3D11Device::CreateDepthStencilView>
 			       (resource, state, stride, offset, format, buf_src_size, options);
 	}
 	if (bind_flags & D3D11_BIND_UNORDERED_ACCESS) {
-		return _CreateCompatibleView<ID3D11UnorderedAccessView,
+		return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11UnorderedAccessView,
 		       D3D11_UNORDERED_ACCESS_VIEW_DESC,
 		       &ID3D11Device::CreateUnorderedAccessView>
 			       (resource, state, stride, offset, format, buf_src_size, options);
 	}
 	if (bind_flags & D3D11_BIND_RENDER_TARGET) {
-		return _CreateCompatibleView<ID3D11RenderTargetView,
+		return _CreateCompatibleView<HackerDevice, HackerContext, ID3D11RenderTargetView,
 		       D3D11_RENDER_TARGET_VIEW_DESC,
 		       &ID3D11Device::CreateRenderTargetView>
 			       (resource, state, stride, offset, format, buf_src_size, options);
@@ -7482,8 +9071,8 @@ ID3D11View* ClearViewCommand::create_best_view(
 	// TODO: In DX 11.1 there is a generic clear routine, so SRVs might work?
 	return NULL;
 }
-
-void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState<HackerDevice, HackerContext> *state)
 {
 	ID3D11RenderTargetView *rtv = NULL;
 	ID3D11DepthStencilView *dsv = NULL;
@@ -7542,11 +9131,11 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 	if (uav)
 		uav->Release();
 }
-
-void ClearViewCommand::run(CommandListState *state)
+template<class HackerDevice, class HackerContext>
+void ClearViewCommand::RunClearViewCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
-	ID3D11Resource *resource = NULL;
-	ID3D11View *view = NULL;
+	ID3D11Resource* resource = NULL;
+	ID3D11View* view = NULL;
 	UINT stride = 0;
 	UINT offset = 0;
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
@@ -7573,7 +9162,14 @@ void ClearViewCommand::run(CommandListState *state)
 	if (view)
 		view->Release();
 }
-
+void ClearViewCommand::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunClearViewCommand(state);
+}
+void ClearViewCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunClearViewCommand(state);
+}
 
 static bool ViewMatchesResource(ID3D11View *view, ID3D11Resource *resource)
 {
@@ -7601,20 +9197,18 @@ static ResourceCopyTargetType EquivTarget(ResourceCopyTargetType type)
 	}
 	return type;
 }
-
-void ResourceCopyOperation::run(CommandListState *state)
+template <class HackerDevice, class HackerContext>
+void ResourceCopyOperation::RunResourceCopyOperation(CommandListState<HackerDevice, HackerContext>* state)
 {
-	HackerDevice *mHackerDevice = state->mHackerDevice;
-	HackerContext *mHackerContext = state->mHackerContext;
-	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	ID3D11Resource *src_resource = NULL;
-	ID3D11Resource *dst_resource = NULL;
-	ID3D11Resource **pp_cached_resource = &cached_resource;
-	ID3D11Device **pp_cached_device = NULL;
-	ResourcePool *p_resource_pool = &resource_pool;
-	ID3D11View *src_view = NULL;
-	ID3D11View *dst_view = NULL;
-	ID3D11View **pp_cached_view = &cached_view;
+	ID3D11DeviceContext* mOrigContext1 = state->mOrigContext1;
+	ID3D11Resource* src_resource = NULL;
+	ID3D11Resource* dst_resource = NULL;
+	ID3D11Resource** pp_cached_resource = &cached_resource;
+	ID3D11Device** pp_cached_device = NULL;
+	ResourcePool* p_resource_pool = &resource_pool;
+	ID3D11View* src_view = NULL;
+	ID3D11View* dst_view = NULL;
+	ID3D11View** pp_cached_view = &cached_view;
 	UINT stride = 0;
 	UINT offset = 0;
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
@@ -7628,7 +9222,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 	}
 
 	src_resource = src.GetResource(state, &src_view, &stride, &offset, &format, &buf_src_size,
-			((options & ResourceCopyOptions::REFERENCE) ? &dst : NULL));
+		((options & ResourceCopyOptions::REFERENCE) ? &dst : NULL));
 	if (!src_resource) {
 		COMMAND_LIST_LOG(state, "  Copy source was NULL\n");
 		if (!(options & ResourceCopyOptions::UNLESS_NULL)) {
@@ -7657,14 +9251,15 @@ void ResourceCopyOperation::run(CommandListState *state)
 			if (dst.custom_resource->frame_no != G->frame_no) {
 				dst.custom_resource->frame_no = G->frame_no;
 				dst.custom_resource->copies_this_frame = 1;
-			} else if (dst.custom_resource->copies_this_frame++ >= dst.custom_resource->max_copies_per_frame) {
+			}
+			else if (dst.custom_resource->copies_this_frame++ >= dst.custom_resource->max_copies_per_frame) {
 				COMMAND_LIST_LOG(state, "  max_copies_per_frame exceeded\n");
 				Profiling::max_copies_per_frame_exceeded++;
 				return;
 			}
 		}
 
-		dst.custom_resource->OverrideOutOfBandInfo(&format, &stride);
+		dst.custom_resource->OverrideOutOfBandInfo(state, &format, &stride);
 	}
 
 	FillInMissingInfo(src.type, src_resource, src_view, &stride, &offset, &buf_src_size, &format);
@@ -7672,7 +9267,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 	if (options & ResourceCopyOptions::COPY_MASK) {
 		RecreateCompatibleResource(&ini_line, &dst, src_resource,
 			pp_cached_resource, p_resource_pool, src_view, pp_cached_view,
-			state, mHackerDevice->mStereoHandle,
+			state, state->mHackerDevice->mStereoHandle,
 			options, stride, offset, format, &buf_dst_size);
 
 		if (!*pp_cached_resource) {
@@ -7687,7 +9282,8 @@ void ResourceCopyOperation::run(CommandListState *state)
 		if (options & ResourceCopyOptions::COPY_DESC) {
 			// RecreateCompatibleResource has already done the work
 			COMMAND_LIST_LOG(state, "  copying resource description\n");
-		} else if (options & ResourceCopyOptions::STEREO2MONO) {
+		}
+		else if (options & ResourceCopyOptions::STEREO2MONO) {
 			COMMAND_LIST_LOG(state, "  performing reverse stereo blit\n");
 			Profiling::stereo2mono_copies++;
 
@@ -7707,38 +9303,44 @@ void ResourceCopyOperation::run(CommandListState *state)
 			RecreateCompatibleResource(&(ini_line + L" (intermediate)"),
 				NULL, src_resource, &stereo2mono_intermediate,
 				p_resource_pool, NULL, NULL,
-				state, mHackerDevice->mStereoHandle,
+				state, state->mHackerDevice->mStereoHandle,
 				(ResourceCopyOptions)(options | ResourceCopyOptions::STEREO),
 				stride, offset, format, NULL);
 
-			ReverseStereoBlit(stereo2mono_intermediate, src_resource, state);
+			state->mHackerDevice->ReverseStereoBlit(stereo2mono_intermediate, src_resource, state);
 
 			mOrigContext1->CopyResource(dst_resource, stereo2mono_intermediate);
-		} else if (options & ResourceCopyOptions::RESOLVE_MSAA) {
+		}
+		else if (options & ResourceCopyOptions::RESOLVE_MSAA) {
 			COMMAND_LIST_LOG(state, "  resolving MSAA\n");
 			Profiling::msaa_resolutions++;
 			ResolveMSAA(dst_resource, src_resource, state);
-		} else if (buf_dst_size) {
+		}
+		else if (buf_dst_size) {
 			COMMAND_LIST_LOG(state, "  performing region copy\n");
 			Profiling::buffer_region_copies++;
 			SpecialCopyBufferRegion(dst_resource, src_resource,
-					state, stride, &offset,
-					buf_src_size, buf_dst_size);
-		} else {
+				state, stride, &offset,
+				buf_src_size, buf_dst_size);
+		}
+		else {
 			COMMAND_LIST_LOG(state, "  performing full copy\n");
 			Profiling::resource_full_copies++;
 			mOrigContext1->CopyResource(dst_resource, src_resource);
 		}
-	} else {
+	}
+	else {
 		COMMAND_LIST_LOG(state, "  copying by reference\n");
 		Profiling::resource_reference_copies++;
 		dst_resource = src_resource;
 		if (src_view && (EquivTarget(src.type) == EquivTarget(dst.type))) {
 			dst_view = src_view;
-		} else if (*pp_cached_view) {
+		}
+		else if (*pp_cached_view) {
 			if (ViewMatchesResource(*pp_cached_view, dst_resource)) {
 				dst_view = *pp_cached_view;
-			} else {
+			}
+			else {
 				LogDebug("Resource copying: Releasing stale view cache\n");
 				(*pp_cached_view)->Release();
 				*pp_cached_view = NULL;
@@ -7753,7 +9355,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 
 	if (!dst_view) {
 		dst_view = CreateCompatibleView(&dst, dst_resource, state,
-				stride, offset, format, buf_src_size, options);
+			stride, offset, format, buf_src_size, options);
 		// Not checking for NULL return as view's are not applicable to
 		// all types. Legitimate failures are logged.
 		*pp_cached_view = dst_view;
@@ -7767,7 +9369,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 out_release:
 
 	if ((options & ResourceCopyOptions::NO_VIEW_CACHE || src.forbid_view_cache)
-			&& *pp_cached_view)
+		&& *pp_cached_view)
 	{
 		(*pp_cached_view)->Release();
 		*pp_cached_view = NULL;
@@ -7779,3 +9381,213 @@ out_release:
 	if (src_resource)
 		src_resource->Release();
 }
+void ResourceCopyOperation::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunResourceCopyOperation(state);
+}
+void ResourceCopyOperation::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunResourceCopyOperation(state);
+}
+wchar_t *trim_whitespace(wchar_t *str)
+{
+	wchar_t *end;
+
+	// Trim leading space
+	while (isspace((wchar_t)*str)) str++;
+
+	if (*str == 0)  // All spaces?
+		return str;
+
+	// Trim trailing space
+	end = str + wcslen(str) - 1;
+	while (end > str && isspace((wchar_t)*end)) end--;
+
+	// Write new null terminator character
+	end[1] = '\0';
+
+	return str;
+}
+bool ParseStagedResourceAssignments(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
+	const wstring *ini_namespace)
+{
+	//TO DO - this conflicts with ParseCommandListIniParamOverride. Make it useful by requiring a [x] to index by float
+	StagedResourceAssignments *operation = new StagedResourceAssignments();
+	vector<wstring> vals;
+	int ret, len1;
+	wchar_t resource[MAX_PATH];
+	ret = swscanf_s(val->c_str(), L"%ls %u%n", resource, _countof(resource), &operation->offset, &len1);
+	if (ret != 0 && ret != EOF && len1 == val->length()) {
+		if (!operation->staging_op.src.ParseTarget(resource, true, ini_namespace))
+			goto bail;
+	}
+	else {
+		ret = swscanf_s(val->c_str(), L"%ls%n", resource, _countof(resource), &len1);
+		if (ret != 0 && ret != EOF && len1 == val->length()) {
+			if (!operation->staging_op.src.ParseTarget(resource, true, ini_namespace))
+				goto bail;
+		}
+		else
+			goto bail;
+	}
+	wchar_t * wcs = const_cast<wchar_t*>(key);
+	wchar_t * pwc;
+	wchar_t *buffer;
+	pwc = wcstok_s(wcs, L",", &buffer);
+	while (pwc != NULL)
+	{
+		vals.push_back(trim_whitespace(pwc));
+		pwc = wcstok_s(NULL, L",", &buffer);
+	}
+	if (vals.size() == 0)
+		goto bail;
+	CommandListVariable *var = NULL;
+	float DirectX::XMFLOAT4::*param_component;
+	int param_idx;
+	for (auto &_val : vals)
+	{
+		if (!_val.compare(0, 6, L"local ")) {
+			_val = _val.substr(_val.find_first_not_of(L" \t", 6));
+			// Local variables are shared between pre and post command lists.
+			if (!declare_local_variable(section, _val, pre_command_list, ini_namespace))
+				goto bail;
+		}
+		std::shared_ptr<StagedResourceAssignment> staged_assignment = make_shared<StagedResourceAssignment>();
+		if (find_local_variable(_val, pre_command_list->scope, &var) ||
+			parse_command_list_var_name(_val, ini_namespace, &var))
+		{
+			std::shared_ptr<VariableAssignment> var_assignment = make_shared<VariableAssignment>();
+			var_assignment->var = var;
+			var_assignment->expression.evaluatable = make_shared<StagedResourceEvaluatable>(&staged_assignment->fval);
+			staged_assignment->assignment = var_assignment;
+			operation->assignments.emplace_back(staged_assignment);
+			continue;
+		}
+		if (ParseIniParamName(_val.c_str(), &param_idx, &param_component))
+		{
+			std::shared_ptr<ParamOverride> param_assignment = make_shared<ParamOverride>();
+			param_assignment->param_idx = param_idx;
+			param_assignment->param_component = param_component;
+			param_assignment->expression.evaluatable = make_shared<StagedResourceEvaluatable>(&staged_assignment->fval);
+			staged_assignment->assignment = param_assignment;
+			operation->assignments.emplace_back(staged_assignment);
+			continue;
+		}
+		goto bail;
+	}
+	operation->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(operation));
+	return true;
+
+bail:
+	delete operation;
+	return false;
+}
+template<class HackerDevice, class HackerContext>
+void StagedResourceAssignments::RunStagedResourceAssignments(CommandListState<HackerDevice, HackerContext>* state)
+{
+	D3D11_MAPPED_SUBRESOURCE mapping;
+	HRESULT hr;
+	float tmp;
+	if (staging_op.staging && staging_op.cached_resource) {
+		hr = staging_op.map(state, &mapping);
+		if (FAILED(hr)) {
+			if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
+				COMMAND_LIST_LOG(state, "  Transfer in progress...\n");
+			else
+				COMMAND_LIST_LOG(state, "  Unknown error: 0x%x\n", hr);
+			return;
+		}
+		//test++;
+		//float test_conv = -1;
+		//float test_nearest = -1;
+		for (int i = offset; i < assignments.size(); i++) {
+			// FIXME: Check if resource is at least 4 bytes (maybe we can
+			// use RowPitch, but MSDN contradicts itself so I'm not sure.
+			// Otherwise we can refer to the resource description)
+			tmp = ((float*)mapping.pData)[i];
+			if (isnan(tmp)) {
+				COMMAND_LIST_LOG(state, "  Disregarding NAN\n");
+			}
+			else {
+				//if (i == 0)
+				//	test_conv = tmp;
+				//if (i == 1)
+				//	test_nearest = tmp;
+				assignments[i]->assign(state, tmp);
+			}
+		}
+		//if (test >= 60)
+		//{
+			//if (test_conv != - 1 || test_nearest != -1)
+			//	LogOverlay(LOG_WARNING, "conv = %f, nearest = %f \n", test_conv, test_nearest);
+			//test = 0;
+		//}
+		staging_op.unmap(state);
+	}
+	staging_op.staging = true;
+	staging_op.run(state);
+}
+
+void StagedResourceAssignments::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunStagedResourceAssignments(state);
+}
+void StagedResourceAssignments::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunStagedResourceAssignments(state);
+}
+template<class HackerDevice, class HackerContext>
+void StagedResourceAssignment::assign(CommandListState<HackerDevice, HackerContext> *state, float val)
+{
+	fval = val;
+	assignment->run(state);
+}
+
+float StagedResourceEvaluatable::evaluate(CommandListState<HackerDevice, HackerContext> * state, HackerDevice * device)
+{
+	return *val;
+}
+float StagedResourceEvaluatable::evaluate(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, HackerDeviceDirectMode* device)
+{
+	return *val;
+}
+bool StagedResourceEvaluatable::static_evaluate(float * ret, HackerDevice * device)
+{
+	*ret = *val;
+	return true;
+}
+
+bool StagedResourceEvaluatable::static_evaluate(float* ret, HackerDeviceDirectMode* device)
+{
+	*ret = *val;
+	return true;
+}
+
+bool StagedResourceEvaluatable::optimise(HackerDevice * device, std::shared_ptr<CommandListEvaluatable>* replacement)
+{
+	return true;
+}
+
+bool StagedResourceEvaluatable::optimise(HackerDeviceDirectMode* device, std::shared_ptr<CommandListEvaluatable>* replacement)
+{
+	return true;
+}
+
+//void DirectModeHudDepthOverride::run(CommandListState *state)
+//{
+//	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+//	float val = expression.evaluate(state);
+//	if (isnan(val))
+//		COMMAND_LIST_LOG(state, "  Disregarding NAN\n");
+//	else {
+//		G->dm_hud_depth_override = val;
+//	}
+//}
+//
+//bool DirectModeHudDepthOverride::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+//{
+//	return !G->dm_stereo_enabled;
+//}

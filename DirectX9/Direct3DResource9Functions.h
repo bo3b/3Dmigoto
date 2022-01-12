@@ -2,6 +2,7 @@
 #include "d3d9Wrapper.h"
 inline D3D9Wrapper::IDirect3DResource9::IDirect3DResource9(::LPDIRECT3DRESOURCE9 pResource, D3D9Wrapper::IDirect3DDevice9 * hackerDevice)
 	: D3D9Wrapper::IDirect3DUnknown((IUnknown*)pResource),
+	//command_list_add_ref(false),
 	hackerDevice(hackerDevice)
 {
 }

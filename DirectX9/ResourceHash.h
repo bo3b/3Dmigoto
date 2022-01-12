@@ -10,6 +10,12 @@
 #include <atomic>
 #include <nvapi.h>
 #include "DrawCallInfo.h"
+#ifndef _max
+#define _max(a,b)            (((a) > (b)) ? (a) : (b))
+#endif
+#ifndef _min
+#define _min(a,b)            (((a) < (b)) ? (a) : (b))
+#endif
 #include <d3d9.h>
 namespace D3D9Wrapper {
 	class IDirect3DResource9;
@@ -133,24 +139,24 @@ struct CopySubresourceRegionContamination
 	{
 		this->partial = this->partial || partial;
 		if (DstBox) {
-			this->DstBox.Left = max(this->DstBox.Left, DstBox->Left);
-			this->DstBox.Top = max(this->DstBox.Top, DstBox->Top);
-			this->DstBox.Front = max(this->DstBox.Front, DstBox->Front);
+			this->DstBox.Left = _max(this->DstBox.Left, DstBox->Left);
+			this->DstBox.Top = _max(this->DstBox.Top, DstBox->Top);
+			this->DstBox.Front = _max(this->DstBox.Front, DstBox->Front);
 
-			this->DstBox.Right = min(this->DstBox.Right, DstBox->Right);
-			this->DstBox.Bottom = min(this->DstBox.Bottom, DstBox->Bottom);
-			this->DstBox.Back = min(this->DstBox.Back, DstBox->Back);
+			this->DstBox.Right = _min(this->DstBox.Right, DstBox->Right);
+			this->DstBox.Bottom = _min(this->DstBox.Bottom, DstBox->Bottom);
+			this->DstBox.Back = _min(this->DstBox.Back, DstBox->Back);
 		}
 
 
 		if (SrcBox) {
-			this->SrcBox.Left = max(this->SrcBox.Left, SrcBox->Left);
-			this->SrcBox.Top = max(this->SrcBox.Top, SrcBox->Top);
-			this->SrcBox.Front = max(this->SrcBox.Front, SrcBox->Front);
+			this->SrcBox.Left = _max(this->SrcBox.Left, SrcBox->Left);
+			this->SrcBox.Top = _max(this->SrcBox.Top, SrcBox->Top);
+			this->SrcBox.Front = _max(this->SrcBox.Front, SrcBox->Front);
 
-			this->SrcBox.Right = min(this->SrcBox.Right, SrcBox->Right);
-			this->SrcBox.Bottom = min(this->SrcBox.Bottom, SrcBox->Bottom);
-			this->SrcBox.Back = min(this->SrcBox.Back, SrcBox->Back);
+			this->SrcBox.Right = _min(this->SrcBox.Right, SrcBox->Right);
+			this->SrcBox.Bottom = _min(this->SrcBox.Bottom, SrcBox->Bottom);
+			this->SrcBox.Back = _min(this->SrcBox.Back, SrcBox->Back);
 		}
 	}
 };

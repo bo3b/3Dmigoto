@@ -102,6 +102,7 @@ void GetIniSection(IniSectionVector **key_vals, const wchar_t *section, IniFile 
 int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, IniFile *ini, bool warn = true);
 bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *found, IniFile *ini, bool warn = true);
 float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *found, IniFile *ini);
+float GetIniHex(const wchar_t *section, const wchar_t *key, float def, bool *found, IniFile *ini);
 int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
 	wchar_t *ret, unsigned size, IniFile *ini);
 bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def, string *ret, IniFile *ini);

@@ -52,7 +52,7 @@ HRESULT D3D9Wrapper::IDirect3DDevice9::NVAPIStretchRect(::IDirect3DResource9 *sr
 		return E_FAIL;
 	}
 }
-inline bool D3D9Wrapper::IDirect3DDevice9::get_sli_enabled()
+inline void D3D9Wrapper::IDirect3DDevice9::get_sli_enabled()
 {
 	NV_GET_CURRENT_SLI_STATE sli_state;
 	sli_state.version = NV_GET_CURRENT_SLI_STATE_VER;
@@ -61,17 +61,14 @@ inline bool D3D9Wrapper::IDirect3DDevice9::get_sli_enabled()
 	status = Profiling::NvAPI_D3D_GetCurrentSLIState(this->GetD3D9Device(), &sli_state);
 	if (status != NVAPI_OK) {
 		LogInfo("Unable to retrieve SLI state from nvapi\n");
-		sli = false;
-		return false;
+		lastKnownSLIEnabled = 0;
 	}
-
-	sli = sli_state.maxNumAFRGroups > 1;
-	return sli;
+	lastKnownSLIEnabled = sli_state.maxNumAFRGroups > 1;
 }
-bool D3D9Wrapper::IDirect3DDevice9::sli_enabled()
-{
-	return sli;
-}
+//bool D3D9Wrapper::IDirect3DDevice9::sli_enabled()
+//{
+//	return sli;
+//}
 Overlay* D3D9Wrapper::IDirect3DDevice9::getOverlay()
 {
 	return mOverlay;
@@ -124,6 +121,7 @@ inline HRESULT D3D9Wrapper::IDirect3DDevice9::CreateStereoTexture()
 inline HRESULT D3D9Wrapper::IDirect3DDevice9::CreateStereoHandle() {
 	NvAPI_Status nvret;
 	// Todo: This call will fail if stereo is disabled. Proper notification?
+	LogInfo("Creating NVAPI stereo handle.\n");
 	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(m_pUnk, &this->mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
@@ -138,7 +136,7 @@ inline HRESULT D3D9Wrapper::IDirect3DDevice9::CreateStereoHandle() {
 }
 inline HRESULT D3D9Wrapper::IDirect3DDevice9::InitStereoHandle() {
 	NvAPI_Status nvret = NVAPI_OK;
-	retreivedInitial3DSettings = false;
+	initialStereoParamsSet = false;
 	if (G->stereoblit_control_set_once && G->gForceStereo != 2) {
 		nvret = NvAPI_Stereo_ReverseStereoBlitControl(this->mStereoHandle, true);
 		if (nvret != NVAPI_OK) {
@@ -864,6 +862,7 @@ template <class ID3D9ShaderWrapper, class ID3D9Shader,
 			__out_opt ID3D9Shader **ppShader)>
 HRESULT D3D9Wrapper::IDirect3DDevice9::CreateShader(const DWORD *pFunction, ID3D9Shader **ppShader, wchar_t * shaderType, ID3D9ShaderWrapper **ppShaderWrapper)
 {
+	LogDebug("CreateShader.\n");
 	HRESULT hr = E_FAIL;
 	UINT64 hash;
 	string shaderModel;
@@ -925,6 +924,7 @@ HRESULT D3D9Wrapper::IDirect3DDevice9::CreateShader(const DWORD *pFunction, ID3D
 			}
 			else
 			{
+				LogOverlay(LOG_WARNING, "    error replacing shader:  %016I64x\n", hash);
 				LogInfo("    error replacing shader.\n");
 			}
 			delete replaceShader; replaceShader = 0;
@@ -1121,40 +1121,48 @@ inline void D3D9Wrapper::IDirect3DDevice9::Bind3DMigotoResources()
 		if (G->helix_fix && G->helix_StereoParamsVertexReg > -1) {
 			LogDebug("  adding NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->helix_StereoParamsVertexReg);
 			hr = GetD3D9Device()->SetTexture(G->helix_StereoParamsVertexReg, this->mStereoTexture);
-			if (FAILED(hr))
+			if (FAILED(hr)) {
+				LogOverlay(LOG_WARNING, " failed to add NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->helix_StereoParamsVertexReg);
 				LogInfo("  failed to add NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->helix_StereoParamsVertexReg);
+			}
 		}
 		else {
 			LogDebug("  adding NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->StereoParamsVertexReg);
 			hr = GetD3D9Device()->SetTexture(G->StereoParamsVertexReg, this->mStereoTexture);
-			if (FAILED(hr))
+			if (FAILED(hr)) {
+				LogOverlay(LOG_WARNING, "  failed to add NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->StereoParamsVertexReg);
 				LogInfo("  failed to add NVidia stereo parameter texture to vertex shader resources in slot %i.\n", G->StereoParamsVertexReg);
+			}
 		}
 	}
 	if (this->mStereoTexture && ((G->helix_fix && G->helix_StereoParamsPixelReg > -1) || G->StereoParamsPixelReg > -1)) {
 		if (G->helix_fix && G->helix_StereoParamsPixelReg > -1) {
 			LogDebug("  adding NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->helix_StereoParamsPixelReg);
 			hr = GetD3D9Device()->SetTexture(G->helix_StereoParamsPixelReg, this->mStereoTexture);
-			if (FAILED(hr))
+			if (FAILED(hr)) {
+				LogOverlay(LOG_WARNING, " failed to add NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->helix_StereoParamsPixelReg);
 				LogInfo("  failed to add NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->helix_StereoParamsPixelReg);
+			}
 		}
 		else {
 			LogDebug("  adding NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->StereoParamsPixelReg);
 			hr = GetD3D9Device()->SetTexture(G->StereoParamsPixelReg, this->mStereoTexture);
-			if (FAILED(hr))
+			if (FAILED(hr)) {
+				LogOverlay(LOG_WARNING, "  failed to add NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->StereoParamsPixelReg);
 				LogInfo("  failed to add NVidia stereo parameter texture to pixel shader resources in slot %i.\n", G->StereoParamsPixelReg);
+			}
 		}
 	}
-	for (map<int, DirectX::XMFLOAT4>::iterator it = G->IniConstants.begin(); it != G->IniConstants.end(); ++it) {
-		LogDebug("  setting ini constants in vertex and pixel registers.\n");
-		float pConstants[4] = { it->second.x, it->second.y, it->second.z, it->second.w };
-		hr = GetD3D9Device()->SetVertexShaderConstantF(it->first, pConstants, 1);
-		if (FAILED(hr))
-			LogInfo("  failed to set ini constants for vertex shader in slot %i.\n", it->first);
-		hr = GetD3D9Device()->SetPixelShaderConstantF(it->first, pConstants, 1);
-		if (FAILED(hr))
-			LogInfo("  failed to set ini constants for pixel shader in slot %i.\n", it->first);
-	}
+	//for (map<int, DirectX::XMFLOAT4>::iterator it = G->IniConstants.begin(); it != G->IniConstants.end(); ++it) {
+	//	LogDebug("  setting ini constants in vertex and pixel registers.\n");
+	//	float pConstants[4] = { it->second.x, it->second.y, it->second.z, it->second.w };
+	//	hr = GetD3D9Device()->SetVertexShaderConstantF(it->first, pConstants, 1);
+	//	if (FAILED(hr))
+	//		LogInfo("  failed to set ini constants for vertex shader in slot %i.\n", it->first);
+	//	hr = GetD3D9Device()->SetPixelShaderConstantF(it->first, pConstants, 1);
+	//	if (FAILED(hr))
+	//		LogInfo("  failed to set ini constants for pixel shader in slot %i.\n", it->first);
+	//}
 }
 
 HRESULT D3D9Wrapper::IDirect3DDevice9::_SetTexture(DWORD Sampler, ::IDirect3DBaseTexture9 * pTexture)
@@ -1449,8 +1457,8 @@ void D3D9Wrapper::IDirect3DDevice9::RecordPixelShaderResourceUsage(ShaderInfoDat
 {
 	for (int i = 0; i < 16; i++) {
 		D3D9Wrapper::IDirect3DBaseTexture9 *tex;
-		if (m_activeStereoTextureStages.count(i) == 1) {
-			tex = m_activeStereoTextureStages[i];
+		if (mDevice_state.mTextureStages.count(i) == 1) {
+			tex = mDevice_state.mTextureStages[i];
 			if (tex) {
 				RecordResourceStats(tex, &G->mShaderResourceInfo);
 				shader_info->ResourceRegisters[i].insert(SnapshotResource(tex));
@@ -1463,8 +1471,8 @@ void D3D9Wrapper::IDirect3DDevice9::RecordVertexShaderResourceUsage(ShaderInfoDa
 {
 	for (int i = 0; i < 4; i++) {
 		D3D9Wrapper::IDirect3DBaseTexture9 *tex;
-		if (m_activeStereoTextureStages.count(D3DDMAPSAMPLER + (i + 1)) == 1) {
-			tex = m_activeStereoTextureStages[D3DDMAPSAMPLER + (i + 1)];
+		if (mDevice_state.mTextureStages.count(D3DDMAPSAMPLER + (i + 1)) == 1) {
+			tex = mDevice_state.mTextureStages[D3DDMAPSAMPLER + (i + 1)];
 			if (tex) {
 				RecordResourceStats(tex, &G->mShaderResourceInfo);
 				shader_info->ResourceRegisters[D3DDMAPSAMPLER + (i + 1)].insert(SnapshotResource(tex));
@@ -1489,11 +1497,11 @@ void D3D9Wrapper::IDirect3DDevice9::RecordResourceStats(D3D9Wrapper::IDirect3DRe
 
 void D3D9Wrapper::IDirect3DDevice9::RecordPeerShaders(set<UINT64> *PeerShaders, D3D9Wrapper::IDirect3DShader9 *this_shader)
 {
-	if (mCurrentVertexShaderHandle && mCurrentVertexShaderHandle->hash && mCurrentVertexShaderHandle->hash != this_shader->hash)
-		PeerShaders->insert(mCurrentVertexShaderHandle->hash);
+	if (mVertex_state.pVertexShader && mVertex_state.pVertexShader->hash && mVertex_state.pVertexShader->hash != this_shader->hash)
+		PeerShaders->insert(mVertex_state.pVertexShader->hash);
 
-	if (mCurrentPixelShaderHandle && mCurrentPixelShaderHandle->hash && mCurrentPixelShaderHandle->hash != this_shader->hash)
-		PeerShaders->insert(mCurrentPixelShaderHandle->hash);
+	if (mPixel_state.pPixelShader && mPixel_state.pPixelShader->hash && mPixel_state.pPixelShader->hash != this_shader->hash)
+		PeerShaders->insert(mPixel_state.pPixelShader->hash);
 }
 
 
@@ -1506,18 +1514,18 @@ void D3D9Wrapper::IDirect3DDevice9::RecordGraphicsShaderStats()
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	if (mCurrentVertexShaderHandle) {
-		info = &G->mVertexShaderInfo[mCurrentVertexShaderHandle->hash];
-		mCurrentVertexShaderHandle->shaderInfo = info;
+	if (mVertex_state.pVertexShader) {
+		info = &G->mVertexShaderInfo[mVertex_state.pVertexShader->hash];
+		mVertex_state.pVertexShader->shaderInfo = info;
 		RecordVertexShaderResourceUsage(info);
-		RecordPeerShaders(&info->PeerShaders, mCurrentVertexShaderHandle);
+		RecordPeerShaders(&info->PeerShaders, mVertex_state.pVertexShader);
 	}
 
-	if (mCurrentPixelShaderHandle) {
-		info = &G->mPixelShaderInfo[mCurrentPixelShaderHandle->hash];
-		mCurrentPixelShaderHandle->shaderInfo = info;
+	if (mPixel_state.pPixelShader) {
+		info = &G->mPixelShaderInfo[mPixel_state.pPixelShader->hash];
+		mPixel_state.pPixelShader->shaderInfo = info;
 		RecordPixelShaderResourceUsage(info);
-		RecordPeerShaders(&info->PeerShaders, mCurrentPixelShaderHandle);
+		RecordPeerShaders(&info->PeerShaders, mPixel_state.pPixelShader);
 
 		for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
 			if (selectedRenderTargetPos >= info->RenderTargets.size())
@@ -1532,7 +1540,11 @@ void D3D9Wrapper::IDirect3DDevice9::RecordGraphicsShaderStats()
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::stat_overhead);
 }
-
+bool D3D9Wrapper::IDirect3DDevice9::check_aspect_ratio(UINT width, UINT height)
+{
+	return (mDevice_state.mCurrentViewportWidth >= std::floor(width * 0.95f) && mDevice_state.mCurrentViewportWidth <= std::ceil(width * 1.05f))
+		&& (mDevice_state.mCurrentViewportHeight >= std::floor(height * 0.95f) && mDevice_state.mCurrentViewportHeight <= std::ceil(height * 1.05f));
+}
 void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 {
 	Profiling::State profiling_state;
@@ -1541,18 +1553,26 @@ void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 		Profiling::start(&profiling_state);
 	if (G->gAutoDetectDepthBuffer) {
 		UINT _vertices = DrawPrimitiveCountToVerticesCount(data.call_info.PrimitiveCount, data.call_info.primitive_type);
-		vertices += _vertices;
-		drawCalls += 1;
+		this->stats.vertices_count += _vertices;
+		this->stats.drawcall_count += 1;
 
 		if (m_pActiveDepthStencil != nullptr)
 		{
 			if (m_pActiveDepthStencil->possibleDepthBuffer) {
-				m_pActiveDepthStencil->depthSourceInfo.drawcall_count = drawCalls;
-				m_pActiveDepthStencil->depthSourceInfo.vertices_count += _vertices;
+				m_pActiveDepthStencil->depthSourceInfo.stats.drawcall_count += 1;
+				m_pActiveDepthStencil->depthSourceInfo.stats.vertices_count += _vertices;
 				m_pActiveDepthStencil->depthSourceInfo.last_cmp_func = current_zfunc;
 			}
+			if (this->depthstencil_replacement == m_pActiveDepthStencil && this->preserve_depth_buffers)
+			{
+				if (check_aspect_ratio(this->depthstencil_replacement->depthSourceInfo.width, this->depthstencil_replacement->depthSourceInfo.height))
+				{
+					this->clear_stats.vertices_count += _vertices;
+					this->clear_stats.drawcall_count += 1;
+				}
+				//return; // Ignore draw calls that go to a smaller viewport (this helps removing infrequent clears in e.g. Mirror's Edge)
+			}
 		}
-
 	}
 	// If we are not hunting shaders, we should skip all of this shader management for a performance bump.
 	if (G->hunting == HUNTING_MODE_ENABLED)
@@ -1574,11 +1594,11 @@ void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 			UINT64 vertexHash = -1;
 			UINT64 pixelHash = -1;
 
-			if (mCurrentVertexShaderHandle)
-				vertexHash = mCurrentVertexShaderHandle->hash;
+			if (mVertex_state.pVertexShader)
+				vertexHash = mVertex_state.pVertexShader->hash;
 
-			if (mCurrentPixelShaderHandle)
-				pixelHash = mCurrentPixelShaderHandle->hash;
+			if (mPixel_state.pPixelShader)
+				pixelHash = mPixel_state.pPixelShader->hash;
 			// Selection
 			for (selectedVertexBufferPos = 0; selectedVertexBufferPos < D3D9_VERTEX_INPUT_RESOURCE_SLOT_COUNT; ++selectedVertexBufferPos) {
 				if (mCurrentVertexBuffers[selectedVertexBufferPos] == G->mSelectedVertexBuffer)
@@ -1637,11 +1657,11 @@ void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 				{
 					LogDebug("  setting separation=0 for hunting\n");
 
-					if (NVAPI_OK != GetSeparation(this, &data.cachedStereoValues, &data.oldSeparation)) //Profiling::NvAPI_Stereo_GetSeparation(this->mStereoHandle, &data.oldSeparation))
+					if (NVAPI_OK != GetSeparation(this, &data.oldSeparation)) //Profiling::NvAPI_Stereo_GetSeparation(this->mStereoHandle, &data.oldSeparation))
 						LogDebug("    Stereo_GetSeparation failed.\n");
 
 					NvAPIOverride();
-					if (NVAPI_OK != SetSeparation(this, &data.cachedStereoValues, 0))//Profiling::NvAPI_Stereo_SetSeparation(this->mStereoHandle, 0))
+					if (NVAPI_OK != SetSeparation(this, 0))//Profiling::NvAPI_Stereo_SetSeparation(this->mStereoHandle, 0))
 						LogDebug("    Stereo_SetSeparation failed.\n");
 				}
 				else if (G->marking_mode == MarkingMode::SKIP)
@@ -1658,7 +1678,7 @@ void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 				else if (G->marking_mode == MarkingMode::PINK)
 				{
 					if (G->mPinkingShader) {
-						data.oldPixelShader = mCurrentPixelShaderHandle;
+						data.oldPixelShader = mPixel_state.pPixelShader;
 						SwitchPSShader(G->mPinkingShader);
 					}
 
@@ -1674,30 +1694,30 @@ void D3D9Wrapper::IDirect3DDevice9::BeforeDraw(DrawContext & data)
 	DeferredShaderReplacementBeforeDraw();
 
 	// Override settings?
-	if (mCurrentVertexShaderHandle && mCurrentVertexShaderHandle->shaderOverride) {
-		if (mCurrentVertexShaderHandle->shaderOverride->per_frame) {
-			if (mCurrentVertexShaderHandle->shaderOverride->frame_no != G->frame_no) {
-				mCurrentVertexShaderHandle->shaderOverride->frame_no = G->frame_no;
-				data.post_commands[0] = &mCurrentVertexShaderHandle->shaderOverride->post_command_list;
-				ProcessShaderOverride(mCurrentVertexShaderHandle->shaderOverride, false, &data);
+	if (mVertex_state.pVertexShader && mVertex_state.pVertexShader->shaderOverride) {
+		if (mVertex_state.pVertexShader->shaderOverride->per_frame) {
+			if (mVertex_state.pVertexShader->shaderOverride->frame_no != G->frame_no) {
+				mVertex_state.pVertexShader->shaderOverride->frame_no = G->frame_no;
+				data.post_commands[0] = &mVertex_state.pVertexShader->shaderOverride->post_command_list;
+				ProcessShaderOverride(mVertex_state.pVertexShader->shaderOverride, false, &data);
 			}
 		}
 		else {
-			data.post_commands[0] = &mCurrentVertexShaderHandle->shaderOverride->post_command_list;
-			ProcessShaderOverride(mCurrentVertexShaderHandle->shaderOverride, false, &data);
+			data.post_commands[0] = &mVertex_state.pVertexShader->shaderOverride->post_command_list;
+			ProcessShaderOverride(mVertex_state.pVertexShader->shaderOverride, false, &data);
 		}
 	}
-	if (mCurrentPixelShaderHandle && mCurrentPixelShaderHandle->shaderOverride) {
-		if (mCurrentPixelShaderHandle->shaderOverride->per_frame) {
-			if (mCurrentPixelShaderHandle->shaderOverride->frame_no != G->frame_no) {
-				mCurrentPixelShaderHandle->shaderOverride->frame_no = G->frame_no;
-				data.post_commands[0] = &mCurrentPixelShaderHandle->shaderOverride->post_command_list;
-				ProcessShaderOverride(mCurrentPixelShaderHandle->shaderOverride, true, &data);
+	if (mPixel_state.pPixelShader && mPixel_state.pPixelShader->shaderOverride) {
+		if (mPixel_state.pPixelShader->shaderOverride->per_frame) {
+			if (mPixel_state.pPixelShader->shaderOverride->frame_no != G->frame_no) {
+				mPixel_state.pPixelShader->shaderOverride->frame_no = G->frame_no;
+				data.post_commands[0] = &mPixel_state.pPixelShader->shaderOverride->post_command_list;
+				ProcessShaderOverride(mPixel_state.pPixelShader->shaderOverride, true, &data);
 			}
 		}
 		else {
-			data.post_commands[0] = &mCurrentPixelShaderHandle->shaderOverride->post_command_list;
-			ProcessShaderOverride(mCurrentPixelShaderHandle->shaderOverride, true, &data);
+			data.post_commands[0] = &mPixel_state.pPixelShader->shaderOverride->post_command_list;
+			ProcessShaderOverride(mPixel_state.pPixelShader->shaderOverride, true, &data);
 		}
 	}
 out_profile:
@@ -1742,31 +1762,31 @@ void D3D9Wrapper::IDirect3DDevice9::ProcessShaderOverride(ShaderOverride *shader
 		// the command list with far more flexibility than this allows
 		if (shaderOverride->partner_hash) {
 			if (isPixelShader) {
-				if (mCurrentVertexShaderHandle->hash != shaderOverride->partner_hash)
+				if (mVertex_state.pVertexShader->hash != shaderOverride->partner_hash)
 					use_orig = true;
 			}
 			else {
-				if (mCurrentPixelShaderHandle->hash != shaderOverride->partner_hash)
+				if (mPixel_state.pPixelShader->hash != shaderOverride->partner_hash)
 					use_orig = true;
 			}
 		}
 	}
 
-	RunCommandList(this, &shaderOverride->command_list, &data->call_info, false, &data->cachedStereoValues);
+	RunCommandList(this, &shaderOverride->command_list, &data->call_info, false);
 
 	if (ENABLE_LEGACY_FILTERS) {
 		// Deprecated since the logic can be moved into the shaders with far more flexibility
 		if (use_orig) {
 			if (isPixelShader) {
-				if (mCurrentPixelShaderHandle->originalShader) {
-					data->oldPixelShader = mCurrentPixelShaderHandle;
-					SwitchPSShader((::IDirect3DPixelShader9*)mCurrentPixelShaderHandle->originalShader);
+				if (mPixel_state.pPixelShader->originalShader) {
+					data->oldPixelShader = mPixel_state.pPixelShader;
+					SwitchPSShader((::IDirect3DPixelShader9*)mPixel_state.pPixelShader->originalShader);
 				}
 			}
 			else {
-				if (mCurrentVertexShaderHandle->originalShader) {
-					data->oldVertexShader = mCurrentVertexShaderHandle;
-					SwitchVSShader((::IDirect3DVertexShader9*)mCurrentVertexShaderHandle->originalShader);
+				if (mVertex_state.pVertexShader->originalShader) {
+					data->oldVertexShader = mVertex_state.pVertexShader;
+					SwitchVSShader((::IDirect3DVertexShader9*)mVertex_state.pVertexShader->originalShader);
 				}
 			}
 		}
@@ -1863,13 +1883,13 @@ void D3D9Wrapper::IDirect3DDevice9::DeferredShaderReplacementBeforeDraw()
 
 	EnterCriticalSection(&G->mCriticalSection);
 
-	if (mCurrentVertexShaderHandle) {
+	if (mVertex_state.pVertexShader) {
 		DeferredShaderReplacement<::IDirect3DVertexShader9, &::IDirect3DDevice9::CreateVertexShader>
-			(mCurrentVertexShaderHandle, L"vs");
+			(mVertex_state.pVertexShader, L"vs");
 	}
-	if (mCurrentPixelShaderHandle) {
+	if (mPixel_state.pPixelShader) {
 		DeferredShaderReplacement<::IDirect3DPixelShader9, &::IDirect3DDevice9::CreatePixelShader>
-			(mCurrentPixelShaderHandle, L"ps");
+			(mPixel_state.pPixelShader, L"ps");
 	}
 
 	LeaveCriticalSection(&G->mCriticalSection);
@@ -1901,12 +1921,12 @@ void D3D9Wrapper::IDirect3DDevice9::AfterDraw(DrawContext & data)
 
 	for (i = 0; i < 5; i++) {
 		if (data.post_commands[i]) {
-			RunCommandList(this, data.post_commands[i], &data.call_info, true, &data.cachedStereoValues);
+			RunCommandList(this, data.post_commands[i], &data.call_info, true);
 		}
 	}
 	if (this->mStereoHandle && data.oldSeparation != FLT_MAX) {
 		NvAPIOverride();
-		if (NVAPI_OK != SetSeparation(this, &data.cachedStereoValues, data.oldSeparation))//Profiling::NvAPI_Stereo_SetSeparation(this->mStereoHandle, data.oldSeparation))
+		if (NVAPI_OK != SetSeparation(this, data.oldSeparation))//Profiling::NvAPI_Stereo_SetSeparation(this->mStereoHandle, data.oldSeparation))
 			LogDebug("    Stereo_SetSeparation failed.\n");
 	}
 
@@ -2048,10 +2068,12 @@ inline void D3D9Wrapper::IDirect3DDevice9::OnCreateOrRestore(::D3DPRESENT_PARAME
 		for (UINT i = 0; i < pOrigParams->BackBufferCount; i++) {
 			::IDirect3DSurface9 *realBackBuffer = NULL;
 			deviceSwapChain->GetSwapChain9()->GetBackBuffer(i, ::D3DBACKBUFFER_TYPE_MONO, &realBackBuffer);
-			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = IDirect3DSurface9::GetDirect3DSurface9(realBackBuffer, this, NULL, deviceSwapChain);
+			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = IDirect3DSurface9::GetDirect3DSurface9(realBackBuffer, this, NULL, deviceSwapChain, pNewParams->BackBufferWidth, pNewParams->BackBufferHeight);
 			deviceSwapChain->m_backBuffers.push_back(wrappedBackBuffer);
 			if (i == 0) {
 				m_activeRenderTargets[0] = wrappedBackBuffer;
+				mDevice_state.mCurrentViewportWidth = pNewParams->BackBufferWidth;
+				mDevice_state.mCurrentViewportHeight = pNewParams->BackBufferHeight;
 			}
 			wrappedBackBuffer->Release();
 		}
@@ -2059,7 +2081,7 @@ inline void D3D9Wrapper::IDirect3DDevice9::OnCreateOrRestore(::D3DPRESENT_PARAME
 			::IDirect3DSurface9 *realDepthStencil;
 			HRESULT hr = GetD3D9Device()->GetDepthStencilSurface(&realDepthStencil);
 			if (!FAILED(hr)) {
-				m_pActiveDepthStencil = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(realDepthStencil, this, NULL);
+				m_pActiveDepthStencil = D3D9Wrapper::IDirect3DSurface9::GetDirect3DSurface9(realDepthStencil, this, NULL, pNewParams->BackBufferWidth, pNewParams->BackBufferHeight);
 				m_pActiveDepthStencil->Bound();
 				m_pActiveDepthStencil->Release();
 				if (G->gAutoDetectDepthBuffer) {
@@ -2094,43 +2116,56 @@ D3D9Wrapper::IDirect3DDevice9::IDirect3DDevice9(::LPDIRECT3DDEVICE9 pDevice, D3D
 	mClDrawVertexBuffer(NULL), mClDrawVertexDecl(NULL),
 	mFakeDepthSurface(NULL),
 	migotoResourceCount(0),
-	retreivedInitial3DSettings(false),
+	initialStereoParamsSet(false),
 	m_activeRenderTargets(1, NULL),
 	m_bActiveViewportIsDefault(true),
 	m_pActiveDepthStencil(NULL),
-	m_activeStereoTextureStages(),
-	m_activeTextureStages(),
-	m_activeVertexBuffers(),
+	//m_activeStereoTextureStages(),
+	//m_activeTextureStages(),
+	//m_activeVertexBuffers(),
 	DirectModeProjectionNeedsUpdate(false),
 	DirectModeIntermediateRT(NULL),
 	DirectModeGameProjectionIsSet(false),
-	m_activeIndexBuffer(NULL),
+	//m_activeIndexBuffer(NULL),
 	currentRenderingSide(D3D9Wrapper::RenderPosition::Left),
 	currentRenderPass(NULL),
-	sli(false),
+	//sli(false),
 	recordDeviceStateBlock(NULL),
 	mOverlay(NULL),
 	cursor_mask_tex(NULL),
 	cursor_color_tex(NULL),
-	m_pActiveVertexDeclaration(NULL),
+	//m_pActiveVertexDeclaration(NULL),
 	depthstencil_replacement(NULL),
 	current_zfunc(::D3DCMP_LESSEQUAL),
 	update_stereo_params_interval(chrono::milliseconds(0)),
 	update_stereo_params_last_run(chrono::high_resolution_clock::now()),
 	_ex(ex),
-	stereo_params_updated_this_frame(false)
+	stereo_params_updated_this_frame(false),
+	preserve_depth_buffers(false),
+	current_depthstencil_clear_index(0),
+	depthstencil_clear_index(std::numeric_limits<UINT>::max()),
+	depth_clear_index_override(std::numeric_limits<UINT>::max()),
+	clear_stats(),
+	stats(),
+	mRecorded_state(false)
 {
 	update_stereo_params_interval = chrono::milliseconds((long)(G->update_stereo_params_freq * 1000));
 	mCurrentIndexBuffer = 0;
 	memset(mCurrentVertexBuffers, 0, sizeof(mCurrentVertexBuffers));
-	mCurrentVertexShaderHandle = NULL;
-	mCurrentPixelShaderHandle = NULL;
+	mDevice_state.mVertexBuffers = unordered_map<DWORD, D3D9Wrapper::activeVertexBuffer>();
+	mDevice_state.mTextureStages = unordered_map<DWORD, D3D9Wrapper::IDirect3DBaseTexture9*>();
+	mDevice_state.mCurrentViewportWidth = 0;
+	mDevice_state.mCurrentViewportHeight = 0;
+	mDevice_state.pIndexBuffer = NULL;
+	mVertex_state.pVertexDeclaration = NULL;
+	mVertex_state.pVertexShader = NULL;
+	mPixel_state.pPixelShader = NULL;
 	analyse_options = FrameAnalysisOptions::INVALID;
 	frame_analysis_log = NULL;
 	get_sli_enabled();
 	if ((G->enable_hooks & EnableHooksDX9::DEVICE) && pDevice)
 		this->HookDevice();
-
+	get_sli_enabled();
 	if (pDevice) {
 		createOverlay();
 	}
@@ -2162,7 +2197,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::QueryInterface(THIS_ REFIID riid, vo
 	HRESULT hr = NULL;
 	if (QueryInterface_DXGI_Callback(riid, ppvObj, &hr))
 		return hr;
-	LogInfo("QueryInterface request for %s on %p\n", NameFromIID(riid), this);
+	//LogInfo("QueryInterface request for %s on %p\n", NameFromIID(riid), this);
 	hr = m_pUnk->QueryInterface(riid, ppvObj);
 	if (hr == S_OK) {
 		if ((*ppvObj) == GetRealOrig()) {
@@ -2184,40 +2219,41 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::QueryInterface(THIS_ REFIID riid, vo
 
 STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DDevice9::AddRef(THIS)
 {
+	LogDebug("D3D9Wrapper::IDirect3DDevice9::AddRef called\n");
 	++m_ulRef;
 	return m_pUnk->AddRef();
 }
 void D3D9Wrapper::IDirect3DDevice9::UnbindResources()
 {
-	if (mCurrentVertexShaderHandle) {
-		mCurrentVertexShaderHandle->Unbound();
-		mCurrentVertexShaderHandle = NULL;
+	if (mVertex_state.pVertexShader) {
+		mVertex_state.pVertexShader->Unbound();
+		mVertex_state.pVertexShader = NULL;
 	}
-	if (mCurrentPixelShaderHandle) {
-		mCurrentPixelShaderHandle->Unbound();
-		mCurrentPixelShaderHandle = NULL;
+	if (mPixel_state.pPixelShader) {
+		mPixel_state.pPixelShader->Unbound();
+		mPixel_state.pPixelShader = NULL;
 	}
-	if (m_pActiveVertexDeclaration) {
-		m_pActiveVertexDeclaration->Unbound();
-		m_pActiveVertexDeclaration = NULL;
+	if (mVertex_state.pVertexDeclaration) {
+		mVertex_state.pVertexDeclaration->Unbound();
+		mVertex_state.pVertexDeclaration = NULL;
 	}
 	if (m_pActiveDepthStencil) {
 		m_pActiveDepthStencil->Unbound();
 		m_pActiveDepthStencil = NULL;
 	}
-	if (m_activeIndexBuffer) {
-		m_activeIndexBuffer->Unbound();
-		m_activeIndexBuffer = NULL;
+	if (mDevice_state.pIndexBuffer) {
+		mDevice_state.pIndexBuffer->Unbound();
+		mDevice_state.pIndexBuffer = NULL;
 	}
-	for (auto it = m_activeTextureStages.cbegin(); it != m_activeTextureStages.cend();)
+	for (auto it = mDevice_state.mTextureStages.cbegin(); it != mDevice_state.mTextureStages.cend();)
 	{
-		it->second->Unbound(it->first);
-		m_activeTextureStages.erase(it++);
+		it->second->Unbound();
+		mDevice_state.mTextureStages.erase(it++);
 	}
-	for (auto it = m_activeVertexBuffers.cbegin(); it != m_activeVertexBuffers.cend();)
+	for (auto it = mDevice_state.mVertexBuffers.cbegin(); it != mDevice_state.mVertexBuffers.cend();)
 	{
 		it->second.m_vertexBuffer->Unbound();
-		m_activeVertexBuffers.erase(it++);
+		mDevice_state.mVertexBuffers.erase(it++);
 	}
 	int x = 0;
 	for (auto const& rt : m_activeRenderTargets) {
@@ -2243,6 +2279,20 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 	}
 	ReleaseStereoTexture();
 	ReleasePinkHuntingResources();
+
+	if (mClDrawVertexBuffer) {
+		long result = mClDrawVertexBuffer->Release();
+		LogInfo("  releasing command list draw vertex buffer, result = %d\n", result);
+		mClDrawVertexBuffer = NULL;
+	}
+
+	if (mClDrawVertexDecl) {
+		long result = mClDrawVertexDecl->Release();
+		LogInfo("  releasing command list vertex declaration, result = %d\n", result);
+		mClDrawVertexDecl = NULL;
+	}
+
+	ReleaseCommandListDeviceResources(this);
 
 	if (mFakeSwapChains.size() > 0) {
 		for (UINT x = 0; x < mFakeSwapChains.size(); x++) {
@@ -2273,18 +2323,6 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 		mFakeDepthSurface = NULL;
 	}
 
-	if (mClDrawVertexBuffer) {
-		long result = mClDrawVertexBuffer->Release();
-		LogInfo("  releasing command list draw vertex buffer, result = %d\n", result);
-		mClDrawVertexBuffer = NULL;
-	}
-
-	if (mClDrawVertexDecl) {
-		long result = mClDrawVertexDecl->Release();
-		LogInfo("  releasing command list vertex declaration, result = %d\n", result);
-		mClDrawVertexDecl = NULL;
-	}
-
 	if (G->gForceStereo == 2) {
 		for (std::vector<D3D9Wrapper::IDirect3DSurface9*>::size_type i = 0; i != m_activeRenderTargets.size(); i++)
 		{
@@ -2297,7 +2335,7 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 			}
 		}
 		m_activeRenderTargets.clear();
-		auto it = m_activeStereoTextureStages.begin();
+		/*auto it = m_activeStereoTextureStages.begin();
 		while (it != m_activeStereoTextureStages.end()) {
 			if (it->second) {
 				switch (it->second->texType) {
@@ -2317,10 +2355,10 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 			}
 			it = m_activeStereoTextureStages.erase(it);
 		}
-		m_activeStereoTextureStages.clear();
+		m_activeStereoTextureStages.clear();*/
 
-		auto itStages = m_activeTextureStages.begin();
-		while (itStages != m_activeTextureStages.end()) {
+		auto itStages = mDevice_state.mTextureStages.begin();
+		while (itStages != mDevice_state.mTextureStages.end()) {
 			if (itStages->second) {
 				switch (itStages->second->texType) {
 				case TextureType::Texture2D:
@@ -2341,9 +2379,9 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 					break;
 				}
 			}
-			itStages = m_activeTextureStages.erase(itStages);
+			itStages = mDevice_state.mTextureStages.erase(itStages);
 		}
-		m_activeTextureStages.clear();
+		mDevice_state.mTextureStages.clear();
 
 		if (DirectModeIntermediateRT)
 			DirectModeIntermediateRT->Release();
@@ -2356,14 +2394,16 @@ void D3D9Wrapper::IDirect3DDevice9::ReleaseDeviceResources()
 		cursor_color_tex->Release();
 		cursor_color_tex = NULL;
 	}
-	ReleaseCommandListDeviceResources(this);
+	DeleteWrappedBackBuffers();
+}
+void D3D9Wrapper::IDirect3DDevice9::DeleteWrappedBackBuffers()
+{
 	for (auto it = deviceSwapChain->m_backBuffers.begin(); it != deviceSwapChain->m_backBuffers.end();)
 	{
 		(*it)->Delete();
 		it = deviceSwapChain->m_backBuffers.erase(it);
 	}
 }
-
 STDMETHODIMP_(ULONG) D3D9Wrapper::IDirect3DDevice9::Release(THIS)
 {
 
@@ -2611,7 +2651,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateAdditionalSwapChain(THIS_ ::D3
 		for (UINT i = 0; i < originalPresentParams.BackBufferCount; i++) {
 			::IDirect3DSurface9 *realBackBuffer = NULL;
 			baseSwapChain->GetBackBuffer(i, ::D3DBACKBUFFER_TYPE_MONO, &realBackBuffer);
-			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = IDirect3DSurface9::GetDirect3DSurface9(realBackBuffer, this, NULL, NewSwapChain);
+			D3D9Wrapper::IDirect3DSurface9 *wrappedBackBuffer = IDirect3DSurface9::GetDirect3DSurface9(realBackBuffer, this, NULL, NewSwapChain, pPresentationParameters->BackBufferWidth, pPresentationParameters->BackBufferHeight);
 			NewSwapChain->m_backBuffers.push_back(wrappedBackBuffer);
 			wrappedBackBuffer->Release();
 		}
@@ -2856,7 +2896,9 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::ResetEx(THIS_ ::D3DPRESENT_PARAMETER
 		LogDebug("  ScanLineOrdering = %d\n", pFullscreenDisplayMode->ScanLineOrdering);
 	}
 	UnbindResources();
+	DeleteWrappedBackBuffers();
 	HRESULT hr = GetD3D9DeviceEx()->ResetEx(pPresentationParameters, pFullscreenDisplayMode);
+	initialStereoParamsSet = false;
 	this->_pOrigPresentationParameters = originalPresentParams;
 	this->_pPresentationParameters = *pPresentationParameters;
 	this->OnCreateOrRestore(&originalPresentParams, pPresentationParameters);
@@ -2897,8 +2939,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::Present(THIS_ CONST RECT* pSourceRec
 
 	// Every presented frame, we want to take some CPU time to run our actions,
 	// which enables hunting, and snapshots, and aiming overrides and other inputs
-	CachedStereoValues prePresentCachedStereoValues;
-	RunFrameActions(this, &prePresentCachedStereoValues);
+	//CachedStereoValues prePresentCachedStereoValues;
+	RunFrameActions(this);
 
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -2919,20 +2961,20 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::Present(THIS_ CONST RECT* pSourceRec
 	// Update the stereo params texture just after the present so that
 	// shaders get the new values for the current frame:
 	this->stereo_params_updated_this_frame = false;
-	CachedStereoValues postPresentCachedStereoValues;
-	this->UpdateStereoParams(false, &postPresentCachedStereoValues);
+	//CachedStereoValues postPresentCachedStereoValues;
+	this->UpdateStereoParams();
 	G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
 
 	// Run the post present command list now, which can be used to restore
 	// state changed in the pre-present command list, or to perform some
 	// action at the start of a frame:
 	GetD3D9Device()->BeginScene();
-	RunCommandList(this, &G->post_present_command_list, NULL, true, &postPresentCachedStereoValues);
+	RunCommandList(this, &G->post_present_command_list, NULL, true);
 	GetD3D9Device()->EndScene();
-	if (G->gAutoDetectDepthBuffer) {
-		DetectDepthSource();
-		drawCalls = vertices = 0;
-	}
+	//if (G->gAutoDetectDepthBuffer) {
+	//	DetectDepthSource();
+	//	drawCalls = vertices = 0;
+	//}
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
 
@@ -3358,7 +3400,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateTexture(THIS_ UINT Width,UINT 
 	if (!GetD3D9Device())
 	{
 		LogInfo("  postponing call because device was not created yet.\n");
-		D3D9Wrapper::IDirect3DTexture9 *wrapper = IDirect3DTexture9::GetDirect3DTexture9((::LPDIRECT3DTEXTURE9) 0, this, NULL);
+		D3D9Wrapper::IDirect3DTexture9 *wrapper = IDirect3DTexture9::GetDirect3DTexture9((LPDIRECT3DTEXTURE9) 0, this, NULL, Width, Height);
 		wrapper->_Width = Width;
 		wrapper->_Height = Height;
 		wrapper->_Levels = Levels;
@@ -3399,15 +3441,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateTexture(THIS_ UINT Width,UINT 
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DTexture9, D3D2DTEXTURE_DESC>(&pRightTexture, &info, &pDesc, this, pSharedHandle, SurfaceCreation::Texture);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, pRightTexture);
+					wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, pRightTexture, pDesc.Width, pDesc.Height);
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateTexture Direct Mode, failed to create right texture, falling back to mono, hr = %d", hr);
-						wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL);
+					wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL, pDesc.Width, pDesc.Height);
 				}
 			}else{
 				LogDebug("IDirect3DDevice9::CreateTexture Direct Mode, non stereo texture");
-				wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL);
+				wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL, pDesc.Width, pDesc.Height);
 			}
 		}
 		else {
@@ -3417,7 +3459,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateTexture(THIS_ UINT Width,UINT 
 	else {
 		check_surface_resolution(&pDesc);
 		hr = CreateSurface<::IDirect3DTexture9, D3D2DTEXTURE_DESC>(&baseTexture, &info, &pDesc, this, pSharedHandle, SurfaceCreation::Texture);
-		wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL);
+		wrapper = IDirect3DTexture9::GetDirect3DTexture9(baseTexture, this, NULL, pDesc.Width, pDesc.Height);
 	}
 
 	if (ppTexture) {
@@ -3505,7 +3547,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateCubeTexture(THIS_ UINT EdgeLen
 	{
 		LogInfo("  postponing call because device was not created yet.\n");
 
-		D3D9Wrapper::IDirect3DCubeTexture9 *wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9((::LPDIRECT3DCUBETEXTURE9) 0, this, NULL);
+		D3D9Wrapper::IDirect3DCubeTexture9 *wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9((LPDIRECT3DCUBETEXTURE9) 0, this, NULL, EdgeLength);
 		wrapper->_EdgeLength = EdgeLength;
 		wrapper->_Levels = Levels;
 		wrapper->_Usage = Usage;
@@ -3546,18 +3588,18 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateCubeTexture(THIS_ UINT EdgeLen
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DCubeTexture9, D3D2DTEXTURE_DESC>(&pRightTexture, &info, &pDesc, this, pSharedHandle, SurfaceCreation::CubeTexture);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, pRightTexture);
+					wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, pRightTexture, pDesc.Width);
 					wrapper->resourceHandleInfo = info;
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateCubeTexture Direct Mode, failed to create right texture, falling back to mono, hr = %d", hr);
-					wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL);
+					wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL, pDesc.Width);
 					wrapper->resourceHandleInfo = info;
 				}
 			}
 			else {
 				LogDebug("IDirect3DDevice9::CreateCubeTexture Direct Mode, non stereo cube texture");
-				wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL);
+				wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL, pDesc.Width);
 				wrapper->resourceHandleInfo = info;
 			}
 		}
@@ -3568,7 +3610,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateCubeTexture(THIS_ UINT EdgeLen
 	else {
 		check_surface_resolution(&pDesc);
 		hr = CreateSurface<::IDirect3DCubeTexture9, D3D2DTEXTURE_DESC>(&baseTexture, &info, &pDesc, this, pSharedHandle, SurfaceCreation::CubeTexture);
-		wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL);
+		wrapper = IDirect3DCubeTexture9::GetDirect3DCubeTexture9(baseTexture, this, NULL, pDesc.Width);
 		wrapper->resourceHandleInfo = info;
 	}
 
@@ -3764,18 +3806,18 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateRenderTarget(THIS_ UINT Width,
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&pRightRenderTarget, &info, &pDesc, this, pSharedHandle, SurfaceCreation::RenderTarget);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightRenderTarget);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightRenderTarget, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateRenderTarget Direct Mode, failed to create right surface, falling back to mono, hr = %d", hr);
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 			}
 			else {
 				LogDebug("IDirect3DDevice9::CreateRenderTarget Direct Mode, non stereo render target");
-				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 				wrapper->resourceHandleInfo = info;
 			}
 		}
@@ -3785,7 +3827,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateRenderTarget(THIS_ UINT Width,
 	}
 	else {
 		hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::RenderTarget);
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 	}
 	if (ppSurface) {
@@ -3809,7 +3851,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurface(THIS_ UINT
 	if (!GetD3D9Device())
 	{
 		LogInfo("  postponing call because device was not created yet.\n");
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9((::LPDIRECT3DSURFACE9) 0, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9((LPDIRECT3DSURFACE9) 0, this, NULL, Width, Height);
 		wrapper->_Width = Width;
 		wrapper->_Height = Height;
 		wrapper->_Format = Format;
@@ -3846,18 +3888,18 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurface(THIS_ UINT
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&pRightDepthStencil, &info, &pDesc, this, pSharedHandle, SurfaceCreation::DepthStencil);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightDepthStencil);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightDepthStencil, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateDepthStencilSurface Direct Mode, failed to create right surface, falling back to mono, hr = %d", hr);
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 			}
 			else {
 				LogDebug("IDirect3DDevice9::CreateDepthStencilSurface Direct Mode, non stereo depth stencil");
-				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 				wrapper->resourceHandleInfo = info;
 			}
 		}
@@ -3868,7 +3910,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurface(THIS_ UINT
 	else {
 		check_surface_resolution(&pDesc);
 		hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::DepthStencil);
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 	}
 	if (ppSurface) {
@@ -4124,6 +4166,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::StretchRect(THIS_ D3D9Wrapper::IDire
 	D3D9Wrapper::IDirect3DSurface9* pWrappedSource = wrappedSurface9(pSourceSurface);
 	D3D9Wrapper::IDirect3DSurface9* pWrappedDest = wrappedSurface9(pDestSurface);
 	if (G->gAutoDetectDepthBuffer && pWrappedSource && pWrappedDest && pWrappedSource->possibleDepthBuffer && pWrappedDest->possibleDepthBuffer) {
+		LogDebug("   possible depth buffers.\n");
 		::D3DSURFACE_DESC src_desc;
 		pWrappedSource->GetD3DSurface9()->GetDesc(&src_desc);
 		::D3DSURFACE_DESC dst_desc;
@@ -4135,7 +4178,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::StretchRect(THIS_ D3D9Wrapper::IDire
 			if (pWrappedSource == depthstencil_replacement) {
 				depthstencil_replacement = pWrappedDest;
 				if (!pWrappedDest->depthstencil_replacement_surface)
-					CreateDepthStencilReplacement(pWrappedDest, true);
+					DepthStencilReplacement(pWrappedDest, true, (G->preserve_depth_buffers && (G->clear_index_override != 0)) ? true : false);
 				else {
 					if (pWrappedDest->depthstencil_replacement_surface != pWrappedDest->GetRealOrig()) {
 						pWrappedDest->depthstencil_replacement_resolvedAA = true;
@@ -4265,7 +4308,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateOffscreenPlainSurface(THIS_ UI
 	HRESULT hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::OffscreenPlain);
 	if (baseSurface) {
 		D3D9Wrapper::IDirect3DSurface9 * wrapper;
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 		if (ppSurface) {
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
@@ -4290,6 +4333,118 @@ inline bool D3D9Wrapper::IDirect3DDevice9::isViewportDefaultForMainRT(CONST ::D3
 
 	return  ((pViewport->Height == pRTDesc.Height) && (pViewport->Width == pRTDesc.Width) &&
 		(pViewport->MinZ <= SMALL_FLOAT) && (pViewport->MaxZ >= SLIGHTLY_LESS_THAN_ONE));
+}
+static void recordViewportState(D3D9Wrapper::state *pState, DWORD viewportWidth, DWORD viewportHeight)
+{
+	pState->rec_viewport = true;
+	pState->mDevice_state.mCurrentViewportWidth = viewportWidth;
+	pState->mDevice_state.mCurrentViewportHeight = viewportHeight;
+}
+static void recordIndexBufferState(D3D9Wrapper::state *pState, D3D9Wrapper::IDirect3DIndexBuffer9 *pIndexBuffer)
+{
+	pState->rec_index_buf = true;
+	if (pState->mDevice_state.pIndexBuffer != pIndexBuffer)
+	{
+		if (pState->mDevice_state.pIndexBuffer)
+			pState->mDevice_state.pIndexBuffer->Unbound();
+		if (pIndexBuffer)
+			pIndexBuffer->Bound();
+		pState->mDevice_state.pIndexBuffer = pIndexBuffer;
+	}
+
+}
+static void recordVertexBufferState(D3D9Wrapper::state *pState, DWORD stream, D3D9Wrapper::activeVertexBuffer *avb)
+{
+	pState->rec_vertex_buf = true;
+	auto it = pState->mDevice_state.mVertexBuffers.find(stream);
+	if (it != pState->mDevice_state.mVertexBuffers.end()) {
+		if (avb) {
+			if (avb->m_vertexBuffer != it->second.m_vertexBuffer)
+			{
+				it->second.m_vertexBuffer->Unbound();
+				avb->m_vertexBuffer->Bound();
+				pState->mDevice_state.mVertexBuffers.emplace(stream, *avb);
+			}
+			else {
+				it->second.m_offsetInBytes = avb->m_offsetInBytes;
+				it->second.m_pStride = avb->m_pStride;
+			}
+		}
+		else {
+			it->second.m_vertexBuffer->Unbound();
+			pState->mDevice_state.mVertexBuffers.emplace(stream, D3D9Wrapper::activeVertexBuffer());
+		}
+	}
+	else {
+		if (avb)
+		{
+			avb->m_vertexBuffer->Bound();
+			pState->mDevice_state.mVertexBuffers.emplace(stream, *avb);
+		}
+		else
+			pState->mDevice_state.mVertexBuffers.emplace(stream, D3D9Wrapper::activeVertexBuffer());
+	}
+
+}
+static void recordTextureStage(D3D9Wrapper::state *pState, DWORD stage, D3D9Wrapper::IDirect3DBaseTexture9 *tex)
+{
+	pState->rec_tex = true;
+	auto it = pState->mDevice_state.mTextureStages.find(stage);
+	if (it != pState->mDevice_state.mTextureStages.end()) {
+		if (tex) {
+			if (tex != it->second)
+			{
+				it->second->Unbound();
+				tex->Bound();
+			}
+		}
+		else {
+			it->second->Unbound();
+		}
+	}
+	else {
+		if (tex)
+		{
+			tex->Bound();
+		}
+	}
+	pState->mDevice_state.mTextureStages.emplace(stage, tex);
+}
+static void recordVertexShader(D3D9Wrapper::state *pState, D3D9Wrapper::IDirect3DVertexShader9 *shader)
+{
+	pState->rec_vertex_shader = true;
+	if (pState->mVertex_state.pVertexShader != shader)
+	{
+		if (pState->mVertex_state.pVertexShader)
+			pState->mVertex_state.pVertexShader->Unbound();
+		if (shader)
+			shader->Bound();
+		pState->mVertex_state.pVertexShader = shader;
+	}
+}
+static void recordVertexDeclaration(D3D9Wrapper::state *pState, D3D9Wrapper::IDirect3DVertexDeclaration9 *decl)
+{
+	pState->rec_decl = true;
+	if (pState->mVertex_state.pVertexDeclaration != decl)
+	{
+		if (pState->mVertex_state.pVertexDeclaration)
+			pState->mVertex_state.pVertexDeclaration->Unbound();
+		if (decl)
+			decl->Bound();
+		pState->mVertex_state.pVertexDeclaration = decl;
+	}
+}
+static void recordPixelShader(D3D9Wrapper::state *pState, D3D9Wrapper::IDirect3DPixelShader9 *shader)
+{
+	pState->rec_pixel_shader = true;
+	if (pState->mPixel_state.pPixelShader != shader)
+	{
+		if (pState->mPixel_state.pPixelShader)
+			pState->mPixel_state.pPixelShader->Unbound();
+		if (shader)
+			shader->Bound();
+		pState->mPixel_state.pPixelShader = shader;
+	}
 }
 STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetRenderTarget(THIS_ DWORD RenderTargetIndex, D3D9Wrapper::IDirect3DSurface9 *pRenderTarget)
 {
@@ -4326,12 +4481,17 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetRenderTarget(THIS_ DWORD RenderTa
 		// replace with new render target (may be NULL)
 		D3D9Wrapper::IDirect3DSurface9 *existingRT = m_activeRenderTargets[RenderTargetIndex];
 		if (newRenderTarget != existingRT) {
-			if (newRenderTarget)
+			if (newRenderTarget) {
+				mDevice_state.mCurrentViewportWidth = newRenderTarget->_Width;
+				mDevice_state.mCurrentViewportHeight = newRenderTarget->_Height;
 				newRenderTarget->Bound();
+			}
 			if (existingRT)
 				existingRT->Unbound();
 			m_activeRenderTargets[RenderTargetIndex] = newRenderTarget;
 		}
+		if (mRecorded_state.mRecording)
+			recordViewportState(&mRecorded_state, newRenderTarget->_Width, newRenderTarget->_Height);
 	}
 	if (G->hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSection(&G->mCriticalSection);
@@ -4450,10 +4610,12 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetDepthStencilSurface(THIS_ D3D9Wra
 		hr = GetD3D9Device()->SetDepthStencilSurface(pActualStencilForCurrentSide);
 	}
 	else {
-		if (depthstencil_replacement != nullptr && pNewDepthStencil == depthstencil_replacement)
+		if(depthstencil_replacement != nullptr && pNewDepthStencil == depthstencil_replacement &&
+			// Do not replace surface after targeted clear, so that all draw calls from then on end up in the original surface
+			this->current_depthstencil_clear_index < this->depthstencil_clear_index)
 			hr = GetD3D9Device()->SetDepthStencilSurface(pNewDepthStencil->depthstencil_replacement_surface);
-		else
-			hr = GetD3D9Device()->SetDepthStencilSurface(baseStencil);
+	else
+		hr = GetD3D9Device()->SetDepthStencilSurface(baseStencil);
 	}
 	// Update stored proxy depth stencil
 	if (SUCCEEDED(hr)){
@@ -4553,6 +4715,32 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::Clear(THIS_ DWORD Count,CONST ::D3DR
 				RunResourceCommandList(this, &G->clear_rtv_command_list, rts, false);
 		}
 	}
+	if (this->preserve_depth_buffers && (Flags & D3DCLEAR_ZBUFFER) && this->m_pActiveDepthStencil == this->depthstencil_replacement) {
+		//bool depth_buffer_preserved = false;
+		// Reset draw call stats for clears
+		auto current_stats = clear_stats;
+		this->clear_stats.vertices_count = 0;
+		this->clear_stats.drawcall_count = 0;
+		if (!(current_stats.vertices_count <= 4 || current_stats.drawcall_count == 0))
+		{
+			if (this->current_depthstencil_clear_index < this->depthstencil_replacement->depthSourceInfo.clears.size()) {
+				draw_stats & existing = this->depthstencil_replacement->depthSourceInfo.clears[this->current_depthstencil_clear_index];
+				existing.drawcall_count += current_stats.drawcall_count;
+				existing.vertices_count += current_stats.vertices_count;
+			}
+			else {
+				this->depthstencil_replacement->depthSourceInfo.clears.push_back(std::move(current_stats));
+			}
+			++this->current_depthstencil_clear_index;
+			if (this->depthstencil_clear_index == this->current_depthstencil_clear_index)
+			{
+				// Bind the original surface again so the clear is not performed on the replacement
+				LogDebug("  Clear skipped, index =%i\n", this->depthstencil_clear_index);
+				this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->GetD3DSurface9());
+				//depth_buffer_preserved = true;
+			}
+		}
+	}
 	HRESULT hr = GetD3D9Device()->Clear(Count, pRects, Flags, Color, Z, Stencil);
 	if (G->gForceStereo == 2) {
 		if (SwitchDrawingSide()) {
@@ -4627,7 +4815,10 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetViewport(THIS_ CONST ::D3DVIEWPOR
 		m_bActiveViewportIsDefault = isViewportDefaultForMainRT(pViewport);
 		m_LastViewportSet = *pViewport;
 	}
-
+	mDevice_state.mCurrentViewportWidth = pViewport->Width;
+	mDevice_state.mCurrentViewportHeight = pViewport->Height;
+	if (mRecorded_state.mRecording)
+		recordViewportState(&mRecorded_state, pViewport->Width, pViewport->Height);
 	HRESULT hr = GetD3D9Device()->SetViewport(pViewport);
 	LogDebug("  returns result=%x\n", hr);
 
@@ -4780,7 +4971,19 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateStateBlock(THIS_ ::D3DSTATEBLO
 	CheckDevice(this);
 	HRESULT hr = GetD3D9Device()->CreateStateBlock(Type, &baseStateBlock);
 	if (baseStateBlock) {
-		D3D9Wrapper::IDirect3DStateBlock9 *wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this);
+		D3D9Wrapper::IDirect3DStateBlock9 *wrapper;
+		switch (Type)
+		{
+		case D3DSTATEBLOCKTYPE::D3DSBT_VERTEXSTATE:
+			wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this, NULL, &this->mVertex_state, NULL);
+			break;
+		case D3DSTATEBLOCKTYPE::D3DSBT_PIXELSTATE:
+			wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this, NULL, NULL, &this->mPixel_state);
+			break;
+		default:
+			wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this, &this->mDevice_state, &this->mVertex_state, &this->mPixel_state);
+			break;
+		}
 		if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
 			*ppSB = wrapper;
 		}
@@ -4800,7 +5003,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::BeginStateBlock(THIS)
 	CheckDevice(this);
 	HRESULT hr = GetD3D9Device()->BeginStateBlock();
 	LogDebug("  returns result=%x\n", hr);
-
+	mRecorded_state = state(true);
 	return hr;
 }
 
@@ -4811,7 +5014,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::EndStateBlock(THIS_ D3D9Wrapper::IDi
 	CheckDevice(this);
 	HRESULT hr = GetD3D9Device()->EndStateBlock(&baseStateBlock);
 	if (baseStateBlock) {
-		D3D9Wrapper::IDirect3DStateBlock9 *wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this);
+		D3D9Wrapper::IDirect3DStateBlock9 *wrapper = IDirect3DStateBlock9::GetDirect3DStateBlock9(baseStateBlock, this, &mRecorded_state);
 		if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
 			*ppSB = wrapper;
 		}
@@ -4819,6 +5022,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::EndStateBlock(THIS_ D3D9Wrapper::IDi
 			*ppSB = reinterpret_cast<D3D9Wrapper::IDirect3DStateBlock9*>(baseStateBlock);
 		}
 	}
+	mRecorded_state.mRecording = false;
 	LogDebug("  returns result=%x\n", hr);
 
 	return hr;
@@ -4856,8 +5060,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetTexture(THIS_ DWORD Stage, D3D9Wr
 	if (!ppTexture) {
 		hr = D3DERR_INVALIDCALL;
 	}else{
-		auto it = m_activeTextureStages.find(Stage);
-		if (it == m_activeTextureStages.end()) {
+		auto it = mDevice_state.mTextureStages.find(Stage);
+		if (it == mDevice_state.mTextureStages.end()) {
 			*ppTexture = NULL;
 			hr = S_OK;
 		}
@@ -4877,7 +5081,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetTexture(THIS_ DWORD Stage, D3D9Wr
 	LogDebug("  returns result=%x\n", hr);
 	return hr;
 }
-
+static DWORD depth_bound = -1;
 STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetTexture(THIS_ DWORD Stage,D3D9Wrapper::IDirect3DBaseTexture9 *pTexture)
 {
 	LogDebug("IDirect3DDevice9::SetTexture called.\n");
@@ -4889,13 +5093,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetTexture(THIS_ DWORD Stage,D3D9Wra
 	if (!pTexture) {
 		hr = _SetTexture(Stage, NULL);
 		if (!FAILED(hr)) {
-			auto it = m_activeTextureStages.find(Stage);
-			if (it != m_activeTextureStages.end()) {
-				it->second->Unbound(Stage);
-				m_activeTextureStages.erase(it);
+			auto it = mDevice_state.mTextureStages.find(Stage);
+			if (it != mDevice_state.mTextureStages.end()) {
+				it->second->Unbound();
+				mDevice_state.mTextureStages.erase(it);
 			}
 			if (G->gForceStereo == 2)
 				m_activeStereoTextureStages.erase(Stage);
+			if (mRecorded_state.mRecording)
+				recordTextureStage(&mRecorded_state, Stage, NULL);
 		}
 	}
 	else {
@@ -4917,21 +5123,38 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetTexture(THIS_ DWORD Stage,D3D9Wra
 			}
 		}
 		else {
+			if (depthstencil_replacement != nullptr &&
+				// if the game is already sampling the depth buffer, and we are preserving depth, need to bind the replacement texture up to the clear index, the original texture from then on.
+				depthstencil_replacement->depthstencil_replacement_texture_wrapper && depthstencil_replacement->depthstencil_replacement_texture_wrapper == wrappedTexture && depth_bound != Stage)
+			{
+				depth_bound = Stage;
+				LogOverlay(LOG_WARNING, "depth buffer bound, index = %i\n", Stage);
+			}
+
+			if (depthstencil_replacement != nullptr &&
+				// if the game is already sampling the depth buffer, and we are preserving depth, need to bind the replacement texture up to the clear index, the original texture from then on.
+				depthstencil_replacement->depthstencil_replacement_texture_wrapper && depthstencil_replacement->depthstencil_replacement_texture_wrapper == wrappedTexture &&
+				this->current_depthstencil_clear_index < this->depthstencil_clear_index) {
+				hr = _SetTexture(Stage, depthstencil_replacement->depthstencil_replacement_texture);
+			}
+			else
 			hr = _SetTexture(Stage, baseTexture);
 		}
 		if (!FAILED(hr)) {
-			auto it = m_activeTextureStages.find(Stage);
-			if (it != m_activeTextureStages.end()) {
+			auto it = mDevice_state.mTextureStages.find(Stage);
+			if (it != mDevice_state.mTextureStages.end()) {
 				if (wrappedTexture != it->second) {
-					wrappedTexture->Bound(Stage);
-					it->second->Unbound(Stage);
+					wrappedTexture->Bound();
+					it->second->Unbound();
 					it->second = wrappedTexture;
 				}
 			}
 			else {
-				wrappedTexture->Bound(Stage);
-				m_activeTextureStages.emplace(Stage, wrappedTexture);
+				wrappedTexture->Bound();
+				mDevice_state.mTextureStages.emplace(Stage, wrappedTexture);
 			}
+			if (mRecorded_state.mRecording)
+				recordTextureStage(&mRecorded_state, Stage, wrappedTexture);
 		}
 	}
 	LogDebug("  returns result=%x\n", hr);
@@ -5194,88 +5417,94 @@ inline bool D3D9Wrapper::IDirect3DDevice9::SetDrawingSide(RenderPosition side)
 	}
 	return true;
 }
-static bool AllCachedStereoValuesKnownForUpdate(CachedStereoValues *cachedStereoValues) {
-	if (!cachedStereoValues)
-		return false;
-	return (cachedStereoValues->KnownConvergence != -1 && cachedStereoValues->KnownEyeSeparation != -1 && cachedStereoValues->KnownSeparation != -1 && cachedStereoValues->StereoActiveIsKnown == true);
-}
-inline void D3D9Wrapper::IDirect3DDevice9::UpdateStereoParams(bool forceUpdate, CachedStereoValues *cachedStereoValues)
+//static bool AllCachedStereoValuesKnownForUpdate(CachedStereoValues *cachedStereoValues) {
+//	if (!cachedStereoValues)
+//		return false;
+//	return (cachedStereoValues->KnownConvergence != -1 && cachedStereoValues->KnownEyeSeparation != -1 && cachedStereoValues->KnownSeparation != -1 && cachedStereoValues->StereoActiveIsKnown == true);
+//}
+static bool UpdateCachedStereoValues(D3D9Wrapper::IDirect3DDevice9 *hackerDevice)
 {
-	bool allValuesKnown = false;
-	if (retreivedInitial3DSettings) {
-		if (G->update_stereo_params_freq < 0.0f)
+	bool updated = false;
+	if (hackerDevice->mParamTextureManager.mCachedConvergence != hackerDevice->lastKnownConvergence) {
+		hackerDevice->mParamTextureManager.mCachedConvergence = hackerDevice->lastKnownConvergence;
+		updated = true;
+	}
+	if (hackerDevice->mParamTextureManager.mCachedSeparation != hackerDevice->lastKnownSeparation) {
+		hackerDevice->mParamTextureManager.mCachedSeparation = hackerDevice->lastKnownSeparation;
+		updated = true;
+	}
+	if (hackerDevice->mParamTextureManager.mCachedEyeSeparation != hackerDevice->lastKnownEyeSeparation) {
+		hackerDevice->mParamTextureManager.mCachedEyeSeparation = hackerDevice->lastKnownEyeSeparation;
+		updated = true;
+	}
+	if (hackerDevice->mParamTextureManager.mCachedStereoActive != hackerDevice->lastKnownStereoActive) {
+		hackerDevice->mParamTextureManager.mCachedStereoActive = hackerDevice->lastKnownStereoActive;
+		updated = true;
+	}
+	return updated;
+}
+inline void D3D9Wrapper::IDirect3DDevice9::UpdateStereoParams()
+{
+	if (G->update_stereo_params_freq < 0.0)
+	{
+		if (this->initialStereoParamsSet && !UpdateCachedStereoValues(this))
 			return;
-		allValuesKnown = AllCachedStereoValuesKnownForUpdate(cachedStereoValues);
-		if (G->update_stereo_params_freq != 0.0f && !allValuesKnown && ((chrono::high_resolution_clock::now() - update_stereo_params_last_run) < update_stereo_params_interval))
-			return;
+	}
+	else if (G->update_stereo_params_freq != 0.0)
+	{
+		if ((chrono::high_resolution_clock::now() - this->updateStereoParamsLastRun) < this->updateStereoParamsInterval) {
+			if (this->initialStereoParamsSet && !UpdateCachedStereoValues(this))
+				return;
+		}
+		else {
+			this->updateStereoParamsLastRun = std::chrono::high_resolution_clock::now();
+			this->mParamTextureManager.mCachedConvergence = -1.0;
+			this->mParamTextureManager.mCachedSeparation = -1.0;
+			this->mParamTextureManager.mCachedEyeSeparation = -1.0;
+			this->mParamTextureManager.mCachedStereoActive = -1;
+		}
 	}
 	else {
-		allValuesKnown = AllCachedStereoValuesKnownForUpdate(cachedStereoValues);
+		this->mParamTextureManager.mCachedConvergence = -1.0;
+		this->mParamTextureManager.mCachedSeparation = -1.0;
+		this->mParamTextureManager.mCachedEyeSeparation = -1.0;
+		this->mParamTextureManager.mCachedStereoActive = -1;
 	}
-	update_stereo_params_last_run += update_stereo_params_interval;
-
 	if (G->ENABLE_TUNE)
 	{
-		mParamTextureManager.mTuneVariable1 = G->gTuneValue[0];
-		mParamTextureManager.mTuneVariable2 = G->gTuneValue[1];
-		mParamTextureManager.mTuneVariable3 = G->gTuneValue[2];
-		mParamTextureManager.mTuneVariable4 = G->gTuneValue[3];
+		//device->mParamTextureManager.mSeparationModifier = gTuneValue;
+		this->mParamTextureManager.mTuneVariable1 = G->gTuneValue[0];
+		this->mParamTextureManager.mTuneVariable2 = G->gTuneValue[1];
+		this->mParamTextureManager.mTuneVariable3 = G->gTuneValue[2];
+		this->mParamTextureManager.mTuneVariable4 = G->gTuneValue[3];
 		int counter = 0;
 		if (counter-- < 0)
 		{
 			counter = 30;
-			mParamTextureManager.mForceUpdate = true;
+			this->mParamTextureManager.mForceUpdate = true;
 		}
 	}
-
 	// Update stereo parameter texture. It's possible to arrive here with no texture available though,
-	// so we need to check first. Added check on mStereoHandle to fix crash when stereo disabled in
-	// DX9 port since mStereoTexture is created unconditionally.
-	if (mStereoTexture && mStereoHandle)
+	// so we need to check first.
+	if (this->mStereoTexture)
 	{
 		LogDebug("  updating stereo parameter texture.\n");
-		if (allValuesKnown) {
-			forceUpdate = true;
-			mParamTextureManager.mConvergence = cachedStereoValues->KnownConvergence;
-			mParamTextureManager.mSeparation = cachedStereoValues->KnownSeparation;
-			mParamTextureManager.mEyeSeparation = cachedStereoValues->KnownEyeSeparation;
-			mParamTextureManager.mActive = cachedStereoValues->KnownStereoActive;
-		}
-		else if (forceUpdate) {
-			if (cachedStereoValues->KnownConvergence != -1)
-				mParamTextureManager.mConvergence = cachedStereoValues->KnownConvergence;
-			if (cachedStereoValues->KnownSeparation != -1)
-				mParamTextureManager.mSeparation = cachedStereoValues->KnownSeparation;
-			if (cachedStereoValues->KnownEyeSeparation != -1)
-				mParamTextureManager.mEyeSeparation = cachedStereoValues->KnownEyeSeparation;
-			if (cachedStereoValues->StereoActiveIsKnown)
-				mParamTextureManager.mActive = cachedStereoValues->KnownStereoActive;
-		}
-		else if (cachedStereoValues) {
-			mParamTextureManager.mKnownConvergence = cachedStereoValues->KnownConvergence;
-			mParamTextureManager.mKnownSeparation = cachedStereoValues->KnownSeparation;
-			mParamTextureManager.mKnownEyeSeparation = cachedStereoValues->KnownEyeSeparation;
-			mParamTextureManager.mKnownStereoActive = cachedStereoValues->KnownStereoActive;
-			mParamTextureManager.mStereoActiveIsKnown = cachedStereoValues->StereoActiveIsKnown;
-		}
-		if (forceUpdate)
-			mParamTextureManager.mForceUpdate = true;
-		bool updated = mParamTextureManager.UpdateStereoTexture(GetD3D9Device(), GetD3D9Device(), mStereoTexture, false);
-		if (updated) {
-
-		}
-		if (G->gForceStereo == 2)
-			DirectModeProjectionNeedsUpdate = true;
-		if (cachedStereoValues) {
-			cachedStereoValues->KnownConvergence = mParamTextureManager.mConvergence;
-			cachedStereoValues->KnownSeparation = mParamTextureManager.mSeparation;
-			cachedStereoValues->KnownEyeSeparation = mParamTextureManager.mEyeSeparation;
-			cachedStereoValues->KnownStereoActive = mParamTextureManager.mActive;
-			cachedStereoValues->StereoActiveIsKnown = true;
-		}
-		if (mParamTextureManager.mActive)
-			retreivedInitial3DSettings = true;
+		this->mParamTextureManager.UpdateStereoTexture(this->GetD3D9Device(), this->GetD3D9Device(), this->mStereoTexture, false);
 		this->stereo_params_updated_this_frame = true;
+		if (G->update_stereo_params_freq != 0.0)
+		{
+
+			this->mParamTextureManager.mCachedConvergence = this->mParamTextureManager.mConvergence;
+			this->mParamTextureManager.mCachedSeparation = this->mParamTextureManager.mSeparation;
+			this->mParamTextureManager.mCachedEyeSeparation = this->mParamTextureManager.mEyeSeparation;
+			this->mParamTextureManager.mCachedStereoActive = this->mParamTextureManager.mActive;
+			this->lastKnownConvergence = this->mParamTextureManager.mConvergence;
+			this->lastKnownSeparation = this->mParamTextureManager.mSeparation;
+			this->lastKnownEyeSeparation = this->mParamTextureManager.mEyeSeparation;
+			this->lastKnownStereoActive = this->mParamTextureManager.mCachedStereoActive;
+			if (this->mParamTextureManager.mActive && this->mParamTextureManager.mCachedConvergence > 0 && this->mParamTextureManager.mCachedSeparation > 0 && this->mParamTextureManager.mCachedEyeSeparation > 0)
+				this->initialStereoParamsSet = true;
+		}
 	}
 	else
 	{
@@ -5285,82 +5514,238 @@ inline void D3D9Wrapper::IDirect3DDevice9::UpdateStereoParams(bool forceUpdate, 
 
 inline void D3D9Wrapper::IDirect3DDevice9::DetectDepthSource()
 {
-	if (G->frame_no % 30 || depth_sources.empty())
-		return;
-	DepthSourceInfo best_info = { 0, 0 };
-	D3D9Wrapper::IDirect3DSurface9 *best_match = nullptr;
-
-	for (auto it = depth_sources.begin(); it != depth_sources.end();)
+	if (G->frame_no % 30)
 	{
-		const auto depthstencil = (*it);
-		auto &depthstencil_info = depthstencil->depthSourceInfo;
-		++it;
-		if (depthstencil_info.drawcall_count == 0)
+		if (G->preserve_depth_buffers)
 		{
-			continue;
-		}
-
-		if ((depthstencil_info.vertices_count * (1.2f - float(depthstencil_info.drawcall_count) / drawCalls)) >= (best_info.vertices_count * (1.2f - float(best_info.drawcall_count) / drawCalls)))
-		{
-			if (best_match) {
-				best_match->depthSourceInfo.resolvedAA_source = nullptr;
-				best_match->depthSourceInfo.resolvedAA_dest = nullptr;
-				best_match->depthSourceInfo.drawcall_count = best_match->depthSourceInfo.vertices_count = 0;
+			if (this->preserve_depth_buffers && this->depthstencil_replacement != nullptr && this->depthstencil_replacement->depthstencil_replacement_surface != nullptr)
+			{
+				if (this->current_depthstencil_clear_index >= this->depthstencil_clear_index)
+				{
+					//need to clear replacement
+					if (m_pActiveDepthStencil == this->depthstencil_replacement) {
+						this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+						this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->depthstencil_replacement_surface);
+					}
+					else if (m_pActiveDepthStencil == nullptr)
+					{
+						this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->depthstencil_replacement_surface);
+						this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+						this->GetD3D9Device()->SetDepthStencilSurface(NULL);
+					}
+					else
+					{
+						// Clear the replacement at the end of the frame, since the clear performed by the application was only applied to the original one
+						this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->depthstencil_replacement_surface);
+						this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+						this->GetD3D9Device()->SetDepthStencilSurface(m_pActiveDepthStencil->GetD3DSurface9());
+					}
+				}
 			}
-			best_match = depthstencil;
-			best_info = depthstencil_info;
+			this->current_depthstencil_clear_index = this->clear_stats.drawcall_count = this->clear_stats.vertices_count = 0;
+		}
+		return;
+	}
+	LogDebug("  DetectDepthSource - depth sources count = %i \n", depth_sources.size());
+	::IDirect3DSurface9 *prev_replacement_to_clear = NULL;
+	bool set_replacement = false;
+	if (G->preserve_depth_buffers)
+	{
+		if (this->preserve_depth_buffers && this->depthstencil_replacement != nullptr && this->depthstencil_replacement->depthstencil_replacement_surface != nullptr)
+		{
+			if (this->current_depthstencil_clear_index >= this->depthstencil_clear_index)
+			{
+				//need to clear replacement
+				if (m_pActiveDepthStencil == this->depthstencil_replacement) {
+					this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+					set_replacement = true;
+				}
+				else if (m_pActiveDepthStencil == nullptr)
+				{
+					this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->depthstencil_replacement_surface);
+					this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+					this->GetD3D9Device()->SetDepthStencilSurface(NULL);
+				}
+				else
+					prev_replacement_to_clear = this->depthstencil_replacement->depthstencil_replacement_surface;
+			}
+		}
+		this->current_depthstencil_clear_index = this->clear_stats.drawcall_count = this->clear_stats.vertices_count = 0;
+	}
+	if (!depth_sources.empty())
+	{
+		DepthSourceInfo best_info = { 0, 0 };
+		D3D9Wrapper::IDirect3DSurface9 *best_match = nullptr;
+
+		for (auto it = depth_sources.begin(); it != depth_sources.end();)
+		{
+			const auto depthstencil = (*it);
+			auto &depthstencil_info = depthstencil->depthSourceInfo;
+			++it;
+			if (depthstencil_info.stats.drawcall_count == 0)
+			{
+				continue;
+			}
+			if ((depthstencil_info.stats.vertices_count * (1.2f - float(depthstencil_info.stats.drawcall_count) / this->stats.drawcall_count)) >= (best_info.stats.vertices_count * (1.2f - float(best_info.stats.drawcall_count) / this->stats.drawcall_count)))
+			{
+				if (best_match) {
+					best_match->depthSourceInfo.resolvedAA_source = nullptr;
+					best_match->depthSourceInfo.resolvedAA_dest = nullptr;
+					best_match->depthSourceInfo.stats.drawcall_count = best_match->depthSourceInfo.stats.vertices_count = 0;
+					best_match->depthSourceInfo.clears.clear();
+				}
+				best_match = depthstencil;
+				best_info = depthstencil_info;
+			}
+			else {
+				depthstencil_info.resolvedAA_source = nullptr;
+				depthstencil_info.resolvedAA_dest = nullptr;
+				depthstencil_info.stats.drawcall_count = depthstencil_info.stats.vertices_count = 0;
+				depthstencil_info.clears.clear();
+			}
+		}
+		if (best_match != nullptr)
+		{
+			this->preserve_depth_buffers = G->preserve_depth_buffers;
+
+			if (best_match->depthSourceInfo.resolvedAA_dest)
+				best_match = best_match->depthSourceInfo.resolvedAA_dest;
+			if (best_match->depthstencil_replacement_resolvedAA && !((best_match->depthSourceInfo.resolvedAA_dest || best_match->depthSourceInfo.resolvedAA_source)))
+			{
+				best_match->depthstencil_replacement_resolvedAA = false;
+				best_match->depthstencil_replacement_texture->GetSurfaceLevel(0, &best_match->depthstencil_replacement_surface);
+				best_match->depthstencil_replacement_surface->Release();
+			}
+			if (depthstencil_replacement != best_match)
+			{
+				if (!best_match->depthstencil_replacement_surface)
+					DepthStencilReplacement(best_match, (best_match->depthSourceInfo.resolvedAA_dest || best_match->depthSourceInfo.resolvedAA_source), this->preserve_depth_buffers);
+				else {
+					depthstencil_replacement = best_match;
+				}
+				if (m_pActiveDepthStencil != nullptr)
+				{
+					if (m_pActiveDepthStencil == depthstencil_replacement)
+					{
+						if (prev_replacement_to_clear)
+						{
+							this->GetD3D9Device()->SetDepthStencilSurface(prev_replacement_to_clear);
+							this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+						}
+						this->GetD3D9Device()->SetDepthStencilSurface(depthstencil_replacement->depthstencil_replacement_surface);
+					}
+					else if (prev_replacement_to_clear)
+					{
+						// Clear the replacement at the end of the frame, since the clear performed by the application was only applied to the original one
+						this->GetD3D9Device()->SetDepthStencilSurface(prev_replacement_to_clear);
+						this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+						this->GetD3D9Device()->SetDepthStencilSurface(m_pActiveDepthStencil->GetD3DSurface9());
+					}
+				}
+			}
+			else {
+				if (this->preserve_depth_buffers)
+				{
+					this->depthstencil_clear_index = std::numeric_limits<UINT>::max();
+					if (G->clear_index_override <= best_info.clears.size())
+					{
+						this->depthstencil_clear_index = G->clear_index_override;
+					}
+					else
+					{
+						UINT last_vertices = 0;
+						for (UINT clear_index = 0; clear_index < best_info.clears.size(); clear_index++)
+						{
+							const auto &snapshot = best_info.clears[clear_index];
+
+							// Fix for source engine games: Add a weight in order not to select the first db instance if it is related to the background scene
+							int mult = (clear_index > 0) ? 10 : 1;
+							if (mult * snapshot.vertices_count >= last_vertices)
+							{
+								last_vertices = mult * snapshot.vertices_count;
+								this->depthstencil_clear_index = clear_index + 1;
+							}
+						}
+					}
+				}
+				if (prev_replacement_to_clear)
+				{
+					// Clear the replacement at the end of the frame, since the clear performed by the application was only applied to the original one
+					this->GetD3D9Device()->SetDepthStencilSurface(prev_replacement_to_clear);
+					this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+					this->GetD3D9Device()->SetDepthStencilSurface(m_pActiveDepthStencil->GetD3DSurface9());
+				}
+				else if (set_replacement)
+				{
+					this->GetD3D9Device()->SetDepthStencilSurface(this->depthstencil_replacement->depthstencil_replacement_surface);
+				}
+			}
+			best_match->depthSourceInfo.resolvedAA_source = nullptr;
+			best_match->depthSourceInfo.resolvedAA_dest = nullptr;
+			best_match->depthSourceInfo.stats.drawcall_count = best_match->depthSourceInfo.stats.vertices_count = 0;
+			best_match->depthSourceInfo.clears.clear();
+		}
+		else if (prev_replacement_to_clear)
+		{
+			this->preserve_depth_buffers = false;
+			// Clear the replacement at the end of the frame, since the clear performed by the application was only applied to the original one
+			this->GetD3D9Device()->SetDepthStencilSurface(prev_replacement_to_clear);
+			this->GetD3D9Device()->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+			this->GetD3D9Device()->SetDepthStencilSurface(m_pActiveDepthStencil->GetD3DSurface9());
 		}
 		else {
-			depthstencil_info.resolvedAA_source = nullptr;
-			depthstencil_info.resolvedAA_dest = nullptr;
-			depthstencil_info.drawcall_count = depthstencil_info.vertices_count = 0;
+			this->preserve_depth_buffers = false;
 		}
 	}
-
-	if (best_match != nullptr)
-	{
-		if (best_match->depthSourceInfo.resolvedAA_dest)
-			best_match = best_match->depthSourceInfo.resolvedAA_dest;
-		if (best_match->depthstencil_replacement_resolvedAA && !((best_match->depthSourceInfo.resolvedAA_dest || best_match->depthSourceInfo.resolvedAA_source)))
-		{
-			best_match->depthstencil_replacement_resolvedAA = false;
-			best_match->depthstencil_replacement_texture->GetSurfaceLevel(0, &best_match->depthstencil_replacement_surface);
-		}
-		if (depthstencil_replacement != best_match)
-		{
-			if (!best_match->depthstencil_replacement_surface)
-				CreateDepthStencilReplacement(best_match, (best_match->depthSourceInfo.resolvedAA_dest || best_match->depthSourceInfo.resolvedAA_source));
-			else {
-				depthstencil_replacement = best_match;
-			}
-		}
-	}
-	best_match->depthSourceInfo.resolvedAA_source = nullptr;
-	best_match->depthSourceInfo.resolvedAA_dest = nullptr;
-	best_match->depthSourceInfo.drawcall_count = best_match->depthSourceInfo.vertices_count = 0;
+	this->stats.drawcall_count = this->stats.vertices_count = 0;
 }
 
-inline bool D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilReplacement(D3D9Wrapper::IDirect3DSurface9 * depthStencil, bool resolvedAA)
+inline bool D3D9Wrapper::IDirect3DDevice9::DepthStencilReplacement(D3D9Wrapper::IDirect3DSurface9 *depthStencil, bool resolvedAA, bool force_create)
 {
+	LogDebug("GetDepthStencilReplacement \n");
 	if (depthStencil != nullptr)
 	{
-		::D3DSURFACE_DESC desc;
+		D3DSURFACE_DESC desc;
 		depthStencil->GetD3DSurface9()->GetDesc(&desc);
-
 		depthstencil_replacement = depthStencil;
-		if (desc.Format == D3DFMT_INTZ){
-			depthstencil_replacement->depthstencil_replacement_direct_sample = true;
-			depthstencil_replacement->depthstencil_replacement_surface = reinterpret_cast<::IDirect3DSurface9*>(depthStencil->GetRealOrig());
-			return true;
+		if (desc.Format == D3DFMT_INTZ) {
+			depthstencil_replacement->depthstencil_replacement_texture_wrapper = depthstencil_replacement->m_OwningTexture;
+			//depthstencil_replacement->depthstencil_replacement_existing_fourintz = true;
+			if (!force_create) {
+				LogDebug("GetDepthStencilReplacement D3DFMT_INTZ \n");
+				depthstencil_replacement->depthstencil_replacement_direct_sample = true;
+				depthstencil_replacement->depthstencil_replacement_surface = reinterpret_cast<::IDirect3DSurface9*>(depthStencil->GetRealOrig());
+				depthstencil_replacement->depthstencil_replacement_texture = reinterpret_cast<::IDirect3DTexture9*>(depthstencil_replacement->m_OwningTexture->GetRealOrig());
+				//depthstencil_replacement->depthstencil_replacement_texture_wrapper->AddRef();
+				return true;
+			}
+			/*void *pContainer = NULL;
+			D3D9Base::IDirect3DTexture9 *pTexture = NULL;
+			HRESULT hr = depthstencil_replacement->depthstencil_replacement_surface->GetContainer(IID_IDirect3DTexture9, &pContainer);
+			if (SUCCEEDED(hr) && pContainer)
+			{
+				LogDebug("CreateDepthStencilReplacement D3DFMT_INTZ get container \n");
+				depthstencil_replacement->depthstencil_replacement_texture = reinterpret_cast<D3D9Base::IDirect3DTexture9*>(pContainer);
+				depthstencil_replacement->Release();
+				return true;
+			}
+			else {
+				LogDebug("Failed to get depth replacement texture from INTZ surface! HRESULT is=%d \n",
+					hr);
+				return false;
+			}*/
 		}
-		HRESULT hr = GetD3D9Device()->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_DEPTHSTENCIL, D3DFMT_INTZ, ::D3DPOOL_DEFAULT, &depthstencil_replacement->depthstencil_replacement_texture, nullptr);
+		HRESULT hr = GetD3D9Device()->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_DEPTHSTENCIL, D3DFMT_INTZ, D3DPOOL_DEFAULT, &depthstencil_replacement->depthstencil_replacement_texture, nullptr);
 		if (SUCCEEDED(hr))
 		{
+			LogDebug("CreateDepthStencilReplacement texture created \n");
 			++migotoResourceCount;
-			if (desc.MultiSampleType != ::D3DMULTISAMPLE_NONE) {
+			if (desc.MultiSampleType != D3DMULTISAMPLE_NONE) {
+				LogDebug("CreateDepthStencilReplacement multisampled \n");
 				depthstencil_replacement->depthstencil_replacement_multisampled = true;
 				depthstencil_replacement->depthstencil_replacement_surface = reinterpret_cast<::IDirect3DSurface9*>(depthstencil_replacement->GetRealOrig());
 				if (m_pD3D->m_isRESZ) {
+					LogDebug("CreateDepthStencilReplacement m_isRESZ \n");
 					hr = GetD3D9Device()->CreateRenderTarget(desc.Width, desc.Height, NULL_CODE, desc.MultiSampleType, desc.MultiSampleQuality, false, &depthstencil_replacement->depthstencil_multisampled_rt_surface, nullptr);
 					if (!FAILED(hr))
 						++migotoResourceCount;
@@ -5375,6 +5760,7 @@ inline bool D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilReplacement(D3D9Wra
 				}
 			}
 			else if (resolvedAA) {
+				LogDebug("CreateDepthStencilReplacement resolvedAA \n");
 				depthstencil_replacement->depthstencil_replacement_resolvedAA = true;
 				depthstencil_replacement->depthstencil_replacement_surface = reinterpret_cast<::IDirect3DSurface9*>(depthstencil_replacement->GetRealOrig());
 				if (!(NVAPI_OK == NvAPI_D3D9_RegisterResource(depthstencil_replacement->depthstencil_replacement_surface)))
@@ -5386,16 +5772,15 @@ inline bool D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilReplacement(D3D9Wra
 			}
 			else {
 				hr = depthstencil_replacement->depthstencil_replacement_texture->GetSurfaceLevel(0, &depthstencil_replacement->depthstencil_replacement_surface);
+				depthstencil_replacement->depthstencil_replacement_surface->Release();
 			}
-			if (m_pActiveDepthStencil != nullptr)
+			/*if (m_pActiveDepthStencil != nullptr)
 			{
 				if (m_pActiveDepthStencil == depthstencil_replacement)
 				{
 					GetD3D9Device()->SetDepthStencilSurface(depthstencil_replacement->depthstencil_replacement_surface);
 				}
-			}
-			if (!depthstencil_replacement->depthstencil_replacement_multisampled && !depthstencil_replacement->depthstencil_replacement_resolvedAA)
-				depthstencil_replacement->depthstencil_replacement_surface->Release();
+			}	*/
 		}
 		else
 		{
@@ -5421,18 +5806,18 @@ void D3D9Wrapper::IDirect3DDevice9::InitIniParams()
 	// The command list only changes ini params that are defined, but for
 	// consistency we want all other ini params to be initialised as well:
 	//memset(G->IniConstants.data(), 0, sizeof(float4) * G->IniConstants.size());
-	for (map<int, DirectX::XMFLOAT4>::iterator it = G->IniConstants.begin(); it != G->IniConstants.end(); ++it) {
-		it->second = DirectX::XMFLOAT4();
-	}
+	//for (map<int, DirectX::XMFLOAT4>::iterator it = G->IniConstants.begin(); it != G->IniConstants.end(); ++it) {
+		//it->second = DirectX::XMFLOAT4();
+	//}
 
 	// The command list will take care of initialising any non-zero values:
-	CachedStereoValues cachedStereoValues;
-	RunCommandList(this, &G->constants_command_list, NULL, false, &cachedStereoValues);
+	//CachedStereoValues cachedStereoValues;
+	RunCommandList(this, &G->constants_command_list, NULL, false);
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself:
 	G->user_config_dirty = false;
-	RunCommandList(this, &G->post_constants_command_list, NULL, true, &cachedStereoValues);
+	RunCommandList(this, &G->post_constants_command_list, NULL, true);
 
 }
 
@@ -5625,13 +6010,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetVertexDeclaration(THIS_ D3D9Wrapp
 	D3D9Wrapper::IDirect3DVertexDeclaration9 *wrappedVDeclaration = wrappedVertexDeclaration9(pDecl);
 	hr = GetD3D9Device()->SetVertexDeclaration(baseVDeclaration);
 	if (!FAILED(hr)) {
-		if (wrappedVDeclaration != m_pActiveVertexDeclaration) {
+		if (wrappedVDeclaration != mVertex_state.pVertexDeclaration) {
 			if (wrappedVDeclaration)
 				wrappedVDeclaration->Bound();
-			if (m_pActiveVertexDeclaration)
-				m_pActiveVertexDeclaration->Unbound();
-			m_pActiveVertexDeclaration = wrappedVDeclaration;
+			if (mVertex_state.pVertexDeclaration)
+				mVertex_state.pVertexDeclaration->Unbound();
+			mVertex_state.pVertexDeclaration = wrappedVDeclaration;
 		}
+		if (mRecorded_state.mRecording)
+			recordVertexDeclaration(&mRecorded_state, mVertex_state.pVertexDeclaration);
 	}
 	return hr;
 }
@@ -5647,15 +6034,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetVertexDeclaration(THIS_ D3D9Wrapp
 		hr = D3DERR_INVALIDCALL;
 	}
 	else {
-		if (m_pActiveVertexDeclaration) {
-			baseVertexDeclaration = m_pActiveVertexDeclaration->GetD3DVertexDeclaration9();
-			m_pActiveVertexDeclaration->AddRef();
+		if (mVertex_state.pVertexDeclaration) {
+			baseVertexDeclaration = mVertex_state.pVertexDeclaration->GetD3DVertexDeclaration9();
+			mVertex_state.pVertexDeclaration->AddRef();
 			hr = S_OK;
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
-				*ppDecl = m_pActiveVertexDeclaration;
+				*ppDecl = mVertex_state.pVertexDeclaration;
 			}
 			else {
-				*ppDecl = reinterpret_cast<D3D9Wrapper::IDirect3DVertexDeclaration9*>(m_pActiveVertexDeclaration->GetRealOrig());
+				*ppDecl = reinterpret_cast<D3D9Wrapper::IDirect3DVertexDeclaration9*>(mVertex_state.pVertexDeclaration->GetRealOrig());
 			}
 		}
 		else {
@@ -5718,7 +6105,9 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetVertexShader(THIS_ D3D9Wrapper::I
 		(wrappedShader,
 			&G->mVisitedVertexShaders,
 			G->mSelectedVertexShader,
-			&mCurrentVertexShaderHandle);
+			&mVertex_state.pVertexShader);
+	if (mRecorded_state.mRecording)
+		recordVertexShader(&mRecorded_state, mVertex_state.pVertexShader);
 	LogDebug("  returns result=%x\n", hr);
 
 	return hr;
@@ -5735,15 +6124,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetVertexShader(THIS_ D3D9Wrapper::I
 		hr = D3DERR_INVALIDCALL;
 	}
 	else {
-		if (mCurrentVertexShaderHandle) {
-			baseShader = mCurrentVertexShaderHandle->GetD3DVertexShader9();
-			mCurrentVertexShaderHandle->AddRef();
+		if (mVertex_state.pVertexShader) {
+			baseShader = mVertex_state.pVertexShader->GetD3DVertexShader9();
+			mVertex_state.pVertexShader->AddRef();
 			hr = S_OK;
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
-				*ppShader = mCurrentVertexShaderHandle;
+				*ppShader = mVertex_state.pVertexShader;
 			}
 			else {
-				*ppShader = reinterpret_cast<D3D9Wrapper::IDirect3DVertexShader9*>(mCurrentVertexShaderHandle->GetRealOrig());
+				*ppShader = reinterpret_cast<D3D9Wrapper::IDirect3DVertexShader9*>(mVertex_state.pVertexShader->GetRealOrig());
 			}
 		}
 		else {
@@ -5819,8 +6208,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetStreamSource(THIS_ UINT StreamNum
 	HRESULT hr = GetD3D9Device()->SetStreamSource(StreamNumber, baseVertexBuffer, OffsetInBytes, Stride);
 	if (SUCCEEDED(hr)) {
 		if (wrappedVertexBuffer) {
-			auto it = m_activeVertexBuffers.find(StreamNumber);
-			if (it != m_activeVertexBuffers.end()) {
+			auto it = mDevice_state.mVertexBuffers.find(StreamNumber);
+			if (it != mDevice_state.mVertexBuffers.end()) {
 				if (wrappedVertexBuffer != it->second.m_vertexBuffer) {
 					D3D9Wrapper::activeVertexBuffer avb;
 					avb.m_offsetInBytes = OffsetInBytes;
@@ -5829,10 +6218,14 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetStreamSource(THIS_ UINT StreamNum
 					wrappedVertexBuffer->Bound();
 					it->second.m_vertexBuffer->Unbound();
 					it->second = avb;
+					if(mRecorded_state.mRecording)
+						recordVertexBufferState(&mRecorded_state, StreamNumber, &avb);
 				}
 				else {
 					it->second.m_pStride = Stride;
 					it->second.m_offsetInBytes = OffsetInBytes;
+					if (mRecorded_state.mRecording)
+						recordVertexBufferState(&mRecorded_state, StreamNumber, &it->second);
 				}
 			}
 			else {
@@ -5841,15 +6234,19 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetStreamSource(THIS_ UINT StreamNum
 				avb.m_pStride = Stride;
 				avb.m_vertexBuffer = wrappedVertexBuffer;
 				wrappedVertexBuffer->Bound();
-				m_activeVertexBuffers.emplace(StreamNumber, avb);
+				mDevice_state.mVertexBuffers.emplace(StreamNumber, avb);
+				if (mRecorded_state.mRecording)
+					recordVertexBufferState(&mRecorded_state, StreamNumber, &avb);
 			}
 		}
 		else {
-			auto it = m_activeVertexBuffers.find(StreamNumber);
-			if (it != m_activeVertexBuffers.end()) {
+			auto it = mDevice_state.mVertexBuffers.find(StreamNumber);
+			if (it != mDevice_state.mVertexBuffers.end()) {
 				it->second.m_vertexBuffer->Unbound();
-				m_activeVertexBuffers.erase(it);
+				mDevice_state.mVertexBuffers.erase(it);
 			}
+			if (mRecorded_state.mRecording)
+				recordVertexBufferState(&mRecorded_state, StreamNumber, NULL);
 		}
 	}
 
@@ -5878,8 +6275,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetStreamSource(THIS_ UINT StreamNum
 		hr = D3DERR_INVALIDCALL;
 	}
 	else {
-		auto it = m_activeVertexBuffers.find(StreamNumber);
-		if (it == m_activeVertexBuffers.end()) {
+		auto it = mDevice_state.mVertexBuffers.find(StreamNumber);
+		if (it == mDevice_state.mVertexBuffers.end()) {
 			hr = S_OK;
 			*ppStreamData = NULL;
 			*pOffsetInBytes = 0;
@@ -5930,13 +6327,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetIndices(THIS_ IDirect3DIndexBuffe
 	CheckDevice(this);
 	HRESULT hr = GetD3D9Device()->SetIndices(baseIndexBuffer);
 	if (SUCCEEDED(hr)) {
-		if (pIndexBuffer != m_activeIndexBuffer) {
+		if (pIndexBuffer != mDevice_state.pIndexBuffer) {
 			if (pIndexBuffer)
 				pIndexBuffer->Bound();
-			if (m_activeIndexBuffer)
-				m_activeIndexBuffer->Unbound();
-			m_activeIndexBuffer = pIndexBuffer;
+			if (mDevice_state.pIndexBuffer)
+				mDevice_state.pIndexBuffer->Unbound();
+			mDevice_state.pIndexBuffer = pIndexBuffer;
 		}
+		if (mRecorded_state.mRecording)
+			recordIndexBufferState(&mRecorded_state, mDevice_state.pIndexBuffer);
 	}
 	LogDebug("  returns result=%x\n", hr);
 
@@ -5966,19 +6365,19 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetIndices(THIS_ D3D9Wrapper::IDirec
 		hr = D3DERR_INVALIDCALL;
 	}
 	else {
-		if (!m_activeIndexBuffer) {
+		if (!mDevice_state.pIndexBuffer) {
 			*ppIndexData = NULL;
 			hr = S_OK;
 		}
 		else {
-			baseIB = m_activeIndexBuffer->GetD3DIndexBuffer9();
-			m_activeIndexBuffer->AddRef();
+			baseIB = mDevice_state.pIndexBuffer->GetD3DIndexBuffer9();
+			mDevice_state.pIndexBuffer->AddRef();
 			hr = S_OK;
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
-				*ppIndexData = m_activeIndexBuffer;
+				*ppIndexData = mDevice_state.pIndexBuffer;
 			}
 			else {
-				*ppIndexData = reinterpret_cast<D3D9Wrapper::IDirect3DIndexBuffer9*>(m_activeIndexBuffer->GetRealOrig());
+				*ppIndexData = reinterpret_cast<D3D9Wrapper::IDirect3DIndexBuffer9*>(mDevice_state.pIndexBuffer->GetRealOrig());
 
 			}
 		}
@@ -6022,7 +6421,9 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::SetPixelShader(THIS_ IDirect3DPixelS
 		(wrappedShader,
 			&G->mVisitedPixelShaders,
 			G->mSelectedPixelShader,
-			&mCurrentPixelShaderHandle);
+			&mPixel_state.pPixelShader);
+	if (mRecorded_state.mRecording)
+		recordPixelShader(&mRecorded_state, mPixel_state.pPixelShader);
 	LogDebug("  returns result=%x\n", hr);
 	return hr;
 }
@@ -6039,15 +6440,15 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::GetPixelShader(THIS_ D3D9Wrapper::ID
 		hr = D3DERR_INVALIDCALL;
 	}
 	else {
-		if (mCurrentPixelShaderHandle) {
-			baseShader = mCurrentPixelShaderHandle->GetD3DPixelShader9();
-			mCurrentPixelShaderHandle->AddRef();
+		if (mPixel_state.pPixelShader) {
+			baseShader = mPixel_state.pPixelShader->GetD3DPixelShader9();
+			mPixel_state.pPixelShader->AddRef();
 			hr = S_OK;
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
-				*ppShader = mCurrentPixelShaderHandle;
+				*ppShader = mPixel_state.pPixelShader;
 			}
 			else {
-				*ppShader = reinterpret_cast<D3D9Wrapper::IDirect3DPixelShader9*>(mCurrentPixelShaderHandle->GetRealOrig());
+				*ppShader = reinterpret_cast<D3D9Wrapper::IDirect3DPixelShader9*>(mPixel_state.pPixelShader->GetRealOrig());
 			}
 		}
 		else {
@@ -6316,7 +6717,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurfaceEx(UINT Wid
 	if (!GetD3D9Device())
 	{
 		LogInfo("  postponing call because device was not created yet.\n");
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9((::LPDIRECT3DSURFACE9) 0, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9((LPDIRECT3DSURFACE9) 0, this, NULL, Width, Height);
 		wrapper->_Width = Width;
 		wrapper->_Height = Height;
 		wrapper->_Format = Format;
@@ -6358,18 +6759,18 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurfaceEx(UINT Wid
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&pRightDepthStencil, &info, &pDesc, this, pSharedHandle, SurfaceCreation::DepthStencilEx);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightDepthStencil);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightDepthStencil, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateDepthStencilSurfaceEx Direct Mode, failed to create right surface, falling back to mono, hr = %d", hr);
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 			}
 			else {
 				LogDebug("IDirect3DDevice9::CreateDepthStencilSurfaceEx Direct Mode, non stereo depth stencil");
-				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 				wrapper->resourceHandleInfo = info;
 			}
 		}
@@ -6379,7 +6780,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateDepthStencilSurfaceEx(UINT Wid
 	}
 	else {
 		hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::DepthStencilEx);
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 	}
 	if (ppSurface) {
@@ -6419,7 +6820,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateOffscreenPlainSurfaceEx(UINT W
 	HRESULT hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::OffscreenPlainEx);
 	if (baseSurface) {
 		D3D9Wrapper::IDirect3DSurface9 * wrapper;
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 		if (ppSurface) {
 			if (!(G->enable_hooks >= EnableHooksDX9::ALL)) {
@@ -6466,18 +6867,18 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateRenderTargetEx(UINT Width, UIN
 			if (ShouldDuplicate(&pDesc)) {
 				hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&pRightRenderTarget, &info, &pDesc, this, pSharedHandle, SurfaceCreation::RenderTargetEx);
 				if (!FAILED(hr)) {
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightRenderTarget);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, pRightRenderTarget, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 				else {
 					LogDebug("IDirect3DDevice9::CreateRenderTargetEx Direct Mode, failed to create right surface, falling back to mono, hr = %d", hr);
-					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+					wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 					wrapper->resourceHandleInfo = info;
 				}
 			}
 			else {
 				LogDebug("IDirect3DDevice9::CreateRenderTargetEx Direct Mode, non stereo render target");
-				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+				wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 				wrapper->resourceHandleInfo = info;
 			}
 		}
@@ -6487,7 +6888,7 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::CreateRenderTargetEx(UINT Width, UIN
 	}
 	else {
 		hr = CreateSurface<::IDirect3DSurface9, D3D2DTEXTURE_DESC>(&baseSurface, &info, &pDesc, this, pSharedHandle, SurfaceCreation::RenderTargetEx);
-		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL);
+		wrapper = IDirect3DSurface9::GetDirect3DSurface9(baseSurface, this, NULL, pDesc.Width, pDesc.Height);
 		wrapper->resourceHandleInfo = info;
 	}
 	if (ppSurface) {
@@ -6550,8 +6951,8 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::PresentEx(RECT * pSourceRect, const 
 
 	// Every presented frame, we want to take some CPU time to run our actions,
 	// which enables hunting, and snapshots, and aiming overrides and other inputs
-	CachedStereoValues prePresentcachedStereoValues;
-	RunFrameActions(this, &prePresentcachedStereoValues);
+	//CachedStereoValues prePresentcachedStereoValues;
+	RunFrameActions(this);
 
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -6573,20 +6974,20 @@ STDMETHODIMP D3D9Wrapper::IDirect3DDevice9::PresentEx(RECT * pSourceRect, const 
 	// Update the stereo params texture just after the present so that
 	// shaders get the new values for the current frame:
 	this->stereo_params_updated_this_frame = false;
-	CachedStereoValues postPresentcachedStereoValues;
-	UpdateStereoParams(false, &postPresentcachedStereoValues);
+	//CachedStereoValues postPresentcachedStereoValues;
+	UpdateStereoParams();
 	G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
 
 	// Run the post present command list now, which can be used to restore
 	// state changed in the pre-present command list, or to perform some
 	// action at the start of a frame:
 	GetD3D9Device()->BeginScene();
-	RunCommandList(this, &G->post_present_command_list, NULL, true, &postPresentcachedStereoValues);
+	RunCommandList(this, &G->post_present_command_list, NULL, true);
 	GetD3D9Device()->EndScene();
-	if (G->gAutoDetectDepthBuffer) {
-		DetectDepthSource();
-		drawCalls = vertices = 0;
-	}
+	//if (G->gAutoDetectDepthBuffer) {
+		//DetectDepthSource();
+		//drawCalls = vertices = 0;
+	//}
 	if (profiling)
 		Profiling::end(&profiling_state, &Profiling::present_overhead);
 	if (hr == D3DERR_DEVICELOST)

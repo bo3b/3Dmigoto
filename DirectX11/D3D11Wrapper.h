@@ -4,11 +4,12 @@
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 
-
 void InitD311();
 void DestroyDLL();
 
 void NvAPIOverride();
+
+void ShowDebugInfo(ID3D11Device *origDevice);
 
 extern "C" HMODULE (__stdcall *fnOrigLoadLibraryExW)(
 	_In_       LPCWSTR lpLibFileName,
@@ -18,6 +19,85 @@ extern "C" HMODULE (__stdcall *fnOrigLoadLibraryExW)(
 
 extern "C" HMODULE __stdcall Hooked_LoadLibraryExW(_In_ LPCWSTR lpLibFileName, _Reserved_ HANDLE hFile, _In_ DWORD dwFlags);
 
+extern "C" HMODULE(__stdcall *fnOrigLoadLibraryExA)(
+	_In_       LPCSTR lpLibFileName,
+	_Reserved_ HANDLE  hFile,
+	_In_       DWORD   dwFlags
+	);
+
+extern "C" HMODULE __stdcall Hooked_LoadLibraryExA(_In_ LPCSTR lpLibFileName, _Reserved_ HANDLE hFile, _In_ DWORD dwFlags);
+
+extern "C" HMODULE(__stdcall *fnOrigLoadLibraryA)(
+	_In_       LPCSTR lpLibFileName
+	);
+
+extern "C" HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName);
+
+extern "C" HMODULE(__stdcall *fnOrigLoadLibraryW)(
+	_In_       LPCWSTR lpLibFileName
+	);
+
+extern "C" HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName);
+
+
+typedef BOOL(WINAPI *isSandBoxStereoEnabled_Type)();
+typedef void (WINAPI *CheckCompatibility_Type)(DWORD_PTR arg_0);
+typedef BOOL (WINAPI *IsMonitorPoweredOff_Type)();
+typedef BOOL (WINAPI *StereoAllowed_Type)();
+typedef void (WINAPI *checkAndDisableMSStereo_Type)();
+typedef BOOL (WINAPI *isAdapterQuadro_Type)();
+typedef BOOL(WINAPI *isCardCompatible_Type)();
+typedef BOOL(WINAPI *isDisplayQualified_Type)();
+typedef BOOL(WINAPI *isForceModeEnumerationRequired_Type)();
+typedef BOOL(WINAPI *isStereoObjInitialized_Type)();
+
+typedef void (WINAPI *GetAutoStereoInterface_Type)();
+typedef void (WINAPI *GetSVCInterface_Type)();
+typedef void (WINAPI *RefreshStereoForEDIDRead_Type)();
+typedef void (WINAPI *StereoObjFactory_Type)();
+typedef void (WINAPI *StereoObjFactory1_Type)();
+typedef void (WINAPI *getAegisDTLicense_Type)();
+typedef void (WINAPI *getLastActiveWindowHandle_Type)(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8, DWORD_PTR arg_C);
+typedef void (WINAPI *getSandBoxStereoDefaultProfile_Type)(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8);
+typedef void (WINAPI *getSandBoxStereoMode_Type)(DWORD_PTR arg_0);
+
+typedef void (WINAPI *setDWMSyncWar_Type)(BYTE arg_0);
+typedef void (WINAPI *setMode_Type)(DWORD_PTR arg_0, DWORD_PTR arg_4);
+typedef void (WINAPI *syncMSNVStereo_Type)();
+
+typedef void (WINAPI *StereoSvcInterfaceFactory_Type)();
+
+//extern "C" HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName);
+extern isSandBoxStereoEnabled_Type fnisSandBoxStereoEnabled;
+
+extern CheckCompatibility_Type fnCheckCompatibility;
+extern IsMonitorPoweredOff_Type fnIsMonitorPoweredOff;
+extern StereoAllowed_Type fnStereoAllowed;
+extern IsMonitorPoweredOff_Type fnisSandBoxStereoEnabled;
+extern checkAndDisableMSStereo_Type fncheckAndDisableMSStereo;
+extern isAdapterQuadro_Type fnisAdapterQuadro;
+extern isCardCompatible_Type fnisCardCompatible;
+
+extern isDisplayQualified_Type fnisDisplayQualified;
+extern isForceModeEnumerationRequired_Type fnisForceModeEnumerationRequired;
+extern isAdapterQuadro_Type fnisAdapterQuadro;
+extern isStereoObjInitialized_Type fnisStereoObjInitialized;
+
+extern GetAutoStereoInterface_Type fnGetAutoStereoInterface;
+extern GetSVCInterface_Type fnGetSVCInterface;
+extern RefreshStereoForEDIDRead_Type fnRefreshStereoForEDIDRead;
+extern StereoObjFactory_Type fnStereoObjFactory;
+extern StereoObjFactory1_Type fnStereoObjFactory1;
+extern getAegisDTLicense_Type fngetAegisDTLicense;
+extern getLastActiveWindowHandle_Type fngetLastActiveWindowHandle;
+extern getSandBoxStereoDefaultProfile_Type fngetSandBoxStereoDefaultProfile;
+extern getSandBoxStereoMode_Type fngetSandBoxStereoMode;
+
+extern setDWMSyncWar_Type fnsetDWMSyncWar;
+extern setMode_Type fnsetMode;
+extern syncMSNVStereo_Type fnsyncMSNVStereo;
+
+extern StereoSvcInterfaceFactory_Type fnStereoSvcInterfaceFactory;
 
 // These are moved up to the header file so we can call them from elsewhere.
 // We can't include d3d11.lib as a linker connection, because we are reimplementing

@@ -20,7 +20,7 @@
 // another. d3dx.ini was never a good name anyway since it doesn't indicate
 // what tool it belongs to, but we're stuck with that in DX11 for historical
 // reasons. Let's not make the same mistake a second time:
-#define INI_FILENAME L"3dmigoto9.ini"
+//#define INI_FILENAME L"3dmigoto9.ini"
 
 // List all the section prefixes which may contain a command list here and
 // whether they are a prefix or an exact match. Listing a section here will not
@@ -867,7 +867,31 @@ float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *f
 
 	return ret;
 }
+float GetIniHex(const wchar_t *section, const wchar_t *key, float def, bool *found, IniFile *ini)
+{
+	wchar_t val[32];
+	float ret = def;
+	uint32_t num;
+	int len;
 
+	if (found)
+		*found = false;
+
+	if (GetIniString(section, key, 0, val, 32, ini)) {
+		swscanf_s(val, L"%x%n", &num, &len);
+		if (len != wcslen(val)) {
+			IniWarning("  WARNING: Floating point parse error: %S=%S\n", key, val);
+		}
+		else {
+			ret = *((float*)&num);
+			if (found)
+				*found = true;
+			LogInfo("  %S=%f\n", key, ret);
+		}
+	}
+
+	return ret;
+}
 int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, IniFile *ini, bool warn)
 {
 	wchar_t val[32];
@@ -953,7 +977,10 @@ static UINT64 GetIniHash(const wchar_t *section, const wchar_t *key, UINT64 def,
 		*found = false;
 
 	if (GetIniString(section, key, NULL, &val, &migoto_ini)) {
-		sscanf_s(val.c_str(), "%16llx%n", &ret, &len);
+		if (G->helix_fix)
+			sscanf_s(val.c_str(), "%08X%n", &ret, &len);
+		else
+			sscanf_s(val.c_str(), "%16llx%n", &ret, &len);
 		if (len != val.length()) {
 			IniWarning("  WARNING: Hash parse error: %S=%s\n", key, val.c_str());
 		}
@@ -1292,16 +1319,12 @@ static void RegisterPresetKeyBindings()
 			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay);
 	}
 }
-static void EnumerateHelixPresetOverrideSections()
-{
-
-}
 static void EnumeratePresetOverrideSections()
 {
 	wstring preset_id;
 	IniSections::iterator lower, upper, i;
-
-	presetOverrides.clear();
+	if (!G->helix_fix)
+		presetOverrides.clear();
 
 	lower = migoto_ini.ini_sections.lower_bound(wstring(L"Preset"));
 	upper = prefix_upper_bound(migoto_ini.ini_sections, wstring(L"Preset"));
@@ -1316,10 +1339,6 @@ static void EnumeratePresetOverrideSections()
 		// Construct a preset in the global list:
 		presetOverrides[preset_id];
 	}
-}
-static void ParseHelixPresetOverrideSections()
-{
-
 }
 static void ParsePresetOverrideSections()
 {
@@ -1347,7 +1366,30 @@ static void ParsePresetOverrideSections()
 		preset->ParseIniSection(id);
 	}
 }
+static void ParseHelixPresetOverrideSections()
+{
+	wstring preset_id;
+	PresetOverride *preset;
+	IniSections::iterator lower, upper, i;
 
+	presetOverrides.clear();
+
+	lower = helix_ini.ini_sections.lower_bound(wstring(L"PRES"));
+	upper = prefix_upper_bound(helix_ini.ini_sections, wstring(L"PRES"));
+
+	for (i = lower; i != upper; i++) {
+		const wchar_t *id = i->first.c_str();
+
+		// Convert to lower case
+		preset_id = id;
+		std::transform(preset_id.begin(), preset_id.end(), preset_id.begin(), ::towlower);
+
+		// Construct a preset in the global list:
+		presetOverrides[preset_id];
+		preset = &presetOverrides[preset_id];
+		preset->ParseHelixIniSection(id);
+	}
+}
 static char* type_to_format(float type)
 {
 	return "%f%n";
@@ -1737,7 +1779,7 @@ static void ParseResourceSections()
 }
 static bool ParseHelixShaderOverrideLine(const wchar_t *ini_section,
 	const wchar_t *lhs, wstring *rhs, wstring *raw_line,
-	CommandList *command_list,
+	CommandList *command_list, CommandList *post_command_list,
 	const wstring *ini_namespace,
 	wchar_t shader_type)
 {
@@ -1748,6 +1790,10 @@ static bool ParseHelixShaderOverrideLine(const wchar_t *ini_section,
 	if (ParseHelixShaderOverrideGetSampler(ini_section, lhs, rhs, raw_line, command_list, ini_namespace, shader_type))
 		return true;
 	if (ParseHelixShaderOverrideSetSampler(ini_section, lhs, rhs, raw_line, command_list, ini_namespace, shader_type))
+		return true;
+	if (ParseHelixShaderOverrideSetVSStereoParams(ini_section, lhs, rhs, raw_line, command_list, post_command_list, ini_namespace, shader_type))
+		return true;
+	if (ParseHelixShaderOverrideSetPSStereoParams(ini_section, lhs, rhs, raw_line, command_list, post_command_list, ini_namespace, shader_type))
 		return true;
 	return false;
 }
@@ -1761,6 +1807,12 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 	const wstring *ini_namespace)
 {
 	if (ParseCommandListGeneralCommands(ini_section, lhs, rhs, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
+		return true;
+
+	if (ParseCommandListSetViewport(ini_section, lhs, rhs, command_list, ini_namespace))
+		return true;
+
+	if (ParseCommandListSetRenderState(ini_section, lhs, rhs, command_list, ini_namespace))
 		return true;
 
 	if (ParseCommandListSetShaderConstant(ini_section, lhs, rhs, command_list, ini_namespace))
@@ -1905,7 +1957,7 @@ static void ParseCommandList(const wchar_t *id,
 		post_command_list->scope = NULL;
 }
 static void ParseHelixShaderOverride(const wchar_t *id,
-	CommandList *command_list, wchar_t shader_type)
+	CommandList *command_list, CommandList *post_command_list, wchar_t shader_type)
 {
 	IniSectionVector *section = NULL;
 	IniSectionVector::iterator entry;
@@ -1921,6 +1973,11 @@ static void ParseHelixShaderOverride(const wchar_t *id,
 	command_list->scope = &scope;
 	registered_command_lists.push_back(command_list);
 
+	post_command_list->ini_section = id;
+	post_command_list->post = true;
+	post_command_list->scope = &scope;
+	registered_command_lists.push_back(post_command_list);
+
 	GetIniSection(&section, id, &helix_ini);
 	for (entry = section->begin(); entry < section->end(); entry++) {
 		key = &entry->first;
@@ -1935,7 +1992,7 @@ static void ParseHelixShaderOverride(const wchar_t *id,
 
 		key_ptr = key->c_str();
 
-		if (ParseHelixShaderOverrideLine(id, key_ptr, val, raw_line, command_list, &entry->ini_namespace, shader_type)) {
+		if (ParseHelixShaderOverrideLine(id, key_ptr, val, raw_line, command_list, post_command_list, &entry->ini_namespace, shader_type)) {
 			LogInfo("  %S\n", raw_line->c_str());
 			continue;
 		}
@@ -1950,6 +2007,7 @@ static void ParseHelixShaderOverride(const wchar_t *id,
 		IniWarning("WARNING: [%S] helix scope unbalanced\n", id);
 
 	command_list->scope = NULL;
+	post_command_list->scope = NULL;
 }
 static void ParseDriverProfile()
 {
@@ -2184,6 +2242,8 @@ static void ParseConstantsSection()
 	// Second pass for the command list:
 	G->constants_command_list.clear();
 	G->post_constants_command_list.clear();
+	if (G->helix_fix)
+		G->constants_command_list.commands.insert(G->constants_command_list.commands.end(), G->helix_consts.begin(), G->helix_consts.end());
 	ParseCommandList(L"Constants", &G->constants_command_list, &G->post_constants_command_list, NULL);
 }
 
@@ -2300,15 +2360,26 @@ static void warn_deprecated_shaderoverride_options(const wchar_t *id, ShaderOver
 }
 // List of keys in [ShaderOverride] sections that are processed in this
 // function. Used by ParseCommandList to find any unrecognised lines.
+//wchar_t *ShaderOverrideIniKeys[] = {
+//	L"hash",
+//	L"per_frame",
+//	L"allow_duplicate_hash",
+//	L"depth_filter",
+//	L"partner",
+//	L"analyse_options",
+//	L"model",
+//	L"disable_scissor",
+//	NULL
+//};
 wchar_t *ShaderOverrideIniKeys[] = {
 	L"hash",
 	L"per_frame",
 	L"allow_duplicate_hash",
 	L"depth_filter",
 	L"partner",
-	L"analyse_options",
 	L"model",
 	L"disable_scissor",
+	L"filter_index",
 	NULL
 };
 static void _ParseHelixShaderOverrideSections(IniSections::iterator lower, IniSections::iterator upper, wchar_t shader_type)
@@ -2335,7 +2406,7 @@ static void _ParseHelixShaderOverrideSections(IniSections::iterator lower, IniSe
 		if (!duplicate)
 			override->first_ini_section = id;
 		override->allow_duplicate_hashes = 1;
-		ParseHelixShaderOverride(id, &override->command_list, shader_type);
+		ParseHelixShaderOverride(id, &override->command_list, &override->post_command_list, shader_type);
 	}
 }
 
@@ -4054,17 +4125,24 @@ void LoadHelixConfigFile() {
 
 	LogInfo("_helix [General]\n");
 	G->helix_skip_set_scissor_rect = GetIniBool(L"General", L"SkipSetScissorRect", false, NULL, &helix_ini);
-	G->helix_StereoParamsVertexReg = GetIniInt(L"General", L"DefVSSampler", -1, NULL, &helix_ini);
+	G->helix_StereoParamsVertexReg = GetIniInt(L"General", L"DefVSSampler", 257, NULL, &helix_ini);
+	G->helix_DefVSConst1 = GetIniInt(L"General", L"DefVSConst1", -1, NULL, &helix_ini);
+	//if (G->helix_DefVSConst1 >= 0)
+		//G->IniConstants[G->helix_DefVSConst1] = float4();
+	G->helix_DefVSConst2 = GetIniInt(L"General", L"DefVSConst2", -1, NULL, &helix_ini);
+	//if (G->helix_DefVSConst2 >= 0)
+		//G->IniConstants[G->helix_DefVSConst2] = float4();
 	if (!(G->helix_StereoParamsVertexReg >= D3D9_VERTEX_INPUT_START_REG && G->helix_StereoParamsVertexReg < (D3D9_VERTEX_INPUT_START_REG + D3D9_VERTEX_INPUT_TEXTURE_SLOT_COUNT))) {
 		IniWarning("WARNING: helix vertex stereo_params=%i out of range\n", G->helix_StereoParamsVertexReg);
 		G->helix_StereoParamsVertexReg = -1;
 	}
-	G->helix_StereoParamsPixelReg = GetIniInt(L"General", L"DefPSSampler", -1, NULL, &helix_ini);
+	G->helix_StereoParamsPixelReg = GetIniInt(L"General", L"DefPSSampler", 13, NULL, &helix_ini);
 	if (G->helix_StereoParamsPixelReg >= D3D9_PIXEL_INPUT_TEXTURE_SLOT_COUNT || G->helix_StereoParamsPixelReg < 0 && G->helix_StereoParamsPixelReg != -1) {
 		IniWarning("WARNING: helix pixel stereo_params=%i out of range\n", G->helix_StereoParamsPixelReg);
 		G->helix_StereoParamsPixelReg = -1;
 	}
 	ParseHelixShaderOverrideSections();
+	ParseHelixPresetOverrideSections();
 }
 void LoadConfigFile()
 {
@@ -4196,13 +4274,16 @@ void LoadConfigFile()
 	G->SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL, &migoto_ini);
 	G->SCREEN_UPSCALING = GetIniInt(L"Device", L"upscaling", 0, NULL, &migoto_ini);
 
-	G->multi_process_share_globals = GetIniBool(L"Device", L"multi_process_share_globals", 0, NULL, &migoto_ini);
+	G->multi_process_share_globals = GetIniBool(L"Device", L"multi_process_share_globals", false, NULL, &migoto_ini);
 	G->gForwardToEx = GetIniBool(L"Device", L"foward_to_ex", 0, NULL, &migoto_ini);
 
 	G->gAutoDetectDepthBuffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", 0, NULL, &migoto_ini);
+	G->preserve_depth_buffers = GetIniBool(L"Device", L"preserve_depth_buffers", 0, NULL, &migoto_ini);
+	G->clear_index_override = GetIniInt(L"Device", L"clear_index_override", std::numeric_limits<UINT>::max(), NULL, &migoto_ini);
 
 	G->stereoblit_control_set_once = GetIniBool(L"Stereo", L"stereoblit_control_set_once", 0, NULL, &migoto_ini);
 	G->update_stereo_params_freq = GetIniFloat(L"Stereo", L"update_stereo_params_freq", 0.0f, NULL, &migoto_ini);
+	G->use_cached_stereo_values = GetIniBool(L"Stereo", L"use_cached_stereo_values", true, NULL, &migoto_ini);
 
 	G->intercept_window_proc = GetIniBool(L"Device", L"intercept_window_proc", 1, NULL, &migoto_ini);
 	G->adjust_message_pt = GetIniBool(L"Device", L"adjust_message_pt", 0, NULL, &migoto_ini);

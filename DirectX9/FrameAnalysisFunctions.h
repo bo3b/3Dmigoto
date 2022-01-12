@@ -8,18 +8,18 @@
 #include <shlguid.h>
 #include "FrameAnalysis.h"
 
-#undef NOMINMAX
-#ifndef NOMINMAX
-
-#ifndef max
-#define max(a,b)            (((a) > (b)) ? (a) : (b))
-#endif
-
-#ifndef min
-#define min(a,b)            (((a) < (b)) ? (a) : (b))
-#endif
-
-#endif
+//#undef NOMINMAX
+//#ifndef NOMINMAX
+//
+//#ifndef max
+//#define max(a,b)            (((a) > (b)) ? (a) : (b))
+//#endif
+//
+//#ifndef min
+//#define min(a,b)            (((a) < (b)) ? (a) : (b))
+//#endif
+//
+//#endif
 
 // Flag introduced in Windows 10 Fall Creators Update
 // Someone was clearly on crack when they decided this flag was necessary
@@ -737,8 +737,8 @@ void D3D9Wrapper::FrameAnalysisDevice::dedupe_buf_filename_vb_txt(const wchar_t 
 
 	::D3DVERTEXELEMENT9 decl[MAXD3DDECLLENGTH];
 	UINT numElements;
-	layout->GetDeclaration(decl, &numElements);
 	if (layout) {
+		layout->GetDeclaration(decl, &numElements);
 		layout_hash = crc32c_hw(0, decl, (sizeof(::D3DVERTEXELEMENT9)*numElements));
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-layout=%08x", layout_hash);
 	}
@@ -768,12 +768,12 @@ static void dump_ia_layout(FILE *fd, ::D3DVERTEXELEMENT9 *vertex_elemet, UINT nu
 
 	for (i = 0; i < num_elements; i++) {
 		fprintf(fd, "element[%i]:\n", i);
-		fprintf(fd, "  SemanticName: %s\n", ::D3DDECLUSAGE(vertex_elemet[i].Usage));
+		fprintf(fd, "  SemanticName: %u\n", D3DDECLUSAGE(vertex_elemet[i].Usage));
 		fprintf(fd, "  SemanticIndex: %u\n", vertex_elemet[i].UsageIndex);
-		fprintf(fd, "  Format: %s\n", ::D3DDECLTYPE(vertex_elemet[i].Type));
+		fprintf(fd, "  Format: %u\n", D3DDECLTYPE(vertex_elemet[i].Type));
 		fprintf(fd, "  InputSlot: %u\n", vertex_elemet[i].Stream);
 		fprintf(fd, "  Offset: %u\n", vertex_elemet[i].Offset);
-		fprintf(fd, "  Method: %u\n", ::D3DDECLMETHOD (vertex_elemet[i].Method));
+		fprintf(fd, "  Method: %u\n", D3DDECLMETHOD(vertex_elemet[i].Method));
 	}
 }
 
@@ -865,36 +865,36 @@ static int fprint_decltype(FILE *fd, ::D3DDECLTYPE type, uint8_t *buf)
 	unsigned i;
 
 	switch (type) {
-	case ::D3DDECLTYPE_FLOAT1:
-			return fprintf(fd, "%08x", f[0]);
-	case ::D3DDECLTYPE_FLOAT2:
-		return fprintf(fd, "%08x, %08x", f[0], f[1]);
-	case ::D3DDECLTYPE_FLOAT3:
-		return fprintf(fd, "%08x, %08x, %08x", f[0], f[1], f[2]);
-	case ::D3DDECLTYPE_FLOAT4:
-		return fprintf(fd, "%08x, %08x, %08x, %08x", f[0], f[1], f[2], f[3]);
-	case ::D3DDECLTYPE_D3DCOLOR:
-		return fprintf(fd, "%08x, %08x, %08x, %08x", u8[0], u8[1], u8[2], u8[3]);
-	case ::D3DDECLTYPE_UBYTE4:
-		return fprintf(fd, "%08x, %08x, %08x, %08x", u8[0], u8[1], u8[2], u8[3]);
-	case ::D3DDECLTYPE_UBYTE4N:
+	case D3DDECLTYPE_FLOAT1:
+		return fprintf(fd, "%.9g", f[0]);
+	case D3DDECLTYPE_FLOAT2:
+		return fprintf(fd, "%.9g, %.9g", f[0], f[1]);
+	case D3DDECLTYPE_FLOAT3:
+		return fprintf(fd, "%.9g, %.9g, %.9g", f[0], f[1], f[2]);
+	case D3DDECLTYPE_FLOAT4:
+		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", f[0], f[1], f[2], f[3]);
+	case D3DDECLTYPE_D3DCOLOR:
+		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", unorm8(u8[2]), unorm8(u8[1]), unorm8(u8[0]), unorm8(u8[3]));
+	case D3DDECLTYPE_UBYTE4:
+		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", u8[0], u8[1], u8[2], u8[3]);
+	case D3DDECLTYPE_UBYTE4N:
 		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", unorm8(u8[0]), unorm8(u8[1]), unorm8(u8[2]), unorm8(u8[3]));
-	case ::D3DDECLTYPE_SHORT2:
-		return fprintf(fd, "%08x, %08x", s16[0], s16[1]);
-	case ::D3DDECLTYPE_SHORT2N:
+	case D3DDECLTYPE_SHORT2:
+		return fprintf(fd, "%i, %i", s16[0], s16[1]);
+	case D3DDECLTYPE_SHORT2N:
 		return fprintf(fd, "%.9g, %.9g", snorm16(s16[0]), snorm16(s16[1]));
-	case ::D3DDECLTYPE_USHORT2N:
+	case D3DDECLTYPE_USHORT2N:
 		return fprintf(fd, "%.9g, %.9g", unorm16(s16[0]), unorm16(s16[1]));
-	case ::D3DDECLTYPE_FLOAT16_2:
+	case D3DDECLTYPE_FLOAT16_2:
 		return fprintf(fd, "%.9g, %.9g", float16(u16[0]), float16(u16[1]));
-	case ::D3DDECLTYPE_SHORT4:
-		return fprintf(fd, "%08x, %08x, %08x, %08x", s8[0], s8[1], s8[2], s8[3]);
-	case ::D3DDECLTYPE_SHORT4N:
+	case D3DDECLTYPE_SHORT4:
+		return fprintf(fd, "%i %i, %i, %i", s8[0], s8[1], s8[2], s8[3]);
+	case D3DDECLTYPE_SHORT4N:
 		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", snorm16(s8[0]), snorm16(s8[1]), snorm16(s8[2]), snorm16(s8[3]));
-	case ::D3DDECLTYPE_USHORT4N:
+	case D3DDECLTYPE_USHORT4N:
 		return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", unorm16(u16[0]), unorm16(u16[1]), unorm16(u16[2]), unorm16(u16[3]));
-	case ::D3DDECLTYPE_FLOAT16_4:
-		return fprintf(fd, "%08x, %08x", float16(u16[0]), float16(u16[1]), float16(u16[2]), float16(u16[3]));
+	case D3DDECLTYPE_FLOAT16_4:
+		return fprintf(fd, "%.9g, %.9g", float16(u16[0]), float16(u16[1]), float16(u16[2]), float16(u16[3]));
 	case ::D3DDECLTYPE_UDEC3:
 	case ::D3DDECLTYPE_DEC3N:
 		// TODO: Unusual field sizes:
@@ -920,7 +920,7 @@ static void dump_vb_elem(FILE *fd, uint8_t *buf,
 
 	offset = vertex_element[elem].Offset;
 
-	fprintf(fd, "vb%i[%u]+%03u %s", slot, vb_idx, offset, ::D3DDECLUSAGE(vertex_element[elem].Usage));
+	fprintf(fd, "vb%i[%u]+%03u %u", slot, vb_idx, offset, D3DDECLUSAGE(vertex_element[elem].Usage));
 	if (vertex_element[elem].UsageIndex)
 		fprintf(fd, "%u", vertex_element[elem].UsageIndex);
 	fprintf(fd, ": ");
@@ -1172,7 +1172,7 @@ void D3D9Wrapper::FrameAnalysisDevice::determine_vb_count(UINT *count, ::IDirect
 		if (call_info->NumVertices)
 			ib_end = min(ib_end, ib_start + call_info->NumVertices);
 		for (i = ib_start; i < ib_end; i++)
-			max_vertex = max(max_vertex, buf16[i]);
+			max_vertex = _max(max_vertex, buf16[i]);
 		*count = max_vertex + 1;
 		break;
 	case ::D3DFMT_INDEX32:
@@ -1209,7 +1209,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBufferImmediateCtx(ID3D9Buffer *stagi
 		return;
 	}
 
-	dedupe_buf_filename(staging, orig_desc, &map, bin_filename, MAX_PATH);
+	dedupe_buf_filename(staging, orig_desc, map, bin_filename, MAX_PATH);
 
 	ext = filename.find_last_of(L'.');
 	bin_ext = wcsrchr(bin_filename, L'.');
@@ -1242,13 +1242,13 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBufferImmediateCtx(ID3D9Buffer *stagi
 			determine_vb_count(&count, staged_ib_for_vb, call_info, ib_off_for_vb, ib_fmt);
 			dedupe_buf_filename_vb_txt(bin_filename, txt_filename, MAX_PATH, idx, stride, offset, first, count, layout, topology, call_info);
 			if (GetFileAttributes(txt_filename) == INVALID_FILE_ATTRIBUTES) {
-				DumpVBTxt(txt_filename, &map, orig_desc->Size, idx, stride, offset, first, count, layout, topology, call_info);
+				DumpVBTxt(txt_filename, map, orig_desc->Size, idx, stride, offset, first, count, layout, topology, call_info);
 			}
 		}
 		else if (buf_type_mask & FrameAnalysisOptions::DUMP_IB) {
 			dedupe_buf_filename_ib_txt(bin_filename, txt_filename, MAX_PATH, ib_fmt, offset, first, count, topology);
 			if (GetFileAttributes(txt_filename) == INVALID_FILE_ATTRIBUTES) {
-				DumpIBTxt(txt_filename, &map, orig_desc->Size, ib_fmt, offset, first, count, topology);
+				DumpIBTxt(txt_filename, map, orig_desc->Size, ib_fmt, offset, first, count, topology);
 			}
 		}
 		else {
@@ -1257,7 +1257,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBufferImmediateCtx(ID3D9Buffer *stagi
 
 			dedupe_buf_filename_txt(bin_filename, txt_filename, MAX_PATH, '?', idx, stride, offset);
 			if (GetFileAttributes(txt_filename) == INVALID_FILE_ATTRIBUTES) {
-				DumpBufferTxt(txt_filename, &map, orig_desc->Size, '?', idx, stride, offset);
+				DumpBufferTxt(txt_filename, map, orig_desc->Size, '?', idx, stride, offset);
 			}
 		}
 		link_deduplicated_files(filename.c_str(), txt_filename);
@@ -1278,11 +1278,11 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBufferImmediateCtx(ID3D9Buffer *stagi
 out_unmap:
 	staging->Unlock();
 }
-static HRESULT _CreateBuffer(::IDirect3DVertexBuffer9 *buffer, ::D3DVERTEXBUFFER_DESC *desc, ::IDirect3DDevice9 *device) {
-	return device->CreateVertexBuffer(desc->Size, desc->Usage, desc->FVF, desc->Pool, &buffer, NULL);
+static HRESULT _CreateBuffer(IDirect3DVertexBuffer9 **buffer, D3DVERTEXBUFFER_DESC *desc, IDirect3DDevice9 *device) {
+	return device->CreateVertexBuffer(desc->Size, desc->Usage, desc->FVF, desc->Pool, buffer, NULL);
 }
-static HRESULT _CreateBuffer(::IDirect3DIndexBuffer9 *buffer, ::D3DINDEXBUFFER_DESC *desc, ::IDirect3DDevice9 *device) {
-	return device->CreateIndexBuffer(desc->Size, desc->Usage, desc->Format, desc->Pool, &buffer, NULL);
+static HRESULT _CreateBuffer(IDirect3DIndexBuffer9 **buffer, D3DINDEXBUFFER_DESC *desc, IDirect3DDevice9 *device) {
+	return device->CreateIndexBuffer(desc->Size, desc->Usage, desc->Format, desc->Pool, buffer, NULL);
 }
 template<typename ID3D9Buffer, typename ID3D9BufferDesc>
 void D3D9Wrapper::FrameAnalysisDevice::DumpBuffer(ID3D9Buffer *buffer, wchar_t *filename,
@@ -1307,7 +1307,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBuffer(ID3D9Buffer *buffer, wchar_t *
 
 	desc.Pool = ::D3DPOOL_SYSTEMMEM;
 	desc.Usage &= ~D3DUSAGE_DYNAMIC;
-	hr = _CreateBuffer(staging, &desc, GetPassThroughOrigDevice());
+	hr = _CreateBuffer(&staging, &desc, GetPassThroughOrigDevice());
 	if (FAILED(hr)) {
 		FALogErr("DumpBuffer failed to create staging buffer: 0x%x\n", hr);
 		return;
@@ -1323,11 +1323,10 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpBuffer(ID3D9Buffer *buffer, wchar_t *
 
 	// We can return the staged index buffer for later use when dumping the
 	// vertex buffers as text, to determine the maximum vertex count:
-	if (staged_b_ret) {
+	if (staged_b_ret)
 		*staged_b_ret = staging;
-		staging->AddRef();
-	}
-	staging->Release();
+	else
+		staging->Release();
 }
 void D3D9Wrapper::FrameAnalysisDevice::DumpResource(::IDirect3DResource9 *resource, wchar_t *filename,
 	FrameAnalysisOptions buf_type_mask, int idx, ::D3DFORMAT format,
@@ -1492,10 +1491,10 @@ HRESULT D3D9Wrapper::FrameAnalysisDevice::FrameAnalysisFilename(wchar_t *filenam
 	if (analyse_options & FrameAnalysisOptions::FILENAME_HANDLE)
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"@%p", handle);
 
-		if (mCurrentVertexShaderHandle && mCurrentVertexShaderHandle->hash)
-			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-vs=%016I64x", mCurrentVertexShaderHandle->hash);
-		if (mCurrentPixelShaderHandle && mCurrentPixelShaderHandle->hash)
-			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-ps=%016I64x", mCurrentPixelShaderHandle->hash);
+	if (mVertex_state.pVertexShader && mVertex_state.pVertexShader->hash)
+		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-vs=%016I64x", mVertex_state.pVertexShader->hash);
+	if (mPixel_state.pPixelShader && mPixel_state.pPixelShader->hash)
+		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-ps=%016I64x", mPixel_state.pPixelShader->hash);
 
 
 	hr = StringCchPrintfW(pos, rem, L".XXX");
@@ -1848,10 +1847,10 @@ void D3D9Wrapper::FrameAnalysisDevice::_DumpTextures(char shader_type)
 			continue;
 		}
 		if (shader_type == 'v') {
-			texture = m_activeTextureStages[D3DDMAPSAMPLER + (i + 1)];
+			texture = mDevice_state.mTextureStages[D3DDMAPSAMPLER + (i + 1)];
 		}
 		else {
-			texture = m_activeTextureStages[i];
+			texture = mDevice_state.mTextureStages[i];
 		}
 		::D3DRESOURCETYPE type = texture->GetD3DResource9()->GetType();
 		switch (type)
@@ -1987,7 +1986,7 @@ void D3D9Wrapper::FrameAnalysisDevice::_DumpCBs(char shader_type, wchar_t consta
 
 void D3D9Wrapper::FrameAnalysisDevice::DumpCBs()
 {
-	if (mCurrentVertexShaderHandle && mCurrentVertexShaderHandle->hash) {
+	if (mVertex_state.pVertexShader && mVertex_state.pVertexShader->hash) {
 		float floats[D3D9_MAX_VERTEX_FLOAT_CONSTANT_SLOT_COUNT * 4];
 		GetPassThroughOrigDevice()->GetVertexShaderConstantF(0, floats, D3D9_MAX_VERTEX_FLOAT_CONSTANT_SLOT_COUNT);
 		_DumpCBs('v', 'f', floats, D3D9_MAX_VERTEX_FLOAT_CONSTANT_SLOT_COUNT * 16, -1, -1);
@@ -1998,7 +1997,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpCBs()
 		GetPassThroughOrigDevice()->GetVertexShaderConstantB(0, bools, D3D9_MAX_BOOL_CONSTANT_SLOT_COUNT);
 		_DumpCBs('v', 'b', bools, D3D9_MAX_BOOL_CONSTANT_SLOT_COUNT * 16, -1, -1);
 	}
-	if (mCurrentPixelShaderHandle && mCurrentPixelShaderHandle->hash) {
+	if (mPixel_state.pPixelShader && mPixel_state.pPixelShader->hash) {
 		float floats[D3D9_MAX_PIXEL_FLOAT_CONSTANT_SLOT_COUNT * 4];
 		GetPassThroughOrigDevice()->GetPixelShaderConstantF(0, floats, D3D9_MAX_PIXEL_FLOAT_CONSTANT_SLOT_COUNT);
 		_DumpCBs('p', 'f', floats, D3D9_MAX_PIXEL_FLOAT_CONSTANT_SLOT_COUNT * 16, -1, -1);
@@ -2016,7 +2015,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpCB(char shader_type, wchar_t constant
 	vector<float> floats;
 	vector<int> ints;
 	vector<BOOL> bools;
-	if (shader_type == 'v' && mCurrentVertexShaderHandle && mCurrentVertexShaderHandle->hash) {
+	if (shader_type == 'v' && mVertex_state.pVertexShader && mVertex_state.pVertexShader->hash) {
 		switch (constant_type) {
 		case 'f':
 			if (start_slot >= 0 && (start_slot + num_slots) < D3D9_MAX_VERTEX_FLOAT_CONSTANT_SLOT_COUNT) {
@@ -2043,7 +2042,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpCB(char shader_type, wchar_t constant
 		return;
 	}
 
-	if (shader_type == 'p' && mCurrentPixelShaderHandle && mCurrentPixelShaderHandle->hash) {
+	if (shader_type == 'p' && mPixel_state.pPixelShader && mPixel_state.pPixelShader->hash) {
 		switch (constant_type) {
 		case 'f':
 			if (start_slot >= 0 && (start_slot + num_slots) < D3D9_MAX_PIXEL_FLOAT_CONSTANT_SLOT_COUNT) {
@@ -2095,9 +2094,9 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpVBs(DrawCallInfo *call_info, ::IDirec
 	// we retrieve here.
 	GetPassThroughOrigDevice()->GetVertexDeclaration(&vertex_decl);
 	for (i = 0; i < D3D9_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
-		if (m_activeVertexBuffers.find(i) == m_activeVertexBuffers.end())
+		if (mDevice_state.mVertexBuffers.find(i) == mDevice_state.mVertexBuffers.end())
 			continue;
-		D3D9Wrapper::activeVertexBuffer vertexBuffer = m_activeVertexBuffers[i];
+		D3D9Wrapper::activeVertexBuffer vertexBuffer = mDevice_state.mVertexBuffers[i];
 		if (!vertexBuffer.m_vertexBuffer)
 			continue;
 		buffer = vertexBuffer.m_vertexBuffer->GetD3DVertexBuffer9();
@@ -2117,7 +2116,7 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpVBs(DrawCallInfo *call_info, ::IDirec
 		}
 
 	continue_release:
-		buffer->Release();
+		//buffer->Release();
 		buffer = NULL;
 	}
 	// Although the documentation fails to mention it, GetPrivateData()
@@ -2139,11 +2138,11 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpIB(DrawCallInfo *call_info, ::IDirect
 		first = call_info->StartIndex;
 		count = DrawPrimitiveCountToVerticesCount(call_info->PrimitiveCount, call_info->primitive_type);
 	}
-	if (!m_activeIndexBuffer)
+	if (!mDevice_state.pIndexBuffer)
 		return;
 
-	buffer = m_activeIndexBuffer->GetD3DIndexBuffer9();
-	hr = FrameAnalysisFilename(filename, MAX_PATH, L"ib", NULL, -1, m_activeIndexBuffer);
+	buffer = mDevice_state.pIndexBuffer->GetD3DIndexBuffer9();
+	hr = FrameAnalysisFilename(filename, MAX_PATH, L"ib", NULL, -1, mDevice_state.pIndexBuffer);
 	if (SUCCEEDED(hr)) {
 		DumpBuffer<::IDirect3DIndexBuffer9, ::D3DINDEXBUFFER_DESC>(buffer, filename,
 			FrameAnalysisOptions::DUMP_IB, -1,
@@ -2151,15 +2150,15 @@ void D3D9Wrapper::FrameAnalysisDevice::DumpIB(DrawCallInfo *call_info, ::IDirect
 			topology, call_info, staged_ib, NULL, 0);
 	}
 
-	buffer->Release();
+	//buffer->Release();
 }
 
 void D3D9Wrapper::FrameAnalysisDevice::DumpTextures()
 {
-	if (mCurrentVertexShaderHandle) {
+	if (mVertex_state.pVertexShader) {
 		_DumpTextures('v');
 	}
-	if (mCurrentPixelShaderHandle) {
+	if (mPixel_state.pPixelShader) {
 		_DumpTextures('p');
 	}
 }

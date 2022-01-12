@@ -60,7 +60,7 @@ static inline bool operator<(const OverrideParam &lhs, const OverrideParam &rhs)
 	        (uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(rhs.component)));
 }
 typedef std::map<OverrideParam, float> OverrideParams;
-typedef std::map<CommandListVariableFloat*, float> OverrideVars;
+typedef std::map<float*, std::tuple<const wchar_t*, VariableFlags, float>> OverrideVars;
 class OverrideBase
 {
 public:
@@ -115,8 +115,8 @@ public:
 
 	void ParseIniSection(LPCWSTR section) override;
 
-	void Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has_deactivate_condition, CachedStereoValues *cachedStereoValues = NULL);
-	void Deactivate(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues = NULL);
+	void Activate(D3D9Wrapper::IDirect3DDevice9 *device, bool override_has_deactivate_condition);
+	void Deactivate(D3D9Wrapper::IDirect3DDevice9 *device);
 	void Toggle(D3D9Wrapper::IDirect3DDevice9 *device);
 	bool MatchesCurrent(D3D9Wrapper::IDirect3DDevice9 *device);
 };
@@ -202,9 +202,10 @@ public:
 
 	void Trigger(CommandListCommand *triggered_from);
 	void Exclude();
-	void Update(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues = NULL);
+	void Update(D3D9Wrapper::IDirect3DDevice9 *device);
 
 	unsigned unique_triggers_required;
+	void ParseHelixIniSection(LPCWSTR section);
 };
 
 // Sorted map so that if multiple presets affect the same thing the results
@@ -232,15 +233,15 @@ class OverrideTransition
 {
 public:
 	std::map<OverrideParam, OverrideTransitionParam> params;
-	std::map<CommandListVariableFloat*, OverrideTransitionParam> vars;
+	std::map<float*, std::tuple<const wchar_t*, VariableFlags, OverrideTransitionParam>> vars;
 	OverrideTransitionParam separation, convergence;
 
 	void ScheduleTransition(D3D9Wrapper::IDirect3DDevice9 *wrapper,
 		float target_separation, float target_convergence,
 		OverrideParams *targets, OverrideVars *vars,
-		int time, TransitionType transition_type, CachedStereoValues *cachedStereoValues = NULL);
-	void UpdatePresets(D3D9Wrapper::IDirect3DDevice9 *wrapper, CachedStereoValues *cachedStereoValues = NULL);
-	void UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrapper, CachedStereoValues *cachedStereoValues = NULL);
+		int time, TransitionType transition_type);
+	void UpdatePresets(D3D9Wrapper::IDirect3DDevice9 *wrapper);
+	void UpdateTransitions(D3D9Wrapper::IDirect3DDevice9 *wrapper);
 	void Stop();
 };
 // This struct + class provides a global save for each of the overridable
@@ -265,11 +266,11 @@ class OverrideGlobalSave
 {
 public:
 	std::map<OverrideParam, OverrideGlobalSaveParam> params;
-	std::map<CommandListVariableFloat*, OverrideGlobalSaveParam> vars;
+	std::map<float*, std::tuple<const wchar_t *, VariableFlags, OverrideGlobalSaveParam>> vars;
 	OverrideGlobalSaveParam separation, convergence;
 
 	void Reset(D3D9Wrapper::IDirect3DDevice9* wrapper);
-	void Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *preset, CachedStereoValues *cachedStereoValues = NULL);
+	void Save(D3D9Wrapper::IDirect3DDevice9 *wrapper, Override *preset);
 	void Restore(Override *preset);
 };
 

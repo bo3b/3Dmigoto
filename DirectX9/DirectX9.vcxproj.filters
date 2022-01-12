@@ -26,7 +26,6 @@
     <ClCompile Include="HookedPixelShader.cpp" />
     <ClCompile Include="HookedQuery.cpp" />
     <ClCompile Include="HookedVertexDeclaration.cpp" />
-    <ClCompile Include="D3DFont.cpp" />
     <ClCompile Include="Override.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="..\crc32c-hw-1.0.5\src\crc32c.cpp" />
@@ -37,6 +36,7 @@
     <ClCompile Include="profiling.cpp" />
     <ClCompile Include="..\util.cpp" />
     <ClCompile Include="cursor.cpp" />
+    <ClCompile Include="..\D3DFont.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="d3d9Wrapper.h" />
@@ -85,7 +85,6 @@
     <ClInclude Include="HookedPixelShader.h" />
     <ClInclude Include="HookedQuery.h" />
     <ClInclude Include="HookedVertexDeclaration.h" />
-    <ClInclude Include="D3DFont.h" />
     <ClInclude Include="..\util.h" />
     <ClInclude Include="..\crc32c-hw-1.0.5\include\crc32c.h" />
     <ClInclude Include="..\HLSLDecompiler\DecompileHLSL.h" />
@@ -100,6 +99,7 @@
     <ClInclude Include="FrameAnalysis.h" />
     <ClInclude Include="FrameAnalysisFunctions.h" />
     <ClInclude Include="cursor.h" />
+    <ClInclude Include="..\D3DFont.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d9Wrapper.def" />

@@ -3,7 +3,7 @@
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 
-#include "HackerDevice.h"
+#include "HackerDeviceDirectMode.h"
 
 // -----------------------------------------------------------------------------
 // This class is 'Hooked', instead of 'Hacker', because it's a hook version, instead
@@ -44,11 +44,15 @@ extern "C" HRESULT(__stdcall *fnOrigCreateDXGIFactory2)(
 
 // Called from d3d11Wrapper for CreateDeviceAndSwapChain
 
-void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc);
+void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice);
 void wrap_swap_chain(HackerDevice *hackerDevice,
 		IDXGISwapChain **ppSwapChain,
 		DXGI_SWAP_CHAIN_DESC *overrideSwapChainDesc,
 		DXGI_SWAP_CHAIN_DESC *origSwapChainDesc);
+void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
+	IDXGISwapChain** ppSwapChain,
+	DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
+	DXGI_SWAP_CHAIN_DESC* origSwapChainDesc);
 
 // Called from HookedDXGI
 

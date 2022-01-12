@@ -4,7 +4,7 @@
 #include "D3D11Wrapper.h"
 #include "util_min.h"
 #include "globals.h"
-
+//#include "OldNvAPI.h"
 HINSTANCE migoto_handle;
 
 // ----------------------------------------------------------------------------
@@ -73,7 +73,7 @@ static HRESULT InstallHookDLLMain(LPCWSTR moduleName, char *func, void **trampol
 	fnOrig = NktHookLibHelpers::GetProcedureAddress(module, func);
 	if (fnOrig == NULL) {
 		LogHooking("*** Failed to get address of %s\n", func);
-		return E_FAIL;
+return E_FAIL;
 	}
 
 	dwOsErr = cHookMgr.Hook(&hook_id, trampoline, fnOrig, hook);
@@ -90,6 +90,490 @@ static HRESULT InstallHookDLLMain(LPCWSTR moduleName, char *func, void **trampol
 // Only ExW version for now, used by nvapi.
 // Safe: Kernel32.dll known to be linked directly to our d3d11.dll
 
+//typedef void (WINAPI *StereoSvcInterfaceFactory_Type)();
+
+isSandBoxStereoEnabled_Type fnisSandBoxStereoEnabled;
+CheckCompatibility_Type fnCheckCompatibility;
+IsMonitorPoweredOff_Type fnIsMonitorPoweredOff;
+StereoAllowed_Type fnStereoAllowed;
+//isSandBoxStereoEnabled_Type fnisSandBoxStereoEnabled;
+checkAndDisableMSStereo_Type fncheckAndDisableMSStereo;
+isAdapterQuadro_Type fnisAdapterQuadro;
+isCardCompatible_Type fnisCardCompatible;
+
+isDisplayQualified_Type fnisDisplayQualified;
+isForceModeEnumerationRequired_Type fnisForceModeEnumerationRequired;
+//isAdapterQuadro_Type fnisAdapterQuadro;
+isStereoObjInitialized_Type fnisStereoObjInitialized;
+
+GetAutoStereoInterface_Type fnGetAutoStereoInterface;
+GetSVCInterface_Type fnGetSVCInterface;
+RefreshStereoForEDIDRead_Type fnRefreshStereoForEDIDRead;
+StereoObjFactory_Type fnStereoObjFactory;
+StereoObjFactory1_Type fnStereoObjFactory1;
+getAegisDTLicense_Type fngetAegisDTLicense;
+getLastActiveWindowHandle_Type fngetLastActiveWindowHandle;
+getSandBoxStereoDefaultProfile_Type fngetSandBoxStereoDefaultProfile;
+getSandBoxStereoMode_Type fngetSandBoxStereoMode;
+
+setDWMSyncWar_Type fnsetDWMSyncWar;
+setMode_Type fnsetMode;
+syncMSNVStereo_Type fnsyncMSNVStereo;
+
+StereoSvcInterfaceFactory_Type fnStereoSvcInterfaceFactory;
+void WINAPI Hooked_StereoSvcInterfaceFactory()
+{
+	(*fnStereoSvcInterfaceFactory)();
+}
+
+BOOL WINAPI Hooked_isSandBoxStereoEnabled()
+{
+	BOOL orig = (*fnisSandBoxStereoEnabled)();
+	return orig;
+}
+void WINAPI Hooked_CheckCompatibility(DWORD_PTR arg_0)
+{
+	(*fnCheckCompatibility)(arg_0);
+}
+BOOL WINAPI Hooked_IsMonitorPoweredOff()
+{
+	BOOL orig = (*fnIsMonitorPoweredOff)();
+	return orig;
+}
+BOOL WINAPI Hooked_StereoAllowed()
+{
+	BOOL orig = (*fnStereoAllowed)();
+	return orig;
+}
+void WINAPI Hooked_checkAndDisableMSStereo()
+{
+	(*fncheckAndDisableMSStereo)();
+}
+BOOL WINAPI Hooked_isAdapterQuadro()
+{
+	BOOL orig = (*fnisAdapterQuadro)();
+	return orig;
+}
+BOOL WINAPI Hooked_isCardCompatible()
+{
+	BOOL orig = (*fnisCardCompatible)();
+	return orig;
+}
+BOOL WINAPI Hooked_isDisplayQualified()
+{
+	BOOL orig = (*fnisDisplayQualified)();
+	return orig;
+}
+BOOL WINAPI Hooked_isForceModeEnumerationRequired()
+{
+	BOOL orig = (*fnisForceModeEnumerationRequired)();
+	return orig;
+}
+BOOL WINAPI Hooked_isStereoObjInitialized()
+{
+	BOOL orig = (*fnisStereoObjInitialized)();
+	return orig;
+}
+void WINAPI Hooked_GetAutoStereoInterface()
+{
+	(*fnGetAutoStereoInterface)();
+}
+void WINAPI Hooked_GetSVCInterface()
+{
+	(*fnGetSVCInterface)();
+}
+void WINAPI Hooked_RefreshStereoForEDIDRead()
+{
+	(*fnRefreshStereoForEDIDRead)();
+}
+void WINAPI Hooked_StereoObjFactory()
+{
+	(*fnStereoObjFactory)();
+}
+void WINAPI Hooked_StereoObjFactory1()
+{
+	(*fnStereoObjFactory1)();
+}
+void WINAPI Hooked_getAegisDTLicense()
+{
+	(*fngetAegisDTLicense)();
+}
+void WINAPI Hooked_getLastActiveWindowHandle(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8, DWORD_PTR arg_C)
+{
+	(*fngetLastActiveWindowHandle)(arg_0, arg_4, arg_8, arg_C);
+}
+void WINAPI Hooked_getSandBoxStereoDefaultProfile(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8)
+{
+	(*fngetSandBoxStereoDefaultProfile)(arg_0, arg_4, arg_8);
+}
+void WINAPI Hooked_getSandBoxStereoMode(DWORD_PTR arg_0)
+{
+	(*fngetSandBoxStereoMode)(arg_0);
+}
+void WINAPI Hooked_setDWMSyncWar(BYTE arg_0)
+{
+	(*fnsetDWMSyncWar)(arg_0);
+}
+void WINAPI Hooked_setMode(DWORD_PTR arg_0, DWORD_PTR arg_4)
+{
+	(*fnsetMode)(arg_0, arg_4);
+}
+void WINAPI Hooked_syncMSNVStereo()
+{
+	(*fnsyncMSNVStereo)();
+}
+
+
+isSandBoxStereoEnabled_Type fnisSandBoxStereoEnabled64;
+CheckCompatibility_Type fnCheckCompatibility64;
+IsMonitorPoweredOff_Type fnIsMonitorPoweredOff64;
+StereoAllowed_Type fnStereoAllowed64;
+//isSandBoxStereoEnabled_Type fnisSandBoxStereoEnabled;
+checkAndDisableMSStereo_Type fncheckAndDisableMSStereo64;
+isAdapterQuadro_Type fnisAdapterQuadro64;
+isCardCompatible_Type fnisCardCompatible64;
+
+isDisplayQualified_Type fnisDisplayQualified64;
+isForceModeEnumerationRequired_Type fnisForceModeEnumerationRequired64;
+//isAdapterQuadro_Type fnisAdapterQuadro;
+isStereoObjInitialized_Type fnisStereoObjInitialized64;
+
+GetAutoStereoInterface_Type fnGetAutoStereoInterface64;
+GetSVCInterface_Type fnGetSVCInterface64;
+RefreshStereoForEDIDRead_Type fnRefreshStereoForEDIDRead64;
+StereoObjFactory_Type fnStereoObjFactory64;
+StereoObjFactory1_Type fnStereoObjFactory164;
+getAegisDTLicense_Type fngetAegisDTLicense64;
+getLastActiveWindowHandle_Type fngetLastActiveWindowHandle64;
+getSandBoxStereoDefaultProfile_Type fngetSandBoxStereoDefaultProfile64;
+getSandBoxStereoMode_Type fngetSandBoxStereoMode64;
+
+setDWMSyncWar_Type fnsetDWMSyncWar64;
+setMode_Type fnsetMode64;
+syncMSNVStereo_Type fnsyncMSNVStereo64;
+
+StereoSvcInterfaceFactory_Type fnStereoSvcInterfaceFactory64;
+
+
+
+void WINAPI Hooked_StereoSvcInterfaceFactory64()
+{
+	(*fnStereoSvcInterfaceFactory64)();
+}
+
+BOOL WINAPI Hooked_isSandBoxStereoEnabled64()
+{
+	BOOL orig = (*fnisSandBoxStereoEnabled64)();
+	return orig;
+}
+void WINAPI Hooked_CheckCompatibility64(DWORD_PTR arg_0)
+{
+	(*fnCheckCompatibility64)(arg_0);
+}
+BOOL WINAPI Hooked_IsMonitorPoweredOff64()
+{
+	BOOL orig = (*fnIsMonitorPoweredOff64)();
+	return orig;
+}
+BOOL WINAPI Hooked_StereoAllowed64()
+{
+	BOOL orig = (*fnStereoAllowed64)();
+	return orig;
+}
+void WINAPI Hooked_checkAndDisableMSStereo64()
+{
+	(*fncheckAndDisableMSStereo64)();
+}
+BOOL WINAPI Hooked_isAdapterQuadro64()
+{
+	BOOL orig = (*fnisAdapterQuadro64)();
+	return orig;
+}
+BOOL WINAPI Hooked_isCardCompatible64()
+{
+	BOOL orig = (*fnisCardCompatible64)();
+	return orig;
+}
+BOOL WINAPI Hooked_isDisplayQualified64()
+{
+	BOOL orig = (*fnisDisplayQualified64)();
+	return orig;
+}
+BOOL WINAPI Hooked_isForceModeEnumerationRequired64()
+{
+	BOOL orig = (*fnisForceModeEnumerationRequired64)();
+	return orig;
+}
+BOOL WINAPI Hooked_isStereoObjInitialized64()
+{
+	BOOL orig = (*fnisStereoObjInitialized)();
+	return orig;
+}
+void WINAPI Hooked_GetAutoStereoInterface64()
+{
+	(*fnGetAutoStereoInterface64)();
+}
+void WINAPI Hooked_GetSVCInterface64()
+{
+	(*fnGetSVCInterface64)();
+}
+void WINAPI Hooked_RefreshStereoForEDIDRead64()
+{
+	(*fnRefreshStereoForEDIDRead64)();
+}
+void WINAPI Hooked_StereoObjFactory64()
+{
+	(*fnStereoObjFactory64)();
+}
+void WINAPI Hooked_StereoObjFactory164()
+{
+	(*fnStereoObjFactory164)();
+}
+void WINAPI Hooked_getAegisDTLicense64()
+{
+	(*fngetAegisDTLicense64)();
+}
+void WINAPI Hooked_getLastActiveWindowHandle64(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8, DWORD_PTR arg_C)
+{
+	(*fngetLastActiveWindowHandle64)(arg_0, arg_4, arg_8, arg_C);
+}
+void WINAPI Hooked_getSandBoxStereoDefaultProfile64(DWORD_PTR arg_0, DWORD_PTR arg_4, DWORD_PTR arg_8)
+{
+	(*fngetSandBoxStereoDefaultProfile64)(arg_0, arg_4, arg_8);
+}
+void WINAPI Hooked_getSandBoxStereoMode64(DWORD_PTR arg_0)
+{
+	(*fngetSandBoxStereoMode64)(arg_0);
+}
+void WINAPI Hooked_setDWMSyncWar64(BYTE arg_0)
+{
+	(*fnsetDWMSyncWar64)(arg_0);
+}
+void WINAPI Hooked_setMode64(DWORD_PTR arg_0, DWORD_PTR arg_4)
+{
+	(*fnsetMode64)(arg_0, arg_4);
+}
+void WINAPI Hooked_syncMSNVStereo64()
+{
+	(*fnsyncMSNVStereo64)();
+}
+static HRESULT HooknvSCPAPI()
+{
+	HMODULE orig = LoadLibrary(L"C:\\Program Files (x86)\\NVIDIA Corporation\\3D Vision\\nvSCPAPI.dll");
+	fnisSandBoxStereoEnabled = (isSandBoxStereoEnabled_Type)GetProcAddress(orig, "isSandBoxStereoEnabled");
+
+
+	fnCheckCompatibility = (CheckCompatibility_Type)GetProcAddress(orig, "CheckCompatibility");
+	fnIsMonitorPoweredOff = (IsMonitorPoweredOff_Type)GetProcAddress(orig, "IsMonitorPoweredOff");
+	fnStereoAllowed = (StereoAllowed_Type)GetProcAddress(orig, "StereoAllowed");
+	fncheckAndDisableMSStereo = (checkAndDisableMSStereo_Type)GetProcAddress(orig, "checkAndDisableMSStereo");
+	fnisAdapterQuadro = (isAdapterQuadro_Type)GetProcAddress(orig, "isAdapterQuadro");
+	fnisCardCompatible = (isCardCompatible_Type)GetProcAddress(orig, "isCardCompatible");
+
+	fnisDisplayQualified = (isDisplayQualified_Type)GetProcAddress(orig, "isDisplayQualified");
+	fnisForceModeEnumerationRequired = (isForceModeEnumerationRequired_Type)GetProcAddress(orig, "isForceModeEnumerationRequired");
+	fnisStereoObjInitialized = (isStereoObjInitialized_Type)GetProcAddress(orig, "isStereoObjInitialized");
+	fnStereoSvcInterfaceFactory = (StereoSvcInterfaceFactory_Type)GetProcAddress(orig, "StereoSvcInterfaceFactory");
+
+	fnGetAutoStereoInterface = (GetAutoStereoInterface_Type)GetProcAddress(orig, "GetAutoStereoInterface");
+	fnGetSVCInterface = (GetSVCInterface_Type)GetProcAddress(orig, "GetSVCInterface");
+	fnRefreshStereoForEDIDRead = (RefreshStereoForEDIDRead_Type)GetProcAddress(orig, "RefreshStereoForEDIDRead");
+
+	fnStereoObjFactory = (StereoObjFactory_Type)GetProcAddress(orig, "StereoObjFactory");
+	fnStereoObjFactory1 = (StereoObjFactory1_Type)GetProcAddress(orig, "StereoObjFactory1");
+	fngetAegisDTLicense = (getAegisDTLicense_Type)GetProcAddress(orig, "getAegisDTLicense");
+
+	fngetLastActiveWindowHandle = (getLastActiveWindowHandle_Type)GetProcAddress(orig, "getLastActiveWindowHandle");
+	fngetSandBoxStereoDefaultProfile = (getSandBoxStereoDefaultProfile_Type)GetProcAddress(orig, "getSandBoxStereoDefaultProfile");
+	fngetSandBoxStereoMode = (getSandBoxStereoMode_Type)GetProcAddress(orig, "getSandBoxStereoMode");
+
+	fnsetDWMSyncWar = (setDWMSyncWar_Type)GetProcAddress(orig, "setDWMSyncWar");
+	fnsetMode = (setMode_Type)GetProcAddress(orig, "setMode");
+	fnsyncMSNVStereo = (syncMSNVStereo_Type)GetProcAddress(orig, "syncMSNVStereo");
+
+
+	HRESULT hr = InstallHookDLLMain(L"nvSCPAPI.dll", "StereoSvcInterfaceFactory", (LPVOID*)&fnStereoSvcInterfaceFactory, Hooked_StereoSvcInterfaceFactory);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isSandBoxStereoEnabled", (LPVOID*)&fnisSandBoxStereoEnabled, Hooked_isSandBoxStereoEnabled);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "CheckCompatibility", (LPVOID*)&fnCheckCompatibility, Hooked_CheckCompatibility);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "IsMonitorPoweredOff", (LPVOID*)&fnIsMonitorPoweredOff, Hooked_IsMonitorPoweredOff);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "StereoAllowed", (LPVOID*)&fnStereoAllowed, Hooked_StereoAllowed);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "checkAndDisableMSStereo", (LPVOID*)&fncheckAndDisableMSStereo, Hooked_checkAndDisableMSStereo);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isAdapterQuadro", (LPVOID*)&fnisAdapterQuadro, Hooked_isAdapterQuadro);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isCardCompatible", (LPVOID*)&fnisCardCompatible, Hooked_isCardCompatible);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isDisplayQualified", (LPVOID*)&fnisDisplayQualified, Hooked_isDisplayQualified);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isForceModeEnumerationRequired", (LPVOID*)&fnisForceModeEnumerationRequired, Hooked_isForceModeEnumerationRequired);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "isStereoObjInitialized", (LPVOID*)&fnisStereoObjInitialized, Hooked_isStereoObjInitialized);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "GetAutoStereoInterface", (LPVOID*)&fnGetAutoStereoInterface, Hooked_GetAutoStereoInterface);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "GetSVCInterface", (LPVOID*)&fnGetSVCInterface, Hooked_GetSVCInterface);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "StereoObjFactory", (LPVOID*)&fnStereoObjFactory, Hooked_StereoObjFactory);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "StereoObjFactory1", (LPVOID*)&fnStereoObjFactory1, Hooked_StereoObjFactory1);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getAegisDTLicense", (LPVOID*)&fngetAegisDTLicense, Hooked_getAegisDTLicense);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getLastActiveWindowHandle", (LPVOID*)&fngetLastActiveWindowHandle, Hooked_getLastActiveWindowHandle);
+	if (FAILED(hr))
+		return E_FAIL;
+//	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getSandBoxStereoDefaultProfile", (LPVOID*)&fngetSandBoxStereoDefaultProfile, Hooked_getSandBoxStereoDefaultProfile);
+//	if (FAILED(hr))
+	//	return E_FAIL;
+	//hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getSandBoxStereoMode", (LPVOID*)&fngetSandBoxStereoMode, Hooked_getSandBoxStereoMode);
+	//if (FAILED(hr))
+		//return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "setDWMSyncWar", (LPVOID*)&fnsetDWMSyncWar, Hooked_setDWMSyncWar);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "setMode", (LPVOID*)&fnsetMode, Hooked_setMode);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "syncMSNVStereo", (LPVOID*)&fnsyncMSNVStereo, Hooked_syncMSNVStereo);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	//(*fnisSandBoxStereoEnabled)();
+
+	return NOERROR;
+}
+static HRESULT HooknvSCPAPI64()
+{
+	HMODULE orig = LoadLibrary(L"C:\\Program Files (x86)\\NVIDIA Corporation\\3D Vision\\nvSCPAPI64.dll");
+	fnisSandBoxStereoEnabled64 = (isSandBoxStereoEnabled_Type)GetProcAddress(orig, "isSandBoxStereoEnabled");
+
+
+	fnCheckCompatibility64 = (CheckCompatibility_Type)GetProcAddress(orig, "CheckCompatibility");
+	fnIsMonitorPoweredOff64 = (IsMonitorPoweredOff_Type)GetProcAddress(orig, "IsMonitorPoweredOff");
+	fnStereoAllowed64 = (StereoAllowed_Type)GetProcAddress(orig, "StereoAllowed");
+	fncheckAndDisableMSStereo64 = (checkAndDisableMSStereo_Type)GetProcAddress(orig, "checkAndDisableMSStereo");
+	fnisAdapterQuadro64 = (isAdapterQuadro_Type)GetProcAddress(orig, "isAdapterQuadro");
+	fnisCardCompatible64 = (isCardCompatible_Type)GetProcAddress(orig, "isCardCompatible");
+
+	fnisDisplayQualified64 = (isDisplayQualified_Type)GetProcAddress(orig, "isDisplayQualified");
+	fnisForceModeEnumerationRequired64 = (isForceModeEnumerationRequired_Type)GetProcAddress(orig, "isForceModeEnumerationRequired");
+	fnisStereoObjInitialized64 = (isStereoObjInitialized_Type)GetProcAddress(orig, "isStereoObjInitialized");
+	fnStereoSvcInterfaceFactory64 = (StereoSvcInterfaceFactory_Type)GetProcAddress(orig, "StereoSvcInterfaceFactory");
+
+	fnGetAutoStereoInterface64 = (GetAutoStereoInterface_Type)GetProcAddress(orig, "GetAutoStereoInterface");
+	fnGetSVCInterface64 = (GetSVCInterface_Type)GetProcAddress(orig, "GetSVCInterface");
+	fnRefreshStereoForEDIDRead64 = (RefreshStereoForEDIDRead_Type)GetProcAddress(orig, "RefreshStereoForEDIDRead");
+
+	fnStereoObjFactory64 = (StereoObjFactory_Type)GetProcAddress(orig, "StereoObjFactory");
+	fnStereoObjFactory164 = (StereoObjFactory1_Type)GetProcAddress(orig, "StereoObjFactory1");
+	fngetAegisDTLicense64 = (getAegisDTLicense_Type)GetProcAddress(orig, "getAegisDTLicense");
+
+	fngetLastActiveWindowHandle64 = (getLastActiveWindowHandle_Type)GetProcAddress(orig, "getLastActiveWindowHandle");
+	fngetSandBoxStereoDefaultProfile64 = (getSandBoxStereoDefaultProfile_Type)GetProcAddress(orig, "getSandBoxStereoDefaultProfile");
+	fngetSandBoxStereoMode64 = (getSandBoxStereoMode_Type)GetProcAddress(orig, "getSandBoxStereoMode");
+
+	fnsetDWMSyncWar64 = (setDWMSyncWar_Type)GetProcAddress(orig, "setDWMSyncWar");
+	fnsetMode64 = (setMode_Type)GetProcAddress(orig, "setMode");
+	fnsyncMSNVStereo64 = (syncMSNVStereo_Type)GetProcAddress(orig, "syncMSNVStereo");
+
+
+	HRESULT hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "StereoSvcInterfaceFactory", (LPVOID*)&fnStereoSvcInterfaceFactory64, Hooked_StereoSvcInterfaceFactory64);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isSandBoxStereoEnabled", (LPVOID*)&fnisSandBoxStereoEnabled64, Hooked_isSandBoxStereoEnabled64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "CheckCompatibility", (LPVOID*)&fnCheckCompatibility64, Hooked_CheckCompatibility64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "IsMonitorPoweredOff", (LPVOID*)&fnIsMonitorPoweredOff64, Hooked_IsMonitorPoweredOff64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "StereoAllowed", (LPVOID*)&fnStereoAllowed64, Hooked_StereoAllowed64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "checkAndDisableMSStereo", (LPVOID*)&fncheckAndDisableMSStereo64, Hooked_checkAndDisableMSStereo64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isAdapterQuadro", (LPVOID*)&fnisAdapterQuadro64, Hooked_isAdapterQuadro64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isCardCompatible", (LPVOID*)&fnisCardCompatible64, Hooked_isCardCompatible64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isDisplayQualified", (LPVOID*)&fnisDisplayQualified64, Hooked_isDisplayQualified64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isForceModeEnumerationRequired", (LPVOID*)&fnisForceModeEnumerationRequired64, Hooked_isForceModeEnumerationRequired64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "isStereoObjInitialized", (LPVOID*)&fnisStereoObjInitialized64, Hooked_isStereoObjInitialized64);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "GetAutoStereoInterface", (LPVOID*)&fnGetAutoStereoInterface64, Hooked_GetAutoStereoInterface64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "GetSVCInterface", (LPVOID*)&fnGetSVCInterface64, Hooked_GetSVCInterface64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "StereoObjFactory", (LPVOID*)&fnStereoObjFactory64, Hooked_StereoObjFactory64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "StereoObjFactory1", (LPVOID*)&fnStereoObjFactory164, Hooked_StereoObjFactory164);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "getAegisDTLicense", (LPVOID*)&fngetAegisDTLicense64, Hooked_getAegisDTLicense64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "getLastActiveWindowHandle", (LPVOID*)&fngetLastActiveWindowHandle64, Hooked_getLastActiveWindowHandle64);
+	if (FAILED(hr))
+		return E_FAIL;
+	//	hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getSandBoxStereoDefaultProfile", (LPVOID*)&fngetSandBoxStereoDefaultProfile, Hooked_getSandBoxStereoDefaultProfile);
+	//	if (FAILED(hr))
+		//	return E_FAIL;
+		//hr = InstallHookDLLMain(L"nvSCPAPI.dll", "getSandBoxStereoMode", (LPVOID*)&fngetSandBoxStereoMode, Hooked_getSandBoxStereoMode);
+		//if (FAILED(hr))
+			//return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "setDWMSyncWar", (LPVOID*)&fnsetDWMSyncWar64, Hooked_setDWMSyncWar64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "setMode", (LPVOID*)&fnsetMode64, Hooked_setMode64);
+	if (FAILED(hr))
+		return E_FAIL;
+	hr = InstallHookDLLMain(L"nvSCPAPI64.dll", "syncMSNVStereo", (LPVOID*)&fnsyncMSNVStereo64, Hooked_syncMSNVStereo64);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	//(*fnisSandBoxStereoEnabled)();
+
+	return NOERROR;
+}
+
 static HRESULT HookLoadLibraryExW()
 {
 	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryExW", (LPVOID*)&fnOrigLoadLibraryExW, Hooked_LoadLibraryExW);
@@ -98,7 +582,30 @@ static HRESULT HookLoadLibraryExW()
 
 	return NOERROR;
 }
+static HRESULT HookLoadLibraryExA()
+{
+	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryExA", (LPVOID*)&fnOrigLoadLibraryExA, Hooked_LoadLibraryExA);
+	if (FAILED(hr))
+		return E_FAIL;
 
+	return NOERROR;
+}
+static HRESULT HookLoadLibraryW()
+{
+	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryW", (LPVOID*)&fnOrigLoadLibraryW, Hooked_LoadLibraryW);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	return NOERROR;
+}
+static HRESULT HookLoadLibraryA()
+{
+	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryA", (LPVOID*)&fnOrigLoadLibraryA, Hooked_LoadLibraryA);
+	if (FAILED(hr))
+		return E_FAIL;
+
+	return NOERROR;
+}
 
 // ----------------------------------------------------------------------------
 // Object			OS				DXGI version	Feature level
@@ -337,8 +844,18 @@ BOOL WINAPI DllMain(
 
 			if (FAILED(HookLoadLibraryExW()))
 				return false;
+			if (FAILED(HookLoadLibraryExA()))
+				return false;
+			if (FAILED(HookLoadLibraryW()))
+				return false;
+			if (FAILED(HookLoadLibraryA()))
+				return false;
 			if (FAILED(HookDXGIFactories()))
 				return false;
+			//if (FAILED(HooknvSCPAPI()))
+			//	return false;
+			//if (FAILED(HooknvSCPAPI64()))
+				//return false;
 
 			tls_idx = TlsAlloc();
 			if (tls_idx == TLS_OUT_OF_INDEXES)

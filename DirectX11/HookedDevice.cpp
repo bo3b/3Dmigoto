@@ -40,7 +40,7 @@
 #include "DLLMainHook.h"
 #include "log.h"
 #include "lock.h"
-
+//#include "MinHookEx.h"
 
 // Change this to 1 to enable debug logging of hooks and the trampolines back
 // to the original device. Disabled by default as debug logging will already
@@ -51,7 +51,8 @@
 #else
 #define HookDebug(...) do { } while (0)
 #endif
-
+//#include "MinHookEx.h"
+//auto &hooksminhook = CMinHookEx::getInstance();
 
 // A map to look up the hacker device from the original device:
 typedef std::unordered_map<ID3D11Device1 *, ID3D11Device1 *> DeviceMap;
@@ -913,7 +914,62 @@ static UINT STDMETHODCALLTYPE GetExceptionMode(
 
 	return orig_vtable.GetExceptionMode(This);
 }
-
+//void MessageBoxA_Detour(void)
+//{
+//	static decltype(&MessageBoxW) lpMessageBoxW = reinterpret_cast<decltype(&MessageBoxW)>(GetProcAddress(LoadLibraryA("user32.dll"), "MessageBoxW"));
+//	ID3D11Texture2D *blah = nullptr;
+//	decltype(&MessageBoxW) hkMessageBoxW = [](HWND hWnd, LPCTSTR lpText, LPCTSTR lpCaption, UINT uType) -> int
+//	{
+//
+//		return 0;
+//	};
+//
+//	DetourFunc(reinterpret_cast<PBYTE>(lpMessageBoxA), reinterpret_cast<PBYTE>(hkMessageBoxA), 5);
+//}
+//void CreateTexture2D_Detour(ID3D11Device1 *device, ID3D11Texture2D *blah)
+//{
+//	static decltype(&device->lpVtbl->CreateTexture2D) lpCreateTexture2D = reinterpret_cast<decltype(&device->lpVtbl->CreateTexture2D)>(GetProcAddress(LoadLibraryA("user32.dll"), "MessageBoxA"));
+//
+//	decltype(&device->lpVtbl->CreateTexture2D) hkCreateTexture2D = [](ID3D11Device1 * This,
+//		/* [annotation] */
+//		__in  const D3D11_TEXTURE2D_DESC *pDesc,
+//		/* [annotation] */
+//		__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+//		/* [annotation] */
+//		__out_opt  ID3D11Texture2D **ppTexture2D) ->HRESULT
+//	{
+//	
+//
+//		return 0;
+//	};
+//
+//	DetourFunc(reinterpret_cast<PBYTE>(lpMessageBoxA), reinterpret_cast<PBYTE>(hkMessageBoxA), 5);
+//}
+//typedef HRESULT (STDMETHODCALLTYPE *CreateTexture2DFunc)(
+//	ID3D11Device1 * This,
+//	/* [annotation] */
+//	__in  const D3D11_TEXTURE2D_DESC *pDesc,
+//	/* [annotation] */
+//	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+//	/* [annotation] */
+//	__out_opt  ID3D11Texture2D **ppTexture2D);
+//CreateTexture2DTest* hellow;
+//static HRESULT STDMETHODCALLTYPE TrampolineCreateTexture2DTest(
+//	ID3D11Device1 * This,
+//	/* [annotation] */
+//	__in  const D3D11_TEXTURE2D_DESC *pDesc,
+//	/* [annotation] */
+//	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+//	/* [annotation] */
+//	__out_opt  ID3D11Texture2D **ppTexture2D)
+//{
+//	HookDebug("TrampolineDevice::CreateTexture2D()\n");
+//	return orig_vtable.CreateTexture2D(((ID3D11Device1Trampoline*)This)->orig_this, pDesc, pInitialData, ppTexture2D);
+//}
+//struct OrigCreateTexture2D
+//{
+//	CreateTexture2DFunc origCreateTexture2D;
+//};
 static void install_hooks(ID3D11Device1 *device)
 {
 	SIZE_T hook_id;
@@ -927,6 +983,30 @@ static void install_hooks(ID3D11Device1 *device)
 	// Make sure that everything in the orig_vtable is filled in just in
 	// case we miss one of the hooks below:
 	memcpy(&orig_vtable, device->lpVtbl, sizeof(struct ID3D11Device1Vtbl));
+	//ID3D11Texture2D *blah = nullptr;
+	////CreateTexture2DTest* hellow;
+	//OrigCreateTexture2D *pOrig = new OrigCreateTexture2D();
+	//auto &hook = hooksminhook.addHook(device->lpVtbl->CreateTexture2D, [blah, device, pOrig](ID3D11Device1 * This,
+	//	/* [annotation] */
+	//	__in  const D3D11_TEXTURE2D_DESC *pDesc,
+	//	/* [annotation] */
+	//	__in_xcount_opt(pDesc->MipLevels * pDesc->ArraySize)  const D3D11_SUBRESOURCE_DATA *pInitialData,
+	//	/* [annotation] */
+	//	__out_opt  ID3D11Texture2D **ppTexture2D)->HRESULT //Also works with method pointers, function pointers; capturing lambda can be used as detour
+	//{
+	//	int x = 0;
+	//	if (blah == nullptr)
+	//		x++;
+	//	if (device == nullptr)
+	//		x++;
+	//	HRESULT hr = (*pOrig->origCreateTexture2D)(This, pDesc, pInitialData, ppTexture2D);//originalFunc(This, pDesc, pInitialData, ppTexture2D);// orig_vtable.CreateTexture2D(This, pDesc, pInitialData, ppTexture2D);;//hooksminhook[device->lpVtbl->CreateTexture2D].originalFunc(This, pDesc, pInitialData, ppTexture2D);
+	//	return hr;
+	//});
+	////MyHook OrigFunc;
+	////OrigFunc.hellow = &(CreateTexture2DTest)hook.originalFunc;
+	////pOrigFunc = &OrigFunc;
+	//pOrig->origCreateTexture2D = (CreateTexture2DFunc)hook.originalFunc;
+	//hook.enable();
 
 	// At the moment we are just throwing away the hook IDs - we should
 	// probably hold on to them incase we need to remove the hooks later:
@@ -935,7 +1015,7 @@ static void install_hooks(ID3D11Device1 *device)
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.Release,                              device->lpVtbl->Release,                              Release);
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateBuffer,                         device->lpVtbl->CreateBuffer,                         CreateBuffer);
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateTexture1D,                      device->lpVtbl->CreateTexture1D,                      CreateTexture1D);
-	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateTexture2D,                      device->lpVtbl->CreateTexture2D,                      CreateTexture2D);
+	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateTexture2D,                      device->lpVtbl->CreateTexture2D,						 CreateTexture2D);
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateTexture3D,                      device->lpVtbl->CreateTexture3D,                      CreateTexture3D);
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateShaderResourceView,             device->lpVtbl->CreateShaderResourceView,             CreateShaderResourceView);
 	cHookMgr.Hook(&hook_id, (void**)&orig_vtable.CreateUnorderedAccessView,            device->lpVtbl->CreateUnorderedAccessView,            CreateUnorderedAccessView);

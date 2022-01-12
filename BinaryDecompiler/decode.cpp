@@ -1254,7 +1254,88 @@ const uint32_t* DecodeShaderPhase(const uint32_t* pui32Tokens,
 
 	return pui32CurrentToken;
 }
-
+//const uint32_t* DecodeShaderPhase(const uint32_t* pui32Tokens,
+//	vector<uint32_t> *data_vector, const uint32_t* pui32FirstToken, uint32_t ui32ShaderLength,
+//	const uint32_t ui32Phase)
+//{
+//	const uint32_t* pui32CurrentToken = pui32Tokens;
+//	//const uint32_t ui32ShaderLength = psShader->ui32ShaderLength;
+//	const uint32_t ui32InstanceIndex = 0;// psShader->asPhase[ui32Phase].ui32InstanceCount;
+//
+//	//Declarations
+//	//std::vector<Declaration> &psDecl = psShader->asPhase[ui32Phase].ppsDecl[ui32InstanceIndex];
+//
+//	//psShader->asPhase[ui32Phase].ui32InstanceCount++;
+//
+//	while (1) //Keep going until we reach the first non-declaration token, or the end of the shader.
+//	{
+//		Declaration decl;
+//		const uint32_t* pui32Result = DecodeDeclaration(psShader, pui32CurrentToken, &decl);
+//
+//		if (pui32Result)
+//		{
+//			pui32CurrentToken = pui32Result;
+//			psDecl.push_back(decl);
+//
+//			if (pui32CurrentToken >= (psShader->pui32FirstToken + ui32ShaderLength))
+//			{
+//				break;
+//			}
+//		}
+//		else
+//		{
+//			break;
+//		}
+//	}
+//
+//
+//	//Instructions
+//	//std::vector<Instruction> &psInst = psShader->asPhase[ui32Phase].ppsInst[ui32InstanceIndex];
+//
+//	while (pui32CurrentToken < (pui32FirstToken + ui32ShaderLength))
+//	{
+//
+//		uint32_t ui32TokenLength = DecodeInstructionLength(*pui32CurrentToken);
+//		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
+//
+//#ifdef _DEBUG
+//		if (nextInstr == pui32CurrentToken)
+//		{
+//			ASSERT(0);
+//			break;
+//		}
+//#endif
+//		if (eOpcode == OPCODE_HS_FORK_PHASE)
+//		{
+//			return pui32CurrentToken;
+//		}
+//		else if (eOpcode == OPCODE_HS_JOIN_PHASE)
+//		{
+//			return pui32CurrentToken;
+//		}
+//
+//
+//
+//		Instruction inst;
+//		const uint32_t* nextInstr = DeocdeInstruction(pui32CurrentToken, &inst, psShader);
+//
+//		if (inst.eOpcode == OPCODE_LD)
+//		{
+//			vector<uint32_t>::iterator it_current;
+//			vector<uint32_t>::iterator it_next;
+//			uint32_t* current = pui32CurrentToken;
+//			uint32_t* next = nextInstr;
+//			it_current._Ptr = current;
+//			it_next._Ptr = next;
+//			(*data_vector).erase(it_current, it_next - 1);
+//		}
+//
+//		pui32CurrentToken = nextInstr;
+//		//psInst.push_back(inst);
+//	}
+//
+//	return pui32CurrentToken;
+//}
 const void AllocateHullPhaseArrays(const uint32_t* pui32Tokens,
 								   Shader* psShader,
 								   uint32_t ui32Phase,
@@ -1374,7 +1455,31 @@ void Decode(const uint32_t* pui32Tokens, Shader* psShader)
 
 	DecodeShaderPhase(pui32CurrentToken, psShader, MAIN_PHASE);
 }
-
+//void Decode(const uint32_t* pui32Tokens, vector<uint32_t> *data_vector)
+//{
+//	const uint32_t* pui32CurrentToken = pui32Tokens;
+//	const uint32_t ui32ShaderLength = pui32Tokens[1];
+//
+//	psShader->ui32MajorVersion = DecodeProgramMajorVersion(*pui32CurrentToken);
+//	psShader->ui32MinorVersion = DecodeProgramMinorVersion(*pui32CurrentToken);
+//	psShader->eShaderType = DecodeShaderType(*pui32CurrentToken);
+//	SHADER_TYPE eShaderType = DecodeShaderType(*pui32CurrentToken);
+//	pui32CurrentToken++;//Move to shader length
+//	psShader->ui32ShaderLength = ui32ShaderLength;
+//	pui32CurrentToken++;//Move to after shader length (usually a declaration)
+//	psShader->pui32FirstToken = pui32Tokens;
+//	const uint32_t* pui32FirstToken = pui32Tokens;
+//
+//	if (eShaderType == HULL_SHADER)
+//	{
+//		pui32CurrentToken = DecodeHullShader(pui32CurrentToken, psShader);
+//		return;
+//	}
+//
+//	psShader->asPhase[MAIN_PHASE].ui32InstanceCount = 0;
+//
+//	DecodeShaderPhase(pui32CurrentToken, data_vector, pui32FirstToken, ui32ShaderLength, MAIN_PHASE);
+//}
 Shader* DecodeDXBC(uint32_t* data)
 {
     Shader* psShader;
@@ -1494,4 +1599,128 @@ Shader* DecodeDXBC(uint32_t* data)
 
     return 0;
 }
-
+//void DecodeDXBC(const void *pShaderBytecode, unsigned int pBytecodeLength)
+//	//uint32_t** data)
+//{
+//	//Shader* psShader;
+//	unsigned int vector_size = pBytecodeLength / 4;
+//	vector<uint32_t> data_vector(vector_size);
+//	uint32_t *data = data_vector.data();
+//	memcpy(data, pShaderBytecode, vector_size);
+//
+//	DXBCContainerHeader* header = (DXBCContainerHeader*)data;
+//	uint32_t i;
+//	uint32_t chunkCount;
+//	uint32_t* chunkOffsets;
+//	ReflectionChunks refChunks;
+//	uint32_t* shaderChunk = 0;
+//
+//	if (header->fourcc != FOURCC_DXBC)
+//	{
+//		//Could be SM1/2/3. If the shader type token
+//		//looks valid then we continue
+//		uint32_t type = DecodeShaderTypeDX9(data[0]);
+//
+//		if (type != INVALID_SHADER)
+//		{
+//			return DecodeDX9BC(data);
+//		}
+//		return;
+//	}
+//
+//	refChunks.pui32Inputs = NULL;
+//	refChunks.pui32Interfaces = NULL;
+//	refChunks.pui32Outputs = NULL;
+//	refChunks.pui32Resources = NULL;
+//	refChunks.pui32Inputs11 = NULL;
+//	refChunks.pui32Outputs11 = NULL;
+//	refChunks.pui32OutputsWithStreams = NULL;
+//	refChunks.pui32PatchConstants = NULL;
+//
+//	chunkOffsets = (uint32_t*)(header + 1);
+//
+//	chunkCount = header->chunkCount;
+//
+//	for (i = 0; i < chunkCount; ++i)
+//	{
+//		uint32_t offset = chunkOffsets[i];
+//
+//		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)data + offset);
+//
+//		switch (chunk->fourcc)
+//		{
+//		case FOURCC_ISGN:
+//		{
+//			refChunks.pui32Inputs = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_ISG1:
+//		{
+//			refChunks.pui32Inputs11 = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_RDEF:
+//		{
+//			refChunks.pui32Resources = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_IFCE:
+//		{
+//			refChunks.pui32Interfaces = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_OSGN:
+//		{
+//			refChunks.pui32Outputs = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_OSG1:
+//		{
+//			refChunks.pui32Outputs11 = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_OSG5:
+//		{
+//			refChunks.pui32OutputsWithStreams = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_SHDR:
+//		case FOURCC_SHEX:
+//		{
+//			shaderChunk = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		case FOURCC_PSGN:
+//		{
+//			refChunks.pui32PatchConstants = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		default:
+//		{
+//			break;
+//		}
+//		}
+//	}
+//
+//	if (shaderChunk)
+//	{
+//		//uint32_t ui32MajorVersion;
+//		//uint32_t ui32MinorVersion;
+//
+//		//psShader = new Shader();
+//
+//		//ui32MajorVersion = DecodeProgramMajorVersion(*shaderChunk);
+//		//ui32MinorVersion = DecodeProgramMinorVersion(*shaderChunk);
+//
+//		//LoadShaderInfo(ui32MajorVersion,
+//			///ui32MinorVersion,
+//			//&refChunks,
+//			//psShader->sInfo);
+//
+//		Decode(shaderChunk, &data_vector, data);
+//
+//		//return psShader;
+//	}
+//
+//	//return 0;
+//}

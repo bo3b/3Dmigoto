@@ -1,0 +1,1638 @@
+#include "HackerShader.h"
+//#include "HackerDevice.h"
+#include "Hunting.h"
+#include "DirectModeShaderPatch.h"
+#include "HackerContextDirectMode.h"
+#include "HackerDXGI.h"
+template <void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
+	UINT StartSlot,
+	UINT NumViews,
+	ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+static void _BindStereoResourcesForShaderFix(HackerShader *pShader, ID3D11DeviceContext*pContext)
+{
+	if (G->gForceStereo != 2)
+	{
+		// Set NVidia stereo texture.
+		if (pShader->mHackerDevice->mStereoResourceView && G->StereoParamsReg >= 0) {
+			LogDebug("  adding NVidia stereo parameter texture to shader resources in slot %i.\n", G->StereoParamsReg);
+
+			(pContext->*OrigSetShaderResources)(G->StereoParamsReg, 1, &pShader->mHackerDevice->mStereoResourceView);
+		}
+	}
+	// Set constants from ini file if they exist
+	if (pShader->mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
+
+		(pContext->*OrigSetShaderResources)(G->IniParamsReg, 1, &pShader->mHackerDevice->mIniResourceView);
+	}
+}
+void HackerShader::ReleaseResources()
+{
+	CleanupShaderMaps(this);
+	if (dm_pre_patched_bytecode)
+		dm_pre_patched_bytecode->Release();
+	if (linkage)
+		linkage->Release();
+	if (byteCode)
+		byteCode->Release();
+	if (replacement) {
+		replacement->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (mNonFixedShader) {
+		mNonFixedShader->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+}
+
+bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
+{
+	//return mHackerDevice->PostShaderRegexDMPatching(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), &mUAVsInput, &mUAVsOutput, nullptr);
+	if (!all_dm)
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg));
+
+	return false;
+}
+
+bool HackerShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
+{
+	return mHackerDevice->PostShaderRegexDMPatching(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mShaderType.c_str());
+}
+
+bool HackerShader::CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	return CopyToFixes(pSuccess, pErrText, asm_enabled, byteCode, pTagline, nullptr);
+}
+
+bool HackerShader::CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, std::wstring* pTagline, const wchar_t *suffix)
+{
+	//bool success = false;
+//	bool asm_enabled = !!(G->marking_actions & MarkingAction::ASM);
+	//TO DO - get HLSL pathway working with direct mode. Currently there are issues:
+	//- + cb10[0] oppose to -cb10[0]
+	//SV_RenderTargetArrayIndex needs to be patched in as semantic name (and ox rather than ox.x)
+	//after fixing those two things in a shader it still doesn't seem to work properly, needs more investigation
+	//probably need to change the constant buffer definitions (are they even all floats?)
+	string asmText, hlslText;
+	if (G->gForceStereo != 2 && G->marking_actions & MarkingAction::HLSL) {
+		// TODO: Allow the decompiler to parse the patched CB offsets
+		// and move this line back to the common code path:
+		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
+		if (asmText.empty())
+			return true;
+
+		// Save the decompiled text, and ASM text into the HLSL .txt source file:
+		*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, mHash, this, byteCode, mHackerDevice, asm_enabled, suffix);
+		if (*pSuccess)
+			return true;
+		else if (asm_enabled)
+			LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
+	}
+
+	if (G->gForceStereo == 2 || asm_enabled) {
+		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
+		if (asmText.empty())
+			return true;
+
+		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, pTagline, suffix);
+		return true;
+	}
+	return false;
+}
+
+bool HackerShader::CopyToFixesFullname(bool * pSuccess, string * pErrText, bool asm_enabled, ID3DBlob * pBytecode, const wchar_t * fullname)
+{
+	//bool success = false;
+//	bool asm_enabled = !!(G->marking_actions & MarkingAction::ASM);
+	//TO DO - get HLSL pathway working with direct mode. Currently there are issues:
+	//- + cb10[0] oppose to -cb10[0]
+	//SV_RenderTargetArrayIndex needs to be patched in as semantic name (and ox rather than ox.x)
+	//after fixing those two things in a shader it still doesn't seem to work properly, needs more investigation
+	//probably need to change the constant buffer definitions (are they even all floats?)
+	string asmText, hlslText;
+	if (G->gForceStereo != 2 && G->marking_actions & MarkingAction::HLSL) {
+		// TODO: Allow the decompiler to parse the patched CB offsets
+		// and move this line back to the common code path:
+		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
+		if (asmText.empty())
+			return true;
+
+		// Save the decompiled text, and ASM text into the HLSL .txt source file:
+		*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, pBytecode, fullname);
+			//WriteHLSL(&asmText, &hlslText, pErrText, mHash, this, byteCode, mHackerDevice, asm_enabled, suffix);
+		if (*pSuccess)
+			return true;
+		else if (asm_enabled)
+			LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
+	}
+
+	if (G->gForceStereo == 2 || asm_enabled) {
+		if (asmText.empty())
+		{
+			asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
+			if (asmText.empty())
+				return true;
+		}
+		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, fullname);
+			//WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, nullptr, suffix);
+		return true;
+	}
+	return false;
+}
+
+//void HackerShader::ReleaseDMGeometryShaders()
+//{
+//}
+
+//HackerShader::HackerShader(HackerDevice *pHackerDevice, ID3D11DeviceChild *pShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures)
+//	: mHackerDevice(pHackerDevice), mOrigShader(pShader), mHash(hash), mShaderFix(shaderFix), mDMstereoTex(DMstereoTex), mDMstereoRes(DMstereoRes), mBoundTextures(pBoundTextures != nullptr ? *pBoundTextures : std::map<UINT, UINT>())
+//{
+//
+//}
+HackerShader::HackerShader(HackerDevice *pHackerDevice, ID3D11DeviceChild *pShader, ID3D11DeviceChild *pNonFixedShader, UINT64 hash, std::wstring shaderType, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite)//std::map<UINT, UINT> *pBoundTextures)
+	: mHackerDevice(pHackerDevice), mOrigShader(pShader), mNonFixedShader(pNonFixedShader), mHash(hash), mShaderFix(shaderFix), mBoundTextures(pBoundTextures != nullptr ? *pBoundTextures : std::vector<UINT>()), dm_pre_patched_bytecode(nullptr), linkage(nullptr), byteCode(nullptr), replacement(nullptr), found(false), deferred_replacement_candidate(false), deferred_replacement_processed(nullptr), mShaderOverride(pShaderOverride)
+	, mShaderType(shaderType)//, //mScissorRectShaderPermitted(scissorRectShaderPermitted)//, mUAVsInput(pUAVsRead ? *pUAVsRead : std::vector<UINT>()), mUAVsOutput(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
+	, infoText(pinfoText ? *pinfoText : L""), mUAVs(pUAVs ? *pUAVs : std::vector<std::pair<UINT, UAVAccess>>())//, mUAVsWrite(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
+	//: mHackerDevice(pHackerDevice), mOrigShader(pShader), mNonFixedShader(pNonFixedShader), mHash(hash), mShaderFix(shaderFix), mBoundTextures(pBoundTextures != nullptr ? *pBoundTextures : std::map<UINT, UINT>()), dm_pre_patched_bytecode(nullptr), linkage(nullptr), byteCode(nullptr), replacement(nullptr), found(false), deferred_replacement_candidate(false), deferred_replacement_processed(nullptr)
+{
+
+}
+bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
+{
+	//if (!all_dm || mHackerDevice->VPAndRTArrayIndexFromAnyShaderFeedingRasterizer)
+	//{
+	if (mVPosReg >= 0)
+	{
+		if (!all_dm)
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg));
+		else
+			return (PatchD3D11ShaderReplacementDirectModeRasterizer(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize, mMaxReg, G->StereoParamsReg, G->DMPerContextReg));
+	}
+	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg));
+		
+	//}
+	return false;
+	//return mHackerDevice->PostShaderRegexDMPatchingVertex(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, &mUAVsInput, &mUAVsOutput, nullptr);
+}
+bool HackerVertexShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
+{
+	return mHackerDevice->PostShaderRegexDMPatchingRasterizer(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, mVPosReg, L"vs");
+}
+bool HackerVertexShader::CopyToFixes(bool * pSuccess, string * pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	bool complete = HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, pTagline);
+	if (!*pSuccess)
+		return complete;
+	if (mHudShader)
+		complete = HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, mHudBytecode, pTagline, L"hud");
+	if (!*pSuccess)
+		return complete;
+	if (mAutoScissorShader)
+		complete = HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, mAutoScissorBytecode, pTagline, L"autoscissor");
+	return complete;
+}
+void HackerVertexShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::VSSetShaderResources>(this, pContext);
+}
+template<void(__stdcall ID3D11DeviceContext::* OrigSetSRVs)(UINT StartSlot, UINT NumSRVs, ID3D11ShaderResourceView* const* ppSRVs)>
+static void _BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info, ID3D11ShaderResourceView **ppCurrentlyBound, HackerShader *pHackerShader) 
+{
+	if (*ppCurrentlyBound == nullptr)
+	{
+		(pContext->GetActualPassThroughOrigContext1()->*OrigSetSRVs)(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pCurrent);
+//		(pContext->GetActualPassThroughOrigContext1()->*OrigSetSRVs)(G->DMEyeAgnosticReg, 1, &pHackerShader->mHackerDevice->eyeAgnosticSRV);
+	}
+	else if (*ppCurrentlyBound != call_info->eyeBufferPair->pCurrent)
+		(pContext->GetActualPassThroughOrigContext1()->*OrigSetSRVs)(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pCurrent);
+
+	if (call_info->duplicate)
+	{
+		pContext->dmPerDrawBufferSwitch[call_info->dmPerDrawBufferSwitchCount] = OrigSetSRVs;
+		call_info->dmPerDrawBufferSwitchCount++;
+		*ppCurrentlyBound = call_info->eyeBufferPair->pOtherEye;
+	}
+	else
+		*ppCurrentlyBound = call_info->eyeBufferPair->pCurrent;
+}
+void HackerVertexShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::VSSetShaderResources>(pContext, call_info, &pContext->vsBoundPerEyeBuffer, this);
+}
+//void HackerVertexShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->VSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+//}
+
+//void HackerVertexShader::DeferredSetRealShader(HackerContext* pContext)
+//{
+//	//if (mAutoScissorShader)
+//	pContext->DeferredSetVSShader(pContext->mSetRealVertexShader);
+//}
+
+void HackerVertexShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mAutoScissorShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = mAutoScissorShader;
+	}
+}
+
+void HackerVertexShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != mNonFixedShader) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mNonFixedShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = mNonFixedShader;
+	}
+}
+
+void HackerVertexShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
+{
+	if (pContext->defer_BindPerContextBufferVS) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetConstantBuffers(G->DMPerContextReg, 1, &pContext->per_context_buf);
+		pContext->defer_BindPerContextBufferVS = false;
+	}
+}
+
+void HackerVertexShader::DeferredSetHudShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != mHudShader) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mHudShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = mHudShader;
+	}
+}
+
+void HackerVertexShader::DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mAutoScissorShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = mAutoScissorShader;
+	}
+}
+void HackerVertexShader::DeferredSetTransformShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != mOrigShader) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mOrigShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = mOrigShader;
+	}
+}
+
+//void HackerVertexShader::SetAutoScissorShader(HackerContext* pContext)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->VSSetShader(mAutoScissorShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+//}
+
+//HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11VertexShader * pVertexShader, UINT64 hash, bool shaderFix, std::unordered_map<std::string, buffer_info>* pMatrices, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT>* pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pVertexShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pVertexShader), m_matrices(pMatrices != nullptr ? *pMatrices : std::unordered_map<std::string, buffer_info>()), matrix_blacklisted(std::string()), m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//{
+//}
+//
+//HackerVertexShader::HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader * pVertexShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pVertexShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pVertexShader), m_matrices(std::unordered_map<std::string, buffer_info>()), matrix_blacklisted(std::string()), m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//{
+//
+//}
+//HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::unordered_map<std::string, buffer_info>* pMatrices, ID3D11VertexShader *pHudShader, std::map<UINT, UINT>* pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
+//	: HackerShader(pHackerDevice, pVertexShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pVertexShader), mNonFixedShader(pNonFixedShader), m_matrices(pMatrices != nullptr ? *pMatrices : std::unordered_map<std::string, buffer_info>()), matrix_blacklisted(std::string()), m_output_signature(pOutput_signature ? *pOutput_signature : 0), //m_VS_DMPatched(p_VS_DMPatched),
+//	//m_GS_PointList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr),
+//	//m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[9] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[10] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[11] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[12] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[13] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[14] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[15] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[16] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[17] : nullptr)
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//	,mHudShader(pHudShader)
+
+HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11VertexShader *pAutoScissorShader, ID3DBlob *pAutoScissorByteCode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param> *pOutputSignature, std::size_t *pAutoScissorOutput_signature_hash, std::size_t *pOutput_signature_hash, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool posMatrixDP4, bool posMatrixStandardPattern, bool posMatrixFound, ID3D11VertexShader *pHudShader, ID3DBlob *pHudByteCode, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
+	: HackerRasterizerShader(pHackerDevice, pVertexShader, pNonFixedShader, hash, L"vs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorByteCode, vPosReg, vPosIndex, maxReg, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pUAVs), mOrigShader(pVertexShader), mNonFixedShader(pNonFixedShader), m_matrices(pMatrices != nullptr ? *pMatrices : std::unordered_map<MatrixBinding, MatrixInfo>()),// mVPosReg(vPosReg), //matrix_blacklisted(std::string()), 
+	//m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()),
+	 m_output_signature_hash(pOutput_signature_hash ? *pOutput_signature_hash : 0),//m_VS_DMPatched(p_VS_DMPatched),
+	//m_GS_PointList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr),
+	//m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[9] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[10] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[11] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[12] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[13] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[14] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[15] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[16] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[17] : nullptr)
+	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+	, mHudShader(pHudShader), mAutoScissorShader(pAutoScissorShader), mHudBytecode(pHudByteCode)//, mMaxReg(maxReg), mVPosIndex(vPosIndex), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0)
+	, mPosMatrix(*pPosMatrix), mPosMatrixFound(posMatrixFound), mPosMatrixInfo(*pPosMatrixInfo), mPosMatrixDP4(posMatrixDP4), mPosMatrixStandardPattern(posMatrixStandardPattern)
+{
+	//InitializeCriticalSectionPretty(&matrix_blacklisted_cs);
+}
+
+//HackerVertexShader::HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
+//	: HackerShader(pHackerDevice, pVertexShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pVertexShader), mNonFixedShader(pNonFixedShader), m_matrices(std::unordered_map<std::string, buffer_info>()), matrix_blacklisted(std::string()), m_output_signature(pOutput_signature ? *pOutput_signature : 0), //m_VS_DMPatched(p_VS_DMPatched),
+//	/*m_GS_PointList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr),
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[9] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[10] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[11] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[12] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[13] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[14] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[15] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[16] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[17] : nullptr)*/
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//	, mHudShader(nullptr)
+HackerVertexShader::HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11VertexShader *pAutoScissorShader, ID3DBlob *pAutoScissorByteCode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param> *pOutputSignature, std::size_t *pAutoScissorOutput_signature_hash, std::size_t *pOutput_signature_hash, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
+	: HackerRasterizerShader(pHackerDevice, pVertexShader, pNonFixedShader, hash, L"vs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorByteCode, vPosReg, vPosIndex, maxReg, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pUAVs), mOrigShader(pVertexShader), mNonFixedShader(pNonFixedShader), m_matrices(std::unordered_map<MatrixBinding, MatrixInfo>()),// mVPosReg(vPosReg),//matrix_blacklisted(std::string()), 
+	//m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()),
+	m_output_signature_hash(pOutput_signature_hash ? *pOutput_signature_hash : 0),//m_VS_DMPatched(p_VS_DMPatched),
+	/*m_GS_PointList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList_Slice(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr),
+	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[9] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[10] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[11] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[12] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[13] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[14] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[15] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[16] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[17] : nullptr)*/
+	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+	, mHudShader(nullptr), mAutoScissorShader(pAutoScissorShader), mHudBytecode(nullptr)
+	//mAutoScissorBytecode(pAutoScissorByteCode), mMaxReg(maxReg), mVPosIndex(vPosIndex), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0)
+{
+	//InitializeCriticalSectionPretty(&matrix_blacklisted_cs);
+}
+
+//ID3D11Buffer* HackerVertexShader::copy_matrix_buffer(buffer_info info, HackerContext *pContext)
+//{
+//	ID3D11Buffer *cBuffer;
+//	pContext->GetActualPassThroughOrigContext1()->VSGetConstantBuffers(info.mBind_point, 1, &cBuffer);
+//	D3D11_BUFFER_DESC source_desc;
+//	cBuffer->GetDesc(&source_desc);
+//	bool create_new = true;
+//	if (matrix_copied_buffer != nullptr)
+//	{
+//		D3D11_BUFFER_DESC copy_desc;
+//		matrix_copied_buffer->GetDesc(&copy_desc);
+//		if (copy_desc.ByteWidth == source_desc.ByteWidth)
+//			create_new = false;
+//	}
+//	if (create_new)
+//	{
+//		D3D11_BUFFER_DESC new_desc;
+//		new_desc.ByteWidth = source_desc.ByteWidth;
+//		new_desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+//		new_desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+//		new_desc.StructureByteStride = 0;
+//		new_desc.CPUAccessFlags = 0;
+//		new_desc.Usage = D3D11_USAGE_DEFAULT;
+//		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateBuffer(&new_desc, nullptr, &matrix_copied_buffer);
+//		if (FAILED(hr))
+//			return nullptr;
+//	}
+//	pContext->GetActualPassThroughOrigContext1()->CopyResource(matrix_copied_buffer, cBuffer);
+//	return matrix_copied_buffer;
+//}
+
+HRESULT STDMETHODCALLTYPE HackerVertexShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerVertexShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11VertexShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerVertexShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+STDMETHODIMP_(ULONG) HackerVertexShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerVertexShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerVertexShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerVertexShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		ReleaseResources();
+		if (mHudShader) {
+			mHudShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_PointList) {
+			m_GS_PointList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineStrip) {
+			m_GS_LineStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjStrip) {
+			m_GS_LineAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleStrip) {
+			m_GS_TriangleStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjStrip) {
+			m_GS_TriangleAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineList) {
+			m_GS_LineList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjList) {
+			m_GS_LineAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleList) {
+			m_GS_TriangleList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjList) {
+			m_GS_TriangleAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorShader)
+		{
+			mAutoScissorShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorBytecode)
+		//{
+			mAutoScissorBytecode->Release();
+			//mHackerDevice->migotoResourceCount--;
+		//}
+		if (mHudBytecode)
+		//{
+			mHudBytecode->Release();
+			//mHackerDevice->migotoResourceCount--;
+		//}
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerVertexShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerVertexShader::GetDevice(%p) returns %p\n",this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerVertexShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerVertexShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerVertexShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerVertexShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerVertexShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerVertexShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+template<class Shader>
+static bool CopyToFixesTemplate(Shader *pShader, bool * pSuccess, string * pErrText, bool asm_enabled, std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> *pAutoScissorBytecode, CRITICAL_SECTION *pCriticalSection, std::wstring* pTagline)
+{
+	bool complete = pShader->HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, pTagline);
+	if (!*pSuccess)
+		return complete;
+	//LogDebug("blah1 \n");
+	if (pShader->mAutoScissorShader)
+		complete = pShader->HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, pShader->mAutoScissorBytecode, pTagline, L"AutoScissor");
+	if (!*pSuccess)
+		return complete;
+	if (G->dm_auto_scissor_rect)
+	{
+		//LogDebug("blah2 \n");
+		wchar_t fileName[MAX_PATH];
+		wchar_t fullName[MAX_PATH];
+
+		EnterCriticalSection(pCriticalSection);
+		auto it = pAutoScissorBytecode->find(pShader->mHash);
+		if (it != pAutoScissorBytecode->end()) {
+			//LogDebug("blah3 \n");
+			for (auto& inner : it->second) {
+				//LogDebug("blah4 \n");
+				swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_%016llx_AutoScissor.txt", pShader->mHash, pShader->mShaderType.c_str(), inner.first);
+				swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
+				complete = pShader->HackerShader::CopyToFixesFullname(pSuccess, pErrText, asm_enabled, inner.second, fullName);
+				if (!*pSuccess)
+				{
+					//LogDebug("blah5 \n");
+					LeaveCriticalSection(pCriticalSection);
+					return complete;
+				}
+			}
+		}
+		LeaveCriticalSection(pCriticalSection);
+	}
+	return complete;
+	//for (UINT i = 0; i < pShader->mAutoScissorDeferredBytecode.size(); i++) {
+	//	std::wstring strAutoScissori = strAutoScissor + std::to_wstring(i);
+	//	complete = pShader->HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, pShader->mAutoScissorDeferredBytecode[i], strAutoScissori.c_str());
+	//	if (!*pSuccess)
+	//		return complete;
+	//}
+}
+bool HackerPixelShader::CopyToFixes(bool * pSuccess, string * pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	return CopyToFixesTemplate(this, pSuccess, pErrText, asm_enabled, &mHackerDevice->mAutoScissorBytecodePS, &mHackerDevice->csAutoScissorBytecodePS, pTagline);
+	//HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled);
+	//if (!*pSuccess)
+	//	return;
+	//if (mAutoScissorShader)
+	//	HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, mAutoScissorBytecode, L"autoscissor");
+	//if (!*pSuccess)
+	//	return;
+	////wchar_t suffix[MAX_PATH];
+	////swprintf_s(suffix, MAX_PATH, L"%016llx-%ls_%ls.txt", hash, shader->shaderType.c_str(), suffix);
+	//std::wstring strAutoScissor = L"autoScissor";
+	//for (UINT i = 0; i < mAutoScissorDeferredBytecode.size(); i++){
+	//	std::wstring strAutoScissori = strAutoScissor + std::to_wstring(i);
+	//	HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, mAutoScissorDeferredBytecode[i], strAutoScissori.c_str());
+	//	if (!*pSuccess)
+	//		break;
+	//}
+}
+//template <void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
+//	UINT StartSlot,
+//	UINT NumViews,
+//	ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+//static void _BindStereoResourcesForShaderFix(HackerShader *pShader, HackerContext * pContext)
+//{
+//	_BindStereoResources<OrigSetShaderResources>(pShader, pContext);
+////	if (pBound->vsBoundBuffers == BoundBuffers::Unbound) {
+//		//ID3D11Buffer* buffer[1] = { pShader->mHackerDevice->stereo_buf };
+//	//(pContext->GetActualPassThroughOrigContext1()->*OrigSetConstantBuffers)(G->DMEyeAgnosticReg, 1, &pShader->mHackerDevice->eye_agnostic_buf);
+//	//}
+//}
+void HackerPixelShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::PSSetShaderResources>(this, pContext);
+}
+void HackerPixelShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::PSSetShaderResources>(pContext, call_info, &pContext->psBoundPerEyeBuffer, this);
+}
+void HackerPixelShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderPS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->PSSetShader(mAutoScissorShader, pContext->mSetPixelClassInstances.data(), pContext->mNumClassInstancesPS);
+		pContext->mSetRealShaderPS = mAutoScissorShader;
+	}
+}
+void HackerPixelShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderPS != mNonFixedShader) {
+		pContext->GetActualPassThroughOrigContext1()->PSSetShader(mNonFixedShader, pContext->mSetPixelClassInstances.data(), pContext->mNumClassInstancesPS);
+		pContext->mSetRealShaderPS = mNonFixedShader;
+	}
+}
+//void HackerPixelShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+//}
+//void HackerPixelShader::SetAutoScissorShader(HackerContext* pContext)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->PSSetShader(mAutoScissorShader, pContext->mSetPixelClassInstances.data(), pContext->mNumClassInstancesPS);
+//}
+//HackerPixelShader::HackerPixelShader(HackerDevice *pHackerDevice, ID3D11PixelShader * pPixelShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, bool DMstereoUAV, std::map<UINT, UINT> *pBoundTextures)//, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pPixelShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pPixelShader), mDMstereoUAV(DMstereoUAV)
+//	//, m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+//	//m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//{
+//
+////}
+//HackerPixelShader::HackerPixelShader(HackerDevice *pHackerDevice, ID3D11PixelShader * pPixelShader, ID3D11PixelShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures)//, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pPixelShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pPixelShader), mNonFixedShader(pNonFixedShader)
+	//, m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+	//m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+//}
+HackerPixelShader::HackerPixelShader(HackerDevice *pHackerDevice, ID3D11PixelShader * pPixelShader, ID3D11PixelShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11PixelShader *pAutoScissorShader, ID3DBlob* pAutoScissorBytecode, int inputVPosReg, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite)//, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+	: HackerOutputMergerShader(pHackerDevice, pPixelShader, pNonFixedShader, hash, L"ps", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pBoundTextures, pUAVs), mOrigShader(pPixelShader), mNonFixedShader(pNonFixedShader), mAutoScissorShader(pAutoScissorShader), mInputVPosReg(inputVPosReg), mAutoScissorBytecode(pAutoScissorBytecode)
+{
+	//if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
+	//	InitializeCriticalSection(&csAutoScissorPatch);
+}
+HRESULT STDMETHODCALLTYPE HackerPixelShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerPixelShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	//if (ppvObject && IsEqualIID(riid, IID_PixelShader)) {
+	//	// This is a special case - only 3DMigoto itself should know
+	//	// this IID, so this is us checking if it has a HackerDevice.
+	//	// There's no need to call through to DX for this one.
+	//	AddRef();
+	//	*ppvObject = this;
+	//	return S_OK;
+	//}
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11PixelShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerPixelShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+
+STDMETHODIMP_(ULONG) HackerPixelShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerPixelShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerPixelShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerPixelShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		//CleanupShaderMaps(this);
+		ReleaseResources();
+		if (mAutoScissorShader)
+		{
+			mAutoScissorShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorBytecode)
+			mAutoScissorBytecode->Release();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerPixelShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerPixelShader::GetDevice(%p) returns %p\n", this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerPixelShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerPixelShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerPixelShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerPixelShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerPixelShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerPixelShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+bool HackerGeometryShader::CopyToFixes(bool * pSuccess, string * pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	return CopyToFixesTemplate(this, pSuccess, pErrText, asm_enabled, &mHackerDevice->mAutoScissorBytecodeGS, &mHackerDevice->csAutoScissorBytecodeGS, pTagline);
+}
+void HackerGeometryShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::GSSetShaderResources>(this, pContext);
+}
+void HackerGeometryShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::GSSetShaderResources>(pContext, call_info, &pContext->gsBoundPerEyeBuffer, this);
+}
+void HackerGeometryShader::DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderGS != mAutoScissorShader){
+		pContext->GetActualPassThroughOrigContext1()->GSSetShader(mAutoScissorShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+		pContext->mSetRealShaderGS = mAutoScissorShader;
+	}
+}
+void HackerGeometryShader::DeferredSetTransformShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderGS != mOrigShader) {
+		pContext->GetActualPassThroughOrigContext1()->GSSetShader(mOrigShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+		pContext->mSetRealShaderGS = mOrigShader;
+	}
+}
+//void HackerGeometryShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->GSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+//}
+//void HackerGeometryShader::DeferredSetRealShader(HackerContextDirectMode* pContext)
+//{
+////	if (mAutoScissorShader)
+//	pContext->GetActualPassThroughOrigContext1()->GSSetShader(pContext->mSetRealGeometryShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+//}
+void HackerGeometryShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderGS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->GSSetShader(mAutoScissorShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+		pContext->mSetRealShaderGS = mAutoScissorShader;
+	}
+}
+void HackerGeometryShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderGS != mNonFixedShader) {
+		pContext->GetActualPassThroughOrigContext1()->GSSetShader(mNonFixedShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+		pContext->mSetRealShaderGS = mNonFixedShader;
+	}
+}
+void HackerGeometryShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
+{
+	if (pContext->defer_BindPerContextBufferGS) {
+		pContext->GetActualPassThroughOrigContext1()->GSSetConstantBuffers(G->DMPerContextReg, 1, &pContext->per_context_buf);
+		pContext->defer_BindPerContextBufferGS = false;
+	}
+}
+//void HackerGeometryShader::SetAutoScissorShader(HackerContext* pContext)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->GSSetShader(mAutoScissorShader, pContext->mSetGeometryClassInstances.data(), pContext->mNumClassInstancesGS);
+//}
+//HackerGeometryShader::HackerGeometryShader(HackerDevice *pHackerDevice, ID3D11GeometryShader * pGeometryShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures)
+//	: HackerShader(pHackerDevice, pGeometryShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pGeometryShader)
+//{
+//
+//}
+//HackerGeometryShader::HackerGeometryShader(HackerDevice *pHackerDevice, ID3D11GeometryShader * pGeometryShader, ID3D11GeometryShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures)
+//	: HackerShader(pHackerDevice, pGeometryShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pGeometryShader), mNonFixedShader(pNonFixedShader)
+HackerGeometryShader::HackerGeometryShader(HackerDevice *pHackerDevice, ID3D11GeometryShader * pGeometryShader, ID3D11GeometryShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11GeometryShader *pAutoScissorShader, ID3DBlob *pAutoScissorBytecode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param>* pOutputSignature, std::size_t* pAutoScissorOutput_signature_hash, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite)
+	: HackerRasterizerShader(pHackerDevice, pGeometryShader, pNonFixedShader, hash, L"gs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorBytecode, vPosReg, vPosIndex, maxReg, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pUAVs),
+	//HackerShader(pHackerDevice, pGeometryShader, pNonFixedShader, hash, L"gs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pBoundTextures), 
+	mOrigShader(pGeometryShader), mNonFixedShader(pNonFixedShader), mAutoScissorShader(pAutoScissorShader)//, mVPosReg(vPosReg), mVPosIndex(vPosIndex), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mAutoScissorBytecode(pAutoScissorBytecode)
+{
+	//if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
+	//	InitializeCriticalSection(&csAutoScissorPatch);
+}
+HRESULT STDMETHODCALLTYPE HackerGeometryShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerGeometryShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	//if (ppvObject && IsEqualIID(riid, IID_GeometryShader)) {
+	//	// This is a special case - only 3DMigoto itself should know
+	//	// this IID, so this is us checking if it has a HackerDevice.
+	//	// There's no need to call through to DX for this one.
+	//	AddRef();
+	//	*ppvObject = this;
+	//	return S_OK;
+	//}
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11GeometryShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerGeometryShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+
+STDMETHODIMP_(ULONG) HackerGeometryShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerGeometryShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerGeometryShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerGeometryShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		//CleanupShaderMaps(this);
+		ReleaseResources();
+		if (mAutoScissorShader)
+		{
+			mAutoScissorShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorBytecode)
+			mAutoScissorBytecode->Release();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerGeometryShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerGeometryShader::GetDevice(%p) returns %p\n", this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerGeometryShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerGeometryShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerGeometryShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerGeometryShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerGeometryShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerGeometryShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+bool HackerHullShader::CopyToFixes(bool * pSuccess, string * pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	return CopyToFixesTemplate(this, pSuccess, pErrText, asm_enabled, &mHackerDevice->mAutoScissorBytecodeHS, &mHackerDevice->csAutoScissorBytecodeHS, pTagline);
+}
+void HackerHullShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::HSSetShaderResources>(this, pContext);
+}
+void HackerHullShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::HSSetShaderResources>(pContext, call_info, &pContext->hsBoundPerEyeBuffer, this);
+}
+//void HackerHullShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->HSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+////}
+//void HackerHullShader::DeferredSetRealShader(HackerContext* pContext)
+//{
+//	//if (mAutoScissorShader)
+//	pContext->GetActualPassThroughOrigContext1()->HSSetShader(pContext->mSetRealHullShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+//}
+void HackerHullShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderHS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->HSSetShader(mAutoScissorShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+		pContext->mSetRealShaderHS = mAutoScissorShader;
+	}
+}
+void HackerHullShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderHS != mNonFixedShader) {
+		pContext->GetActualPassThroughOrigContext1()->HSSetShader(mNonFixedShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+		pContext->mSetRealShaderHS = mNonFixedShader;
+	}
+}
+void HackerHullShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
+{
+	if (pContext->defer_BindPerContextBufferHS) {
+		pContext->GetActualPassThroughOrigContext1()->HSSetConstantBuffers(G->DMPerContextReg, 1, &pContext->per_context_buf);
+		pContext->defer_BindPerContextBufferHS = false;
+	}
+}
+void HackerHullShader::DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderHS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->HSSetShader(mAutoScissorShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+		pContext->mSetRealShaderHS = mAutoScissorShader;
+	}
+}
+void HackerHullShader::DeferredSetTransformShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderHS != mOrigShader) {
+		pContext->GetActualPassThroughOrigContext1()->HSSetShader(mOrigShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+		pContext->mSetRealShaderHS = mOrigShader;
+	}
+}
+//void HackerHullShader::SetAutoScissorShader(HackerContext* pContext)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->HSSetShader(mAutoScissorShader, pContext->mSetHullClassInstances.data(), pContext->mNumClassInstancesHS);
+//}
+//HackerHullShader::HackerHullShader(HackerDevice *pHackerDevice, ID3D11HullShader * pHullShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures)
+//	: HackerShader(pHackerDevice, pHullShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pHullShader)
+//{
+//
+//}
+//HackerHullShader::HackerHullShader(HackerDevice *pHackerDevice, ID3D11HullShader * pHullShader, ID3D11HullShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pHullShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pHullShader), mNonFixedShader(pNonFixedShader), m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+HackerHullShader::HackerHullShader(HackerDevice *pHackerDevice, ID3D11HullShader * pHullShader, ID3D11HullShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11HullShader *pAutoScissorShader, ID3DBlob *pAutoScissorBytecode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param>* pOutputSignature, std::size_t* pAutoScissorOutput_signature_hash, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+	: HackerRasterizerShader(pHackerDevice, pHullShader, pNonFixedShader, hash, L"hs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorBytecode, vPosReg, vPosIndex, maxReg, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pUAVs),
+	//HackerShader(pHackerDevice, pHullShader, pNonFixedShader, hash, L"hs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pBoundTextures), 
+	mOrigShader(pHullShader), mNonFixedShader(pNonFixedShader), m_output_signature_hash(pOutput_signature_hash ? *pOutput_signature_hash : 0),
+	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+	, mAutoScissorShader(pAutoScissorShader)//, mVPosReg(vPosReg), mVPosIndex(vPosIndex), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mAutoScissorBytecode(pAutoScissorBytecode)
+{
+	/*if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
+		InitializeCriticalSection(&csAutoScissorPatch);*/
+}
+HRESULT STDMETHODCALLTYPE HackerHullShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerHullShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	//if (ppvObject && IsEqualIID(riid, IID_HullShader)) {
+	//	// This is a special case - only 3DMigoto itself should know
+	//	// this IID, so this is us checking if it has a HackerDevice.
+	//	// There's no need to call through to DX for this one.
+	//	AddRef();
+	//	*ppvObject = this;
+	//	return S_OK;
+	//}
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11HullShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerHullShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+
+STDMETHODIMP_(ULONG) HackerHullShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerHullShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerHullShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerHullShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		//CleanupShaderMaps(this);
+		ReleaseResources();
+		if (m_GS_PointList) {
+			m_GS_PointList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineStrip) {
+			m_GS_LineStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjStrip) {
+			m_GS_LineAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleStrip) {
+			m_GS_TriangleStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjStrip) {
+			m_GS_TriangleAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineList) {
+			m_GS_LineList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjList) {
+			m_GS_LineAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleList) {
+			m_GS_TriangleList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjList) {
+			m_GS_TriangleAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorShader)
+		{
+			mAutoScissorShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorBytecode)
+			mAutoScissorBytecode->Release();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerHullShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerHullShader::GetDevice(%p) returns %p\n", this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerHullShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerHullShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerHullShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerHullShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerHullShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerHullShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+bool HackerDomainShader::CopyToFixes(bool * pSuccess, string * pErrText, bool asm_enabled, std::wstring* pTagline)
+{
+	return CopyToFixesTemplate(this, pSuccess, pErrText, asm_enabled, &mHackerDevice->mAutoScissorBytecodeDS, &mHackerDevice->csAutoScissorBytecodeDS, pTagline);
+}
+void HackerDomainShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::DSSetShaderResources>(this, pContext);
+}
+void HackerDomainShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::DSSetShaderResources>(pContext, call_info, &pContext->dsBoundPerEyeBuffer, this);
+}
+//void HackerDomainShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->DSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+//}
+//void HackerDomainShader::DeferredSetRealShader(HackerContext* pContext)
+//{
+//	//if (mAutoScissorShader)
+//	pContext->GetActualPassThroughOrigContext1()->DSSetShader(pContext->mSetRealDomainShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+//}
+void HackerDomainShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderDS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetShader(mAutoScissorShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+		pContext->mSetRealShaderDS = mAutoScissorShader;
+	}
+}
+void HackerDomainShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderDS != mNonFixedShader) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetShader(mNonFixedShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+		pContext->mSetRealShaderDS = mNonFixedShader;
+	}
+}
+void HackerDomainShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
+{
+	if (pContext->defer_BindPerContextBufferDS) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetConstantBuffers(G->DMPerContextReg, 1, &pContext->per_context_buf);
+		pContext->defer_BindPerContextBufferDS = false;
+	}
+}
+void HackerDomainShader::DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderDS != mAutoScissorShader) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetShader(mAutoScissorShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+		pContext->mSetRealShaderDS = mAutoScissorShader;
+	}
+}
+void HackerDomainShader::DeferredSetTransformShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderDS != mOrigShader) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetShader(mOrigShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+		pContext->mSetRealShaderDS = mOrigShader;
+	}
+}
+//void HackerDomainShader::SetAutoScissorShader(HackerContext* pContext)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->DSSetShader(mAutoScissorShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+//}
+//HackerDomainShader::HackerDomainShader(HackerDevice *pHackerDevice, ID3D11DomainShader * pDomainShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures)
+//: HackerShader(pHackerDevice, pDomainShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pDomainShader)
+//{
+//
+//}
+//HackerDomainShader::HackerDomainShader(HackerDevice *pHackerDevice, ID3D11DomainShader * pDomainShader, ID3D11DomainShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures, std::size_t *pOutput_signature, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+//	: HackerShader(pHackerDevice, pDomainShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pDomainShader), mNonFixedShader(pNonFixedShader) ,m_output_signature(pOutput_signature ? *pOutput_signature : 0),
+//	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+	HackerDomainShader::HackerDomainShader(HackerDevice *pHackerDevice, ID3D11DomainShader * pDomainShader, ID3D11DomainShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11DomainShader *pAutoScissorShader, ID3DBlob *pAutoScissorBytecode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param>* pOutputSignature, std::size_t* pAutoScissorOutput_signature_hash, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)
+	: HackerRasterizerShader(pHackerDevice, pDomainShader, pNonFixedShader, hash, L"ds", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorBytecode, vPosReg, vPosIndex, maxReg, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pUAVs),
+		//HackerShader(pHackerDevice, pDomainShader, pNonFixedShader, hash, L"ds",  shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted,pBoundTextures),
+		mOrigShader(pDomainShader), mNonFixedShader(pNonFixedShader), m_output_signature_hash(pOutput_signature_hash ? *pOutput_signature_hash : 0),
+	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
+		, mAutoScissorShader(pAutoScissorShader)//, mVPosReg(vPosReg), mVPosIndex(vPosIndex), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mAutoScissorBytecode(pAutoScissorBytecode)
+{
+		/*if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
+			InitializeCriticalSection(&csAutoScissorPatch);*/
+}
+HRESULT STDMETHODCALLTYPE HackerDomainShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerDomainShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	//if (ppvObject && IsEqualIID(riid, IID_DomainShader)) {
+	//	// This is a special case - only 3DMigoto itself should know
+	//	// this IID, so this is us checking if it has a HackerDevice.
+	//	// There's no need to call through to DX for this one.
+	//	AddRef();
+	//	*ppvObject = this;
+	//	return S_OK;
+	//}
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11DomainShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerDomainShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+STDMETHODIMP_(ULONG) HackerDomainShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerDomainShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerDomainShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerDomainShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		//CleanupShaderMaps(this);
+		ReleaseResources();
+		if (m_GS_PointList) {
+			m_GS_PointList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineStrip) {
+			m_GS_LineStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjStrip) {
+			m_GS_LineAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleStrip) {
+			m_GS_TriangleStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjStrip) {
+			m_GS_TriangleAdjStrip->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineList) {
+			m_GS_LineList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_LineAdjList) {
+			m_GS_LineAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleList) {
+			m_GS_TriangleList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (m_GS_TriangleAdjList) {
+			m_GS_TriangleAdjList->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorShader)
+		{
+			mAutoScissorShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mAutoScissorBytecode)
+			mAutoScissorBytecode->Release();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerDomainShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerDomainShader::GetDevice(%p) returns %p\n", this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerDomainShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerDomainShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerDomainShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerDomainShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerDomainShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerDomainShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+//HackerComputeShader::HackerComputeShader(HackerDevice *pHackerDevice, ID3D11ComputeShader * pComputeShader, UINT64 hash, bool shaderFix, bool DMstereoTex, bool DMstereoRes, std::map<UINT, UINT> *pBoundTextures)
+//	: HackerShader(pHackerDevice, pComputeShader, hash, shaderFix, DMstereoTex, DMstereoRes, pBoundTextures), mOrigShader(pComputeShader), mBoundUnorderedAccessViews(std::map<UINT, UINT>()), mOutputMerger(false)
+//{
+//
+//}
+//HackerComputeShader::HackerComputeShader(HackerDevice *pHackerDevice, ID3D11ComputeShader * pComputeShader, ID3D11ComputeShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures)
+//	: HackerShader(pHackerDevice, pComputeShader, pNonFixedShader, hash, shaderFix, pBoundTextures), mOrigShader(pComputeShader), mNonFixedShader(pNonFixedShader),mBoundUnorderedAccessViews(std::map<UINT, UINT>())
+HackerComputeShader::HackerComputeShader(HackerDevice *pHackerDevice, ID3D11ComputeShader * pComputeShader, ID3D11ComputeShader *pNonFixedShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, std::vector<UINT> *pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)//Read, std::vector<UINT> *pUAVsWrite)
+	: HackerShader(pHackerDevice, pComputeShader, pNonFixedShader, hash, L"cs", shaderFix, pShaderOverride, pinfoText, pBoundTextures, pUAVs), mOrigShader(pComputeShader), mNonFixedShader(pNonFixedShader)
+{
+
+}
+HRESULT STDMETHODCALLTYPE HackerComputeShader::QueryInterface(
+	/* [in] */ REFIID riid,
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+{
+	LogDebug("HackerComputeShader::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
+
+	//if (ppvObject && IsEqualIID(riid, IID_ComputeShader)) {
+	//	// This is a special case - only 3DMigoto itself should know
+	//	// this IID, so this is us checking if it has a HackerDevice.
+	//	// There's no need to call through to DX for this one.
+	//	AddRef();
+	//	*ppvObject = this;
+	//	return S_OK;
+	//}
+
+	HRESULT hr = mOrigShader->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11ComputeShader))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerComputeShader(%p) wrapper of %p\n", this, mRealOrigShader);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+STDMETHODIMP_(ULONG) HackerComputeShader::AddRef(THIS)
+{
+	return mOrigShader->AddRef();
+}
+
+STDMETHODIMP_(ULONG) HackerComputeShader::Release(THIS)
+{
+	ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerComputeShader::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerComputeShader::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		//CleanupShaderMaps(this);
+		ReleaseResources();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
+}
+STDMETHODIMP_(void) HackerComputeShader::GetDevice(THIS_
+	/* [annotation] */
+	__out  ID3D11Device **ppDevice)
+{
+	LogDebug("HackerComputeShader::GetDevice(%p) returns %p\n", this, mHackerDevice);
+
+	// Fix ref counting bug that slowly eats away at the device until we
+	// crash. In FC4 this can happen after about 10 minutes, or when
+	// running in windowed mode during launch.
+
+	// Follow our rule of always calling the original call first to ensure that
+	// any side-effects (including ref counting) are activated.
+	mOrigShader->GetDevice(ppDevice);
+
+	// Return our wrapped device though.
+	if (!(G->enable_hooks & EnableHooks::DEVICE))
+		*ppDevice = mHackerDevice;
+}
+
+STDMETHODIMP HackerComputeShader::GetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__inout  UINT *pDataSize,
+	/* [annotation] */
+	__out_bcount_opt(*pDataSize)  void *pData)
+{
+	LogDebug("HackerComputeShader::GetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->GetPrivateData(guid, pDataSize, pData);
+	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
+
+	return hr;
+}
+
+STDMETHODIMP HackerComputeShader::SetPrivateData(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in  UINT DataSize,
+	/* [annotation] */
+	__in_bcount_opt(DataSize)  const void *pData)
+{
+	LogInfo("HackerComputeShader::SetPrivateData(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+	LogInfo("  DataSize = %d\n", DataSize);
+
+	HRESULT hr = mOrigShader->SetPrivateData(guid, DataSize, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+STDMETHODIMP HackerComputeShader::SetPrivateDataInterface(THIS_
+	/* [annotation] */
+	__in  REFGUID guid,
+	/* [annotation] */
+	__in_opt  const IUnknown *pData)
+{
+	LogInfo("HackerComputeShader::SetPrivateDataInterface(%p) called with IID: %s\n", this, NameFromIID(guid).c_str());
+
+	HRESULT hr = mOrigShader->SetPrivateDataInterface(guid, pData);
+	LogInfo("  returns result = %x\n", hr);
+
+	return hr;
+}
+
+void HackerComputeShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
+{
+	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::CSSetShaderResources>(this, pContext);
+}
+
+void HackerComputeShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindBuffers<&ID3D11DeviceContext::CSSetShaderResources>(pContext, call_info, &pContext->csBoundPerEyeBuffer, this);
+}
+
+//void HackerComputeShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
+//{
+//	pContext->GetActualPassThroughOrigContext1()->CSSetConstantBuffers(G->DMPerEyeReg, 1, &pBuffer);
+//}
+
+HackerRasterizerShader::HackerRasterizerShader(HackerDevice* pHackerDevice, ID3D11DeviceChild* pShader, ID3D11DeviceChild* pNonFixedShader, UINT64 hash, std::wstring shaderType, bool shaderFix, ShaderOverride* pShaderOverride, std::wstring* pinfoText, bool scissorRectShaderPermitted, ID3DBlob* pAutoScissorBytecode, int vPosReg, int vPosIndex, UINT maxReg, std::vector<output_param>* pOutputSignature, std::size_t* pAutoScissorOutput_signature_hash, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)
+	: HackerOutputMergerShader(pHackerDevice, pShader, pNonFixedShader, hash, shaderType, shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pBoundTextures, pUAVs), mAutoScissorBytecode(pAutoScissorBytecode), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mVPosReg(vPosReg), mVPosIndex(vPosReg), mMaxReg(maxReg)
+{
+
+}
+
+bool HackerRasterizerShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+{
+	return mHackerDevice->PostShaderRegexDMPatchingRasterizer(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, mVPosReg, mShaderType.c_str());
+}
+
+HackerOutputMergerShader::HackerOutputMergerShader(HackerDevice* pHackerDevice, ID3D11DeviceChild* pShader, ID3D11DeviceChild* pNonFixedShader, UINT64 hash, std::wstring shaderType, bool shaderFix, ShaderOverride* pShaderOverride, std::wstring* pinfoText, bool scissorRectShaderPermitted, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs)
+	:HackerShader(pHackerDevice, pShader, pNonFixedShader, hash, shaderType, shaderFix, pShaderOverride, pinfoText, pBoundTextures, pUAVs), mScissorRectShaderPermitted(scissorRectShaderPermitted)
+{
+}

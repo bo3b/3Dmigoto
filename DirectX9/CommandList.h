@@ -17,22 +17,22 @@ namespace D3D9Wrapper{
 	class IDirect3DBaseTexture9;
 	class IDirect3DSurface9;
 }
-struct CachedStereoValues {
-	float KnownConvergence = -1.0f;
-	float KnownSeparation = -1.0f;
-	float KnownEyeSeparation = -1.0f;
-	bool StereoActiveIsKnown = false;
-	bool KnownStereoActive = false;
-	bool StereoEnabledIsKnown = false;
-	bool KnownStereoEnabled = false;
-};
-NvAPI_Status SetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float convergence);
-NvAPI_Status SetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float seperation);
-NvAPI_Status GetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * convergence);
-NvAPI_Status GetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * seperation);
-NvAPI_Status GetEyeSeparation(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, float * eyeseperation);
-NvAPI_Status GetStereoActive(D3D9Wrapper::IDirect3DDevice9 *device, CachedStereoValues *cachedStereoValues, bool * active);
-NvAPI_Status GetStereoEnabled(CachedStereoValues *cachedStereoValues, bool *enabled);
+//struct CachedStereoValues {
+//	float KnownConvergence = -1.0f;
+//	float KnownSeparation = -1.0f;
+//	float KnownEyeSeparation = -1.0f;
+//	bool StereoActiveIsKnown = false;
+//	bool KnownStereoActive = false;
+//	bool StereoEnabledIsKnown = false;
+//	bool KnownStereoEnabled = false;
+//};
+NvAPI_Status SetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, float convergence);
+NvAPI_Status SetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float seperation);
+NvAPI_Status GetConvergence(D3D9Wrapper::IDirect3DDevice9 *device, float * convergence);
+NvAPI_Status GetSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float * seperation);
+NvAPI_Status GetEyeSeparation(D3D9Wrapper::IDirect3DDevice9 *device, float * eyeseperation);
+NvAPI_Status GetStereoActive(D3D9Wrapper::IDirect3DDevice9 *device, NvU8 * active);
+NvAPI_Status GetStereoEnabled(D3D9Wrapper::IDirect3DDevice9 *device, NvU8 * active);
 enum class FrameAnalysisOptions;
 // Used to prevent typos leading to infinite recursion (or at least overflowing
 // the real stack) due to a section running itself or a circular reference. 64
@@ -250,7 +250,7 @@ public:
 	bool resolved_depth_replacement;
 	bool copied_depth_replacement;
 
-	CachedStereoValues *cachedStereoValues;
+	//CachedStereoValues *cachedStereoValues;
 	CommandListState();
 	~CommandListState();
 };
@@ -943,14 +943,14 @@ public:
 		::D3DFORMAT *format,
 		UINT *buf_size,
 		ResourceCopyTarget *dst = NULL,
-		D3D9Wrapper::IDirect3DResource9 **wrapper = NULL);
+		D3D9Wrapper::IDirect3DResource9 **ppWrapper = NULL);
 	void SetResource(CommandListState *state,
 		::IDirect3DResource9 *res,
 		UINT stride,
 		UINT offset,
 		::D3DFORMAT format,
-		UINT buf_size,
-		D3D9Wrapper::IDirect3DResource9 **wrapper = NULL);
+		UINT buf_size);// ,
+		//D3D9Wrapper::IDirect3DResource9 *pWrapper = NULL);
 	void FindTextureOverrides(
 		CommandListState *state,
 		bool *resource_found,
@@ -1232,8 +1232,12 @@ enum class ParamOverrideType {
 								VERTEX_SHADER_TEXTURE_HEIGHT,
 								BACK_BUFFER_WIDTH,
 								BACK_BUFFER_HEIGHT,
+								VIEWPORT_X,
+								VIEWPORT_Y,
 								VIEWPORT_WIDTH,
 								VIEWPORT_HEIGHT,
+								VIEWPORT_MINZ,
+								VIEWPORT_MAXZ,
 								CURSOR_COLOR_WIDTH,
 								CURSOR_COLOR_HEIGHT,
 								CURSOR_MASK_WIDTH,
@@ -1243,7 +1247,8 @@ enum class ParamOverrideType {
 								DEPTH_BUFFER_CMPFUNC_GREATER,
 								DEPTH_BUFFER_CMPFUNC_GREATEREQUAL,
 								INTERNAL_FUNCTION_FLOAT,
-								STEREO_PARAMS_UPDATED
+								STEREO_PARAMS_UPDATED,
+								RENDER_STATE
 };
 static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] = {
 	{ L"rt_width", ParamOverrideType::RT_WIDTH },
@@ -1278,14 +1283,24 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{ L"frame_analysis", ParamOverrideType::FRAME_ANALYSIS },
 	{ L"bb_width", ParamOverrideType::BACK_BUFFER_WIDTH },
 	{ L"bb_height", ParamOverrideType::BACK_BUFFER_HEIGHT },
+	{ L"viewport_x", ParamOverrideType::VIEWPORT_X },
+	{ L"viewport_y", ParamOverrideType::VIEWPORT_Y },
 	{ L"viewport_width", ParamOverrideType::VIEWPORT_WIDTH },
 	{ L"viewport_height", ParamOverrideType::VIEWPORT_HEIGHT },
+	{ L"viewport_minz", ParamOverrideType::VIEWPORT_MINZ },
+	{ L"viewport_maxz", ParamOverrideType::VIEWPORT_MAXZ },
 	{ L"cursor_color_width", ParamOverrideType::CURSOR_COLOR_WIDTH },
 	{ L"cursor_color_height", ParamOverrideType::CURSOR_COLOR_HEIGHT },
 	{ L"cursor_mask_width", ParamOverrideType::CURSOR_MASK_WIDTH },
 	{ L"cursor_mask_height", ParamOverrideType::CURSOR_MASK_HEIGHT },
 	{ L"isnan", ParamOverrideType::ISNAN },
 	{ L"stereo_params_updated", ParamOverrideType::STEREO_PARAMS_UPDATED },
+	{ L"r_dss_cmp_greater", ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATER },
+	{ L"r_dss_cmp_greaterequal", ParamOverrideType::DEPTH_BUFFER_CMPFUNC_GREATEREQUAL },
+	{ L"scissor_left", ParamOverrideType::SCISSOR_LEFT },
+	{ L"scissor_right", ParamOverrideType::SCISSOR_RIGHT },
+	{ L"scissor_top", ParamOverrideType::SCISSOR_LEFT },
+	{ L"scissor_bottom", ParamOverrideType::SCISSOR_RIGHT },
 	{ NULL, ParamOverrideType::INVALID } // End of list marker
 };
 class CommandListOperand :
@@ -1311,6 +1326,17 @@ enum class InternalFunctionFloat {
 	ACSTATE_PREV_TIME,
 	ACSTATE_CORRECTION_START,
 	ACSTATE_LAST_CALCULATED_CONVERGENCE,
+	ACSTATE_LAST_SET_SCENE_DEPTH,
+	ACSTATE_JUDDER_SCENE_DEPTH,
+	ACSTATE_JUDDER_TIME_SCENE_DEPTH,
+	ACSTATE_LAST_SCENE_DEPTH1,
+	ACSTATE_LAST_SCENE_DEPTH2,
+	ACSTATE_LAST_SCENE_DEPTH3,
+	ACSTATE_LAST_SCENE_DEPTH4,
+	ACSTATE_TIME_SCENE_DEPTH,
+	ACSTATE_PREV_TIME_SCENE_DEPTH,
+	ACSTATE_CORRECTION_START_SCENE_DEPTH,
+	ACSTATE_LAST_CALCULATED_SCENE_DEPTH,
 	INVALID = (signed)0xffffffff,
 };
 SENSIBLE_ENUM(InternalFunctionFloat);
@@ -1327,6 +1353,17 @@ static EnumName_t<const wchar_t *, InternalFunctionFloat> InternalFuntionFloatNa
 	{ L"prev_time", InternalFunctionFloat::ACSTATE_PREV_TIME },
 	{ L"correction_start", InternalFunctionFloat::ACSTATE_CORRECTION_START },
 	{ L"last_calculated_convergence", InternalFunctionFloat::ACSTATE_LAST_CALCULATED_CONVERGENCE },
+	{ L"last_set_scene_depth", InternalFunctionFloat::ACSTATE_LAST_SET_SCENE_DEPTH },
+	{ L"judder_scene_depth", InternalFunctionFloat::ACSTATE_JUDDER_SCENE_DEPTH },
+	{ L"judder_time_scene_depth", InternalFunctionFloat::ACSTATE_JUDDER_TIME_SCENE_DEPTH },
+	{ L"last_scene_depth_1", InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH1 },
+	{ L"last_scene_depth_2", InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH2 },
+	{ L"last_scene_depth_3", InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH3 },
+	{ L"last_scene_depth_4", InternalFunctionFloat::ACSTATE_LAST_SCENE_DEPTH4 },
+	{ L"acstate_time_scene_depth", InternalFunctionFloat::ACSTATE_TIME_SCENE_DEPTH },
+	{ L"prev_time_scene_depth", InternalFunctionFloat::ACSTATE_PREV_TIME_SCENE_DEPTH },
+	{ L"correction_start_scene_depth", InternalFunctionFloat::ACSTATE_CORRECTION_START_SCENE_DEPTH },
+	{ L"last_calculated_scene_depth", InternalFunctionFloat::ACSTATE_LAST_CALCULATED_SCENE_DEPTH },
 	{ NULL, InternalFunctionFloat::INVALID } // End of list marker
 };
 class CommandListOperandFloat :
@@ -1427,6 +1464,7 @@ class VariableArrayFromArrayAssignment;
 class VariableArrayFromMatrixAssignment;
 class VariableArrayFromMatrixExpressionAssignment;
 class VariableArrayFromExpressionAssignment;
+class VariableArrayFromStagedResourceAssignment;
 class VariableArrayAssignment : public CommandListCommand {
 public:
 	vector<VariableArrayFromShaderConstantAssignment> shader_constant_assignments;
@@ -1434,10 +1472,24 @@ public:
 	vector<VariableArrayFromMatrixAssignment> matrix_assignments;
 	vector<VariableArrayFromMatrixExpressionAssignment> matrix_expression_assignments;
 	vector<VariableArrayFromExpressionAssignment> expression_assignments;
+	vector<VariableArrayFromStagedResourceAssignment> staged_resource_assignments;
 
 	VariableArrayAssignment() {};
 	~VariableArrayAssignment() {};
 
+	void run(CommandListState*) override;
+};
+class SetViewportCommand : public CommandListCommand {
+public:
+	vector<float> vars;
+	VariableArrayAssignment *assign;
+	SetViewportCommand() :
+		assign(NULL)
+	{};
+	~SetViewportCommand() {
+		if (assign)
+			delete assign;
+	};
 	void run(CommandListState*) override;
 };
 class SetShaderConstant : public AssignmentCommand {
@@ -1459,6 +1511,7 @@ public:
 		if (assign)
 			delete assign;
 	};
+	bool optimise(D3D9Wrapper::IDirect3DDevice9 *device) override;
 	void run(CommandListState*) override;
 };
 class VariableArrayFromShaderConstantAssignment : public CommandListCommand {
@@ -1513,7 +1566,15 @@ public:
 
 	void run(CommandListState*) override;
 };
+class VariableArrayFromStagedResourceAssignment : public CommandListCommand {
+public:
+	vector<float*> vars;
+	ResourceStagingOperation staging_op;
 
+	VariableArrayFromStagedResourceAssignment() {};
+
+	void run(CommandListState*) override;
+};
 class MatrixFromShaderConstantAssignment : public CommandListCommand {
 public:
 	::D3DXMATRIX *pMatrix;
@@ -1769,7 +1830,11 @@ public:
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
-
+class FrameAnalysisDumpVertexDeclarationCommand : public CommandListCommand {
+public:
+	void run(CommandListState*) override;
+	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+};
 class UpscalingFlipBBCommand : public CommandListCommand {
 public:
 	wstring ini_section;
@@ -1792,11 +1857,13 @@ public:
 };
 enum class BuiltInFunctionName {
 	AUTOCONVERGENCE = 0,
+	SCENEDEPTH = 1,
 	INVALID = (signed)0xffffffff,
 };
 SENSIBLE_ENUM(BuiltInFunctionName);
 static EnumName_t<const wchar_t *, BuiltInFunctionName> BuiltInFunctionsNames[] = {
 	{ L"FunctionAutoConvergence", BuiltInFunctionName::AUTOCONVERGENCE },
+	{ L"FunctionSceneDepth", BuiltInFunctionName::SCENEDEPTH },
 { NULL, BuiltInFunctionName::INVALID } // End of list marker
 };
 //For autoconvergence I implemented some function classes to handle to autoconvergence state tracking (without constant buffers I was unsure how this could be done in DX9 shaders)
@@ -1824,6 +1891,13 @@ public:
 	~FunctionAutoConvergence() {};
 	bool run(CommandListState*, vector<CommandListVariableFloat*> *params) override;
 };
+class FunctionSceneDepth : public BuiltInFunction {
+public:
+	FunctionSceneDepth() : BuiltInFunction() {
+	};
+	~FunctionSceneDepth() {};
+	bool run(CommandListState*, vector<CommandListVariableFloat*> *params) override;
+};
 extern BuiltInFunctions builtInFunctions;
 class CustomFunction : public Function {
 public:
@@ -1843,12 +1917,19 @@ public:
 	~CustomFunctionCommand();
 	void run(CommandListState*) override;
 };
+class SetRenderStateCommand : public CommandListCommand {
+public:
+	D3DRENDERSTATETYPE type;
+	DWORD value;
+	SetRenderStateCommand() {};
+	void run(CommandListState*) override;
+};
 void RunCommandList(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
 	CommandList *command_list, DrawCallInfo *call_info,
-	bool post, CachedStereoValues *cachedStereoValues = NULL);
+	bool post);
 void RunResourceCommandList(D3D9Wrapper::IDirect3DDevice9 *mHackerDevice,
-	CommandList *command_list, ::IDirect3DResource9 *resource,
-	bool post, CachedStereoValues *cachedStereoValues = NULL);
+	CommandList *command_list, IDirect3DResource9 *resource,
+	bool post);
 bool ParseRunExplicitCommandList(const wchar_t *section,
 	const wchar_t *key, wstring *val,
 	CommandList *explicit_command_list,
@@ -1892,6 +1973,12 @@ bool local_variable_exists(const wstring &name, CommandList *commandList);
 bool ParseCommandListSetShaderConstant(const wchar_t *section,
 	const wchar_t *key, wstring *val, CommandList *command_list,
 	const wstring *ini_namespace);
+bool ParseCommandListSetViewport(const wchar_t *section,
+	const wchar_t *key, wstring *val, CommandList *command_list,
+	const wstring *ini_namespace);
+bool ParseCommandListSetRenderState(const wchar_t *section,
+	const wchar_t *key, wstring *val, CommandList *command_list,
+	const wstring *ini_namespace);
 bool ParseRunBuiltInFunction(const wchar_t *section,
 	const wchar_t *key, wstring *val, CommandList *command_list,
 	CommandList *pre_command_list, CommandList *post_command_list,
@@ -1923,4 +2010,12 @@ bool ParseHelixShaderOverrideGetSampler(const wchar_t *section,
 bool ParseHelixShaderOverrideSetSampler(const wchar_t *section,
 	const wchar_t *key, wstring *val, const wstring *raw_line,
 	CommandList *command_list,
+	const wstring *ini_namespace, wchar_t shader_type);
+bool ParseHelixShaderOverrideSetVSStereoParams(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *post_command_list,
+	const wstring *ini_namespace, wchar_t shader_type);
+bool ParseHelixShaderOverrideSetPSStereoParams(const wchar_t *section,
+	const wchar_t *key, wstring *val, const wstring *raw_line,
+	CommandList *command_list, CommandList *post_command_list,
 	const wstring *ini_namespace, wchar_t shader_type);

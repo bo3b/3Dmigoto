@@ -123,9 +123,10 @@ public:
 	}
 
 	void ParseIniSection(LPCWSTR section) override;
-
+	template<class HackerDevice, class HackerContext>
 	void Activate(HackerDevice *device, bool override_has_deactivate_condition);
 	void Deactivate(HackerDevice *device);
+	template<class HackerDevice, class HackerContext>
 	void Toggle(HackerDevice *device);
 	bool MatchesCurrent(HackerDevice *device);
 };
@@ -160,6 +161,7 @@ public:
 	{}
 
 	void DownEvent(HackerDevice *device);
+	void DownEvent(HackerDeviceDirectMode* device);
 	void UpEvent(HackerDevice *device);
 #pragma warning(suppress : 4250) // Suppress ParseIniSection inheritance via dominance warning
 };
@@ -180,7 +182,9 @@ public:
 
 	void ParseIniSection(LPCWSTR section) override;
 	void DownEvent(HackerDevice *device);
+	void DownEvent(HackerDeviceDirectMode* device);
 	void BackEvent(HackerDevice *device);
+	void BackEvent(HackerDeviceDirectMode* device);
 	void UpdateCurrent(HackerDevice *device);
 };
 
@@ -212,6 +216,7 @@ public:
 
 	void Trigger(CommandListCommand *triggered_from);
 	void Exclude();
+	template<class HackerDevice, class HackerContext>
 	void Update(HackerDevice *device);
 
 	unsigned unique_triggers_required;
@@ -251,6 +256,7 @@ public:
 			OverrideParams *targets, OverrideVars *vars,
 			int time, TransitionType transition_type);
 	void UpdatePresets(HackerDevice *wrapper);
+	void UpdatePresets(HackerDeviceDirectMode* wrapper);
 	void OverrideTransition::UpdateTransitions(HackerDevice *wrapper);
 	void Stop();
 };

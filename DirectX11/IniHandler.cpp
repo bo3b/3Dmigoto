@@ -17,8 +17,11 @@
 #include "nvprofile.h"
 #include "ShaderRegex.h"
 #include "cursor.h"
-
+#include "HackerShader.h"
+#include "FPSMonitor.h"
+#include "HackerDXGI.h"
 #define INI_FILENAME L"d3dx.ini"
+#define INI_FILENAME_DM L"d3dxdm.ini"
 
 // List all the section prefixes which may contain a command list here and
 // whether they are a prefix or an exact match. Listing a section here will not
@@ -450,7 +453,7 @@ bool check_include_condition(wstring *val, const wstring *ini_namespace)
 		return false;
 	}
 
-	if (!condition.static_evaluate(&ret, NULL)) {
+	if (!condition.static_evaluate<HackerDevice>(&ret, NULL)) {
 		IniWarning("WARNING: Include condition could not be statically evaluated: %S\n", val->c_str());
 		return false;
 	}
@@ -669,12 +672,16 @@ static void InsertBuiltInIniSections()
 		"rasterizer_state_merge = true\n"
 		"draw = from_caller\n"
 		"handling = skip\n"
+		"restore_viewports = false\n"
+		"restore_om_state = false\n"
 
 		"[BuiltInCustomShaderEnableScissorClipping]\n"
 		"scissor_enable = true\n"
 		"rasterizer_state_merge = true\n"
 		"draw = from_caller\n"
 		"handling = skip\n"
+		"restore_viewports = false\n"
+		"restore_om_state = false\n"
 
 		"[BuiltInCommandListUnbindAllRenderTargets]\n"
 		"o0 = null\n"
@@ -1797,15 +1804,33 @@ static void ParseResourceSections()
 			}
 		}
 
-		custom_resource->override_width = GetIniInt(i->first.c_str(), L"width", -1, NULL);
-		custom_resource->override_height = GetIniInt(i->first.c_str(), L"height", -1, NULL);
-		custom_resource->override_depth = GetIniInt(i->first.c_str(), L"depth", -1, NULL);
-		custom_resource->override_mips = GetIniInt(i->first.c_str(), L"mips", -1, NULL);
-		custom_resource->override_array = GetIniInt(i->first.c_str(), L"array", -1, NULL);
-		custom_resource->override_msaa = GetIniInt(i->first.c_str(), L"msaa", -1, NULL);
-		custom_resource->override_msaa_quality = GetIniInt(i->first.c_str(), L"msaa_quality", -1, NULL);
-		custom_resource->override_byte_width = GetIniInt(i->first.c_str(), L"byte_width", -1, NULL);
-		custom_resource->override_stride = GetIniInt(i->first.c_str(), L"stride", -1, NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"width", 0, setting, MAX_PATH))
+			custom_resource->_override_width = custom_resource->override_width.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"height", 0, setting, MAX_PATH))
+			custom_resource->_override_height = custom_resource->override_height.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"depth", 0, setting, MAX_PATH))
+			custom_resource->_override_depth = custom_resource->override_depth.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"mips", 0, setting, MAX_PATH))
+			custom_resource->_override_mips = custom_resource->override_mips.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"array", 0, setting, MAX_PATH))
+			custom_resource->_override_array = custom_resource->override_array.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"msaa", 0, setting, MAX_PATH))
+			custom_resource->_override_msaa = custom_resource->override_msaa.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"msaa_quality", 0, setting, MAX_PATH))
+			custom_resource->_override_msaa_quality = custom_resource->override_msaa_quality.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"byte_width", 0, setting, MAX_PATH))
+			custom_resource->_override_byte_width = custom_resource->override_byte_width.parse(&wstring(setting), &wstring(L""), NULL);
+		if (GetIniStringAndLog(i->first.c_str(), L"stride", 0, setting, MAX_PATH))
+			custom_resource->_override_stride = custom_resource->override_stride.parse(&wstring(setting), &wstring(L""), NULL);
+
+		//custom_resource->override_height = GetIniInt(i->first.c_str(), L"height", -1, NULL);
+		//custom_resource->override_depth = GetIniInt(i->first.c_str(), L"depth", -1, NULL);
+		//custom_resource->override_mips = GetIniInt(i->first.c_str(), L"mips", -1, NULL);
+		//custom_resource->override_array = GetIniInt(i->first.c_str(), L"array", -1, NULL);
+		//custom_resource->override_msaa = GetIniInt(i->first.c_str(), L"msaa", -1, NULL);
+		//custom_resource->override_msaa_quality = GetIniInt(i->first.c_str(), L"msaa_quality", -1, NULL);
+		//custom_resource->override_byte_width = GetIniInt(i->first.c_str(), L"byte_width", -1, NULL);
+		//custom_resource->override_stride = GetIniInt(i->first.c_str(), L"stride", -1, NULL);
 
 		custom_resource->width_multiply = GetIniFloat(i->first.c_str(), L"width_multiply", 1.0f, NULL);
 		custom_resource->height_multiply = GetIniFloat(i->first.c_str(), L"height_multiply", 1.0f, NULL);
@@ -1834,6 +1859,9 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 {
 	if (ParseCommandListGeneralCommands(ini_section, lhs, rhs, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
+	//TO DO - this conflicts with ParseCommandListIniParamOverride. Make it useful by requiring a [x] to index by float
+	//if (ParseStagedResourceAssignments(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
+	//	return true;
 
 	if (ParseCommandListIniParamOverride(ini_section, lhs, rhs, command_list, ini_namespace))
 		return true;
@@ -2243,6 +2271,8 @@ static void ParseShaderOverrideSections()
 	UINT64 hash;
 	bool duplicate, found;
 	bool disable_scissor;
+	//bool restore_viewports;
+	//bool restore_om_state;
 
 	// Lock entire routine. This can be re-inited live.  These shaderoverrides
 	// are unlikely to be changing much, but for consistency.
@@ -2303,6 +2333,9 @@ static void ParseShaderOverrideSections()
 				ParseCommandListLine(id, L"run", L"builtincustomshaderenablescissorclipping", NULL, &override->command_list, &ini_namespace);
 		}
 
+		//override->restore_viewports = GetIniBool(id, L"restore_viewports", true, NULL);
+		//override->restore_om_state = GetIniBool(id, L"restore_om_state", true, NULL);
+
 		warn_deprecated_shaderoverride_options(id, override);
 	}
 	LeaveCriticalSection(&G->mCriticalSection);
@@ -2359,6 +2392,7 @@ wchar_t *ShaderRegexIniKeys[] = {
 	L"shader_model",
 	L"temps",
 	L"filter_index",
+	L"direct_mode",
 	// L"type" =asm/hlsl? I'd rather not encourage autofixes on HLSL
 	//         shaders, because there is too much potential for trouble
 	NULL
@@ -2367,6 +2401,8 @@ static bool parse_shader_regex_section_main(const std::wstring *section_id, Shad
 {
 	std::string setting;
 	std::vector<std::string> items;
+
+	regex_group->direct_mode = GetIniBool(section_id->c_str(), L"direct_mode", false, NULL);
 
 	if (!GetIniStringAndLog(section_id->c_str(), L"shader_model", NULL, &setting)) {
 		IniWarning("WARNING: [%S] missing shader_model\n", section_id->c_str());
@@ -2653,6 +2689,7 @@ wchar_t *TextureOverrideIniKeys[] = {
 	L"expand_region_copy",
 	L"deny_cpu_read",
 	L"match_priority",
+	L"dm_game_3dvision_fix_stereo_sig",
 	TEXTURE_OVERRIDE_FUZZY_MATCHES,
 	TEXTURE_OVERRIDE_DRAW_CALL_MATCHES,
 	NULL
@@ -2868,6 +2905,8 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		parse_fuzzy_numeric_match_expression(setting, &override->match_instance_count);
 		override->has_draw_context_match = true;
 	}
+
+	override->dm_game_3dvision_fix_stereo_sig = GetIniBool(id, L"dm_game_3dvision_fix_stereo_sig", false, NULL);
 
 	ParseCommandList(id, &override->command_list, &override->post_command_list, TextureOverrideIniKeys, register_command_lists);
 }
@@ -3604,6 +3643,8 @@ static void ParseRSState(CustomShader *shader, const wchar_t *section)
 
 	if (GetIniBool(section, L"rasterizer_state_merge", false, NULL))
 		shader->rs_override = 2;
+
+//	shader->dm_duplicate = GetIniBool(section, L"dm_duplicate", false, NULL);
 }
 
 struct PrimitiveTopology {
@@ -3774,6 +3815,8 @@ wchar_t *CustomShaderIniKeys[] = {
 	// Sampler State overrides
 	L"sampler", // TODO: add additional sampler parameter 
 				// For now due to the lack of sampler as a custom resource only filtering is added no further parameter are implemented
+				L"restore_viewports",
+				L"restore_om_state",
 	NULL
 };
 static void _EnumerateCustomShaderSections(IniSections::iterator lower, IniSections::iterator upper)
@@ -3868,6 +3911,9 @@ static void ParseCustomShaderSections()
 
 		custom_shader->max_executions_per_frame =
 			GetIniInt(shader_id->c_str(), L"max_executions_per_frame", 0, NULL);
+
+		custom_shader->restore_viewports = GetIniBool(shader_id->c_str(), L"restore_viewports", true, NULL);
+		custom_shader->restore_om_state = GetIniBool(shader_id->c_str(), L"restore_om_state", true, NULL);
 
 		ParseCommandList(shader_id->c_str(), &custom_shader->command_list, &custom_shader->post_command_list, CustomShaderIniKeys);
 	}
@@ -3989,6 +4035,11 @@ static void ToggleFullScreen(HackerDevice *device, void *private_data)
 	G->SCREEN_FULLSCREEN = -G->SCREEN_FULLSCREEN;
 	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->SCREEN_FULLSCREEN);
 }
+static void ToggleFPS(HackerDevice *device, void *private_data)
+{
+	G->show_fps_monitor = !G->show_fps_monitor;
+	LogInfo("> toggling fps monitor - %i \n", G->show_fps_monitor);
+}
 
 static void ForceFullScreen(HackerDevice *device, void *private_data)
 {
@@ -4028,12 +4079,26 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 	LogOverlay(LOG_WARNING, "Detected a conflicting d3dx.ini in the game directory that is not being used.\n"
 			"Using this configuration: %S\n", dll_ini_path);
 }
-
+// Get the horizontal and vertical screen sizes in pixel
+void GetDesktopResolution(int& horizontal, int& vertical)
+{
+	SetProcessDPIAware();
+	RECT desktop;
+	// Get a handle to the desktop window
+	const HWND hDesktop = GetDesktopWindow();
+	// Get the size of screen to the variable desktop
+	GetWindowRect(hDesktop, &desktop);
+	// The top left corner will have coordinates (0,0)
+	// and the bottom right corner will have coordinates
+	// (horizontal, vertical)
+	horizontal = desktop.right;
+	vertical = desktop.bottom;
+}
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
-
+	wchar_t iniFileDM[MAX_PATH];
 	G->gInitialized = true;
 
 	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
@@ -4069,6 +4134,19 @@ void LoadConfigFile()
 
 	ParseIniFile(iniFile);
 	InsertBuiltInIniSections();
+
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	if (G->gForceStereo == 2) 
+	{
+		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+		wcsrchr(iniFileDM, L'\\')[1] = 0;
+		wcscat(iniFileDM, INI_FILENAME_DM);
+		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+		if (f) {
+			wstring dmNameSpace = L"DirectMode";
+			ParseIniStream(&f, &dmNameSpace);
+		}
+	}
 
 	G->gLogInput = GetIniBool(L"Logging", L"input", false, NULL);
 	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
@@ -4136,6 +4214,20 @@ void LoadConfigFile()
 	LogInfo("[Device]\n");
 	G->SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
 	G->SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
+
+	if (G->SCREEN_WIDTH <= 0 || G->SCREEN_HEIGHT <= 0)
+	{
+		int width, height;
+		//nv::GetPrimaryDisplayResolution(width, height);
+	//	LogDebug("nv::GetPrimaryDisplayResolution width - %i, height - %i \n", width, height);
+		GetDesktopResolution(width, height);
+		LogDebug("  GetDesktopResolution width - %i, height - %i \n", width, height);
+		if (G->SCREEN_WIDTH <= 0 && width > 0)
+			G->SCREEN_WIDTH = width;
+		if (G->SCREEN_HEIGHT <= 0 && height > 0)
+			G->SCREEN_HEIGHT = height;
+	}
+
 	G->SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
 	G->SCREEN_UPSCALING = GetIniInt(L"Device", L"upscaling", 0, NULL);
 	G->UPSCALE_MODE = GetIniInt(L"Device", L"upscale_mode", 0, NULL);
@@ -4151,14 +4243,31 @@ void LoadConfigFile()
 	G->SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
-	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	
+	G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
+	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
+	G->decompiler_settings.gForceStereo = G->gForceStereo;
 	G->SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
 
 	G->mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
 
 	G->hide_cursor = GetIniBool(L"Device", L"hide_cursor", false, NULL);
 	G->cursor_upscaling_bypass = GetIniBool(L"Device", L"cursor_upscaling_bypass", true, NULL);
+	G->force_disable_cursor_hooking = GetIniBool(L"Device", L"force_disable_cursor_hooking", false, NULL);
 
+	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
+	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
+	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", true, NULL);
+	G->preserve_depth_buffers = GetIniBool(L"Device", L"preserve_depth_buffers", false, NULL);
+	G->clear_index_override = GetIniInt(L"Device", L"clear_index_override", (std::numeric_limits<UINT>::max)(), NULL);
+	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
+	G->ignore_msaa_depth_buffers = GetIniBool(L"Device", L"ignore_msaa_depth_buffers", false, NULL);
+	G->matrix_analyzer = GetIniBool(L"Device", L"matrix_analyzer", false, NULL);
+	G->dm_deferred_context_queue_per_eye = GetIniBool(L"Device", L"dm_deferred_context_queue_per_eye", false, NULL);
+	
+	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
+	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
+	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
@@ -4167,11 +4276,126 @@ void LoadConfigFile()
 	G->gSurfaceSquareCreateMode = GetIniInt(L"Stereo", L"surface_square_createmode", -1, NULL);
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 
+	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);
+	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);
+	G->dm_seperation = GetIniFloat(L"Stereo", L"dm_seperation", 15.0f, NULL);
+//	G->dm_hud_depth_override = GetIniFloat(L"Stereo", L"dm_hud_depth_override", -1.0f, NULL);
+	G->dm_hud_detection = GetIniInt(L"Stereo", L"dm_hud_detection", 0, NULL);
+	G->dm_hud_detection_override_fix = GetIniBool(L"Stereo", L"dm_hud_detection_override_fix", false, NULL);
+	G->dm_auto_convergence = GetIniInt(L"Stereo", L"dm_auto_convergence", 0, NULL);
+	G->dm_nearest_w = GetIniInt(L"Stereo", L"dm_nearest_w", 0, NULL);
+	G->dm_hud_depth_max_offset_in = GetIniFloat(L"Stereo", L"dm_hud_depth_max_offset_in", 0.002, NULL);
+
+	G->dm_game_3dvision_fix = GetIniBool(L"Stereo", L"dm_game_3dvision_fix", false, NULL);
+//	G->dm_game_3dvision_fix_stereo_param_hash = GetIniHexString(L"Stereo", L"dm_game_3dvision_fix_stereo_param_hash", 0, NULL);
+	
+//	G->dm_patching_mode = GetIniInt(L"Stereo", L"dm_patching_mode", 0, NULL);
+//	G->dm_no_depth_buffer_disable_transform = GetIniBool(L"Stereo", L"dm_no_depth_buffer_disable_transform", false, NULL);
+	G->dm_auto_scissor_rect = GetIniBool(L"Stereo", L"dm_auto_scissor_rect", true, NULL);
+//	G->dm_auto_scissor_always_defer_create = GetIniBool(L"Stereo", L"dm_auto_scissor_always_defer_create", true, NULL);
+	//G->dm_scale_single_frame = GetIniBool(L"Stereo", L"dm_scale_single_frame", true, NULL);
+
+	G->dm_min_convergence = GetIniFloat(L"Stereo", L"dm_min_convergence", 0.1f, NULL);
+	G->dm_max_convergence_soft = GetIniFloat(L"Stereo", L"dm_max_convergence_soft", 11.0f, NULL);
+	G->dm_max_convergence_hard = GetIniFloat(L"Stereo", L"dm_max_convergence_hard", 13.0f, NULL);
+	G->dm_popout_bias = GetIniFloat(L"Stereo", L"dm_popout_bias", 0.01f, NULL);
+	G->dm_slow_convergence_rate = GetIniFloat(L"Stereo", L"dm_slow_convergence_rate", 1.5f, NULL);
+	G->dm_slow_convergence_threshold_near = GetIniFloat(L"Stereo", L"dm_slow_convergence_threshold_near", 0.0f, NULL);
+	G->dm_slow_convergence_threshold_far = GetIniFloat(L"Stereo", L"dm_slow_convergence_threshold_far", 0.0f, NULL);
+	G->dm_instant_convergence_threshold = GetIniFloat(L"Stereo", L"dm_instant_convergence_threshold", 4.0f, NULL);
+	G->dm_anti_judder_threshold = GetIniFloat(L"Stereo", L"dm_anti_judder_threshold", 0.1f, NULL);
+	G->dm_auto_convergence_hud_enabled = GetIniBool(L"Stereo", L"dm_auto_convergence_hud_enabled", true, NULL);
+	G->dm_auto_convergence_hud_timeout = GetIniFloat(L"Stereo", L"dm_auto_convergence_hud_timeout", 2.0f, NULL);
+	G->dm_warn_no_z_buffer = GetIniBool(L"Stereo", L"dm_warn_no_z_buffer", true, NULL);
+	G->dm_auto_convergence_afr_specific = GetIniBool(L"Stereo", L"dm_auto_convergence_afr_specific", true, NULL);
+	G->dm_auto_convergence_uav_buffer_updates = GetIniBool(L"Stereo", L"dm_auto_convergence_uav_buffer_updates", true, NULL);
+	G->dm_auto_convergence_compute = GetIniBool(L"Stereo", L"dm_auto_convergence_compute", true, NULL);
+	G->dm_auto_convergence_post_present = GetIniBool(L"Stereo", L"dm_auto_convergence_post_present", false, NULL);
 	// [Rendering]
 	LogInfo("[Rendering]\n");
 
 	G->shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
 	G->texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
+
+	if (GetIniStringAndLog(L"Rendering", L"override_directory_dm", 0, G->SHADER_PATH_DM, MAX_PATH))
+	{
+		while (G->SHADER_PATH_DM[wcslen(G->SHADER_PATH_DM) - 1] == L' ')
+			G->SHADER_PATH_DM[wcslen(G->SHADER_PATH_DM) - 1] = 0;
+		if (G->SHADER_PATH_DM[1] != ':' && G->SHADER_PATH_DM[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->SHADER_PATH_DM);
+			wcscpy(G->SHADER_PATH_DM, setting);
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->SHADER_PATH_DM);
+	}
+
+	if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_failure_path", 0, G->DM_AUTO_PATCH_FAILURE_PATH, MAX_PATH))
+	{
+		while (G->DM_AUTO_PATCH_FAILURE_PATH[wcslen(G->DM_AUTO_PATCH_FAILURE_PATH) - 1] == L' ')
+			G->DM_AUTO_PATCH_FAILURE_PATH[wcslen(G->DM_AUTO_PATCH_FAILURE_PATH) - 1] = 0;
+		if (G->DM_AUTO_PATCH_FAILURE_PATH[1] != ':' && G->DM_AUTO_PATCH_FAILURE_PATH[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->DM_AUTO_PATCH_FAILURE_PATH);
+			wcscpy(G->DM_AUTO_PATCH_FAILURE_PATH, setting);
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_FAILURE_PATH);
+	}
+
+	if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_path", 0, G->DM_AUTO_PATCH_CACHE_PATH, MAX_PATH))
+	{
+		while (G->DM_AUTO_PATCH_CACHE_PATH[wcslen(G->DM_AUTO_PATCH_CACHE_PATH) - 1] == L' ')
+			G->DM_AUTO_PATCH_CACHE_PATH[wcslen(G->DM_AUTO_PATCH_CACHE_PATH) - 1] = 0;
+		if (G->DM_AUTO_PATCH_CACHE_PATH[1] != ':' && G->DM_AUTO_PATCH_CACHE_PATH[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->DM_AUTO_PATCH_CACHE_PATH);
+			wcscpy(G->DM_AUTO_PATCH_CACHE_PATH, setting);
+
+			wchar_t autoScissor[MAX_PATH];
+			wchar_t autoScissorDeferred[MAX_PATH];
+			wchar_t hud[MAX_PATH];
+			wchar_t shaderReflection[MAX_PATH];
+			wcscpy(autoScissor, G->DM_AUTO_PATCH_CACHE_PATH);
+			wcscat(autoScissor, L"\\");
+			wcscpy(hud, autoScissor);
+			wcscpy(autoScissorDeferred, autoScissor);
+			wcscpy(shaderReflection, autoScissor);
+			
+			if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_auto_scissor_path", 0, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH, MAX_PATH))
+			{
+				wcscat(autoScissor, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH);
+				wcscpy(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH, autoScissor);
+				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH);
+			}
+			if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_auto_scissor_deferred_path", 0, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH, MAX_PATH))
+			{
+				wcscat(autoScissorDeferred, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH);
+				wcscpy(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH, autoScissorDeferred);
+				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH);
+			}
+			if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_hud_path", 0, G->DM_AUTO_PATCH_CACHE_HUD_PATH, MAX_PATH))
+			{
+				wcscat(hud, G->DM_AUTO_PATCH_CACHE_HUD_PATH);
+				wcscpy(G->DM_AUTO_PATCH_CACHE_HUD_PATH, hud);
+				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_HUD_PATH);
+			}
+			if (GetIniStringAndLog(L"Rendering", L"dm_shader_reflection_cache_path", 0, G->DM_SHADER_REFLECTION_CACHE_PATH, MAX_PATH))
+			{
+				wcscat(shaderReflection, G->DM_SHADER_REFLECTION_CACHE_PATH);
+				wcscpy(G->DM_SHADER_REFLECTION_CACHE_PATH, shaderReflection);
+				CreateDirectoryEnsuringAccess(G->DM_SHADER_REFLECTION_CACHE_PATH);
+			}
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_PATH);
+	}
 
 	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->SHADER_PATH, MAX_PATH))
 	{
@@ -4186,6 +4410,20 @@ void LoadConfigFile()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->SHADER_PATH);
+	}
+	if (GetIniStringAndLog(L"Rendering", L"cache_directory_dm", 0, G->SHADER_CACHE_PATH_DM, MAX_PATH))
+	{
+		while (G->SHADER_CACHE_PATH_DM[wcslen(G->SHADER_CACHE_PATH_DM) - 1] == L' ')
+			G->SHADER_CACHE_PATH_DM[wcslen(G->SHADER_CACHE_PATH_DM) - 1] = 0;
+		if (G->SHADER_CACHE_PATH_DM[1] != ':' && G->SHADER_CACHE_PATH_DM[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->SHADER_CACHE_PATH_DM);
+			wcscpy(G->SHADER_CACHE_PATH_DM, setting);
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH_DM);
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->SHADER_CACHE_PATH, MAX_PATH))
 	{
@@ -4203,6 +4441,9 @@ void LoadConfigFile()
 	}
 
 	G->CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
+	G->dm_cache_patched_shaders = GetIniBool(L"Rendering", L"dm_cache_patched_shaders", false, NULL);
+	G->dm_cache_shader_reflection = GetIniBool(L"Rendering", L"dm_cache_shader_reflection", false, NULL);
+	G->dm_cache_deferred_patched_shaders = GetIniBool(L"Rendering", L"dm_cache_deferred_patched_shaders", true, NULL);
 	G->SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
 	G->track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
 	G->assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
@@ -4216,10 +4457,21 @@ void LoadConfigFile()
 	G->EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
 	G->DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
 
+	G->dm_patch_game_stereo_reg = GetIniInt(L"Rendering", L"dm_patch_game_stereo_reg", -1, NULL);
+
 	G->StereoParamsReg = GetIniInt(L"Rendering", L"stereo_params", 125, NULL);
 	G->IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
+
+//	G->DMPerEyeReg = GetIniInt(L"Rendering", L"dm_per_eye_buffer", 12, NULL);
+	//G->DMEyeAgnosticReg = GetIniInt(L"Rendering", L"dm_eye_agnostic_buffer", 11, NULL);
+	G->DMPerContextReg = GetIniInt(L"Rendering", L"dm_per_context_buffer", 10, NULL);
+
 	G->decompiler_settings.StereoParamsReg = G->StereoParamsReg;
 	G->decompiler_settings.IniParamsReg = G->IniParamsReg;
+
+//	G->decompiler_settings.DMPerEyeReg = G->DMPerEyeReg;
+//	G->decompiler_settings.DMEyeAgnosticReg = G->DMEyeAgnosticReg;
+
 	if (G->StereoParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
 		IniWarning("WARNING: stereo_params=%i out of range\n", G->StereoParamsReg);
 		G->StereoParamsReg = -1;
@@ -4227,6 +4479,19 @@ void LoadConfigFile()
 	if (G->IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
 		IniWarning("WARNING: ini_params=%i out of range\n", G->IniParamsReg);
 		G->IniParamsReg = -1;
+	}
+
+	//if (G->DMPerEyeReg >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
+	//	IniWarning("WARNING: DMPerEyeReg=%i out of range\n", G->DMPerEyeReg);
+	//	G->DMPerEyeReg = -1;
+	//}
+	//if (G->DMEyeAgnosticReg >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
+	//	IniWarning("WARNING: DMEyeAgnosticReg=%i out of range\n", G->DMEyeAgnosticReg);
+	//	G->DMEyeAgnosticReg = -1;
+	//}
+	if (G->DMPerContextReg >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
+		IniWarning("WARNING: DMPerContextReg=%i out of range\n", G->DMPerContextReg);
+		G->DMPerContextReg = -1;
 	}
 
 
@@ -4396,7 +4661,7 @@ void LoadConfigFile()
 
 	LogInfo("\n");
 
-	if (G->hide_cursor || G->SCREEN_UPSCALING)
+	if ((G->hide_cursor || G->SCREEN_UPSCALING) && !G->force_disable_cursor_hooking)
 		InstallMouseHooks(G->hide_cursor);
 
 	emit_ini_warning_tone();
@@ -4493,7 +4758,7 @@ static void WipeUserConfig()
 
 static void MarkAllShadersDeferredUnprocessed()
 {
-	ShaderReloadMap::iterator i;
+	ShaderReload::iterator i;
 
 	for (i = G->mReloadedShaders.begin(); i != G->mReloadedShaders.end(); i++) {
 		// Whenever we reload the config we clear the processed flag on
@@ -4503,14 +4768,14 @@ static void MarkAllShadersDeferredUnprocessed()
 		// which will be set in the shader reload routine for any
 		// shaders that have been removed from disk, and removed from
 		// any that are loaded from disk:
-		i->second.deferred_replacement_processed = false;
+		(*i)->deferred_replacement_processed = false;
 	}
 
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index
 }
-
-void ReloadConfig(HackerDevice *device)
+template <class HackerDevice, class HackerContext>
+void _ReloadConfig(HackerDevice *device)
 {
 	HackerContext *mHackerContext = device->GetHackerContext();
 
@@ -4566,10 +4831,12 @@ void ReloadConfig(HackerDevice *device)
 		if (G->iniParams.size() != G->iniParamsReserved) {
 			LogInfo("  Resizing IniParams from %Ii to %d\n", G->iniParams.size(), G->iniParamsReserved);
 			device->CreateIniParamResources();
-			mHackerContext->Bind3DMigotoResources();
+			reinterpret_cast<HackerContext*>(mHackerContext)->Bind3DMigotoResources();
+			//if (G->gForceStereo == 2)
+				//mHackerContext->Bind3DMigotoResourcesDM();
 		}
 
-		mHackerContext->InitIniParams();
+		reinterpret_cast<HackerContext*>(mHackerContext)->InitIniParams();
 	} else {
 		// We used to use GetImmediateContext here, which would ensure
 		// that the HackerContext had been created if it didn't exist
@@ -4582,4 +4849,12 @@ void ReloadConfig(HackerDevice *device)
 	}
 
 	LogOverlayW(LOG_INFO, L"> " INI_FILENAME L" reloaded\n");
+}
+void ReloadConfig(HackerDevice* device)
+{
+	_ReloadConfig<HackerDevice, HackerContext>(device);
+}
+void ReloadConfig(HackerDeviceDirectMode* device)
+{
+	_ReloadConfig<HackerDeviceDirectMode, HackerContextDirectMode>(device);
 }

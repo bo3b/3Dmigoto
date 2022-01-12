@@ -1,15 +1,17 @@
 #pragma once
 
 #include <unordered_map>
-
+#include <unordered_set>
 #include <d3d11_1.h>
 #include <INITGUID.h>
 
-#include "nvstereo.h"
-#include "HackerContext.h"
-#include "HackerDXGI.h"
+#include <set>
+#include <array>
 
-// {83FFD841-A5C9-46F4-8109-BC259558FEF4}
+#include "nvstereo.h"
+//#include "HackerDXGI.h"
+#include "ShaderRegex.h"
+#include "DirectModeShaderPatch.h"
 DEFINE_GUID(IID_HackerDevice,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
@@ -18,91 +20,134 @@ DEFINE_GUID(IID_HackerDevice,
 
 class HackerContext;
 class HackerSwapChain;
+class HackerVertexShader;
+class HackerShader;
+class HackerHullShader;
+class HackerVertexShader;
+class HackerPixelShader;
+class HackerGeometryShader;
+class HackerDomainShader;
+class HackerComputeShader;
+struct ShaderOverride;
+template <typename DescType>
+bool is_square_surface(DescType* desc);
+bool is_square_surface(D3D11_TEXTURE2D_DESC* desc);
+bool check_texture_override_iteration(TextureOverride* textureOverride);
+void override_resource_desc(D3D11_BUFFER_DESC* desc, TextureOverride* textureOverride);
+void override_resource_desc(D3D11_TEXTURE1D_DESC* desc, TextureOverride* textureOverride);
+void override_resource_desc(D3D11_TEXTURE2D_DESC* desc, TextureOverride* textureOverride);
+void override_resource_desc(D3D11_TEXTURE3D_DESC* desc, TextureOverride* textureOverride);
 
-
-// 1-6-18:  Current approach will be to only create one level of wrapping,
-// specifically HackerDevice and HackerContext, based on the ID3D11Device1,
-// and ID3D11DeviceContext1.  ID3D11Device1/ID3D11DeviceContext1 is supported
-// on Win7+platform_update, and thus is a superset of what we need.  By
-// using the highest level object supported, we can kill off a lot of conditional
-// code that just complicates things. 
-//
-// The ID3D11Device1 will be supported on all OS except Win7 minus the 
-// platform_update.  In that scenario, we will save a reference to the 
-// ID3D11Device object instead, but store it and wrap it in HackerDevice.
-// 
-// Specifically decided to not name everything *1, because frankly that is 
-// was an awful choice on Microsoft's part to begin with.  Meaningless number
-// completely unrelated to version/revision or functionality.  Bad.
-// We will use the *1 notation for object names that are specific types,
-// like the mOrigDevice1 to avoid misleading types.
-//
-// Any HackerDevice will be the superset object ID3D11Device1 in all cases
-// except for Win7 missing the evil platform_update.
-
-// Hierarchy:
-//  HackerDevice <- ID3D11Device1 <- ID3D11Device <- IUnknown
+enum SurfaceCreateMode
+{
+	Auto = 0,
+	Stereo = 1,
+	Mono = 2
+};
 
 class HackerDevice : public ID3D11Device1
 {
+protected:
+	void Delete();
+	UINT64 hash_shader(const void* pShaderBytecode, SIZE_T BytecodeLength);
+	// Utility routine
+	char* _ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp,
+		wstring& headerLine, const char* overrideShaderModel, wchar_t* shader_path, wchar_t* shader_cache_path, bool* pHLSL = nullptr);
+	bool NeedOriginalShader(ShaderOverride* pShaderOverride);
+	void RegisterForReload(HackerShader* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
+		ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, FILETIME timeStamp, wstring text, bool deferred_replacement_candidate);
+	bool PossibleGameResDepthStencilCreated(UINT Height, UINT Width);
+	ID3D11Device1* mOrigDevice1;
+	ID3D11Device1* mRealOrigDevice1;
+	ID3D11DeviceContext1* mOrigContext1;
+		template <class ID3D11Shader,
+		HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+			__in const void* pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage* pClassLinkage,
+			__out_opt ID3D11Shader** ppShader)
+		>
+		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, wchar_t* shaderType,
+			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
 private:
-	ID3D11Device1 *mOrigDevice1;
-	ID3D11Device1 *mRealOrigDevice1;
-	ID3D11DeviceContext1 *mOrigContext1;
 	IUnknown *mUnknown;
 
 	HackerContext *mHackerContext;
 	HackerSwapChain *mHackerSwapChain;
 
-	// Utility routines
-	char *_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *shaderType, const void *pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, FILETIME &timeStamp,
-		wstring &headerLine, const char *overrideShaderModel);
-
-	template <class ID3D11Shader,
-		 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-				 __in const void *pShaderBytecode,
-				 __in SIZE_T BytecodeLength,
-				 __in_opt ID3D11ClassLinkage *pClassLinkage,
-				 __out_opt ID3D11Shader **ppShader)
-		 >
+	template <class ID3D11Shader, class ID3D11ShaderWrapper,
+		HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+			__in const void *pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage *pClassLinkage,
+			__out_opt ID3D11Shader **ppShader),
+		HRESULT(HackerDevice::*ReplaceShader)(
+			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11Shader *pOrigShader, ID3D11ShaderWrapper **ppShaderWrapper)>
 	HRESULT ReplaceShaderFromShaderFixes(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader **ppShader, wchar_t *shaderType);
+		ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ID3D11ShaderWrapper **ppShaderWrapper);
+	
+	HRESULT ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, HackerVertexShader **ppShaderWrapper);
+	HRESULT ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11PixelShader *pOrigShader, HackerPixelShader **ppShaderWrapper);
+	HRESULT ReplaceShaderFromShaderFixesDomain(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11DomainShader *pOrigShader, HackerDomainShader **ppShaderWrapper);
+	HRESULT ReplaceShaderFromShaderFixesHull(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11HullShader *pOrigShader, HackerHullShader **ppShaderWrapper);
+	HRESULT ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11ComputeShader *pOrigShader, HackerComputeShader **ppShaderWrapper);
+	HRESULT ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, HackerGeometryShader **ppShaderWrapper);
+	
+	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+		__in const void* pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage* pClassLinkage,
+		__out_opt ID3D11Shader** ppShader)
+		, HRESULT(HackerDevice::* ProcessShader)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+			SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper)>
+		HRESULT ProcessShaderNotFoundInShaderFixes(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, wchar_t* shaderType, ID3D11ShaderWrapper** ppShaderWrapper);
 
-	template <class ID3D11Shader,
-		 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-				 __in const void *pShaderBytecode,
-				 __in SIZE_T BytecodeLength,
-				 __in_opt ID3D11ClassLinkage *pClassLinkage,
-				 __out_opt ID3D11Shader **ppShader)
-		 >
-	HRESULT ProcessShaderNotFoundInShaderFixes(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage *pClassLinkage, ID3D11Shader **ppShader, wchar_t *shaderType);
-
-	bool NeedOriginalShader(UINT64 hash);
-
-	template <class ID3D11Shader,
-		 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-				 __in const void *pShaderBytecode,
-				 __in SIZE_T BytecodeLength,
-				 __in_opt ID3D11ClassLinkage *pClassLinkage,
-				 __out_opt ID3D11Shader **ppShader)
-			 >
-	void KeepOriginalShader(UINT64 hash, wchar_t *shaderType, ID3D11Shader *pShader,
-		const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage);
+	HRESULT ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerVertexShader **ppShaderWrapper);
+	HRESULT ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerPixelShader **ppShaderWrapper);
+	HRESULT ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerGeometryShader **ppShaderWrapper);
+	HRESULT ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerHullShader **ppShaderWrapper);
+	HRESULT ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerDomainShader **ppShaderWrapper);
+	HRESULT ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerComputeShader **ppShaderWrapper);
 
 	HRESULT CreateStereoParamResources();
 	void CreatePinkHuntingResources();
 	HRESULT SetGlobalNVSurfaceCreationMode();
 
-	// Templates of nearly identical functions
-	template <class ID3D11Shader,
-		 HRESULT (__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-				 __in const void *pShaderBytecode,
-				 __in SIZE_T BytecodeLength,
-				 __in_opt ID3D11ClassLinkage *pClassLinkage,
-				 __out_opt ID3D11Shader **ppShader)
-		 >
+	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
+		__in const void *pShaderBytecode,
+		__in SIZE_T BytecodeLength,
+		__in_opt ID3D11ClassLinkage *pClassLinkage,
+		__out_opt ID3D11Shader **ppShader),
+		HRESULT(HackerDevice::*ProcessShader)(
+		UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+			SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper **ppShaderWrapper),
+		HRESULT(HackerDevice::*ReplaceShader)(
+			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11Shader *pOrigShader, ID3D11ShaderWrapper **ppShaderWrapper)>
 	STDMETHODIMP CreateShader(THIS_
 		/* [annotation] */
 		__in  const void *pShaderBytecode,
@@ -114,11 +159,35 @@ private:
 		__out_opt  ID3D11Shader **ppShader,
 		wchar_t *shaderType);
 
+	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);
+
 public:
+	void ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resource* src_resource, CommandListState<HackerDevice, HackerContext>* state);
+	//ID3D11ShaderResourceView* stereoParamSRV();
+	//ID3D11Resource* stereoParamsRes();
+	CRITICAL_SECTION csAutoScissorBytecodePS;
+	CRITICAL_SECTION csAutoScissorBytecodeGS;
+	CRITICAL_SECTION csAutoScissorBytecodeHS;
+	CRITICAL_SECTION csAutoScissorBytecodeDS;
+	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodePS;
+	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeGS;
+	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeHS;
+	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeDS;
+	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType);
+	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, const wchar_t* shaderType);
+	bool ShaderReplacementRegEx(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, ShaderRegexCache* pCacheRes);
+
+	ID3D11ShaderResourceView* mStereoParams;
+	ID3D11Resource* mStereoParamsRes;
+
+	bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
+	UINT migotoResourceCount;
+
 	StereoHandle mStereoHandle;
 	nv::stereo::ParamTextureManagerD3D11 mParamTextureManager;
 	ID3D11Texture2D *mStereoTexture;
 	ID3D11ShaderResourceView *mStereoResourceView;
+
 	ID3D11ShaderResourceView *mZBufferResourceView;
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
@@ -126,6 +195,7 @@ public:
 	HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
 
 	HRESULT CreateIniParamResources();
+	void Create3DMigotoResourcesCommon();
 	void Create3DMigotoResources();
 	void SetHackerContext(HackerContext *pHackerContext);
 	void SetHackerSwapChain(HackerSwapChain *pHackerSwapChain);
@@ -502,6 +572,38 @@ public:
 		_In_  REFIID returnedInterface,
 		/* [annotation] */
 		_Out_  void **ppResource); 
+
+	HRESULT STDMETHODCALLTYPE CreateBuffer(THIS_
+		/* [annotation] */
+		__in  const D3D11_BUFFER_DESC* pDesc,
+		/* [annotation] */
+		__in_opt  const D3D11_SUBRESOURCE_DATA* pInitialData,
+		/* [annotation] */
+		__out_opt  ID3D11Buffer** ppBuffer, SurfaceCreateMode createMode);
+
+	HRESULT STDMETHODCALLTYPE CreateTexture1D(
+		/* [annotation] */
+		_In_  const D3D11_TEXTURE1D_DESC* pDesc,
+		/* [annotation] */
+		_In_reads_opt_(_Inexpressible_(pDesc->MipLevels* pDesc->ArraySize))  const D3D11_SUBRESOURCE_DATA* pInitialData,
+		/* [annotation] */
+		_Out_opt_  ID3D11Texture1D** ppTexture1D, SurfaceCreateMode createMode);
+
+	HRESULT STDMETHODCALLTYPE CreateTexture2D(
+		/* [annotation] */
+		_In_  const D3D11_TEXTURE2D_DESC* pDesc,
+		/* [annotation] */
+		_In_reads_opt_(_Inexpressible_(pDesc->MipLevels* pDesc->ArraySize))  const D3D11_SUBRESOURCE_DATA* pInitialData,
+		/* [annotation] */
+		_Out_opt_  ID3D11Texture2D** ppTexture2D, SurfaceCreateMode createMode);
+
+	HRESULT STDMETHODCALLTYPE CreateTexture3D(
+		/* [annotation] */
+		_In_  const D3D11_TEXTURE3D_DESC* pDesc,
+		/* [annotation] */
+		_In_reads_opt_(_Inexpressible_(pDesc->MipLevels))  const D3D11_SUBRESOURCE_DATA* pInitialData,
+		/* [annotation] */
+		_Out_opt_  ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode);
 };
 
 HackerDevice* lookup_hacker_device(IUnknown *unknown);
