@@ -688,7 +688,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			REFIID           textureID9 = __uuidof(IDirect3DTexture9);
 
 			HRESULT hr = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11,
-				(void**)&pTexture11,
+				(IUnknown**)&pTexture11,
 				NULL, 0, INFINITE);
 
 			if (!mHackerDeviceDM->mD3D11RTV)
@@ -713,7 +713,7 @@ void HackerSwapChainDirectMode::FrameActions()
 				hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
 
 			hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9,
-				(void**)&pTexture9,
+				(IUnknown**)&pTexture9,
 				NULL, 0, INFINITE);
 
 			hr = mHackerDeviceDM->mD3D9Device->SetTexture(0, pTexture9);
@@ -4171,7 +4171,7 @@ HRESULT HackerSwapChainDirectModeD3D9::CreateSharedResource()
 			IDirect3DTexture9* pTexture9 = nullptr;
 			REFIID           textureID9 = __uuidof(IDirect3DTexture9);
 			hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9,
-				(void**)&pTexture9,
+				(IUnknown**)&pTexture9,
 				NULL, 0, INFINITE);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to Dequeue D3D9  - %i.\n", hr);
