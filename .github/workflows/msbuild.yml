@@ -31,6 +31,13 @@ jobs:
       shell: cmd
       run: call .\Publish.bat 
 
+    - name: Commit version change
+      run: |
+        git config --global user.name 'CI Build'
+        git config --global user.email 'spatial3d@users.noreply.github.com'
+        git commit -am "Action Build from push"
+        git push
+
     - uses: actions/upload-artifact@v2
       with:
         name: geo-11.7z
