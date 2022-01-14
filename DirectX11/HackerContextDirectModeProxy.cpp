@@ -1412,12 +1412,15 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 		if (!call_info->transformShader) {
 			call_info->transformShader = pShader;
 			pShader->BindBuffers(context, call_info);
-			pShader->DeferredSetTransformShader(context);
+			if (!pShader->mShaderFix)
+				pShader->DeferredSetTransformShader(context);
 		}
 		else {
-			pShader->DeferredSetNonFixedShader(context);
 			if (pShader->mShaderFix)
 				pShader->BindBuffers(context, call_info);
+			else
+				pShader->DeferredSetNonFixedShader(context);
+			
 		}
 	}
 	else if (pShader->mShaderFix)
