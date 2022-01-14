@@ -3654,13 +3654,13 @@ void HackerDeviceDirectMode::dm_shader_replacement_analysis(UINT64 hash, const v
 void HackerDeviceDirectMode::dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
 {
 	if (G->matrix_analyzer)
-		ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, nullptr, pVPosReg, nullptr, pMaxOutputReg);
+		ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 	else
-		DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg);
+		DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 }
 void HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param>* pOutputSignature, std::size_t * pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex)
 {
-	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 }
 template <class ID3D11Shader, class ID3D11ShaderWrapper, 
 	HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
