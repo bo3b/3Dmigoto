@@ -1,7 +1,11 @@
 @echo off
 SetLocal EnableDelayedExpansion
 Pushd "%~dp0"
-PATH=%PATH%;C:\Program Files (x86)\Git\bin\
+
+REM -----------------------------------------------------------------------------
+REM Updated 1-13-22 for Github Actions server environment.
+REM Removes Git Stash because environment will always be clean.
+REM Remove MSBuild and Git setup as they are done in the Action script.
 
 REM -----------------------------------------------------------------------------
 REM Publish batch file to safely build a complete Zip file to be published.
@@ -16,20 +20,6 @@ REM  Initial Directory:  $(SolutionDir)
 REM
 REM TODO: change Win32 to x86, it's annoying
 REM TODO: remove all invalid build targets like x32 for Mordor.
-
-
-REM -----------------------------------------------------------------------------
-REM Since we are going to autoincrement and Publish a new version, we want to
-REM check-in that new version.h file with the latest revision.
-REM The users git home may be full of junk though, and we don't want to build
-REM stuff they might have half-done.  We'll use "git stash" to temporarily get
-REM a clean check-out for building.
-
-echo(
-echo(
-echo === Git Stash Uncommitted Changes ===
-
-git stash
 
 
 REM -----------------------------------------------------------------------------
@@ -64,23 +54,6 @@ echo === Latest Version After Increment ===
 echo(
 echo   !Major!.!Minor!.!NewRev!
 
-
-REM -----------------------------------------------------------------------------
-echo(
-echo(
-echo === Deep Cleaning Output Directories ===
-@echo on
-RMDIR ".\x32\Zip Release\" /S /Q
-RMDIR ".\x64\Zip Release\" /S /Q
-RMDIR ".\Zip Release\" /S /Q
-@echo off
-
-
-REM -----------------------------------------------------------------------------
-REM Activate the VsDevCmds so that we can do MSBUILD easily.
-
-CALL "C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\Common7\Tools\VsDevCmd.bat"
-
 REM -----------------------------------------------------------------------------
 echo(
 echo(
@@ -99,17 +72,6 @@ REM Assuming the build completed, check-in the change to the version.h file as
 REM the only thing changed in the working directory.
 
 git commit --all --message="Incremental Publish build: !Major!.!Minor!.!NewRev!"
-
-
-REM -----------------------------------------------------------------------------
-REM With the build complete, and the version.h committed as latest change, we need
-REM to restore the user's Git environment to what it was using "Git Stash Pop".
-
-echo(
-echo(
-echo === Git Stash Pop ===
-
-git stash pop
 
 
 REM -----------------------------------------------------------------------------
@@ -158,5 +120,4 @@ echo === Create Zip release for x32 and x64  ===
 7zip\7za a ".\Zip Release\3Dmigoto-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\loader\"
 7zip\7za a ".\Zip Release\cmd_Decompiler-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\cmd_Decompiler\*"
 
-PAUSE
 EXIT
