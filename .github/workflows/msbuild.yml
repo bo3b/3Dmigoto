@@ -6,7 +6,7 @@
 
 # 7zip, Git, and VS are preinstalled on regular windows build servers here.
 
-name: Zip Release
+name: Zip Release Build
 
 on: 
   workflow_dispatch:
@@ -24,8 +24,8 @@ jobs:
     steps:
     - uses: actions/checkout@v2
 
-#    - name: Add MSBuild to PATH
-#      uses: microsoft/setup-msbuild@v1.0.2
+    - name: Add MSBuild to PATH
+      uses: microsoft/setup-msbuild@v1.0.2
 
     - name: Zip Release
       shell: cmd
