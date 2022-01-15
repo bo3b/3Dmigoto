@@ -6,6 +6,9 @@ REM ----------------------------------------------------------------------------
 REM Updated 1-13-22 for Github Actions server environment.
 REM Removes Git Stash because environment will always be clean.
 REM Remove MSBuild and Git setup as they are done in the Action script.
+REM Remove the git push of new version, now down in Action script.
+REM Removes the 7zip process, because artifact downloads are auto-zipped.
+
 
 REM -----------------------------------------------------------------------------
 REM Publish batch file to safely build a complete Zip file to be published.
@@ -59,19 +62,12 @@ echo(
 echo(
 echo === Building Win32 target ===
 echo(
-MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
+REM  MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
 echo(
 echo(
 echo === Building x64 target ===
 echo(
-MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild
-
-
-REM -----------------------------------------------------------------------------
-REM Assuming the build completed, check-in the change to the version.h file as
-REM the only thing changed in the working directory.
-
-git commit --all --message="Incremental Publish build: !Major!.!Minor!.!NewRev!"
+REM  MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild
 
 
 REM -----------------------------------------------------------------------------
@@ -85,12 +81,15 @@ echo(
 echo(
 echo === Move builds to target zip directory ===
 echo(
+@echo on
 MKDIR ".\Zip Release\x32\"
 MKDIR ".\Zip Release\x32\ShaderFixes\"
 MOVE ".\x32\Zip Release\d3dx.ini"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\uninstall.bat"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\*.dll"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\ShaderFixes\*.*"  ".\Zip Release\x32\ShaderFixes\"
+
+MOVE ".\Dependencies\*"  ".\Zip Release\x32\"
 
 echo(
 MKDIR ".\Zip Release\x64\"
@@ -112,12 +111,11 @@ MKDIR ".\Zip Release\cmd_Decompiler\"
 MOVE ".\x32\Zip Release\cmd_Decompiler.exe"  ".\Zip Release\cmd_Decompiler\"
 COPY ".\Zip Release\x32\d3dcompiler_47.dll"  ".\Zip Release\cmd_Decompiler\"
 
-echo(
-echo(
-echo === Create Zip release for x32 and x64  ===
-7zip\7za a ".\Zip Release\3Dmigoto-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\x32\"
-7zip\7za a ".\Zip Release\3Dmigoto-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\x64\"
-7zip\7za a ".\Zip Release\3Dmigoto-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\loader\"
-7zip\7za a ".\Zip Release\cmd_Decompiler-!Major!.!Minor!.!NewRev!.zip"   ".\Zip Release\cmd_Decompiler\*"
+REM -----------------------------------------------------------------------------
+REM Write new version to a file that we can use in Action script too.
 
-EXIT
+echo  "build_version=!Major!.!Minor!.!NewRev!" > ".\Zip Release\Version-!Major!.!Minor!.!NewRev!.txt"
+
+Dir
+Dir /s ".\Zip Release\"
+
