@@ -62,12 +62,12 @@ echo(
 echo(
 echo === Building Win32 target ===
 echo(
-REM  MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
+MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
 echo(
 echo(
 echo === Building x64 target ===
 echo(
-REM  MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild
+MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild
 
 
 REM -----------------------------------------------------------------------------
@@ -81,15 +81,12 @@ echo(
 echo(
 echo === Move builds to target zip directory ===
 echo(
-@echo on
 MKDIR ".\Zip Release\x32\"
 MKDIR ".\Zip Release\x32\ShaderFixes\"
 MOVE ".\x32\Zip Release\d3dx.ini"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\uninstall.bat"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\*.dll"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\ShaderFixes\*.*"  ".\Zip Release\x32\ShaderFixes\"
-
-MOVE ".\Dependencies\*"  ".\Zip Release\x32\"
 
 echo(
 MKDIR ".\Zip Release\x64\"
@@ -114,8 +111,6 @@ COPY ".\Zip Release\x32\d3dcompiler_47.dll"  ".\Zip Release\cmd_Decompiler\"
 REM -----------------------------------------------------------------------------
 REM Write new version to a file that we can use in Action script too.
 
-echo  "build_version=!Major!.!Minor!.!NewRev!" > ".\Zip Release\Version-!Major!.!Minor!.!NewRev!.txt"
+echo !Major!.!Minor!.!NewRev! > ".\Zip Release\Version-!Major!.!Minor!.!NewRev!.txt"
 
-Dir
 Dir /s ".\Zip Release\"
-
