@@ -14,6 +14,7 @@ on:
 env:
   # Path to the solution file relative to the root of the project.
   SOLUTION_FILE_PATH: StereovisionHacks.sln
+  BUILD_VERSION: 2.0.0
 
 jobs:
   build:
