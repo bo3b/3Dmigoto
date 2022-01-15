@@ -6,8 +6,6 @@
 
 # 7zip, Git, and VS are preinstalled on regular windows build servers here.
 
-name: Zip Release Build
-
 on: 
   workflow_dispatch:
 #    branches: 
@@ -31,14 +29,21 @@ jobs:
       shell: cmd
       run: call .\Publish.bat 
 
+    - name: Versioning
+      run: |
+        cat ".\Zip Release\Version-*"
+        cat ".\Zip Release\Version-*" >> $GITHUB_ENV
+      
     - name: Commit version change
       run: |
         git config --global user.name 'CI Build'
         git config --global user.email 'spatial3d@users.noreply.github.com'
-        git commit -am "Action Build from push"
-        git push
+        git commit -am "CI Build - ${{env.BUILD_VERSION}}"
+#        git push
 
     - uses: actions/upload-artifact@v2
       with:
-        name: geo-11.7z
-        path: ${{env.GITHUB_WORKSPACE}}\Zip Release\3Dmigoto-*
+        name: geo-11-${{env.BUILD_VERSION}}
+        path: "Zip Release\"
+
+name: Release Build ${{env.BUILD_VERSION}}
