@@ -24,11 +24,12 @@
 //#pragma comment(lib, "third_party/Leap/lib/LeapC.lib")
 
 // Only link against libs that are used.
-#pragma comment(lib, "lib/SimulatedRealityDirectX.lib")
-#pragma comment(lib, "lib/SimulatedReality.lib")
-#pragma comment(lib, "lib/SimulatedRealityCore.lib")
-#pragma comment(lib, "lib/SimulatedRealityDisplays.lib")
-#pragma comment(lib, "third_party/OpenCV/lib/opencv_world343.lib")
+// moved to project settings. SDK is x64 only 
+//#pragma comment(lib, "lib/SimulatedRealityDirectX.lib").
+//#pragma comment(lib, "lib/SimulatedReality.lib")
+//#pragma comment(lib, "lib/SimulatedRealityCore.lib")
+//#pragma comment(lib, "lib/SimulatedRealityDisplays.lib")
+//#pragma comment(lib, "third_party/OpenCV/lib/opencv_world343.lib")
 
 namespace SpatialLabs3D
 {
