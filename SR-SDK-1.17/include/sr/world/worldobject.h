@@ -1,0 +1,44 @@
+#pragma once
+
+#include <vector>
+
+#include "opencv2/opencv.hpp"
+
+#include "sr/sense/core/transformation.h"
+
+namespace SR {
+
+/**
+ * \brief Class representing both real and virtual objects as nodes in the World tree
+ *
+ * \ingroup UpstreamInterface Core API
+ */
+class WorldObject {
+protected:
+    WorldObject *parent; 
+
+    Transformation parentRelation;
+    
+    cv::Vec3d relativePosition;
+
+public:
+    /**
+     * Construct a WorldObject
+     * \param parent indicates that the object is related to another WorldObject
+     */
+    WorldObject(WorldObject *parent);
+
+    /**
+     * Construct a root WorldObject to represent an object in the real world that is not dependent on another for it's position
+     *
+     * Alternatively, the position of this object may not be relevant
+     * Previously Worldobject(nullptr) was used to imply this
+     */
+    WorldObject();
+
+    cv::Vec3d getRelativePosition();
+
+    cv::Vec3d getAbsolutePosition();
+};
+
+}

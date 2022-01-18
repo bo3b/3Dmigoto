@@ -1,0 +1,96 @@
+#pragma once
+#include <memory>
+#include <d3d11.h>
+#include "sr/management/srcontext.h"
+
+/*!
+ * \brief class to be used to add Weaving to DirectX 11 based SR applications
+ *
+ * \ingroup API
+ */
+namespace SR
+{
+    class Screen;
+
+    class DX11WeaverBase {
+    protected:
+        class Impl;
+        std::unique_ptr<Impl> pimpl;
+
+    public:
+        /*!
+         * \brief Used to get a buffer to render a side-by-side image to, to be weaved
+         * \returns ID3D11RenderTargetView identifying a buffer generated with `CreateShaderResourceView`
+         *
+         * The buffer identifier can be bound using `OMSetRenderTargets` to start rendering to it.
+         * Rendering to the buffer is identical to normal rendering and often starts with calling `ClearRenderTargetView`.
+         */
+        ID3D11RenderTargetView* getFrameBuffer();
+
+        /*!
+         * \brief Used to determine if software weaving is possible on this device
+         * \returns bool indicating whether weaving can be done
+         *
+         *  This function return true when software weaving can be performed by DX11Weaver. When false is returned, you can output side-by-side manually or let DX11Weaver handle this.
+         */
+        bool canWeave();
+
+        /*!
+         * \brief Can be called to render a weaved image of a certain size to the currently bound framebuffer
+         * \param width of the image to be rendered to the bound framebuffer
+         * \param height of the image to be rendered to the bound framebuffer
+         */
+        void weave(unsigned int width, unsigned int height);
+        void weave(unsigned int width, unsigned int height, unsigned int xOffset, unsigned int yOffset);
+    };
+
+    class DX11Weaver : public DX11WeaverBase {
+    public:
+        /*!
+         * \brief Constructs a class to be used for weaving an input image of a certain size
+         * \param context to connect to
+         * \param device interface used to create resources
+         * \param deviceContext to be used for rendering commands
+         * \param width of the side-by-side image to be weaved together
+         * \param height of the side-by-side image to be weaved together
+         */
+        DX11Weaver(SR::SRContext& context, ID3D11Device* device, ID3D11DeviceContext* deviceContext, unsigned int width, unsigned int height);
+        DX11Weaver(SR::SRContext& context, ID3D11Device* device, ID3D11DeviceContext* deviceContext, unsigned int width, unsigned int height, HWND window);
+
+        /*!
+         * \brief Handles proper destruction of all weaver related classes and buffers
+         */
+        ~DX11Weaver();
+    };
+
+    class PredictingDX11Weaver : public DX11WeaverBase {
+    public:
+        /*!
+         * \brief Constructs a class to be used for weaving an input image of a certain size
+         * \param context to connect to
+         * \param device interface used to create resources
+         * \param deviceContext to be used for rendering commands
+         * \param width of the side-by-side image to be weaved together
+         * \param height of the side-by-side image to be weaved together
+         */
+        PredictingDX11Weaver(SR::SRContext& context, ID3D11Device* device, ID3D11DeviceContext* deviceContext, unsigned int width, unsigned int height);
+        PredictingDX11Weaver(SR::SRContext& context, ID3D11Device* device, ID3D11DeviceContext* deviceContext, unsigned int width, unsigned int height, HWND window);
+
+        /*!
+         * \brief Handles proper destruction of all weaver related classes and buffers
+         */
+        ~PredictingDX11Weaver();
+
+        /*!
+         * \brief Set the latency to match the expected duration of the full rendering pipeline
+         * \param latency The latency until presenting the current frame to the user, in microseconds from the current time.
+         *
+         * The eye positions should be predicted to the timepoint at which the frame is visible to the user
+         * Internally the prediction is already taking care of all other latency, only the rendering pipieline latency is application dependant
+         * A low latency app would have 1 framebuffer latency, so 16666 microseconds (the generated frame will be presented at next v-sync)
+         * When using v-sync, the driver adds at least 1 buffer latency, and maybe the windows display manager also adds a buffer latency.
+         * Typically, the latency is n * 1000*1000/framerate microseconds
+         */
+        void setLatency(uint64_t latency);
+    };
+}
