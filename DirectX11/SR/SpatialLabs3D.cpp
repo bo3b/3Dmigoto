@@ -3,6 +3,8 @@
 // Helifax (Octavian Vasilovici) Dec. 2021
 //***************************************************************************
 
+#ifdef _WIN64
+
 #include "SpatialLabs3D.h"
 
 #pragma optimize("", off)
@@ -143,3 +145,5 @@ namespace SpatialLabs3D
 	}
 	//---------------------------------------------------------------------
 }
+
+#endif

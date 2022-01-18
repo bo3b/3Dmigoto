@@ -2,6 +2,8 @@
 #include <d3d11.h>
 #include <d3d11_1.h>
 
+#ifdef _WIN64
+
 #include "SR\SpatialLabs3D.h"
 #include "SR\\RenderToTex.h"
 
@@ -140,3 +142,5 @@ namespace SR
 	}
 	// ----------------------------------------------------------------------------
 }
+
+#endif
