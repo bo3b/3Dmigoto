@@ -80,6 +80,17 @@
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
 #include "HackerDeviceDirectMode.h"
+
+#ifdef _WIN64
+//#pragma optimize("", off)
+namespace SR
+{
+	// YES extern because I was lazy to add another header file :P
+	extern void RemoveResources();
+	extern void RenderFrame(IDXGISwapChain1* swapChain, ID3D11Texture2D* back_buffer);
+}
+#endif
+
 // -----------------------------------------------------------------------------
 // SetWindowPos hook, activated by full_screen=2 in d3dx.ini
 
@@ -803,6 +814,23 @@ void HackerSwapChainDirectMode::FrameActions()
 			if (saved_tex)
 				saved_tex->Release();
 		}
+
+		// SpatialLabs 3D Mode using SDK is x64 only.
+#ifdef _WIN64
+		else if (G->gDirectMode == 5)
+		{
+			// The weaver has a RTV in a special from a texture in a fixed format!
+			// We cannot simply copy our textures into it's texture due to format mismatch.
+			// So, as a result we render to a quad and position both views to be side by side scaled to the correct full SBS resolution for the weaver to display the image right
+			// This resolution is always 2x 3860 x 2160.
+
+			ID3D11Texture2D* back_buffer;
+			this->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+
+			SR::RenderFrame(mOrigSwapChain1, back_buffer);
+			back_buffer->Release();
+		}
+#endif
 		else {
 			if (mUAV)
 			{
@@ -1193,12 +1221,19 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	ProcessResolution(Width, Height);
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
+#ifdef _WIN64
+		SR::RemoveResources();
+#endif
 		ReleaseFakeBackBufferResources();
 		return CreateFakeBackBufferResources(BufferCount, Width, Height);
 	}
 	else {
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
+#ifdef _WIN64
+		SR::RemoveResources();
+#endif
+
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (!FAILED(hr)) {
 			hr = CreateFakeBackBufferResources(BufferCount, Width, Height);

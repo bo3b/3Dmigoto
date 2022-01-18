@@ -60,6 +60,15 @@
     <ClCompile Include="HackerContextDirectModeProxy.cpp" />
     <ClCompile Include="HackerDeviceDirectMode.cpp" />
     <ClCompile Include="HackerDeviceDirectModeProxy.cpp" />
+    <ClCompile Include="SR\RenderToTex.cpp">
+      <Filter>SR</Filter>
+    </ClCompile>
+    <ClCompile Include="SR\SpatialLabs3D.cpp">
+      <Filter>SR</Filter>
+    </ClCompile>
+    <ClCompile Include="SRRender.cpp">
+      <Filter>SR</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -138,6 +147,15 @@
     <ClInclude Include="HackerContextDirectModeProxy.h" />
     <ClInclude Include="HackerDeviceDirectMode.h" />
     <ClInclude Include="HackerDeviceDirectModeProxy.h" />
+    <ClInclude Include="SR\DataTypes.h">
+      <Filter>SR</Filter>
+    </ClInclude>
+    <ClInclude Include="SR\RenderToTex.h">
+      <Filter>SR</Filter>
+    </ClInclude>
+    <ClInclude Include="SR\SpatialLabs3D.h">
+      <Filter>SR</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
@@ -162,5 +180,10 @@
     <FxCompile Include="dm_auto_convergence_max_32_16.hlsl" />
     <FxCompile Include="dm_auto_convergence_min_4_2.hlsl" />
     <FxCompile Include="dm_auto_convergence_max_4_2.hlsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="SR">
+      <UniqueIdentifier>{89bce25a-62fd-4fce-b858-9486dd417013}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
 </Project>
