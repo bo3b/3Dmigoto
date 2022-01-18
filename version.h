@@ -27,9 +27,9 @@
 // The VERSION_MAJOR and VERSION_MINOR are hand edited when versions are to change.
 // The VERSION_REVISION is automatically incremented for every Publish build.
 
-#define VERSION_MAJOR               1
-#define VERSION_MINOR               3
-#define VERSION_REVISION            18
+#define VERSION_MAJOR               0
+#define VERSION_MINOR               5
+#define VERSION_REVISION            1
  
 #define STRINGIZE2(s) #s
 #define STRINGIZE(s) STRINGIZE2(s)
