@@ -53,6 +53,6 @@ jobs:
 
     - uses: actions/upload-artifact@v2
       with:
-        name: geo-11-${{env.BUILD_VERSION}}
+        name: geo-11 ${{env.BUILD_VERSION}}
         path: Zip Release\
         

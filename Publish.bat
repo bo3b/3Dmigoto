@@ -73,7 +73,7 @@ MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:
 REM -----------------------------------------------------------------------------
 REM Use 7zip command tool to create a full release that can be unzipped into a
 REM game directory. This builds a Side-by-Side zip of x32/x64.
-REM Includes d3dx.ini and uninstall.bat for x32/x64.
+REM Includes d3dx.ini, d3dxdm.ini, and uninstall.bat for x32/x64.
 
 echo(
 echo(
@@ -83,7 +83,7 @@ echo === Move builds to target zip directory ===
 echo(
 MKDIR ".\Zip Release\x32\"
 MKDIR ".\Zip Release\x32\ShaderFixes\"
-MOVE ".\x32\Zip Release\d3dx.ini"  ".\Zip Release\x32\"
+MOVE ".\x32\Zip Release\*.ini"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\uninstall.bat"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\*.dll"  ".\Zip Release\x32\"
 MOVE ".\x32\Zip Release\ShaderFixes\*.*"  ".\Zip Release\x32\ShaderFixes\"
@@ -91,7 +91,7 @@ MOVE ".\x32\Zip Release\ShaderFixes\*.*"  ".\Zip Release\x32\ShaderFixes\"
 echo(
 MKDIR ".\Zip Release\x64\"
 MKDIR ".\Zip Release\x64\ShaderFixes\"
-MOVE ".\x64\Zip Release\d3dx.ini"  ".\Zip Release\x64\"
+MOVE ".\x64\Zip Release\*.ini"  ".\Zip Release\x64\"
 MOVE ".\x64\Zip Release\uninstall.bat"  ".\Zip Release\x64\"
 MOVE ".\x64\Zip Release\*.dll"  ".\Zip Release\x64\"
 MOVE ".\x64\Zip Release\ShaderFixes\*.*"  ".\Zip Release\x64\ShaderFixes\"
