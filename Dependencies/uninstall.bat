@@ -96,6 +96,8 @@ del d3dx.ini
 del d3dx_user.ini
 del 3dmigoto9.ini
 
+del d3dxdm.ini
+
 del DirectXTK.lib
 del DirectXTK.pdb
 del DirectXTK.ilk
@@ -109,8 +111,26 @@ del BinaryDecompiler.lib
 
 del ShaderUsage.txt
 
+
+REM Remove any possible SL Reshade/SD3D files
+del dxgi.log
+del Overwatch.fxh
+del ReShade.ini
+del ReShade64.json
+del ReShade64_override.json
+del ReShadePreset.ini
+del SpatialLabs.addon
+del SpatialLabs_Depth3D.fxh
+del SR_Weaver.fxh
+
+
 rmdir /s /q ShaderFixes
 rmdir /s /q ShaderCache
 rmdir /s /q ShaderFromGame
+
+rmdir /s /q DMAutoPatchCache
+rmdir /s /q DMAutoPatchFailures
+rmdir /s /q ShaderCacheDM
+rmdir /s /q ShaderFixesDM
 
 del uninstall.bat
