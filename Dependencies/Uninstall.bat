@@ -96,8 +96,6 @@ del d3dx.ini
 del d3dx_user.ini
 del 3dmigoto9.ini
 
-del d3dxdm.ini
-
 del DirectXTK.lib
 del DirectXTK.pdb
 del DirectXTK.ilk
@@ -112,10 +110,29 @@ del BinaryDecompiler.lib
 del ShaderUsage.txt
 
 
+rmdir /s /q ShaderFixes
+rmdir /s /q ShaderCache
+rmdir /s /q ShaderFromGame
+
+
+REM Delete possible _disabled files from 3DFM/HelixVision
+del nvwgf2umx_disabled.dll
+del d3d11_disabled.dll
+
+REM Delete any new geo-11 DM files and folders
+del d3dxdm.ini
+
+rmdir /s /q DMAutoPatchCache
+rmdir /s /q DMAutoPatchFailures
+rmdir /s /q ShaderCacheDM
+rmdir /s /q ShaderFixesDM
+
 REM Remove any possible SL Reshade/SD3D files
 del dxgi.log
 del Overwatch.fxh
 del ReShade.ini
+del ReShade.json
+del ReShade_override.json
 del ReShade64.json
 del ReShade64_override.json
 del ReShadePreset.ini
@@ -123,14 +140,5 @@ del SpatialLabs.addon
 del SpatialLabs_Depth3D.fxh
 del SR_Weaver.fxh
 
-
-rmdir /s /q ShaderFixes
-rmdir /s /q ShaderCache
-rmdir /s /q ShaderFromGame
-
-rmdir /s /q DMAutoPatchCache
-rmdir /s /q DMAutoPatchFailures
-rmdir /s /q ShaderCacheDM
-rmdir /s /q ShaderFixesDM
 
 del uninstall.bat
