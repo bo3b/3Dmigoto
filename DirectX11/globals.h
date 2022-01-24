@@ -807,7 +807,7 @@ struct Globals
 
 		auto_detect_depth_buffer(false),
 		repeat_command_list_depth_buffer_stats(false),
-		detect_depth_buffer_ignore_draws_scissor_enabled(true),
+		detect_depth_buffer_ignore_draws_scissor_enabled(false),
 		preserve_depth_buffers(true),
 		clear_index_override((std::numeric_limits<UINT>::max)()),
 		ignore_msaa_depth_buffers(false),

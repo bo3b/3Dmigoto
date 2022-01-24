@@ -4264,7 +4264,7 @@ void LoadConfigFile()
 
 	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
 	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
-	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", true, NULL);
+	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", false, NULL);
 	G->preserve_depth_buffers = GetIniBool(L"Device", L"preserve_depth_buffers", false, NULL);
 	G->clear_index_override = GetIniInt(L"Device", L"clear_index_override", (std::numeric_limits<UINT>::max)(), NULL);
 	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
