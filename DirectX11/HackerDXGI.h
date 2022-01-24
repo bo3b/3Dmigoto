@@ -228,8 +228,8 @@ private:
 protected:
 	ID3D11Texture2D *mFakeBackBuffer;
 
-	UINT mWidth;
-	UINT mHeight;
+	UINT mActualBBWidth;
+	UINT mActualBBHeight;
 	void Delete();
 public:
 	
@@ -555,4 +555,4 @@ public:
 		/* [annotation][out] */
 		_Out_  DXGI_MODE_ROTATION *pRotation);
 };
-void ForceDisplayMode(DXGI_MODE_DESC *BufferDesc);
+void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc);
