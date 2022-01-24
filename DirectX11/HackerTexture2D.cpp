@@ -635,7 +635,7 @@ HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceD
 {
 	wrappedRealResource = this;
 	hackerTexture2D = this;
-	InitializeCriticalSectionPretty(&multiple_depth_funcs_cs);
+	InitializeCriticalSection(&multiple_depth_funcs_cs);
 	//if (pOrigDesc->MipLevels)
 	//	mip_levels = pOrigDesc->MipLevels;
 	//else

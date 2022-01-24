@@ -20,6 +20,9 @@
 #include "HackerShader.h"
 #include "FPSMonitor.h"
 #include "HackerDXGI.h"
+
+#include "shellscalingapi.h"
+
 #define INI_FILENAME L"d3dx.ini"
 #define INI_FILENAME_DM L"d3dxdm.ini"
 
@@ -4082,7 +4085,10 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 // Get the horizontal and vertical screen sizes in pixel
 void GetDesktopResolution(int& horizontal, int& vertical)
 {
-	SetProcessDPIAware();
+	//SetProcessDPIAware();
+	PROCESS_DPI_AWARENESS awareness;
+	GetProcessDpiAwareness(migoto_handle, &awareness);
+	SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE);
 	RECT desktop;
 	// Get a handle to the desktop window
 	const HWND hDesktop = GetDesktopWindow();
@@ -4093,6 +4099,7 @@ void GetDesktopResolution(int& horizontal, int& vertical)
 	// (horizontal, vertical)
 	horizontal = desktop.right;
 	vertical = desktop.bottom;
+	SetProcessDpiAwareness(awareness);
 }
 void LoadConfigFile()
 {
@@ -4263,7 +4270,6 @@ void LoadConfigFile()
 	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
 	G->ignore_msaa_depth_buffers = GetIniBool(L"Device", L"ignore_msaa_depth_buffers", false, NULL);
 	G->matrix_analyzer = GetIniBool(L"Device", L"matrix_analyzer", false, NULL);
-	G->dm_deferred_context_queue_per_eye = GetIniBool(L"Device", L"dm_deferred_context_queue_per_eye", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
@@ -4774,6 +4780,26 @@ static void MarkAllShadersDeferredUnprocessed()
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index
 }
+static void ReloadShaderOverrides(HackerDevice* device)
+{
+	std::unique_lock<std::mutex> lck(device->mShaderOverrideReloadMtx);
+	device->mCreateShaderCv.wait(lck, std::bind(&HackerDevice::CreatingShadersComplete, device));
+	EnterCriticalSectionPretty(&device->mHackerShadersCS);
+	ShaderOverrideMap::iterator it;
+	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
+	{
+		HackerShader* pShader = device->mHackerShaders[i];
+		pShader->mShaderOverride = nullptr;
+		it = lookup_shaderoverride(pShader->mHash);
+		if (it != G->mShaderOverrideMap.end()) {
+			pShader->mShaderOverride = &it->second;
+			pShader->shaderModel = pShader->mShaderOverride->model;
+		}
+	}
+	LeaveCriticalSection(&device->mHackerShadersCS);
+	device->mShaderOverrideReload = false;
+	device->mShaderOverrideReloadCv.notify_all();
+}
 template <class HackerDevice, class HackerContext>
 void _ReloadConfig(HackerDevice *device)
 {
@@ -4818,6 +4844,7 @@ void _ReloadConfig(HackerDevice *device)
 	OverrideSave.Reset(device);
 
 	LoadConfigFile();
+	ReloadShaderOverrides(device);
 	optimise_command_lists(device);
 
 	MarkAllShadersDeferredUnprocessed();

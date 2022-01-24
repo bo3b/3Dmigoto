@@ -505,7 +505,6 @@ struct Globals
 	bool resolve_msaa_depth_buffers;
 	bool ignore_msaa_depth_buffers;
 	bool matrix_analyzer;
-	bool dm_deferred_context_queue_per_eye;
 	INT64 fps_monitor_interval;
 	bool show_fps_monitor;
 
@@ -814,7 +813,6 @@ struct Globals
 		ignore_msaa_depth_buffers(false),
 		resolve_msaa_depth_buffers(false),
 		matrix_analyzer(false),
-		dm_deferred_context_queue_per_eye(false),
 		fps_monitor_interval(1),
 		show_fps_monitor(false),
 

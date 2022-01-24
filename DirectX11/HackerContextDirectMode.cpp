@@ -596,20 +596,22 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 				{
 					if (mHackerDeviceDM->m_most_used_matrix == "")
 					{
-						mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
+						//mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
 						mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
-						LogDebug(" FrameAnalysisContext(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+						LogDebug(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
 					}
 					else if (mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name)
 					{
-						mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
+						//mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
 						mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
-						LogDebug(" FrameAnalysisContext(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+						LogDebug(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
 					}
 				}
 			}
 		}
 	}
+	//EnterCriticalSectionPretty(&mHackerDeviceDM->matrix_buffer_cs);
+	//LeaveCriticalSection(&mHackerDeviceDM->matrix_buffer_cs);
 	if (G->hunting == HUNTING_MODE_ENABLED)
 	{
 		BeforeDrawHunting(data);
@@ -620,6 +622,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
 			ShadersAfterRenderTargets(&data);
+			//CopyMatrix(game_res_viewport, partial_scissor, data);
 			goto out_profile;
 		}
 		DeferredShaderReplacementBeforeDraw();
@@ -632,6 +635,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
 		ShadersAfterRenderTargetsAutoScissor(&data, game_res_viewport,(scissorCount == (data.call_info_dm.rasterShaderCount + 1)));
+		//CopyMatrix(game_res_viewport, partial_scissor, data);
 	}
 	else {
 		ShadersBeforeDraw(&data);
@@ -640,6 +644,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
 		ShadersAfterRenderTargets(&data, game_res_viewport);
+		//CopyMatrix(game_res_viewport, partial_scissor, data);
 	}
 
 out_profile:
@@ -661,12 +666,13 @@ ULONG STDMETHODCALLTYPE HackerContextDirectMode::AddRef(void)
 STDMETHODIMP_(ULONG) HackerContextDirectMode::Release(THIS)
 {
 	ULONG ulRef = mActualOrigContext1->Release();
-	LogDebug("HackerContextDirectModeProxy::Release counter=%d, this=%p\n", ulRef, this);
+	LogDebug("HackerContextDirectMode::Release counter=%d, this=%p\n", ulRef, this);
 
 	if (ulRef <= 0)
 	{
 		LogInfo("  deleting self\n");
 		HackerContext::Delete();
+		ReleaseBoundResources();
 		if (per_context_buf)
 		{
 
@@ -944,7 +950,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::GSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->GSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext1::GSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &gs_shader_resources, gsBoundPerEyeBuffer, draw_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::GSSetSamplers(THIS_
@@ -1489,7 +1495,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::HSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->HSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext1::HSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &hs_shader_resources, hsBoundPerEyeBuffer, draw_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::HSSetShader(THIS_
@@ -1563,7 +1569,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->DSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext1::DSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &ds_shader_resources, dsBoundPerEyeBuffer, draw_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::DSSetShader(THIS_
@@ -1639,7 +1645,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::CSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->CSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);	
+	SetShaderResources<&ID3D11DeviceContext1::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &cs_shader_resources, csBoundPerEyeBuffer, draw_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::CSSetUnorderedAccessViews(THIS_
@@ -2335,7 +2341,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::PSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->PSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext1::PSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &ps_shader_resources, psBoundPerEyeBuffer, draw_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::PSSetShader(THIS_
@@ -2499,7 +2505,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::VSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	mContextProxy->VSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext1::VSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &vs_shader_resources, vsBoundPerEyeBuffer, draw_eye);
 }
 STDMETHODIMP_(void) HackerContextDirectMode::OMSetRenderTargets(THIS_
 	/* [annotation] */
@@ -2939,6 +2945,63 @@ void STDMETHODCALLTYPE HackerContextDirectMode::DiscardView1(
 {
 	HackerContext::DiscardView1(pResourceView, pRects, NumRects);
 }
+void HackerContextDirectMode::ReleaseBoundResources()
+{
+	std::pair<HackerShaderResourceView*, Eye>* pSRV = nullptr;
+	for (UINT i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; i++) {
+		pSRV = &vs_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+		pSRV = &ps_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+		pSRV = &ds_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+		pSRV = &hs_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+		pSRV = &gs_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+		pSRV = &cs_shader_resources[i];
+		if (pSRV->first)
+			pSRV->first->Release();
+	}
+	std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pUAV = nullptr;
+	for (UINT i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT; i++) {
+		pUAV = &cs_unordered_access_views[i];
+		if (pUAV->first)
+			pUAV->first->Release();
+	}
+}
+//void HackerContextDirectMode::CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data)
+//{
+//	if (G->matrix_analyzer && !mHackerDeviceDM->matrix_buffer_copied_this_frame && mSetVertexShader && mSetVertexShader == data.call_info_dm.transformShader)
+//	{
+//		if (mHackerDeviceDM->afrSpecific && game_res_viewport && depth_enabled && mSetDepthStencilView != nullptr && (!mScissorEnabled || !partial_scissor) && mHackerDeviceDM->depthFunc(depth_func) && data.call_info_dm.duplicate && data.call_info_dm.rasterShaderCount == 1)//depth_func != D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS && depth_func != D3D11_COMPARISON_FUNC::D3D11_COMPARISON_NEVER)
+//		{
+//			if (!G->auto_detect_depth_buffer || (mHackerDeviceDM->depth_buffer != nullptr && mSetDepthStencilView->mHackerTexture2D == mHackerDeviceDM->depth_buffer && mHackerDeviceDM->depth_buffer->last_calculated_depth_func == depth_func))
+//			{
+//				if (mSetVertexShader->mPosMatrixFound && mSetVertexShader->mPosMatrixStandardPattern)
+//				{
+//					if (mHackerDeviceDM->m_most_used_matrix == "")
+//					{
+//						//mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
+//						mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
+//						LogDebug(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+//					}
+//					else if (mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name)
+//					{
+//						//mHackerDeviceDM->matrix_buffer_copied_this_frame = true;
+//						mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
+//						LogDebug(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+//					}
+//				}
+//			}
+//		}
+//	}
+//}
 void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 {
 	Profiling::State profiling_state;
@@ -3350,7 +3413,6 @@ void HackerContextDirectMode::StateCleared()
 	defer_BindPerContextBufferHS = true;
 	defer_BindPerContextBufferDS = true;
 	mScissorEnabled = false;
-	//mContextProxy->StateCleared();
 	mSetDepthStencilView = nullptr;
 
 	mSetVertexShader = nullptr;
@@ -3382,30 +3444,69 @@ void HackerContextDirectMode::StateCleared()
 	mSetRealShaderDS = nullptr;
 	mSetRealShaderHS = nullptr;
 	mSetRealShaderGS = nullptr;
-	//mSetRealShaderCS = nullptr;
 
 	transform_applied = false;
 	mHackerRasterizerState = nullptr;
 	stereo_render_target_duplication = false;
+
+	std::pair<HackerShaderResourceView*, Eye>* pSRV = nullptr;
 	for (UINT i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; i++) {
-		(&vs_shader_resources[i])->first = nullptr;
-		(&ps_shader_resources[i])->first = nullptr;
-		(&hs_shader_resources[i])->first = nullptr;
-		(&ds_shader_resources[i])->first = nullptr;
-		(&gs_shader_resources[i])->first = nullptr;
-		(&cs_shader_resources[i])->first = nullptr;
+		pSRV = &vs_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
+		pSRV = &ps_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
+		pSRV = &ds_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
+		pSRV = &hs_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
+		pSRV = &gs_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
+		pSRV = &cs_shader_resources[i];
+		if (pSRV->first)
+		{
+			pSRV->first->Release();
+			pSRV->first = nullptr;
+		}
 	}
 
-	for (UINT i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT; i++) 
-		(&cs_unordered_access_views[i])->first = nullptr;
+	std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pUAV = nullptr;
+	for (UINT i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT; i++) {
+		pUAV = &cs_unordered_access_views[i];
+		if (pUAV->first)
+		{
+			pUAV->first->Release();
+			pUAV->first = nullptr;
+		}
+	}
+
+	num_rtvs = 0;
+	num_uavs = 0;
 
 	stereo_rt_bound = false;
 	stereo_uav_bound = false;
 	mono_rtvs_bound = 0;
 	mono_uavs_bound = 0;
-
-	num_rtvs = 0;
-	num_uavs = 0;
+		
 }
 void HackerContextDirectMode::InitIniParams()
 {
@@ -3712,5 +3813,83 @@ EyeBufferPair* HackerContextDirectMode::dmPerEyeBuffers(Eye eye)
 			return &GetHackerDevice()->right_left;
 		else
 			return &GetHackerDevice()->mono_right_left;
+	}
+}
+// This function makes sure that the StereoParams and IniParams resources
+// remain pinned whenever the game assigns shader resources:
+template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
+	UINT StartSlot,
+	UINT NumViews,
+	ID3D11ShaderResourceView* const* ppShaderResourceViews)>
+	void HackerContextDirectMode::SetShaderResources(UINT StartSlot, UINT NumViews,
+		ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye)
+{
+	ID3D11ShaderResourceView** override_srvs = NULL;
+	if (!mHackerDeviceDM)
+		return;
+	ID3D11ShaderResourceView* const* ppOrigShaderResourceViews = ppShaderResourceViews;
+	HackerShaderResourceView* const* ppHackerShaderResourceViews = reinterpret_cast<HackerShaderResourceView* const*>(ppShaderResourceViews);
+	if (NumViews > 0 && ppHackerShaderResourceViews)
+	{
+		for (UINT i = 0; i < NumViews; i++)
+		{
+			HackerShaderResourceView* newSRV = ppHackerShaderResourceViews[i];
+			std::pair<HackerShaderResourceView*, Eye>* existingSRV = &((*shader_resources)[StartSlot + i]);
+			if (newSRV)
+			{
+				newSRV->mOrigShaderResourceView->AddRef();
+				if (existingSRV->first)
+					existingSRV->first->Release();
+				LogDebug(" set shader resource %p \n", newSRV);
+				if (newSRV->is_stereo()) {
+					LogDebug(" is_stereo \n");
+					shader_resource_views_to_set[i] = newSRV->get(eye);
+					existingSRV->second = eye;
+				}
+				else
+					shader_resource_views_to_set[i] = newSRV->mOrigShaderResourceView;
+				existingSRV->first = newSRV;
+			}
+			else {
+				if (existingSRV->first)
+					existingSRV->first->Release();
+				LogDebug(" null srv \n");
+				shader_resource_views_to_set[i] = nullptr;
+				existingSRV->first = nullptr;
+			}
+		}
+		ppOrigShaderResourceViews = shader_resource_views_to_set.data();
+	}
+	if (G->StereoParamsReg >= 0)
+	{
+		if ((NumViews > G->StereoParamsReg - StartSlot))
+		{
+			LogDebug("  Game attempted to unbind StereoParams, pinning in slot %i\n", G->StereoParamsReg);
+			override_srvs = new ID3D11ShaderResourceView * [NumViews];
+			memcpy(override_srvs, ppOrigShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
+			override_srvs[G->StereoParamsReg - StartSlot] = pCurrentlyBoundBuffer;
+			if (ppOrigShaderResourceViews[G->StereoParamsReg - StartSlot])
+				LogDebug("  Game was binding non null srv \n");
+		}
+	}
+
+	if (mHackerDeviceDM->mIniResourceView && G->IniParamsReg >= 0) {
+		if (NumViews > G->IniParamsReg - StartSlot) {
+			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->IniParamsReg);
+			if (!override_srvs) {
+				override_srvs = new ID3D11ShaderResourceView * [NumViews];
+				memcpy(override_srvs, ppOrigShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
+			}
+			override_srvs[G->IniParamsReg - StartSlot] = mHackerDeviceDM->mIniResourceView;
+			if (ppOrigShaderResourceViews[G->IniParamsReg - StartSlot])
+				LogDebug("  Game was binding non null srv \n");
+		}
+	}
+	if (override_srvs) {
+		(mActualOrigContext1->*OrigSetShaderResources)(StartSlot, NumViews, override_srvs);
+		delete[] override_srvs;
+	}
+	else {
+		(mActualOrigContext1->*OrigSetShaderResources)(StartSlot, NumViews, ppOrigShaderResourceViews);
 	}
 }

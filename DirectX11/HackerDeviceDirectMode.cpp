@@ -503,8 +503,10 @@ struct MATRIX_CONSTANT_BUFFER_INFO
 };
 void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP4, HackerContextDirectMode * pContext)
 {
-	ID3D11Buffer *cBuffer;
+	ID3D11Buffer* cBuffer = nullptr;
 	pContext->GetActualPassThroughOrigContext1()->VSGetConstantBuffers(pBinding->mBufferBindPoint, 1, &cBuffer);
+	if (!cBuffer)
+		return;
 	D3D11_BOX src_box;
 	src_box.front = 0;
 	src_box.back = 1;
@@ -512,6 +514,7 @@ void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP
 	src_box.bottom = 1;
 	src_box.left = pBinding->mMatrixOffset;
 	src_box.right = pBinding->mMatrixOffset + 64;
+	//EnterCriticalSectionPretty(&matrix_buffer_cs);
 	pContext->GetActualPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0, 0, 0, 0, cBuffer, 0, &src_box);
 	//pContext->GetPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0 , pInfo->mMatrixRowMajor ? 0 : 64, 0, 0, cBuffer, 0, &src_box);
 	cBuffer->Release();
@@ -535,6 +538,8 @@ void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP
 		//matrix_copied_buffer_row_major = pInfo->mMatrixRowMajor;
 		//matrix_copied_buffer_pre_multiplication = pInfo->mMatrixPreMultiplied;
 	}
+	matrix_buffer_copied_this_frame = true;
+	//LeaveCriticalSection(&matrix_buffer_cs);
 	LogDebug("    Copy Matrix Buffer, BufferBindPoint - %i, MatrixOffset - %i , DP4 - %i \n", pBinding->mBufferBindPoint, pBinding->mMatrixOffset, DP4);// , pInfo->mMatrixPreMultiplied);
 }
 //case insensitive
@@ -786,6 +791,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	}
 	if (G->matrix_analyzer)
 	{
+		//InitializeCriticalSection(&matrix_buffer_cs);
 		InitializeCriticalSection(&matrices_cs);
 		D3D11_BUFFER_DESC desc;
 		desc.ByteWidth = 64;
@@ -3339,55 +3345,12 @@ HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, 
 	ID3D11VertexShader *pRealShader = nullptr;
 	std::wstring infoText = L"";
 	LogDebug(" create vertex shader, size - %i \n", BytecodeLength);
-	if (G->gForceStereo == 2)
-	{
-		hr = GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
-		if (FAILED(hr)) {
-			LogInfo("    error replacing shader.\n");
-			return hr;
-		}
-			//std::unordered_map<std::string, Matrix> matrices;
-			//std::vector<UINT> bound2DTextures;
-			//std::vector<UINT> uavsRead;
-			//std::vector<UINT> uavsWrite;
-			//std::vector<UINT> uavsReadWrite;
-		/*	std::vector<output_param> output_signature;
-			std::size_t output_signature_hash;
-			std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
-		if (!VPAndRTArrayIndexFromAnyShaderFeedingRasterizer)
-		{
-			if (G->matrix_analyzer)
-				ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pBound2DTextures, pUAVsRead, pUAVsWrite, pUAVsReadWrite, &output_signature);
-			else
-				ShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVsRead, pUAVsWrite, pUAVsReadWrite, nullptr, &output_signature);
-
-			process_output_signature(&output_signature, hash, L"vs", &output_signature_hash, &dm_geometry_shaders);
-			*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, nullptr, false, -1, -1, -1, &output_signature, nullptr, &output_signature_hash, pBound2DTextures, pUAVsRead, pUAVsWrite, &dm_geometry_shaders);
-		}
-		else
-		{
-			if (G->matrix_analyzer)
-				ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pBound2DTextures, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
-			else
-				ShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
-
-			*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, nullptr, false, -1, -1, -1, nullptr, nullptr, nullptr, pBound2DTextures, pUAVsRead, pUAVsWrite);
-		}*/
-		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, -1, pOutput_signature, nullptr, pOutput_signature_hash, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, nullptr, nullptr, pBound2DTextures);
+	hr = GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
 	}
-	else
-	{
-		hr = GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
-		if (FAILED(hr)) {
-			LogInfo("    error replacing shader.\n");
-			return hr;
-		}
-		//std::unordered_map<std::string, Matrix> matrices;
-		//if (G->matrix_analyzer)
-			//ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices);
-
-		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr, nullptr, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound );
-	}
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, pOutput_signature, nullptr, pOutput_signature_hash, pMatrices, pPosMatrix, pPosMatrixInfo, *pPosMatrixDP4, *pPosMatrixStandardPattern, *pPosMatrixFound, nullptr, nullptr, pBound2DTextures);
 	return hr;
 }
 HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11PixelShader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerPixelShader ** ppShaderWrapper)
@@ -3450,7 +3413,7 @@ static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDeviceDirectMode *pHac
 	//if (!pHackerDeviceDirectMode->VPAndRTArrayIndexFromAnyShaderFeedingRasterizer)
 		//*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDeviceDirectMode, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, -1, nullptr, nullptr, pBound2DTextures, pOutput_signature_hash, pDM_geometry_shaders);
 	//else
-		*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDeviceDirectMode, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, pBound2DTextures);
+		*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDeviceDirectMode, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, pBound2DTextures);
 	return hr;
 
 }
@@ -3514,7 +3477,7 @@ HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesGeometry(UINT64 hash
 	//}
 	//else {
 		//ShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
-		*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, -1, nullptr, 0, pBound2DTextures);
+		*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, pBound2DTextures);
 	//}
 	return hr;
 	//return ReplaceShaderFromShaderFixesTemplate<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"gs", pShaderOverride, pOrigShader, pMatrices, pBound2DTextures, ppShaderWrapper);
@@ -3588,7 +3551,7 @@ bool HackerDeviceDirectMode::convert_shader_fix_dm(UINT64 hash,
 		int maxReg = -1;
 		bool containsRTArrayIndex = false;
 		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pMatrices, pPosMatrix, pPosMatrixInfo,  pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, pOutputSignature, pOutputSignatureHash, pGeometryShaders, pVPosReg, &maxReg, &containsRTArrayIndex);
-		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, *pVPosReg >= 0))
 		{
 			delete replaceShader;
 			writeToShaderFixes(hash, &bytecodeOut, bytecodeSizeOut, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite);
@@ -3714,21 +3677,21 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	std::size_t output_signature_hash;
 	std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
 
-		replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
-			pShaderBytecode, BytecodeLength, replaceShaderSize,
-			shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH_DM, G->SHADER_CACHE_PATH_DM);
+	replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
+		pShaderBytecode, BytecodeLength, replaceShaderSize,
+		shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH_DM, G->SHADER_CACHE_PATH_DM);
 
-		if (!replaceShader)
-		{
-			if (convert_shader_fix_dm<Analysis>(hash, pShaderBytecode, BytecodeLength, shaderType, shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg)) {
-				pReplacedShaderBytecode = bytecodeOut.data();
-				replaceShaderSize = bytecodeOutSize;
-			}
+	if (!replaceShader)
+	{
+		if (convert_shader_fix_dm<Analysis>(hash, pShaderBytecode, BytecodeLength, shaderType, shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg)) {
+			pReplacedShaderBytecode = bytecodeOut.data();
+			replaceShaderSize = bytecodeOutSize;
 		}
-		else {
-			pReplacedShaderBytecode = replaceShader;
-			(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, nullptr, nullptr);
-		}
+	}
+	else {
+		pReplacedShaderBytecode = replaceShader;
+		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, nullptr, nullptr);
+	}
 
 	if (!pReplacedShaderBytecode)
 		return E_FAIL;
@@ -4112,9 +4075,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 			//}
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
-				//if (!all_dm || VPAndRTArrayIndexFromAnyShaderFeedingRasterizer)
-				//{
-					if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, containsRTArrayIndex ? -1 : maxReg, vPosReg, L"vs"))
+					if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, L"vs"))
 						save_shader_regex_cache_bin(hash, L"vs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
 					else {
 						//LogDebug("Failed to patch bytecode of shader regex patch \n");
@@ -4439,7 +4400,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 			}
 		}
-			*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, &output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures);
+			*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex ,&output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -4625,7 +4586,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 		DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
-			if (pDevice->PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, containsRTArrayIndex ? -1 : maxReg, vPosReg, shaderType))
+			if (pDevice->PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, shaderType))
 				save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
 			else {
 				*pBytecodeSizeOut = patchedBytecode.size();
@@ -4782,7 +4743,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 			}
 		}
 	}
-	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures);
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures);
 	return hr;
 }
 
@@ -4816,7 +4777,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 		DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
-			if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, containsRTArrayIndex ? -1 : maxReg, vPosReg, L"gs"))
+			if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, L"gs"))
 				save_shader_regex_cache_bin(hash, L"gs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
 			else {
 				*pBytecodeSizeOut = patchedBytecode.size();
@@ -4972,7 +4933,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 			}
 		}
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures);
 	return hr;
 }
 
@@ -5038,6 +4999,8 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 		LogInfo("  deleting self\n");
 
 		Delete();
+
+		//DeleteCriticalSection(&matrix_buffer_cs);
 		/*if (left)
 		{
 
@@ -6560,6 +6523,8 @@ STDMETHODIMP HackerDeviceDirectMode::CreateShader(THIS_
 
 	*ppShader = nullptr;
 	ID3D11ShaderWrapper *pHackerShader = nullptr;
+	std::unique_lock<std::mutex> lck(mShaderOverrideReloadMtx);
+	mShaderOverrideReloadCv.wait(lck, std::bind(&HackerDevice::ShaderOverridesReloadingComplete, this));
 	hr = ReplaceShaderFromShaderFixes<ID3D11Shader, ID3D11ShaderWrapper, OrigCreateShader, Analysis, ReplaceShader>
 		(hash, pShaderBytecode, BytecodeLength, pClassLinkage,
 		 shaderType, &pHackerShader);
@@ -6572,9 +6537,15 @@ STDMETHODIMP HackerDeviceDirectMode::CreateShader(THIS_
 	}
 
 	if (hr == S_OK) {
-		if (pHackerShader)
+		if (pHackerShader) {
 			*ppShader = reinterpret_cast<ID3D11Shader*>(pHackerShader);
+			EnterCriticalSectionPretty(&mHackerShadersCS);
+			mHackerShaders.emplace_back(pHackerShader);
+			LeaveCriticalSection(&mHackerShadersCS);
+		}
 	}
+	mCreateShaderCount--;
+	mCreateShaderCv.notify_all();
 	if (FAILED(hr))
 		LogInfo("  failed to create shader = %x, handle = %p\n", hr, *ppShader);
 	else
@@ -6722,7 +6693,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogInfo("    error replacing shader.\n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, -1, nullptr, 0, &boundResources);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, &boundResources);
 			LogInfo("    shader successfully replaced.\n");
 			if (G->hunting) {
 				// Hunting mode:  keep byteCode around for possible replacement or marking
@@ -6765,7 +6736,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 			DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
-				if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, &bytecodeOut, &bytecodeOutSize, containsRTArrayIndex ? -1 : maxReg, vPosReg, L"gs"))
+				if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, &bytecodeOut, &bytecodeOutSize, maxReg, vPosReg, containsRTArrayIndex, L"gs"))
 					save_shader_regex_cache_bin(hash, L"gs", bytecodeOut.data(), bytecodeOutSize, G->SHADER_CACHE_PATH_DM);
 				else {
 					bytecodeOutSize = patchedBytecode.size();
@@ -6937,7 +6908,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogDebug("Failed to process shader \n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, &output_signature, &auto_scissor_output_signature_hash, &boundResources);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &boundResources);
 			if (G->hunting || deferPatch) {
 				ID3DBlob* blob;
 				if (G->gForceStereo == 2 && bytecodeOutSize)

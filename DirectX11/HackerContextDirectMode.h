@@ -81,6 +81,8 @@ struct CommandListStats
 class HackerContextDirectMode : public HackerContext
 {
 private:
+	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
+	void ReleaseBoundResources();
 	void DeferredShaderReplacementBeforeDraw();
 	void DeferredShaderReplacementBeforeDispatch();
 	HackerDeviceDirectMode* mHackerDeviceDM;
@@ -142,6 +144,12 @@ private:
 			__out_opt ID3D11Shader** ppShader)
 	>
 		ID3D11Shader* ShaderReplacementRegEx(HackerShader* shader);
+
+	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
+		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye);
 
 public:
 	HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
