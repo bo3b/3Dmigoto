@@ -4054,7 +4054,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 				*p_retPos = (pui32CurrentToken - (*pShaderBytecodeOut).data());
 				break;
 			default:
-				if (pStereoTransform)
+				if ((*pStereoTransform))
 				{
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended , &operands);
 					if (operands.size() > 0)
@@ -5351,7 +5351,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 			//	*p_retPos = (pui32CurrentToken - (*pShaderBytecodeOut).data());
 				break;
 			default:
-				if (pStereoTransform)
+				if ((*pStereoTransform))
 				{
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
 					if (operands.size() > 0)
@@ -6049,7 +6049,7 @@ bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32
 	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, p_extra_tokens, p_retPos, &tempIndex, &positionIndex, RTArrayReg, &_stereoTransform, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
 		return false;
 
-	ToInsertReplacement(p_to_insert, RTArrayReg, stereoTransform, tempIndex, positionIndex, stereo_reg, per_context_reg);
+	ToInsertReplacement(p_to_insert, RTArrayReg, _stereoTransform, tempIndex, positionIndex, stereo_reg, per_context_reg);
 
 	return true;
 }
@@ -6082,7 +6082,7 @@ bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_t
 	if (!_PatchGeometryShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, p_extra_tokens, pEmitPos, RTArrayReg, stereoReg, per_context_reg, &_stereoTransform, &tempIndex, &positionIndex))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//, &temp_pos))
 		return false;
 
-	ToInsertReplacement(p_to_insert, RTArrayReg, stereoTransform, tempIndex, positionIndex, stereoReg, per_context_reg);
+	ToInsertReplacement(p_to_insert, RTArrayReg, _stereoTransform, tempIndex, positionIndex, stereoReg, per_context_reg);
 	//ToInsertReplacement(p_to_insert, RTArrayReg, true, -1, -1, stereoReg, per_context_reg);
 
 	return true;
