@@ -314,6 +314,7 @@ static void LoadConfigFile()
 	LogInfo("  unlock_separation=%d\n", UnlockSeparation ? 1 : 0);
 	LogInfo("  unlock_convergence=%d\n", UnlockConvergence ? 1 : 0);
 	LogInfo("  surface_createmode=%d\n", gSurfaceCreateMode);
+	LogInfo("  dm_game_3d_vision_fix =%i\n", DMGame3DVisionFix);
 }
 
 static bool loadDll()

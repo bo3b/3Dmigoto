@@ -657,7 +657,6 @@ struct Globals
 	float dm_auto_convergence_hud_timeout;
 	bool dm_warn_no_z_buffer;
 
-	int dm_patch_game_stereo_reg;
 	bool dm_game_3dvision_fix;
 	bool dm_single_frame_compute_shader_if_possible;
 	bool dm_auto_convergence_afr_specific;
@@ -854,7 +853,6 @@ struct Globals
 		dm_auto_convergence_hud_enabled(true),
 		dm_auto_convergence_hud_timeout(2.0f),
 		dm_warn_no_z_buffer(true),
-			dm_patch_game_stereo_reg(-1),
 		//dm_patching_mode(0),
 //		dm_no_depth_buffer_disable_transform(false),
 		dm_auto_scissor_rect(true)//,
