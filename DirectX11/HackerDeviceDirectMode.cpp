@@ -6296,51 +6296,51 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 	const D3D11_SUBRESOURCE_DATA *pNewInitialData = pInitialData;
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
 	LogDebug("    NvAPI surface create mode - %i \n", newMode);
-		if (((pDesc->BindFlags& D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
-			_rendertarget = true;
-		if (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
-		{
+	if (((pDesc->BindFlags& D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+		_rendertarget = true;
+	if (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	{
 			
-			dm_desc = *pNewDesc;
-			if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
-				_stereo = true;
-			else if(newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
-				_stereo = false;
-			else if (G->mResolutionInfo.width != -1)
-				_stereo = stereo_rendertarget(pNewDesc);
-			if (_rendertarget && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
-			{
-				_rt_stereo_mode = RenderTargetStereoMode::Array;
-					dm_desc.ArraySize *= 2;
-					if (pInitialData)
-					{
-						int mip_levels;
-						if (pDesc->MipLevels)
-							mip_levels = pDesc->MipLevels;
-						else
-							mip_levels = GetNumMipLevels(pDesc->Width, pDesc->Height);
-						vecInitData.resize(mip_levels * 2);
-						for (int i = 0; i < mip_levels; ++i) {
-							vecInitData[i] = pInitialData[i];
-							vecInitData[i + mip_levels] = pInitialData[i];
-						}
-						pNewInitialData = vecInitData.data();
-					}
-			}
-			else {
-				if (_stereo)
+		dm_desc = *pNewDesc;
+		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+			_stereo = true;
+		else if(newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			_stereo = false;
+		else if (G->mResolutionInfo.width != -1)
+			_stereo = stereo_rendertarget(pNewDesc);
+		if (_rendertarget && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		{
+			_rt_stereo_mode = RenderTargetStereoMode::Array;
+				dm_desc.ArraySize *= 2;
+				if (pInitialData)
 				{
-					hr = GetPassThroughOrigDevice1()->CreateTexture2D(&dm_desc, pInitialData, &right_tex);
-					if (FAILED(hr))
-						LogDebug("failed to reate right_tex - %i \n", hr);
+					int mip_levels;
+					if (pDesc->MipLevels)
+						mip_levels = pDesc->MipLevels;
 					else
-						migotoResourceCount++;
+						mip_levels = GetNumMipLevels(pDesc->Width, pDesc->Height);
+					vecInitData.resize(mip_levels * 2);
+					for (int i = 0; i < mip_levels; ++i) {
+						vecInitData[i] = pInitialData[i];
+						vecInitData[i + mip_levels] = pInitialData[i];
+					}
+					pNewInitialData = vecInitData.data();
 				}
+		}
+		else {
+			if (_stereo)
+			{
+				hr = GetPassThroughOrigDevice1()->CreateTexture2D(&dm_desc, pInitialData, &right_tex);
+				if (FAILED(hr))
+					LogDebug("failed to reate right_tex - %i \n", hr);
+				else
+					migotoResourceCount++;
 			}
-			pNewDesc = &dm_desc;
-		}	
+		}
+		pNewDesc = &dm_desc;
+	}	
 
-	LogDebug("  pNewDesc array_size = %i stereo mode = %i \n", pNewDesc->ArraySize, _rt_stereo_mode);
+	LogDebug("  pNewDesc array_size = %i, stereo mode = %i, is_stereo = %i \n", pNewDesc->ArraySize, _rt_stereo_mode, _stereo);
 
 	hr = GetPassThroughOrigDevice1()->CreateTexture2D(pNewDesc, pNewInitialData, &pTexture2D);
 	// Register texture. Every one seen.

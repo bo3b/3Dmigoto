@@ -1567,6 +1567,7 @@ void HackerContextDirectModeProxy::SwitchResourcesBeforeDispatch(DrawCallInfoDM*
 		SwitchUAVsBeforeDispatchDuplicate(call_info);
 	}
 	else {
+		LogDebug("Single Dispatch \n");
 		mHackerContext->dispatch_eye = Eye::Left;
 		SwitchSRVsBeforeDispatch(call_info);
 		SwitchUAVsBeforeDispatch(call_info);
@@ -2965,8 +2966,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetUnorderedAccessViews(THIS
 					if (existingUAV->first)
 						existingUAV->first->Release();
 					LogDebug(" set unordered access view %p \n", newUAV);
-					if (newUAV->is_stereo())
+					if (newUAV->is_stereo()) {
+						LogDebug(" is_stereo \n");
 						toSet = newUAV->get(mHackerContext->dispatch_eye);
+					}
 					else //{
 						//if (newUAV->mHackerResource)
 							toSet = newUAV->mLeftWindow;
