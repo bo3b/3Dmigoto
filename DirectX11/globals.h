@@ -505,7 +505,6 @@ struct Globals
 	bool resolve_msaa_depth_buffers;
 	bool ignore_msaa_depth_buffers;
 	bool matrix_analyzer;
-	bool dm_deferred_context_queue_per_eye;
 	INT64 fps_monitor_interval;
 	bool show_fps_monitor;
 
@@ -658,7 +657,6 @@ struct Globals
 	float dm_auto_convergence_hud_timeout;
 	bool dm_warn_no_z_buffer;
 
-	int dm_patch_game_stereo_reg;
 	bool dm_game_3dvision_fix;
 	bool dm_single_frame_compute_shader_if_possible;
 	bool dm_auto_convergence_afr_specific;
@@ -808,13 +806,12 @@ struct Globals
 
 		auto_detect_depth_buffer(false),
 		repeat_command_list_depth_buffer_stats(false),
-		detect_depth_buffer_ignore_draws_scissor_enabled(true),
+		detect_depth_buffer_ignore_draws_scissor_enabled(false),
 		preserve_depth_buffers(true),
 		clear_index_override((std::numeric_limits<UINT>::max)()),
 		ignore_msaa_depth_buffers(false),
 		resolve_msaa_depth_buffers(false),
 		matrix_analyzer(false),
-		dm_deferred_context_queue_per_eye(false),
 		fps_monitor_interval(1),
 		show_fps_monitor(false),
 
@@ -856,7 +853,6 @@ struct Globals
 		dm_auto_convergence_hud_enabled(true),
 		dm_auto_convergence_hud_timeout(2.0f),
 		dm_warn_no_z_buffer(true),
-			dm_patch_game_stereo_reg(-1),
 		//dm_patching_mode(0),
 //		dm_no_depth_buffer_disable_transform(false),
 		dm_auto_scissor_rect(true)//,

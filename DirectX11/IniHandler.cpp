@@ -20,6 +20,9 @@
 #include "HackerShader.h"
 #include "FPSMonitor.h"
 #include "HackerDXGI.h"
+
+#include "shellscalingapi.h"
+
 #define INI_FILENAME L"d3dx.ini"
 #define INI_FILENAME_DM L"d3dxdm.ini"
 
@@ -4082,7 +4085,10 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 // Get the horizontal and vertical screen sizes in pixel
 void GetDesktopResolution(int& horizontal, int& vertical)
 {
-	SetProcessDPIAware();
+	//SetProcessDPIAware();
+	PROCESS_DPI_AWARENESS awareness;
+	GetProcessDpiAwareness(migoto_handle, &awareness);
+	SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE);
 	RECT desktop;
 	// Get a handle to the desktop window
 	const HWND hDesktop = GetDesktopWindow();
@@ -4093,6 +4099,7 @@ void GetDesktopResolution(int& horizontal, int& vertical)
 	// (horizontal, vertical)
 	horizontal = desktop.right;
 	vertical = desktop.bottom;
+	SetProcessDpiAwareness(awareness);
 }
 void LoadConfigFile()
 {
@@ -4257,13 +4264,12 @@ void LoadConfigFile()
 
 	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
 	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
-	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", true, NULL);
+	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", false, NULL);
 	G->preserve_depth_buffers = GetIniBool(L"Device", L"preserve_depth_buffers", false, NULL);
 	G->clear_index_override = GetIniInt(L"Device", L"clear_index_override", (std::numeric_limits<UINT>::max)(), NULL);
 	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
 	G->ignore_msaa_depth_buffers = GetIniBool(L"Device", L"ignore_msaa_depth_buffers", false, NULL);
 	G->matrix_analyzer = GetIniBool(L"Device", L"matrix_analyzer", false, NULL);
-	G->dm_deferred_context_queue_per_eye = GetIniBool(L"Device", L"dm_deferred_context_queue_per_eye", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
@@ -4456,8 +4462,6 @@ void LoadConfigFile()
 	G->EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
 	G->EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
 	G->DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
-
-	G->dm_patch_game_stereo_reg = GetIniInt(L"Rendering", L"dm_patch_game_stereo_reg", -1, NULL);
 
 	G->StereoParamsReg = GetIniInt(L"Rendering", L"stereo_params", 125, NULL);
 	G->IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
@@ -4774,6 +4778,26 @@ static void MarkAllShadersDeferredUnprocessed()
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index
 }
+static void ReloadShaderOverrides(HackerDevice* device)
+{
+	std::unique_lock<std::mutex> lck(device->mShaderOverrideReloadMtx);
+	device->mCreateShaderCv.wait(lck, std::bind(&HackerDevice::CreatingShadersComplete, device));
+	EnterCriticalSectionPretty(&device->mHackerShadersCS);
+	ShaderOverrideMap::iterator it;
+	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
+	{
+		HackerShader* pShader = device->mHackerShaders[i];
+		pShader->mShaderOverride = nullptr;
+		it = lookup_shaderoverride(pShader->mHash);
+		if (it != G->mShaderOverrideMap.end()) {
+			pShader->mShaderOverride = &it->second;
+			pShader->shaderModel = pShader->mShaderOverride->model;
+		}
+	}
+	LeaveCriticalSection(&device->mHackerShadersCS);
+	device->mShaderOverrideReload = false;
+	device->mShaderOverrideReloadCv.notify_all();
+}
 template <class HackerDevice, class HackerContext>
 void _ReloadConfig(HackerDevice *device)
 {
@@ -4818,6 +4842,7 @@ void _ReloadConfig(HackerDevice *device)
 	OverrideSave.Reset(device);
 
 	LoadConfigFile();
+	ReloadShaderOverrides(device);
 	optimise_command_lists(device);
 
 	MarkAllShadersDeferredUnprocessed();

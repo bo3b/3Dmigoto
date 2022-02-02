@@ -231,7 +231,7 @@ static HackerDevice* sort_out_swap_chain_device_mess(IUnknown **device)
 
 	return hackerDevice;
 }
-void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
+void ForceDisplayMode(DXGI_SWAP_CHAIN_DESC* pDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
 	// I don't know if we ever had a good reason for that, but it
@@ -248,75 +248,25 @@ void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 		// match a mode enumerated on the output. e.g. We would force
 		// 60Hz as 60/1, but the display might actually use 60000/1001
 		// for 60Hz and we would lose flipping and degrade performance.
-		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
-		BufferDesc->RefreshRate.Denominator = 1;
+		pDesc->BufferDesc.RefreshRate.Numerator = G->SCREEN_REFRESH;
+		pDesc->BufferDesc.RefreshRate.Denominator = 1;
 		LogInfo("->Forcing refresh rate to = %f\n",
-			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
+			(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
 	}
-	if (G->SCREEN_UPSCALING > 0)
+	if (G->SCREEN_UPSCALING > 1 || (G->SCREEN_UPSCALING == 1 && !pDesc->Windowed))
 	{
 		if (G->SCREEN_WIDTH >= 0)
 		{
-			BufferDesc->Width = G->SCREEN_WIDTH;
-			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
+			pDesc->BufferDesc.Width = G->SCREEN_WIDTH;
+			LogInfo("->Forcing Width to = %d\n", pDesc->BufferDesc.Width);
 		}
 		if (G->SCREEN_HEIGHT >= 0)
 		{
-			BufferDesc->Height = G->SCREEN_HEIGHT;
-			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
+			pDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
+			LogInfo("->Forcing Height to = %d\n", pDesc->BufferDesc.Height);
 		}
 	}
 }
-//void ForceDisplayMode(DXGI_MODE_DESC *BufferDesc)
-//{
-//	// Historically we have only forced the refresh rate when full-screen.
-//	// I don't know if we ever had a good reason for that, but it
-//	// complicates forcing the refresh rate in games that start windowed
-//	// and later switch to full screen, so now forcing it unconditionally
-//	// to see how that goes. Helps Unity games work with 3D TV Play.
-//	//
-//	// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
-//	// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
-//	if (G->SCREEN_REFRESH >= 0)
-//	{
-//		// FIXME: This may disable flipping (and use blitting instead)
-//		// if the forced numerator and denominator does not exactly
-//		// match a mode enumerated on the output. e.g. We would force
-//		// 60Hz as 60/1, but the display might actually use 60000/1001
-//		// for 60Hz and we would lose flipping and degrade performance.
-//		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
-//		BufferDesc->RefreshRate.Denominator = 1;
-//		LogInfo("->Forcing refresh rate to = %f\n",
-//			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
-//	}
-//	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (BufferDesc->Width <= G->SCREEN_WIDTH || BufferDesc->Height <= G->SCREEN_HEIGHT))
-//		//G->SCREEN_UPSCALING = 1;
-//
-//	if (G->SCREEN_UPSCALING > 0)
-//	{
-//		if (G->SCREEN_WIDTH > 0)
-//		{
-//			BufferDesc->Width = G->SCREEN_WIDTH;
-//			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
-//		}
-//		if (G->SCREEN_HEIGHT > 0)
-//		{
-//			BufferDesc->Height = G->SCREEN_HEIGHT;
-//			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
-//		}
-//	}
-//	else if (G->gForceStereo == 2 && G->gDirectMode > 1)
-//	{
-//		RECT window_rect;
-//		GetClientRect(G->hWnd, &window_rect);
-//		UINT window_width = (window_rect.right - window_rect.left);
-//		UINT window_height = (window_rect.bottom - window_rect.top);
-//		BufferDesc->Width = window_width;
-//		BufferDesc->Height = window_height;
-//	}
-//}
-
-
 // -----------------------------------------------------------------------------
 // This tweaks the parameters passed to the real CreateSwapChain, to change behavior.
 // These global parameters come originally from the d3dx.ini, so the user can
@@ -338,16 +288,13 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (pDesc->BufferDesc.Width <= G->SCREEN_WIDTH || pDesc->BufferDesc.Height <= G->SCREEN_HEIGHT))
-		//G->SCREEN_UPSCALING = 1;
-
 	if (G->SCREEN_UPSCALING == 0 && G->SCREEN_FULLSCREEN > 0)
 	{
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
 
-	if (G->SCREEN_FULLSCREEN == 2)
+	if (G->SCREEN_FULLSCREEN == 3)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -358,7 +305,7 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 		InstallSetWindowPosHook();
 	}
 
-	ForceDisplayMode(&pDesc->BufferDesc);
+	ForceDisplayMode(pDesc);
 }
 
 // Different variant for the CreateSwapChainForHwnd.
@@ -373,8 +320,10 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
 		LogInfo("     Refresh rate = %f\n",
 			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
-
-		if (G->SCREEN_FULLSCREEN > 0)
+		if (G->SCREEN_UPSCALING > 1)
+			// For the upscaling case, fullscreen has to be set after swap chain is created
+			pFullscreenDesc->Windowed = true;
+		else if(G->SCREEN_UPSCALING == 0 && G->SCREEN_FULLSCREEN > 0)
 		{
 			pFullscreenDesc->Windowed = false;
 			LogInfo("->Forcing Windowed to = %d\n", pFullscreenDesc->Windowed);
@@ -397,7 +346,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		}
 	}
 
-	if (G->SCREEN_FULLSCREEN == 2)
+	if (G->SCREEN_FULLSCREEN == 3)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -414,37 +363,19 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
-		if (G->SCREEN_UPSCALING > 0)
+		if (G->SCREEN_UPSCALING > 1 || (G->SCREEN_UPSCALING == 1 && (pFullscreenDesc && !pFullscreenDesc->Windowed)))
 		{
 			if (G->SCREEN_WIDTH > 0)
 			{
-				pDesc->Width = G->SCREEN_WIDTH;
+				//pDesc->Width = G->SCREEN_WIDTH;
 				LogInfo("->Forcing Width to = %d\n", pDesc->Width);
 			}
 			if (G->SCREEN_HEIGHT > 0)
 			{
-				pDesc->Height = G->SCREEN_HEIGHT;
+				//pDesc->Height = G->SCREEN_HEIGHT;
 				LogInfo("->Forcing Height to = %d\n", pDesc->Height);
 			}
 		}
-		//else if (G->gForceStereo == 2 && G->gDirectMode > 1)
-		//{
-		//	RECT window_rect;
-		//	GetClientRect(G->hWnd, &window_rect);
-		//	UINT window_width = (window_rect.right - window_rect.left);
-		//	UINT window_height = (window_rect.bottom - window_rect.top);
-		//	pDesc->Width = window_width;
-		//	pDesc->Height = window_height;
-		//}
-		//
-		/*if (G->SCREEN_WIDTH >= 0)
-		{
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen width in CreateSwapChainForHwnd\n");
-		}
-		if (G->SCREEN_HEIGHT >= 0)
-		{
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen height in CreateSwapChainForHwnd\n");
-		}*/
 	}
 }
 
@@ -510,14 +441,12 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 
 	// Save window handle so we can translate mouse coordinates to the window:
 	G->hWnd = pDesc->OutputWindow;
-	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && (pDesc->BufferDesc.Width < G->SCREEN_WIDTH || pDesc->BufferDesc.Height < G->SCREEN_HEIGHT))
-		//G->SCREEN_UPSCALING = 1;
-	if (G->SCREEN_UPSCALING > 0 || G->gForceStereo == 2)
+	if (G->SCREEN_UPSCALING > 1 || G->gForceStereo == 2)
 	{
 		// Copy input swap chain desc in case it's modified
 		memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 
-		if (G->SCREEN_UPSCALING > 0)
+		if (G->SCREEN_UPSCALING > 1)
 		// For the upscaling case, fullscreen has to be set after swap chain is created
 			pDesc->Windowed = true;
 	}
@@ -539,18 +468,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	{
 		G->mResolutionInfo.lastSeenSwapChainWidth = pDesc->BufferDesc.Width;
 		G->mResolutionInfo.lastSeenSwapChainHeight = pDesc->BufferDesc.Height;
-		//G->mResolutionInfo.swap_chain_seen_non_native = true;
-		/*if (G->mResolutionInfo.lastSeenDSVWidth != -1)
-		{
-			G->mResolutionInfo.width = pDesc->BufferDesc.Width;
-			G->mResolutionInfo.height = pDesc->BufferDesc.Height;
-			LogInfo("  Got resolution from swap chain: %ix%i\n",
-				G->mResolutionInfo.width, G->mResolutionInfo.height);
-		}	*/
 	}
-
-	//if (G->gForceStereo == 2 && G->gDirectMode == 0)
-		//pDesc->BufferCount *= 2;
 
 	if (G->gForceStereo == 2) {
 		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible) {
@@ -593,24 +511,9 @@ static void override_factory2_swap_chain(
 		}
 		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
 		{
-			/*G->mResolutionInfo.swap_chain_seen_non_native = true;
-			G->mResolutionInfo.width = (*ppDesc)->Width;
-			G->mResolutionInfo.height = (*ppDesc)->Height;
-			LogInfo("  Got resolution from swap chain: %ix%i\n",
-			G->mResolutionInfo.width, G->mResolutionInfo.height);*/
 			G->mResolutionInfo.lastSeenSwapChainWidth = (*ppDesc)->Width;
 			G->mResolutionInfo.lastSeenSwapChainHeight = (*ppDesc)->Height;
 		}
-	}
-	//if (G->SCREEN_UPSCALING == 0 && G->gForceStereo == 2 && G->gDirectMode > 1 && ((*ppDesc)->Width < G->SCREEN_WIDTH || (*ppDesc)->Height < G->SCREEN_HEIGHT))
-	//	G->SCREEN_UPSCALING = 1;
-	// Inputs structures are const, so copy them to allow modification. The
-	// storage for the copies is allocated by the caller, but the caller
-	// doesn't directly use the copies themselves - we update the pointers
-	// to point at the copies instead, which allows the cases where these
-	// pointers were originally NULL to maintain that.
-	ForceDisplayParams1(descCopy, fullscreenCopy);
-	if (ppDesc && *ppDesc) {
 		memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		if (G->gForceStereo == 2) {
 			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible) {
@@ -626,28 +529,9 @@ static void override_factory2_swap_chain(
 			}
 			descCopy->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
 		}
-	
-		//if (G->gForceStereo == 2) {
-
-		//	if (G->gDirectMode == 0)
-		//	{
-		//		//descCopy->Stereo = true;
-		//		//if (descCopy->BufferCount < 2)
-		//			//descCopy->BufferCount = 2;
-		//		//descCopy->SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-		//		//descCopy->Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-		//	}
-		//	else if (G->gDirectMode > 1)
-		//		descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
-		//}
+		ForceDisplayParams1(descCopy, fullscreenCopy);
 		*ppDesc = descCopy;
 	}
-	//if (G->SCREEN_UPSCALING > 0)
-	//{
-		//if (descCopy->SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
-		//	descCopy->SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-	//}
-	// FIXME: Implement upscaling
 }
 
 void wrap_swap_chain(HackerDevice *hackerDevice,
@@ -676,25 +560,38 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
-		if (G->SCREEN_UPSCALING == 0)		// Normal case
-		{
-			swapchainWrap = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
-			LogInfo("  HackerSwapChain %p created to wrap %p\n", swapchainWrap, origSwapChain);
-		}
-		else								// Upscaling case
-		{
-			swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
-				origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
-			LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
-
-			if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+	if (G->SCREEN_UPSCALING == 0)		// Normal case
+	{
+		swapchainWrap = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+		LogInfo("  HackerSwapChain %p created to wrap %p\n", swapchainWrap, origSwapChain);
+	}
+	else								// Upscaling case
+	{
+		if (G->SCREEN_UPSCALING == 1 && origSwapChainDesc->Windowed) {
+			if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 			{
-				// Some games react very strange (like render nothing) if set full screen state is called here)
-				// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-				// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 				origSwapChain->SetFullscreenState(TRUE, nullptr);
+				origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
+				overrideSwapChainDesc->BufferDesc.Width = G->SCREEN_WIDTH;
+				overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
+			}
+			if (G->SCREEN_FULLSCREEN < 1) {
+				origSwapChain->SetFullscreenState(FALSE, nullptr);
+				overrideSwapChainDesc->Windowed = false;
 			}
 		}
+		swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+			origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
+		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
+
+		if (G->SCREEN_UPSCALING == 3 || !origSwapChainDesc->Windowed)
+		{
+			// Some games react very strange (like render nothing) if set full screen state is called here)
+			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+			origSwapChain->SetFullscreenState(TRUE, nullptr);
+		}
+	}
 	
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -732,21 +629,32 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 
 	hackerContext = hackerDevice->GetHackerContext();
 
+	if (G->SCREEN_UPSCALING == 1 && origSwapChainDesc->Windowed) {
+		if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		{
+			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
+			overrideSwapChainDesc->BufferDesc.Width = G->SCREEN_WIDTH;
+			overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
+		}
+		if (G->SCREEN_FULLSCREEN < 1) {
+			origSwapChain->SetFullscreenState(FALSE, nullptr);
+			overrideSwapChainDesc->Windowed = false;
+		}
+	}
+	
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
-		swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
-		LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
+	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
+	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
+	if (G->SCREEN_UPSCALING == 3 || (G->SCREEN_UPSCALING == 2 && !origSwapChainDesc->Windowed))
+	{
+		// Some games react very strange (like render nothing) if set full screen state is called here)
+		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+		origSwapChain->SetFullscreenState(TRUE, nullptr);
+	}
 
-		//	hackerDevice->AddRef();
-			//test = hackerDevice->Release();
-
-		if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING == 1 && !origSwapChainDesc->Windowed))
-		{
-			// Some games react very strange (like render nothing) if set full screen state is called here)
-			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-			origSwapChain->SetFullscreenState(TRUE, nullptr);
-		}
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
 	if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
 		last_fullscreen_swap_chain = origSwapChain;
@@ -790,7 +698,7 @@ void wrap_swap_chain_d3d9(
 
 	//if (G->SCREEN_UPSCALING == 0)		// Normal case
 	//{
-		swapchainWrap = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, origSwapChainDesc->BufferDesc.Width, origSwapChainDesc->BufferDesc.Height);
+		swapchainWrap = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
 		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", swapchainWrap, pSwapChain);
 	//}
 	//else								// Upscaling case
@@ -907,7 +815,7 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	//hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
 	//if (G->SCREEN_UPSCALING == 0)		// Normal case
 	//{
-		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, origSwapChainDesc->Width, origSwapChainDesc->Height);
+		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", hackerSwapChain, pSwapChain);
 	//}
 	//else								// Upscaling case
@@ -953,25 +861,37 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
-		if (G->SCREEN_UPSCALING == 0)		// Normal case
-		{
-			hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
-			LogInfo("  HackerSwapChain %p created to wrap %p\n", hackerSwapChain, origSwapChain);
-		}
-		else								// Upscaling case
-		{
-			hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
-				origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
-			LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
-
-			if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+	if (G->SCREEN_UPSCALING == 0)		// Normal case
+	{
+		hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
+		LogInfo("  HackerSwapChain %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+	}
+	else								// Upscaling case
+	{
+		if (G->SCREEN_UPSCALING == 1 && (!origFullscreenDesc || origFullscreenDesc->Windowed)) {
+			if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 			{
-				// Some games react very strange (like render nothing) if set full screen state is called here)
-				// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-				// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 				origSwapChain->SetFullscreenState(TRUE, nullptr);
+				origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
+				overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
+				overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
 			}
+			if (G->SCREEN_FULLSCREEN < 1)
+				origSwapChain->SetFullscreenState(FALSE, nullptr);
 		}
+
+		hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+			origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
+		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
+
+		if (G->SCREEN_UPSCALING == 3 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		{
+			// Some games react very strange (like render nothing) if set full screen state is called here)
+			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+			origSwapChain->SetFullscreenState(TRUE, nullptr);
+		}
+	}
 	
 	
 
@@ -1002,16 +922,29 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
-
-		hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
-		LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
-		if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING == 1 && origFullscreenDesc && !origFullscreenDesc->Windowed))
+	if (G->SCREEN_UPSCALING == 1 && (!origFullscreenDesc || origFullscreenDesc->Windowed)) {
+		if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 		{
-			// Some games react very strange (like render nothing) if set full screen state is called here)
-			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
+			overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
+			overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
 		}
+		if (G->SCREEN_FULLSCREEN < 1)
+			origSwapChain->SetFullscreenState(FALSE, nullptr);
+	}
+
+	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
+	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+	
+	if (G->SCREEN_UPSCALING == 3 || (G->SCREEN_UPSCALING == 2 && origFullscreenDesc && !origFullscreenDesc->Windowed))
+	{
+		// Some games react very strange (like render nothing) if set full screen state is called here)
+		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
+		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
+		origSwapChain->SetFullscreenState(TRUE, nullptr);
+	}
+
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
 	if (overrideSwapChainDesc && (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		last_fullscreen_swap_chain = origSwapChain;

@@ -164,6 +164,7 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 {
 	HRESULT hr = E_FAIL;
 	std::vector<UINT> boundResources;
+	std::vector<std::pair<UINT, UAVAccess>> uavs;
 	int vPosReg = -1;
 	int maxReg = -1;
 	bool containsRTArrayIndex = false;
@@ -171,8 +172,8 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeSizeOut;
 
-	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0))
 	{
 		ID3D11Shader* pRealShader = nullptr;
 		LogDebug(" create shader, size - %i \n", BytecodeLength);
@@ -181,7 +182,7 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 			LogInfo("    error creating shader.\n");
 			return hr;
 		}
-		*ppShader = reinterpret_cast<ID3D11Shader*>(new HackerShader(pDeviceProxy->mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+		*ppShader = reinterpret_cast<ID3D11Shader*>(new HackerShader(pDeviceProxy->mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, &boundResources, &uavs));
 	}
 	return hr;
 }
@@ -189,6 +190,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 {
 	HRESULT hr = E_FAIL;
 	std::vector<UINT> boundResources;
+	std::vector<std::pair<UINT, UAVAccess>> uavs;
 	int vPosReg = -1;
 	int maxReg = -1;
 	bool containsRTArrayIndex = false;
@@ -196,8 +198,8 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeSizeOut;
 
-	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0))
 	{
 		ID3D11VertexShader* pRealShader = nullptr;
 		LogDebug(" create shader, size - %i \n", BytecodeLength);
@@ -206,32 +208,9 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 			LogInfo("    error creating shader.\n");
 			return hr;
 		}
-		*ppShader = reinterpret_cast<ID3D11VertexShader*>(new HackerVertexShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+		*ppShader = reinterpret_cast<ID3D11VertexShader*>(new HackerVertexShaderProxy(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, &std::wstring(L""), false, nullptr, nullptr, vPosReg, -1, 0, containsRTArrayIndex, nullptr, nullptr, nullptr, &boundResources, &uavs));
 	}
 	return hr;
-	//return CreateHackerRasterShader<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
-	//HRESULT hr = E_FAIL;
-	//std::vector<UINT> boundResources;
-	//int vPosReg = -1;
-	//int maxReg = -1;
-	//bool containsRTArrayIndex = false;
-
-	//ShaderByteCode bytecodeOut;
-	//SIZE_T bytecodeSizeOut;
-
-	//DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	//if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
-	//{
-	//	ID3D11VertexShader* pRealShader = nullptr;
-	//	LogDebug(" create vertex shader, size - %i \n", BytecodeLength);
-	//	hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
-	//	if (FAILED(hr)) {
-	//		LogInfo("    error creating vertex shader.\n");
-	//		return hr;
-	//	}
-	//	*ppShaderWrapper = new HackerVertexShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, L"", false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, nullptr, &boundResources);// , nullptr, nullptr, nullptr, nullptr, nullptr);
-	//}
-	//return hr;
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader)
 {
@@ -243,7 +222,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShader
 	SIZE_T bytecodeSizeOut;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"ps", -1, G->DMPerContextReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"ps", -1, G->DMPerContextReg, false))
 	{
 		ID3D11PixelShader* pRealShader = nullptr;
 		LogDebug(" create pixel shader, size - %i \n", BytecodeLength);
@@ -252,21 +231,21 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShader
 			LogInfo("    error creating pixel shader.\n");
 			return hr;
 		}
-		*ppShader = reinterpret_cast<ID3D11PixelShader*>(new HackerPixelShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, -1, &boundResources, &uavs));
+		*ppShader = reinterpret_cast<ID3D11PixelShader*>(new HackerPixelShaderProxy(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, -1, &boundResources, &uavs));
 	}
 	return hr;
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader)
 {
-	return CreateHackerRasterShader<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	return CreateHackerRasterShader<ID3D11DomainShader, HackerDomainShaderProxy, &ID3D11Device::CreateDomainShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader)
 {
-	return CreateHackerRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	return CreateHackerRasterShader<ID3D11HullShader, HackerHullShaderProxy, &ID3D11Device::CreateHullShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader)
 {
-	return CreateHackerRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
+	return CreateHackerRasterShader<ID3D11GeometryShader, HackerGeometryShaderProxy, &ID3D11Device::CreateGeometryShader>(this, pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader)
 {
@@ -278,7 +257,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 	SIZE_T bytecodeSizeOut;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg, false))
 	{
 		ID3D11ComputeShader* pRealShader = nullptr;
 		LogDebug(" create compute shader, size - %i \n", BytecodeLength);
@@ -287,7 +266,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 			LogInfo("    error compute creating shader.\n");
 			return hr;
 		}
-		*ppShader = reinterpret_cast<ID3D11ComputeShader*>(new HackerComputeShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, &boundResources, &uavs));
+		*ppShader = reinterpret_cast<ID3D11ComputeShader*>(new HackerComputeShaderProxy(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, &boundResources, &uavs));
 	}
 	
 	return hr;
@@ -815,7 +794,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateGeometryShaderWithStreamOutput(T
 	SIZE_T bytecodeSizeOut;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0))
 	{
 		ID3D11GeometryShader* pRealShader = nullptr;
 		LogDebug(" create geometry shader with stream output, size - %i \n", BytecodeLength);
@@ -824,7 +803,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateGeometryShaderWithStreamOutput(T
 			LogInfo("    error creating shader.\n");
 			return hr;
 		}
-		*ppGeometryShader = reinterpret_cast<ID3D11GeometryShader*>(new HackerGeometryShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, vPosReg, -1, -1, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
+		*ppGeometryShader = reinterpret_cast<ID3D11GeometryShader*>(new HackerGeometryShader(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, vPosReg, -1, -1, containsRTArrayIndex, nullptr, nullptr, &boundResources));// , nullptr, nullptr, nullptr, nullptr, nullptr);
 	}
 	return hr;
 }

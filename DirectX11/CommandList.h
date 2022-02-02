@@ -361,9 +361,9 @@ public:
 	template<class HackerDevice>
 	void substantiate(HackerDevice *pHackerDevice, ID3D11Device1* pOrigDevice);
 
-	void merge_blend_states(ID3D11BlendState *state, FLOAT blend_factor[4], UINT sample_mask);
-	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref);
-	void merge_rasterizer_states(ID3D11RasterizerState *state);
+	void merge_blend_states(ID3D11BlendState *state, FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *pOrigDevice);
+	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref, ID3D11Device* pOrigDevice);
+	void merge_rasterizer_states(ID3D11RasterizerState *state, ID3D11Device* pOrigDevice);
 	//void merge_rasterizer_states_dm(HackerRasterizerState *state, ID3D11RasterizerState **saved_state);
 
 	void release_resources();

@@ -595,32 +595,23 @@ void HackerTexture2D::PreserveDepthBuffer(HackerContext *pContext)
 //		return mRightUnorderedAccessView;
 //	}
 //}
-HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, SurfaceCreateMode createMode, bool possibleGameResolution,bool dm_game_3dvision_fix_stereo_sig)//, bool stereoRecreate)//, bool unknown_game_res_possibly_stereo)//, bool is_stereo, bool shader_resource)//const D3D11_TEXTURE2D_DESC * pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData)
-	: HackerResource(pHackerDevice, rt_stereo_mode, is_stereo, pOrigDesc->MipLevels, pOrigDesc->ArraySize, pOrigDesc->Height, pOrigDesc->Width, mCreateMode != SurfaceCreateMode::Mono, pOrigTexture2D, pRightTexture2D, dm_game_3dvision_fix_stereo_sig),
-	mOrigTexture2D(pOrigTexture2D)//, //mHackerDevice(pHackerDevice)
-	, orig_desc(*pOrigDesc), new_desc(*pNewDesc)//, m_is_stereo(is_stereo)
-	, mRightTexture2D(pRightTexture2D)//, m_rt_stereo_mode(rt_stereo_mode)//, //dirty(false), //, mStereoRecreate(stereoRecreate)//, unknown_game_res_possibly_stereo(unknown_game_res_possibly_stereo)//,// orig_array_size(pOrigDesc->),//,//, m_array(b_array), //m_is_stereo(is_stereo), //m_is_shader_resource(shader_resource),// HackerTexture(pOrigTexture2D, pHackerDevice, is_stereo) // mRightTexture2D(create_right(pHackerDevice, pDesc, pInitialData)),
-	//, possible_depth_buffer(false),
+HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, SurfaceCreateMode createMode, bool possibleGameResolution,bool dm_game_3dvision_fix_stereo_sig)
+	: HackerResource(pHackerDevice, rt_stereo_mode, is_stereo, pOrigDesc->MipLevels, pOrigDesc->ArraySize, pOrigDesc->Height, pOrigDesc->Width, createMode != SurfaceCreateMode::Mono, pOrigTexture2D, pRightTexture2D, dm_game_3dvision_fix_stereo_sig),
+	mOrigTexture2D(pOrigTexture2D)
+	, orig_desc(*pOrigDesc), new_desc(*pNewDesc)
+	, mRightTexture2D(pRightTexture2D)
 	,possibleGameResolution(possibleGameResolution),
 	depth_info(depth_source_info()),
-	//width(0),
-	//height(0),
 	depth_buffer_copied_this_frame(false),
 	depth_buffer_copied_by_game_this_frame(false),
 	depth_buffer_preserved_this_frame(false),
-	//depth_buffer_resolved_by_game_this_frame(false),
-	//depth_buffer_resolved_by_game(nullptr),
 	depth_buffer_copied_by_game(nullptr),
 	depth_buffer_resolved(nullptr),
 	depth_buffer_to_resolve_shader_resource(nullptr),
 	depth_buffer_resolved_unordered_access_view(nullptr),
 	depth_buffer_to_resolve(nullptr),
-	//depth_buffer_resolved(nullptr),
-	//depth_buffer_preserved(false),
 	depth_buffer_shader_resource(nullptr),
 	depth_buffer_shader_resource_view(nullptr),
-	//depth_buffer_replacement(nullptr),
-	//depth_buffer_resolved_by_game(nullptr),
 	depth_buffer_copied_by_game_shader_resource(nullptr),
 	last_depth_buffer_copied_by_game_shader_resource(nullptr),
 	depth_func_this_frame(false),
@@ -630,12 +621,10 @@ HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceD
 	_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS),
 	_last_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS),
 	mCreateMode(createMode)
-	//m_stereo_marker(nullptr), m_intermediate_resolve(nullptr), m_resolved(nullptr)
-	//m_intermediate_resolve(nullptr), m_resolved(nullptr)
 {
 	wrappedRealResource = this;
 	hackerTexture2D = this;
-	InitializeCriticalSectionPretty(&multiple_depth_funcs_cs);
+	InitializeCriticalSection(&multiple_depth_funcs_cs);
 	//if (pOrigDesc->MipLevels)
 	//	mip_levels = pOrigDesc->MipLevels;
 	//else

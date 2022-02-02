@@ -12,6 +12,8 @@
 //#include "HackerDXGI.h"
 #include "ShaderRegex.h"
 #include "DirectModeShaderPatch.h"
+#include <mutex>       
+#include <condition_variable>
 DEFINE_GUID(IID_HackerDevice,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
@@ -162,6 +164,16 @@ private:
 	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);
 
 public:
+	std::atomic<UINT> mCreateShaderCount;
+	std::atomic<bool> mShaderOverrideReload;
+	bool CreatingShadersComplete();
+	bool ShaderOverridesReloadingComplete();
+	std::mutex mShaderOverrideReloadMtx;
+	std::condition_variable mShaderOverrideReloadCv;
+	std::condition_variable mCreateShaderCv;
+
+	CRITICAL_SECTION mHackerShadersCS;
+	std::vector<HackerShader*> mHackerShaders;
 	void ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resource* src_resource, CommandListState<HackerDevice, HackerContext>* state);
 	//ID3D11ShaderResourceView* stereoParamSRV();
 	//ID3D11Resource* stereoParamsRes();
@@ -174,7 +186,7 @@ public:
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeHS;
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeDS;
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType);
-	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, const wchar_t* shaderType);
+	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType);
 	bool ShaderReplacementRegEx(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, ShaderRegexCache* pCacheRes);
 
 	ID3D11ShaderResourceView* mStereoParams;

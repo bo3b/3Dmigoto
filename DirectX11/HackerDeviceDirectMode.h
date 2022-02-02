@@ -489,6 +489,7 @@ public:
 	ID3D11Buffer *matrix_copied_buffer_info;
 	bool matrix_copied_buffer_dp4;
 	bool matrix_buffer_copied_this_frame;
+	//CRITICAL_SECTION matrix_buffer_cs;
 
 	void copy_matrix_buffer(MatrixBinding *pBinding, bool DP4, HackerContextDirectMode *pContext);
 	CRITICAL_SECTION matrices_cs;

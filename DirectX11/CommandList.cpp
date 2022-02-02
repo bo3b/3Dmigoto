@@ -2341,7 +2341,7 @@ static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
 		c_dest[i] = c_dest[i] & ~c_mask[i] | c_src[i] & c_mask[i];
 }
 
-void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask)
+void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask, ID3D11Device* pOrigDevice)
 {
 	D3D11_BLEND_DESC src_desc;
 	int i;
@@ -2383,10 +2383,10 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 	}
 	blend_sample_mask = blend_sample_mask & ~blend_sample_mask_merge_mask | src_sample_mask & blend_sample_mask_merge_mask;
 
-	mHackerDevice->GetPassThroughOrigDevice1()->CreateBlendState(&blend_desc, &blend_state);
+	pOrigDevice->CreateBlendState(&blend_desc, &blend_state);
 }
 
-void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref)
+void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref, ID3D11Device* pOrigDevice)
 {
 	D3D11_DEPTH_STENCIL_DESC src_desc;
 
@@ -2424,10 +2424,10 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 	memcpy_masked_merge(&depth_stencil_desc, &src_desc, &depth_stencil_mask, sizeof(D3D11_DEPTH_STENCIL_DESC));
 	stencil_ref = stencil_ref & ~stencil_ref_mask | src_stencil_ref & stencil_ref_mask;
 
-	mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+	pOrigDevice->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
 }
 
-void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state)
+void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3D11Device* pOrigDevice)
 {
 	D3D11_RASTERIZER_DESC src_desc;
 
@@ -2464,7 +2464,7 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state)
 	//rs_desc = src_desc;
 	//rs_desc.ScissorEnable = false;
 
-	mHackerDevice->GetPassThroughOrigDevice1()->CreateRasterizerState(&rs_desc, &rs_state);
+	pOrigDevice->CreateRasterizerState(&rs_desc, &rs_state);
 }
 //void CustomShader::merge_rasterizer_states_dm(HackerRasterizerState *src_state, ID3D11RasterizerState **saved_state)
 //{
@@ -2758,12 +2758,12 @@ void RunCustomShaderCommand::_RunCustomShaderCommand(CommandListState<HackerDevi
 	}
 	if (custom_shader->blend_override) {
 		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
-		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask);
+		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask, mOrigDevice1);
 		mOrigContext1->OMSetBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
 	}
 	if (custom_shader->depth_stencil_override) {
 		mOrigContext1->OMGetDepthStencilState(&saved_depth_stencil, &saved_stencil_ref);
-		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref);
+		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref, mOrigDevice1);
 		mOrigContext1->OMSetDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
 	}
 	if (custom_shader->rs_override) {
@@ -2771,7 +2771,7 @@ void RunCustomShaderCommand::_RunCustomShaderCommand(CommandListState<HackerDevi
 			//custom_shader->merge_rasterizer_states_dm(mHackerContext->mHackerRasterizerState, &saved_rs);
 		//else {
 		mOrigContext1->RSGetState(&saved_rs);
-		custom_shader->merge_rasterizer_states(saved_rs);
+		custom_shader->merge_rasterizer_states(saved_rs, mOrigDevice1);
 		//}
 		mOrigContext1->RSSetState(custom_shader->rs_state);
 	}
@@ -5381,12 +5381,14 @@ CustomResource::~CustomResource()
 	if (resource)
 	{
 		resource->Release();
-		hacker_device->migotoResourceCount--;
+		if (hacker_device)
+			hacker_device->migotoResourceCount--;
 	}
 	if (view)
 	{
 		view->Release();
-		hacker_device->migotoResourceCount--;
+		if (hacker_device)
+			hacker_device->migotoResourceCount--;
 	}
 	free(initial_data);
 }
