@@ -56,6 +56,7 @@
 
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
+#define NOMINMAX
 #include "lock.h"
 
 #include "HackerDXGI.h"
@@ -80,8 +81,9 @@
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
 #include "HackerDeviceDirectMode.h"
-
+#include <algorithm>
 #ifdef _WIN64
+#include "SR\SpatialLabs3D.h"
 //#pragma optimize("", off)
 namespace SR
 {
@@ -90,7 +92,6 @@ namespace SR
 	extern void RenderFrame(IDXGISwapChain1* swapChain, ID3D11Texture2D* back_buffer);
 }
 #endif
-
 // -----------------------------------------------------------------------------
 // SetWindowPos hook, activated by full_screen=2 in d3dx.ini
 
@@ -537,12 +538,12 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float new_converg
 
 	float adjusted_convergence;
 	float diff = _slow_convergence_rate * (time - pDevice->prev_time);
-
+	
 	if (-convergence_difference > _slow_convergence_threshold_near) {
-		adjusted_convergence = max(new_convergence, G->dm_convergence - diff);
+		adjusted_convergence = std::max(new_convergence, G->dm_convergence - diff);
 	}
 	else if (convergence_difference > _slow_convergence_threshold_far) {
-		adjusted_convergence = min(new_convergence, G->dm_convergence + diff);
+		adjusted_convergence = std::min(new_convergence, G->dm_convergence + diff);
 	}
 	else {
 		adjusted_convergence = new_convergence;
@@ -582,11 +583,11 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 		float target_convergence, convergence_difference, target_popout_bias, raw_seperation;
 
 		raw_seperation = G->dm_seperation * 0.01f;
-		target_convergence = min(w, _max_convergence_soft);
+		target_convergence = std::min(w, _max_convergence_soft);
 
 		if (pDevice->user_convergence_delta) {
 			target_popout_bias = (G->dm_final_seperation*(G->dm_convergence - target_convergence) / (raw_seperation * w));
-			target_popout_bias = min(max(target_popout_bias, -1), 1) - _pop_bias;
+			target_popout_bias = std::min(std::max(target_popout_bias, -1.0f), 1.0f) - _pop_bias;
 			pDevice->user_popout_bias = target_popout_bias;
 		}
 
@@ -822,21 +823,21 @@ void HackerSwapChainDirectMode::FrameActions()
 		}
 
 		// SpatialLabs 3D Mode using SDK is x64 only.
-#ifdef _WIN64
-		else if (G->gDirectMode == 5)
-		{
-			// The weaver has a RTV in a special from a texture in a fixed format!
-			// We cannot simply copy our textures into it's texture due to format mismatch.
-			// So, as a result we render to a quad and position both views to be side by side scaled to the correct full SBS resolution for the weaver to display the image right
-			// This resolution is always 2x 3860 x 2160.
-
-			ID3D11Texture2D* back_buffer;
-			this->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
-
-			SR::RenderFrame(mOrigSwapChain1, back_buffer);
-			back_buffer->Release();
-		}
-#endif
+//#ifdef _WIN64
+//		else if (G->gDirectMode == 5)
+//		{
+//			// The weaver has a RTV in a special from a texture in a fixed format!
+//			// We cannot simply copy our textures into it's texture due to format mismatch.
+//			// So, as a result we render to a quad and position both views to be side by side scaled to the correct full SBS resolution for the weaver to display the image right
+//			// This resolution is always 2x 3860 x 2160.
+//
+//			ID3D11Texture2D* back_buffer;
+//			this->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+//
+//			SR::RenderFrame(mOrigSwapChain1, back_buffer);
+//			back_buffer->Release();
+//		}
+//#endif
 		else {
 			if (mUAV)
 			{
@@ -890,12 +891,13 @@ void HackerSwapChainDirectMode::FrameActions()
 			}
 			else
 			{
-				LogDebug("mUAV - 0 \n");
+				LogDebug("mUAV - 0, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 
 				ID3D11PixelShader* pPSShader = nullptr;
 				switch (G->gDirectMode)
 				{
 				case SBS:
+				case SpatialLabs:
 					pPSShader = mHackerDeviceDM->mScaleFromArraySBSPS;
 					break;
 				default:
@@ -924,19 +926,44 @@ void HackerSwapChainDirectMode::FrameActions()
 				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 				D3D11_VIEWPORT viewport;
-				viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
-				viewport.Height = mActualBBHeight;// mHackerBackBuffers[0]->new_desc.Height;
+				viewport.Height = mActualBBHeight;
 				viewport.TopLeftX = 0;
 				viewport.TopLeftY = 0;
 				viewport.MinDepth = 0;
 				viewport.MaxDepth = 1;
+#ifdef _WIN64
+				if (G->gDirectMode == SpatialLabs) 
+				{
+					
+					viewport.Width = mActualBBWidth * 2;
+					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
+					SpatialLabs3D::GetRTV(&pSpatialLabsRTV);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
+				}
+				else {
+					viewport.Width = mActualBBWidth;
+					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
+				}
+#else
+				viewport.Width = mActualBBWidth;
 				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-
 				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
+#endif
 				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+#ifdef _WIN64
+				if (G->gDirectMode == SpatialLabs)
+				{
+					viewport.Width = mActualBBWidth;
+					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
+					SpatialLabs3D::Render();
+				}
+#endif
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
 
@@ -994,6 +1021,20 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 {
 	mHackerDeviceDM = pHackerDevice;
 	mHackerContextDM = pHackerContext;
+#ifdef _WIN64
+	if (G->gDirectMode == SpatialLabs)
+	{
+		SpatialLabs3D::WeavingInfo info;
+		info._device = pHackerDevice->GetPassThroughOrigDevice1();
+		info._deviceContext = pHackerDevice->GetPassThroughOrigContext1();
+		info._render_width = G->SCREEN_WIDTH;
+		info._render_height = G->SCREEN_HEIGHT;
+
+		LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+
+		SpatialLabs3D::StartSRWeaver(info);
+	}
+#endif
 
 	// Bump the refcounts on the device and context to make sure they can't
 	// be released as long as the swap chain is alive and we may be
@@ -1033,8 +1074,8 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 }
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
-	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, newWidth, newHeight), 
-	mUAV(overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
+	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, newWidth, newHeight)
+	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
 {
@@ -1046,7 +1087,8 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
 	DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
 	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc)
-	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight), mUAV(overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)//, mOrigBufferCount()
+	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
+	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
 {
@@ -1216,7 +1258,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CH
 		pDesc->BufferUsage |= DXGI_USAGE_SHADER_INPUT;
 	pDesc->BufferDesc.Width = mHackerBackBuffers[0]->orig_desc.Width;
 	pDesc->BufferDesc.Height = mHackerBackBuffers[0]->orig_desc.Height;
-	LogDebug("Returning Width - %i, Height - %i", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
+	LogDebug("Returning Width - %i, Height - %i /n", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
 	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
@@ -1227,23 +1269,24 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	ProcessResolution(Width, Height);
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
-#ifdef _WIN64
-		SR::RemoveResources();
-#endif
+//#ifdef _WIN64
+//		SR::RemoveResources();
+//#endif
 		ReleaseFakeBackBufferResources();
 		return CreateFakeBackBufferResources(BufferCount, Width, Height);
 	}
 	else {
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
-#ifdef _WIN64
-		SR::RemoveResources();
-#endif
+//#ifdef _WIN64
+//		SR::RemoveResources();
+//#endif
 
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (!FAILED(hr)) {
 			mActualBBWidth = Width;
 			mActualBBHeight = Height;
+			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 			hr = CreateFakeBackBufferResources(BufferCount, Width, Height);
 			if (!FAILED(hr))
 				hr = CreateRealBackBufferResources();
@@ -3097,6 +3140,8 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, 
 
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+
+	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 * pSwapChain, HackerDevice * pHackerDevice, HackerContext * pHackerContext, DXGI_SWAP_CHAIN_DESC1 * pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
@@ -3106,6 +3151,8 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 * pSwapChain,
 
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+
+	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
@@ -3114,6 +3161,8 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, 
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+
+	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
@@ -3122,6 +3171,8 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, 
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+
+	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 
 //HackerUpscalingSwapChain::~HackerUpscalingSwapChain()

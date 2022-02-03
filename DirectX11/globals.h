@@ -101,7 +101,8 @@ enum DirectMode
 	SBS = 4, 
 	SBSReversed = 5,
 	Interlaced = 6,
-	InterlacedReversed = 7
+	InterlacedReversed = 7,
+	SpatialLabs = 8
 };
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes
