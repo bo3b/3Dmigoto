@@ -810,13 +810,30 @@ void HackerContext::DeferredShaderReplacementBeforeDispatch()
 }
 void HackerContext::StateCleared()
 {
-	mSetVertexShader = nullptr;
-	mSetPixelShader = nullptr;
-	mSetHullShader = nullptr;
-	mSetGeometryShader = nullptr;
-	mSetComputeShader = nullptr;
-	mSetDomainShader = nullptr;
-	
+	if (mSetVertexShader) {
+		mSetVertexShader->Release();
+		mSetVertexShader = nullptr;
+	}
+	if (mSetPixelShader) {
+		mSetPixelShader->Release();
+		mSetPixelShader = nullptr;
+	}
+	if (mSetGeometryShader) {
+		mSetGeometryShader->Release();
+		mSetGeometryShader = nullptr;
+	}
+	if (mSetDomainShader) {
+		mSetDomainShader->Release();
+		mSetDomainShader = nullptr;
+	}
+	if (mSetHullShader) {
+		mSetHullShader->Release();
+		mSetHullShader = nullptr;
+	}
+	if (mSetComputeShader) {
+		mSetComputeShader->Release();
+		mSetComputeShader = nullptr;
+	}	
 	defer_BindStereoVertex = true;
 	defer_BindStereoPixel = true;
 	defer_BindStereoHull = true;
@@ -1516,7 +1533,12 @@ STDMETHODIMP_(void) HackerContext::GSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetGeometryShader = reinterpret_cast<HackerGeometryShader*>(pShader);
+	HackerGeometryShader* pNewShader = reinterpret_cast<HackerGeometryShader*>(pShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetGeometryShader)
+		mSetGeometryShader->Release();
+	mSetGeometryShader = pNewShader;
 	mOrigContext1->GSSetShader(SetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSSetShader>
 		(mSetGeometryShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedGeometryShaders,
@@ -2030,7 +2052,12 @@ STDMETHODIMP_(void) HackerContext::HSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetHullShader = reinterpret_cast<HackerHullShader*>(pHullShader);
+	HackerHullShader* pNewShader = reinterpret_cast<HackerHullShader*>(pHullShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetHullShader)
+		mSetHullShader->Release();
+	mSetHullShader = pNewShader;
 	mOrigContext1->HSSetShader(SetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSSetShader>
 		(mSetHullShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedHullShaders,
@@ -2088,7 +2115,12 @@ STDMETHODIMP_(void) HackerContext::DSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetDomainShader = reinterpret_cast<HackerDomainShader*>(pDomainShader);
+	HackerDomainShader* pNewShader = reinterpret_cast<HackerDomainShader*>(pDomainShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetDomainShader)
+		mSetDomainShader->Release();
+	mSetDomainShader = pNewShader;
 	mOrigContext1->DSSetShader(SetShader<ID3D11DomainShader, HackerDomainShader, &ID3D11DeviceContext::DSSetShader>
 		(mSetDomainShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedDomainShaders,
@@ -2247,7 +2279,12 @@ STDMETHODIMP_(void) HackerContext::CSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetComputeShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
+	HackerComputeShader* pNewShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetComputeShader)
+		mSetComputeShader->Release();
+	mSetComputeShader = pNewShader;
 	mOrigContext1->CSSetShader(SetShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11DeviceContext::CSSetShader>
 		(mSetComputeShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedComputeShaders,
@@ -2911,7 +2948,12 @@ STDMETHODIMP_(void) HackerContext::VSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetVertexShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
+	HackerVertexShader* pNewShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetVertexShader)
+		mSetVertexShader->Release();
+	mSetVertexShader = pNewShader;
 	mOrigContext1->VSSetShader(SetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSSetShader>
 		(mSetVertexShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedVertexShaders,
@@ -2947,7 +2989,12 @@ STDMETHODIMP_(void) HackerContext::PSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	mSetPixelShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
+	HackerPixelShader* pNewShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mSetPixelShader)
+		mSetPixelShader->Release();
+	mSetPixelShader = pNewShader;
 	mOrigContext1->PSSetShader(SetShader<ID3D11PixelShader, HackerPixelShader, &ID3D11DeviceContext::PSSetShader>
 		(mSetPixelShader, ppClassInstances, NumClassInstances,
 			&G->mVisitedPixelShaders,

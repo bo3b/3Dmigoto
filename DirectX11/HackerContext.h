@@ -183,6 +183,8 @@ protected:
 		void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>
 		void DeferredShaderReplacementSet(ID3D11Shader* patchedShader);
 
+	void StateCleared();
+
 private:
 
 	void DeferredShaderReplacementBeforeDraw();
@@ -199,8 +201,6 @@ private:
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 		void BindStereoResources();
-
-	void StateCleared();
 
 	// Used for deny_cpu_read, track_texture_updates and constant buffer matching
 	typedef std::unordered_map<ID3D11Resource*, MappedResourceInfo> MappedResources;
