@@ -2318,11 +2318,15 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::RSSetState(THIS_
 	/* [annotation] */
 	__in_opt  ID3D11RasterizerState *pRasterizerState)
 {
-	ID3D11RasterizerState *pOrigRasterizerState = pRasterizerState;
-	mHackerContext->mHackerRasterizerState = reinterpret_cast<HackerRasterizerState*>(pRasterizerState);
+	ID3D11RasterizerState* pOrigRasterizerState = pRasterizerState;
+	HackerRasterizerState* pNewState = reinterpret_cast<HackerRasterizerState*>(pRasterizerState);
+	if (pNewState) {
+		pNewState->mOrigRasterizerState->AddRef();
+		pOrigRasterizerState = pNewState->mOrigRasterizerState;
+	}
 	if (mHackerContext->mHackerRasterizerState)
-		pOrigRasterizerState = mHackerContext->mHackerRasterizerState->mOrigRasterizerState;
-	
+		mHackerContext->mHackerRasterizerState->Release();
+	mHackerContext->mHackerRasterizerState = pNewState;	
 	mOrigContext1->RSSetState(pOrigRasterizerState);
 }
 
@@ -3438,11 +3442,11 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::RSGetState(THIS_
 	/* [annotation] */
 	__out  ID3D11RasterizerState **ppRasterizerState)
 {
-
-		if (ppRasterizerState) {
-			*ppRasterizerState = mHackerContext->mHackerRasterizerState;
+	if (ppRasterizerState) {
+		*ppRasterizerState = mHackerContext->mHackerRasterizerState;
+		if (mHackerContext->mHackerRasterizerState)
 			mHackerContext->mHackerRasterizerState->mOrigRasterizerState->AddRef();
-		}
+	}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::RSGetViewports(THIS_

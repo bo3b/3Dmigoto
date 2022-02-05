@@ -1108,31 +1108,18 @@ STDMETHODIMP_(void) HackerContextDirectMode::RSSetState(THIS_
 	/* [annotation] */
 	__in_opt  ID3D11RasterizerState *pRasterizerState)
 {
-	ID3D11RasterizerState *pOrigRasterizerState = pRasterizerState;
-	//if (G->gForceStereo == 2)
-	//{
-	mHackerRasterizerState = reinterpret_cast<HackerRasterizerState*>(pRasterizerState);
-		if (mHackerRasterizerState)
-		{
-			mScissorEnabled = mHackerRasterizerState->mOrigScissorEnabled;
-			pOrigRasterizerState = mHackerRasterizerState->mOrigRasterizerState;
-		}
-		else
-			mScissorEnabled = false;
-		
-	//}
-	//else
-	//{
-	//	if (pRasterizerState)
-	//	{
-	//		D3D11_RASTERIZER_DESC desc;
-	//		pRasterizerState->GetDesc(&desc);
-	//		mScissorEnabled = desc.ScissorEnable;
-	//	}
-	//	else
-	//		mScissorEnabled = false;
-	//	
-	//}
+	ID3D11RasterizerState* pOrigRasterizerState = pRasterizerState;
+	HackerRasterizerState* pNewState = reinterpret_cast<HackerRasterizerState*>(pRasterizerState);
+	if (pNewState) {
+		pNewState->mOrigRasterizerState->AddRef();
+		pOrigRasterizerState = pNewState->mOrigRasterizerState;
+		mScissorEnabled = pNewState->mOrigScissorEnabled;
+	}
+	else
+		mScissorEnabled = false;
+	if (mHackerRasterizerState)
+		mHackerRasterizerState->Release();
+	mHackerRasterizerState = pNewState;
 	mActualOrigContext1->RSSetState(pOrigRasterizerState);
 }
 
@@ -3448,6 +3435,11 @@ void HackerContextDirectMode::StateCleared()
 		mSetDepthStencilView->Release();
 		mSetDepthStencilView = nullptr;
 	}
+	if (mHackerRasterizerState)
+	{
+		mHackerRasterizerState->Release();
+		mHackerRasterizerState = nullptr;
+	}
 	//if (mSetVertexShader) {
 	//	mSetVertexShader->Release();
 	//	mSetVertexShader = nullptr;
@@ -3497,7 +3489,6 @@ void HackerContextDirectMode::StateCleared()
 	mSetRealShaderGS = nullptr;
 
 	transform_applied = false;
-	mHackerRasterizerState = nullptr;
 	stereo_render_target_duplication = false;
 
 	std::pair<HackerShaderResourceView*, Eye>* pSRV = nullptr;
