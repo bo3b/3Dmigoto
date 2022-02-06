@@ -3250,10 +3250,6 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-	//if (shader->mHash == 0x0577672c7d940424)
-	//{
-	//	LogDebug("blah /n");
-	//}
 	//// Faster than catching an out_of_range exception from .at():
 	//orig_info_i = lookup_reloaded_shader(shader);
 	//if (orig_info_i == G->mReloadedShaders.end())
@@ -3288,7 +3284,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
 
 		ID3DBlob* byteCode = nullptr;
-		if (G->gForceStereo == 2 && shader->dm_pre_patched_bytecode)
+		if (shader->dm_pre_patched_bytecode)
 			byteCode = shader->dm_pre_patched_bytecode;
 		else
 			byteCode = shader->byteCode;
@@ -3343,46 +3339,25 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 		bytecode = patched_bytecode.data();
 		bytecode_size = patched_bytecode.size();
 		SIZE_T bytecodeSize;
-			if (shader->PostShaderRegexDMPatching(all_dm, &patched_bytecode, &bytecodeOut, &bytecodeSize))
-			{
-				bytecode = bytecodeOut.data();
-				bytecode_size = bytecodeSize;
-			}
-			/*if (!all_dm)
-			{
-				if (PatchD3D11ShaderReplacementDirectMode(patched_bytecode.data(), patched_bytecode.size(), G->StereoParamsReg, &bytecodeOut, &bytecodeSize, shader->shaderType.c_str(), VPAndRTArrayIndexFromAnyShaderFeedingRasterizer, nullptr))
-				{
-					bytecode = bytecodeOut.data();
-					bytecode_size = bytecodeSize;
-				}
-			}
-			else {
-				if (PatchD3D11ShaderReplacementDirectMode(patched_bytecode.data(), patched_bytecode.size(), &bytecodeOut, &bytecodeSize, shader->shaderType.c_str(), nullptr))
-				{
-					bytecode = bytecodeOut.data();
-					bytecode_size = bytecodeSize;
-				}
-			}*/
-			save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+		if (shader->PostShaderRegexDMPatching(all_dm, &patched_bytecode, &bytecodeOut, &bytecodeSize))
+		{
+			bytecode = bytecodeOut.data();
+			bytecode_size = bytecodeSize;
+		}
+		save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
 	}
 
 	hr = (mHackerDeviceDM->GetPassThroughOrigDevice1()->*CreateShader)(bytecode, bytecode_size,
 		shader->linkage, &patched_shader);
-	//	CleanupShaderMaps(patched_shader);
 	if (FAILED(hr)) {
 		LogInfo("    *** Creating replacement shader failed\n");
 		goto out_drop;
 	}
-
-
-	//ID3DBlob* pBlob;
-	//D3DCreateBlob(bytecode_size, &pBlob);
-	//memcpy(pBlob->GetBufferPointer(), bytecode, pBlob->GetBufferSize());
-	//wchar_t fileName[MAX_PATH];
-	//swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", shader->mHash, L"ps");
-	//mHackerDeviceDM->DMWritePatchFailure(pBlob, fileName);
-
 	shader->mShaderFix = true;
+	shader->mBoundTextures.clear();
+	shader->mUAVs.clear();
+	DMShaderReflection(bytecode, bytecode_size, &shader->mBoundTextures, &shader->mUAVs);
+
 	//	shader->mScissorRectShaderPermitted = false;
 
 		// Update replacement map so we don't have to repeat this process.
@@ -3401,20 +3376,6 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	// release tracker, but that now uses a different lock.
 	LeaveCriticalSection(&G->mCriticalSection);
 
-	// And bind the replaced shader in time for this draw call:
-	// VSBUGWORKAROUND: VS2013 toolchain has a bug that mistakes a member
-	// pointer called "SetShader" for the SetShader we have in
-	// HackerContextDirectModeProxy, even though the member pointer we were passed very
-	// clearly points to a member function of ID3D11DeviceContext. VS2015
-	// toolchain does not suffer from this bug.
-	/*(mActualOrigContext1->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
-	(mActualOrigContext1->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
-	if (orig_shader)
-		orig_shader->Release();
-	for (i = 0; i < num_instances; i++) {
-		if (class_instances[i])
-			class_instances[i]->Release();
-	}*/
 	return patched_shader;
 
 out_drop:

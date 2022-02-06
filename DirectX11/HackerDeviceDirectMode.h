@@ -288,10 +288,10 @@ public:
 
 	ID3D11VertexShader *mFullscreenQuadVS;
 	ID3D11PixelShader *mSamplePS;
-	ID3D11VertexShader *mSbstnbinterlacedVS;
+	//ID3D11VertexShader *mSbstnbinterlacedVS;
 
-	ID3D11PixelShader *mtnbPS;
-	ID3D11PixelShader *mtnbscaledPS;
+	//ID3D11PixelShader *mtnbPS;
+	//ID3D11PixelShader *mtnbscaledPS;
 
 	ID3D11ComputeShader *mtnbscaledCS;
 	ID3D11PixelShader* mScaleFromArrayTNBPS;
@@ -299,19 +299,19 @@ public:
 	ID3D11ComputeShader* msbsscaledCS;
 	ID3D11PixelShader* mScaleFromArraySBSPS;
 
-	ID3D11PixelShader *mtnbreversedPS;
-	ID3D11PixelShader *msbsPS;
-	ID3D11PixelShader *msbsreversedPS;
-	ID3D11PixelShader *minterlacedPS;
-	ID3D11PixelShader *minterlacedreversedPS;
+	//ID3D11PixelShader *mtnbreversedPS;
+	//ID3D11PixelShader *msbsPS;
+	//ID3D11PixelShader *msbsreversedPS;
+	//ID3D11PixelShader *minterlacedPS;
+	//ID3D11PixelShader *minterlacedreversedPS;
 
-	ID3D11PixelShader *mtnbMSPS;
-	ID3D11PixelShader *mtnbscaledMSPS;
-	ID3D11PixelShader *mtnbreversedMSPS;
-	ID3D11PixelShader *msbsMSPS;
-	ID3D11PixelShader *msbsreversedMSPS;
-	ID3D11PixelShader *minterlacedMSPS;
-	ID3D11PixelShader *minterlacedreversedMSPS;
+	//ID3D11PixelShader *mtnbMSPS;
+	//ID3D11PixelShader *mtnbscaledMSPS;
+	//ID3D11PixelShader *mtnbreversedMSPS;
+	//ID3D11PixelShader *msbsMSPS;
+	//ID3D11PixelShader *msbsreversedMSPS;
+	//ID3D11PixelShader *minterlacedMSPS;
+	//ID3D11PixelShader *minterlacedreversedMSPS;
 	ID3D11PixelShader *mArrayToDoubleWidthPS;
 	ID3D11PixelShader *mArrayToDoubleWidthMSPS;
 
