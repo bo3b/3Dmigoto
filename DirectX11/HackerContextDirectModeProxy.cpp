@@ -4000,10 +4000,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 	Profiling::State profiling_state;
 	ID3D11DepthStencilView *pOrigDepthStencilView = NULL;
 	HackerDepthStencilView *pHackerDepthStencilView = reinterpret_cast<HackerDepthStencilView*>(pDepthStencilView);
-	if (mHackerContext->mSetDepthStencilView)
-		mHackerContext->mSetDepthStencilView->Release();
 	if (pHackerDepthStencilView)
 		pHackerDepthStencilView->mOrigDepthStencilView->AddRef();
+	if (mHackerContext->mSetDepthStencilView)
+		mHackerContext->mSetDepthStencilView->Release();
 	mHackerContext->mSetDepthStencilView = pHackerDepthStencilView;
 	ID3D11RenderTargetView *const*ppOrigRenderTargetViews = ppRenderTargetViews;
 	HackerUnorderedAccessView** pExistingUAV = nullptr;
@@ -4141,10 +4141,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 	if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
 	{
 		//mHackerContext->num_rtvs = NumRTVs;
-		if (mHackerContext->mSetDepthStencilView)
-			mHackerContext->mSetDepthStencilView->Release();
 		if (pHackerDepthStencilView)
 			pHackerDepthStencilView->mOrigDepthStencilView->AddRef();
+		if (mHackerContext->mSetDepthStencilView)
+			mHackerContext->mSetDepthStencilView->Release();
 		mHackerContext->mSetDepthStencilView = pHackerDepthStencilView;
 		HackerRenderTargetView *const*ppHackerRenderTargetViews = reinterpret_cast<HackerRenderTargetView*const*>(ppRenderTargetViews);
 		mHackerContext->stereo_render_target_duplication = false;
