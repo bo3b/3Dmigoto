@@ -225,7 +225,7 @@ EXTERN_C const IID IID_ISurfaceConsumer;
     public:
         virtual HRESULT STDMETHODCALLTYPE Dequeue( 
             /* [in] */ REFIID id,
-            /* [out] */ void **ppSurface,
+            /* [out] */ IUnknown **ppSurface,
             /* [out] */ void *pBuffer,
             /* [out][in] */ UINT *pBufferSize,
             /* [in] */ DWORD dwTimeout) = 0;
@@ -253,7 +253,7 @@ EXTERN_C const IID IID_ISurfaceConsumer;
         HRESULT ( STDMETHODCALLTYPE *Dequeue )( 
             ISurfaceConsumer * This,
             /* [in] */ REFIID id,
-            /* [out] */ void **ppSurface,
+            /* [out] */ IUnknown **ppSurface,
             /* [out] */ void *pBuffer,
             /* [out][in] */ UINT *pBufferSize,
             /* [in] */ DWORD dwTimeout);

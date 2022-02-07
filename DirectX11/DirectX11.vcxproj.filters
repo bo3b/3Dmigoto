@@ -69,6 +69,18 @@
     <ClCompile Include="SRRender.cpp">
       <Filter>SR</Filter>
     </ClCompile>
+    <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceDevice9.cpp">
+      <Filter>SurfaceQueue</Filter>
+    </ClCompile>
+    <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceDevice10.cpp">
+      <Filter>SurfaceQueue</Filter>
+    </ClCompile>
+    <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceDevice11.cpp">
+      <Filter>SurfaceQueue</Filter>
+    </ClCompile>
+    <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.cpp">
+      <Filter>SurfaceQueue</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -85,6 +97,9 @@
     <None Include="dm_auto_convergence_min_32_16.cso" />
     <None Include="dm_auto_convergence_max_4_2.cso" />
     <None Include="dm_auto_convergence_min_4_2.cso" />
+    <None Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.inl">
+      <Filter>SurfaceQueue</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -156,6 +171,12 @@
     <ClInclude Include="SR\SpatialLabs3D.h">
       <Filter>SR</Filter>
     </ClInclude>
+    <ClInclude Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.h">
+      <Filter>SurfaceQueue</Filter>
+    </ClInclude>
+    <ClInclude Include="..\D3D9ExDXGISharedSurf\SurfaceQueueImpl.h">
+      <Filter>SurfaceQueue</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
@@ -184,6 +205,9 @@
   <ItemGroup>
     <Filter Include="SR">
       <UniqueIdentifier>{89bce25a-62fd-4fce-b858-9486dd417013}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SurfaceQueue">
+      <UniqueIdentifier>{88a50533-b8bb-4005-a88b-45e76476ef81}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>
