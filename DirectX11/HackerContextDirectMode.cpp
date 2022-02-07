@@ -2964,6 +2964,11 @@ void STDMETHODCALLTYPE HackerContextDirectMode::DiscardView1(
 }
 void HackerContextDirectMode::ReleaseBoundResources()
 {
+	HackerContext::ReleaseBoundResources();
+	if (mSetDepthStencilView)
+		mSetDepthStencilView->Release();
+	if (mHackerRasterizerState)
+		mHackerRasterizerState->Release();
 	std::pair<HackerShaderResourceView*, Eye>* pSRV = nullptr;
 	for (UINT i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; i++) {
 		pSRV = &vs_shader_resources[i];
@@ -2990,6 +2995,20 @@ void HackerContextDirectMode::ReleaseBoundResources()
 		pUAV = &cs_unordered_access_views[i];
 		if (pUAV->first)
 			pUAV->first->Release();
+	}
+	HackerRenderTargetView* pExistingRTV = nullptr;
+	for (UINT i = 0; i < num_rtvs; i++)
+	{
+		pExistingRTV = render_targets[i];
+		if (pExistingRTV)
+			pExistingRTV->Release();
+	}
+	HackerUnorderedAccessView* pExistingUAV = nullptr;
+	for (UINT i = 0; i < num_uavs; i++)
+	{
+		pExistingUAV = unordered_access_views[i];
+		if (pExistingUAV)
+			pExistingUAV->Release();
 	}
 }
 //void HackerContextDirectMode::CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data)

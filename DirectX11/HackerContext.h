@@ -184,6 +184,7 @@ protected:
 		void DeferredShaderReplacementSet(ID3D11Shader* patchedShader);
 
 	void StateCleared();
+	void ReleaseBoundResources();
 
 private:
 

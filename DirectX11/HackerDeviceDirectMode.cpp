@@ -4886,6 +4886,18 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mSamplePS = 0;
 			LogInfo("  releasing mSamplePS, result = %d\n", result);
 		}
+		if (mtnbscaledCS)
+		{
+			long result = mtnbscaledCS->Release();
+			mtnbscaledCS = 0;
+			LogInfo("  releasing mtnbscaledCS, result = %d\n", result);
+		}
+		if (msbsscaledCS)
+		{
+			long result = msbsscaledCS->Release();
+			msbsscaledCS = 0;
+			LogInfo("  releasing msbsscaledCS, result = %d\n", result);
+		}
 		if (mScaleFromArrayTNBPS)
 		{
 			long result = mScaleFromArrayTNBPS->Release();
@@ -5134,7 +5146,7 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			matrix_copied_buffer->Release();
 
 		//#if _DEBUG_LAYER
-			//ShowDebugInfo(mOrigDevice1);
+		//	ShowDebugInfo(mOrigDevice1);
 		//#endif
 
 		delete this;

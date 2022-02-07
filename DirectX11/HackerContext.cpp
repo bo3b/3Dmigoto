@@ -841,6 +841,21 @@ void HackerContext::StateCleared()
 	defer_BindStereoDomain = true;
 	defer_BindStereoCompute = true;
 }
+void HackerContext::ReleaseBoundResources()
+{
+	if (mSetVertexShader)
+		mSetVertexShader->Release();
+	if (mSetPixelShader)
+		mSetPixelShader->Release();
+	if (mSetGeometryShader)
+		mSetGeometryShader->Release();
+	if (mSetDomainShader)
+		mSetDomainShader->Release();
+	if (mSetHullShader)
+		mSetHullShader->Release();
+	if (mSetComputeShader)
+		mSetComputeShader->Release();
+}
 template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
 void HackerContext::GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
 	UINT* pNumClassInstances, HackerShader* pHackerShader)

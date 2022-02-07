@@ -4023,10 +4023,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 	mHackerContext->mono_rtvs_bound = 0;
 	mHackerContext->stereo_render_target_duplication = false;
 	HackerRenderTargetView *const*ppHackerRenderTargetViews = reinterpret_cast<HackerRenderTargetView*const*>(ppRenderTargetViews);
+	HackerRenderTargetView** ppExistingRTV = nullptr;
 	if (NumViews > 0 && ppHackerRenderTargetViews)
 	{
 		HackerRenderTargetView* pRTV = nullptr;
-		HackerRenderTargetView** ppExistingRTV = nullptr;
 		for (UINT i = 0; i < NumViews; i++)
 		{
 			pRTV = ppHackerRenderTargetViews[i];
@@ -4063,6 +4063,17 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 			}
 		}
 		for (UINT i = NumViews; i < mHackerContext->num_rtvs; i++)
+		{
+			ppExistingRTV = &mHackerContext->render_targets[i];
+			if ((*ppExistingRTV)) {
+				(*ppExistingRTV)->Release();
+				*ppExistingRTV = nullptr;
+			}
+		}
+	}
+	else
+	{
+		for (UINT i = 0; i < mHackerContext->num_rtvs; i++)
 		{
 			ppExistingRTV = &mHackerContext->render_targets[i];
 			if ((*ppExistingRTV)) {
@@ -4150,11 +4161,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 		mHackerContext->stereo_render_target_duplication = false;
 		mHackerContext->stereo_rt_bound = false;
 		mHackerContext->mono_rtvs_bound = 0;
-
+		HackerRenderTargetView** ppExistingRTV = nullptr;
 		if (NumRTVs > 0 && ppHackerRenderTargetViews)
 		{
 			HackerRenderTargetView* pNewRTV = nullptr;
-			HackerRenderTargetView** ppExistingRTV = nullptr;
 			for (UINT i = 0; i < NumRTVs; i++)
 			{
 				pNewRTV = ppHackerRenderTargetViews[i];
@@ -4199,6 +4209,16 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 				}
 			}
 		}
+		else {
+			for (UINT i = 0; i < mHackerContext->num_rtvs; i++)
+			{
+				ppExistingRTV = &mHackerContext->render_targets[i];
+				if ((*ppExistingRTV)) {
+					(*ppExistingRTV)->Release();
+					*ppExistingRTV = nullptr;
+				}
+			}
+		}
 		mHackerContext->num_rtvs = NumRTVs;
 	}
 	if (NumUAVs != D3D11_KEEP_UNORDERED_ACCESS_VIEWS)
@@ -4212,10 +4232,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 		mHackerContext->stereo_uav_bound = false;
 		mHackerContext->mono_uavs_bound = 0;
 		HackerUnorderedAccessView *const*ppHackerUnorderedAccessViews = reinterpret_cast<HackerUnorderedAccessView*const*>(ppUnorderedAccessViews);
+		HackerUnorderedAccessView** ppExistingUAV = nullptr;
 		if (NumUAVs > 0 && ppHackerUnorderedAccessViews)
 		{
 			HackerUnorderedAccessView* pNewUAV = nullptr;
-			HackerUnorderedAccessView** ppExistingUAV = nullptr;
 			for (UINT i = 0; i < NumUAVs; i++)
 			{
 				pNewUAV = ppHackerUnorderedAccessViews[i];
@@ -4253,6 +4273,16 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 				}
 			}
 			for (UINT i = NumUAVs; i < mHackerContext->num_uavs; i++)
+			{
+				ppExistingUAV = &mHackerContext->unordered_access_views[i];
+				if ((*ppExistingUAV)) {
+					(*ppExistingUAV)->Release();
+					*ppExistingUAV = nullptr;
+				}
+			}
+		}
+		else {
+			for (UINT i = 0; i < mHackerContext->num_uavs; i++)
 			{
 				ppExistingUAV = &mHackerContext->unordered_access_views[i];
 				if ((*ppExistingUAV)) {
