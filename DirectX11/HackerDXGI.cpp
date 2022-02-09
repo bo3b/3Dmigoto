@@ -191,7 +191,7 @@ void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 // having a valid context.  They later call GetImmediateContext, which will generate a wrapped
 // context.  So, since we need the context for our Overlay, let's do that a litte early in
 // this case, which will save the reference for their GetImmediateContext call.
-HRESULT HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
+void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
 {
 	LogDebug("dm_wrap_back_buffer \n");
 	ID3D11Texture2D *back_buffer = nullptr;
@@ -200,7 +200,7 @@ HRESULT HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT 
 	hr = mOrigSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr)) {
 		LogDebug(" failed to get back buffer \n");
-		return D3D_OK;
+		return;
 	}
 	/*RECT rect;
 	GetClientRect(G->hWnd, &rect);
@@ -347,8 +347,6 @@ HRESULT HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT 
 	//}
 	mHackerBackBuffers.push_back(pHackerBackBuffer);
 	back_buffer->Release();
-	//LogDebug("blah \n");
-	return hr;
 }
 void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 {
@@ -1273,7 +1271,14 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 //		SR::RemoveResources();
 //#endif
 		ReleaseFakeBackBufferResources();
-		return CreateFakeBackBufferResources(BufferCount, Width, Height);
+		ReleaseRealBackBufferResources();
+		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+		if (!FAILED(hr))
+		{
+			CreateFakeBackBufferResources(BufferCount, Width, Height);
+			CreateRealBackBufferResources();
+		}
+		return hr;
 	}
 	else {
 		ReleaseFakeBackBufferResources();
@@ -1287,9 +1292,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			mActualBBWidth = Width;
 			mActualBBHeight = Height;
 			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
-			hr = CreateFakeBackBufferResources(BufferCount, Width, Height);
-			if (!FAILED(hr))
-				hr = CreateRealBackBufferResources();
+			CreateFakeBackBufferResources(BufferCount, Width, Height);
+			CreateRealBackBufferResources();
 		}
 		return hr;
 	}
@@ -2296,7 +2300,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 //	}
 //}
 
-HRESULT HackerSwapChainDirectMode::CreateRealBackBufferResources()
+void HackerSwapChainDirectMode::CreateRealBackBufferResources()
 {
 	LogDebug("CreateRealBackBufferResources \n");
 	HRESULT hr;
@@ -2309,7 +2313,7 @@ HRESULT HackerSwapChainDirectMode::CreateRealBackBufferResources()
 		}
 		else {
 			mHackerDeviceDM->migotoResourceCount++;
-			return hr;
+			return;
 		}
 	}
 	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(mHackerDeviceDM->mRealBackBuffer, nullptr, &mHackerDeviceDM->mRealBackBufferRenderTargetView);
@@ -2317,95 +2321,18 @@ HRESULT HackerSwapChainDirectMode::CreateRealBackBufferResources()
 		LogDebug(" failed to create mRealBackBufferRenderTargetView : %i \n", hr);
 	else
 		mHackerDeviceDM->migotoResourceCount++;
-	return hr;
-	
-	/*hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(pDesc, nullptr, &mHackerDeviceDM->mScaledBB);
-	if (FAILED(hr))
-		LogDebug(" error creating mScaledBB : %i \n", hr);
-	else
-	{
-		mHackerDeviceDM->migotoResourceCount++;
-		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerDeviceDM->mScaledBB, nullptr, &mHackerDeviceDM->mScaledBBUAV);
-		if (FAILED(hr))
-			LogDebug(" error creating mScaledBBUAV : %i \n", hr);
-		else
-		{
-			mHackerDeviceDM->migotoResourceCount++;
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(mHackerDeviceDM->mScaledBB, nullptr, &mHackerDeviceDM->mScaledBBSRV);
-			if (FAILED(hr))
-				LogDebug(" error creating mScaledBBSRV : %i \n", hr);
-			else
-				mHackerDeviceDM->migotoResourceCount++;
-		}
-	}*/
-	/*hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerDeviceDM->mRealBackBuffer, nullptr, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView);
-	if (FAILED(hr))
-		LogDebug(" error creating mBackBufferUnorderedAccessView : %i \n", hr);
-	else
-		mHackerDeviceDM->migotoResourceCount++;
-	return hr;*/
 }
 
-HRESULT HackerSwapChainDirectMode::CreateFakeBackBufferResources(UINT BufferCount, UINT Width, UINT Height)
+void HackerSwapChainDirectMode::CreateFakeBackBufferResources(UINT BufferCount, UINT Width, UINT Height)
 {
 	LogDebug("CreateFakeBackBufferResources \n");
-	//if (mFakeBackBuffer)
-	//{
-	//	mFakeBackBuffer->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	////if (mHackerDeviceDM->mBackBufferRenderTargetView)
-	////{
-	////	mHackerDeviceDM->mBackBufferRenderTargetView->Release();
-	////	mHackerDeviceDM->migotoResourceCount--;
-	////}
-	////if (mHackerDeviceDM->mBackBufferRenderTargetViewRight)
-	////	mHackerDeviceDM->mBackBufferRenderTargetViewRight->Release();
-	//if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
-	//{
-	//	mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	//if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight) {
-	//	mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	//if (mHackerDeviceDM->mFakeBackBufferShaderResourceView) {
-	//	mHackerDeviceDM->mFakeBackBufferShaderResourceView->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	/*if (mHackerDeviceDM->mScaledBB) {
-		mHackerDeviceDM->mScaledBB->Release();
-		mHackerDeviceDM->migotoResourceCount--;
-	}
-	if (mHackerDeviceDM->mScaledBBSRV) {
-		mHackerDeviceDM->mScaledBBSRV->Release();
-		mHackerDeviceDM->migotoResourceCount--;
-	}
-	if (mHackerDeviceDM->mScaledBBUAV) {
-		mHackerDeviceDM->mScaledBBUAV->Release();
-		mHackerDeviceDM->migotoResourceCount--;
-	}
-	if (mHackerDeviceDM->mBackBufferUnorderedAccessView) {
-		mHackerDeviceDM->mBackBufferUnorderedAccessView->Release();
-		mHackerDeviceDM->migotoResourceCount--;
-	}*/
 	UINT _buffer_count = BufferCount;
 	if (_buffer_count == 0)
 		_buffer_count = (UINT)mHackerBackBuffers.size();
 	mHackerBackBuffers.clear();
-
-	//bool discard = (mOrigSwapEffect == DXGI_SWAP_EFFECT_DISCARD || mOrigSwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD);
-	//if (discard)
-	//{
-		//dm_wrap_back_buffer(0);
-	//}
-	//else {
 	HRESULT hr;
-	for (UINT i = 0; i < _buffer_count; i++) {
-		hr = dm_wrap_back_buffer(i, Width, Height);
-	}
-	return hr;
+	for (UINT i = 0; i < _buffer_count; i++)
+		dm_wrap_back_buffer(i, Width, Height);
 }
 
 //HRESULT HackerSwapChainDirectMode::CreateScaledResources(D3D11_TEXTURE2D_DESC *pDesc)
@@ -4184,7 +4111,7 @@ HRESULT HackerSwapChainDirectModeD3D9::CreateSharedResource()
 	}
 	return hr;
 }
-HRESULT HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
+void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
 {
 	LogDebug("HackerSwapChain::WrapBackBuffers(%s@%p) \n", type_name(this), this);
 
@@ -4242,7 +4169,6 @@ HRESULT HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, U
 		//back_buffer->Release();
 	}
 	mHackerBackBuffers.push_back(pHackerBackBuffer);
-	return hr;
 }
 DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc)
 {
@@ -4596,7 +4522,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 		ReleaseFakeBackBufferResources();
-		return CreateFakeBackBufferResources(BufferCount, Width, Height);
+		CreateFakeBackBufferResources(BufferCount, Width, Height);
 	}
 	else {
 		ReleaseFakeBackBufferResources();
@@ -4663,9 +4589,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			mHackerDeviceDM->BindD3D9();
 		}
 		if (!FAILED(hr)) {
-			hr = CreateFakeBackBufferResources(BufferCount, Width, Height);
-			if (!FAILED(hr))
-				hr = CreateRealBackBufferResources();
+			CreateFakeBackBufferResources(BufferCount, Width, Height);
+			CreateRealBackBufferResources();
 		}
 		return hr;
 	}

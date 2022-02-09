@@ -301,14 +301,14 @@ private:
 public:
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	HackerContextDirectMode* mHackerContextDM;
-	HRESULT dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
+	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
 	//DXGI_SWAP_EFFECT mOrigSwapEffect;
 	//UINT mOrigBufferCount;
 	std::vector<HackerTexture2D*> mHackerBackBuffers;
 	void UpdateStereoParams();
 	void FrameActions();
-	HRESULT CreateRealBackBufferResources();
-	HRESULT CreateFakeBackBufferResources(UINT BufferCount, UINT Width, UINT Height);
+	void CreateRealBackBufferResources();
+	void CreateFakeBackBufferResources(UINT BufferCount, UINT Width, UINT Height);
 	//HRESULT CreateScaledResources(D3D11_TEXTURE2D_DESC *pDesc);
 
 	void ReleaseRealBackBufferResources();
@@ -386,7 +386,7 @@ public:
 	DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
-	HRESULT dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
+	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
 	HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput,  IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
 	HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode*pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC *pDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
 	void DrawOverlay();
