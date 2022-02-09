@@ -16,6 +16,16 @@ void HackerDepthStencilView::Delete()
 	if (mHackerDevice->depth_buffer == this)
 		mHackerDevice->depth_buffer = nullptr;
 	depthBufferCleanUp();*/
+	if (mLeftWindow != mOrigDepthStencilView)
+	{
+		mLeftWindow->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (mRightWindow != mRightDepthStencilView)
+	{
+		mRightWindow->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
 	if (mRightDepthStencilView) {
 		mRightDepthStencilView->Release();
 		mHackerDevice->migotoResourceCount--;
@@ -50,8 +60,8 @@ void HackerDepthStencilView::deferredStereoizeCreate()
 {
 	if (mRightDepthStencilView)
 		return;
-	if (mHackerResource->rightResource)
-	{
+	//if (mHackerResource->rightResource)
+	//{
 		D3D11_DEPTH_STENCIL_VIEW_DESC desc;
 		mOrigDepthStencilView->GetDesc(&desc);
 		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mHackerResource->rightResource, &desc, &mRightDepthStencilView);
@@ -59,9 +69,10 @@ void HackerDepthStencilView::deferredStereoizeCreate()
 			LogDebug(" failed to create right rtv %i", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
+		mRightWindow = mRightDepthStencilView;
 		rightView = mRightDepthStencilView;
 		//mRightView = mRightDepthStencilView;
-	}
+	//}
 }
 //void HackerDepthStencilView::deferred_stereoize()
 //{
@@ -490,9 +501,9 @@ void HackerDepthStencilView::deferredStereoizeCreate()
 //{
 //	return mOrigDepthStencilView;
 //}
-HackerDepthStencilView::HackerDepthStencilView(ID3D11DepthStencilView *pDepthStencilView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11DepthStencilView *pRightDepthStencilView)//const D3D11_DEPTH_STENCIL_VIEW_DESC *p_desc)//StereoTexture2D *pStereoTexture2D, const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc)
+HackerDepthStencilView::HackerDepthStencilView(ID3D11DepthStencilView *pDepthStencilView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11DepthStencilView* pRightWindow, ID3D11DepthStencilView* pLeftWindow)//const D3D11_DEPTH_STENCIL_VIEW_DESC *p_desc)//StereoTexture2D *pStereoTexture2D, const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc)
 	//: mHackerDevice(pHackerDevice), mOrigDepthStencilView(pDepthStencilView),
-	: HackerView(pHackerDevice, pHackerResource, pDepthStencilView, pRightDepthStencilView), mOrigDepthStencilView(pDepthStencilView), mRightDepthStencilView(pRightDepthStencilView)
+	: HackerView(pHackerDevice, pHackerResource, pDepthStencilView, !pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mOrigDepthStencilView(pDepthStencilView), mRightDepthStencilView(!pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mLeftWindow(pLeftWindow), mRightWindow(pRightWindow)
 	//, mPossibleDeptBuffer(mHackerResource->Poss)
 	, mHackerTexture2D(pHackerResource ? pHackerResource->hackerTexture2D : nullptr)
 	//possible_depth_buffer(false),

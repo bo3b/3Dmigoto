@@ -145,44 +145,51 @@ bool HackerResource::deferredViews()
 	return (m_rt_stereo_mode == RenderTargetStereoMode::Duplication && !is_stereo());
 }
 
-HRESULT HackerResource::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVLeft, ID3D11UnorderedAccessView** ppUAVRight)
+HRESULT HackerResource::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight)
 {
-	HRESULT hr;
+	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(origResource, pDesc, ppUAV);
+	if (FAILED(hr)) {
+		LogDebug(" failed to create uav %i \n", hr);
+		return hr;
+	}
 	if (is_stereo()) {
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(rightResource, pDesc, ppUAVRight);
 		if (FAILED(hr))
 			LogDebug(" failed to create right uav on duplicate %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(origResource, pDesc, ppUAV);
-		if (FAILED(hr))
-			LogDebug(" failed to create uav %i \n", hr);
-		*ppUAVLeft = *ppUAV;
-	}
-	else {
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(origResource, pDesc, ppUAV);
-		if (FAILED(hr))
-			LogDebug(" failed to create uav %i \n", hr);
-		*ppUAVLeft = *ppUAV;
 	}
 	return hr;
 }
 
-void HackerResource::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11RenderTargetView** ppRTVRight)
+HRESULT HackerResource::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11RenderTargetView** ppRTV, ID3D11RenderTargetView** ppRTVLeft, ID3D11RenderTargetView** ppRTVRight)
 {
-	*ppOrigResource = origResource;
+	LogDebug("orig resource_handle = %p\n", origResource);
+	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(origResource, *ppDesc, ppRTV);
+	if (FAILED(hr)) {
+		LogDebug(" failed to create rtv %i", hr);
+		return hr;
+	}
+	*ppRTVLeft = *ppRTV;
 	if (is_stereo()) {
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(rightResource, *ppDesc, ppRTVRight);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(rightResource, *ppDesc, ppRTVRight);
 		if (FAILED(hr))
 			LogDebug(" failed to create right rtv %i", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
+	return hr;
 }
 
-void HackerResource::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11DepthStencilView** ppDSVRight)
+HRESULT HackerResource::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11DepthStencilView** ppDSV, ID3D11DepthStencilView** ppDSVLeft, ID3D11DepthStencilView** ppDSVRight)
 {
-	*ppOrigResource = origResource;
+	LogDebug("orig resource_handle = %p\n", origResource);
+	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(origResource, *ppDesc, ppDSV);
+	if (FAILED(hr)) {
+		LogDebug(" failed to create dsv %i", hr);
+		return hr;
+	}
+	*ppDSVLeft = *ppDSV;
 	if (is_stereo()) {
 		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(rightResource, *ppDesc, ppDSVRight);
 		if (FAILED(hr))
@@ -190,6 +197,7 @@ void HackerResource::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC*
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
+	return hr;
 }
 
 void HackerResource::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc)

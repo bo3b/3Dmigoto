@@ -76,9 +76,12 @@ public:
 	ID3D11DepthStencilView *mOrigDepthStencilView;
 	ID3D11DepthStencilView *mRightDepthStencilView;
 
+	ID3D11DepthStencilView* mLeftWindow;
+	ID3D11DepthStencilView* mRightWindow;
+
 	ID3D11DepthStencilView* get_right();
 
-	HackerDepthStencilView(ID3D11DepthStencilView *pDepthStencilView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11DepthStencilView *pRightDepthStencilView);// const D3D11_DEPTH_STENCIL_VIEW_DESC *p_desc);// StereoTexture2D *pStereoTexture2D, const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc = nullptr);
+	HackerDepthStencilView(ID3D11DepthStencilView *pDepthStencilView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11DepthStencilView* pRightWindow, ID3D11DepthStencilView* pLeftWindow);// const D3D11_DEPTH_STENCIL_VIEW_DESC *p_desc);// StereoTexture2D *pStereoTexture2D, const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc = nullptr);
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
 		/* [in] */ REFIID riid,

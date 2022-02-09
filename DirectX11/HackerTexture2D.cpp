@@ -716,105 +716,232 @@ void HackerTexture2D::deferred_stereoize()
 	//}
 	
 }
-HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVLeft, ID3D11UnorderedAccessView** ppUAVRight)
+//HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVLeft, ID3D11UnorderedAccessView** ppUAVRight)
+//{
+//	HRESULT hr;
+//	D3D11_UNORDERED_ACCESS_VIEW_DESC new_uav_desc;
+//	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
+//		if (pDesc) {
+//			new_uav_desc = mHackerDevice->uav_desc(pDesc, this);
+//			pDesc = &new_uav_desc;
+//		}
+//		D3D11_UNORDERED_ACCESS_VIEW_DESC left_desc;
+//		D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
+//		if (pDesc)
+//		{
+//			left_desc = *pDesc;
+//			left_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+//			left_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
+//			left_desc.Texture2DArray.ArraySize = 1;
+//			left_desc.Texture2DArray.FirstArraySlice = 0;
+//			right_desc = left_desc;
+//			right_desc.Texture2DArray.FirstArraySlice = 1;
+//		}
+//		else {
+//			left_desc.Format = orig_desc.Format;
+//			left_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+//			left_desc.Texture2DArray.MipSlice = 0;
+//			left_desc.Texture2DArray.ArraySize = 1;
+//			left_desc.Texture2DArray.FirstArraySlice = 0;
+//			right_desc = left_desc;
+//			right_desc.Texture2DArray.FirstArraySlice = 1;
+//		}
+//		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, &left_desc, ppUAVLeft);
+//		if (FAILED(hr))
+//			LogDebug(" failed to create left uav %i \n", hr);
+//		else
+//			mHackerDevice->migotoResourceCount++;
+//		//if (is_stereo())
+//		//{
+//			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, &right_desc, ppUAVRight);
+//			if (FAILED(hr))
+//				LogDebug(" failed to create right uav on array %i \n", hr);
+//			else
+//				mHackerDevice->migotoResourceCount++;
+//		//}
+//		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
+//		if (FAILED(hr))
+//			LogDebug(" failed to create uav %i \n", hr);
+//	}
+//	else if (is_stereo()) {
+//		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mRightTexture2D, pDesc, ppUAVRight);
+//		if (FAILED(hr))
+//			LogDebug(" failed to create right uav on duplicate %i \n", hr);
+//		else
+//			mHackerDevice->migotoResourceCount++;
+//		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
+//		if (FAILED(hr))
+//			LogDebug(" failed to create uav %i \n", hr);
+//		*ppUAVLeft = *ppUAV;
+//	}
+//	else {
+//		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
+//		if (FAILED(hr))
+//			LogDebug(" failed to create uav %i \n", hr);
+//		*ppUAVLeft = *ppUAV;
+//	}
+//
+//	return hr;
+//}
+HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11RenderTargetView** ppRTV, ID3D11RenderTargetView** ppRTVLeft, ID3D11RenderTargetView** ppRTVRight)
 {
-	HRESULT hr;
-	D3D11_UNORDERED_ACCESS_VIEW_DESC new_uav_desc;
+	LogDebug("orig resource_handle = %p\n", origResource);
 	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
-		if (pDesc) {
-			new_uav_desc = mHackerDevice->uav_desc(pDesc, this);
-			pDesc = &new_uav_desc;
-		}
-		D3D11_UNORDERED_ACCESS_VIEW_DESC left_desc;
-		D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
-		if (pDesc)
-		{
-			left_desc = *pDesc;
-			left_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-			left_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
-			left_desc.Texture2DArray.ArraySize = 1;
-			left_desc.Texture2DArray.FirstArraySlice = 0;
-			right_desc = left_desc;
-			right_desc.Texture2DArray.FirstArraySlice = 1;
-		}
-		else {
-			left_desc.Format = orig_desc.Format;
-			left_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-			left_desc.Texture2DArray.MipSlice = 0;
-			left_desc.Texture2DArray.ArraySize = 1;
-			left_desc.Texture2DArray.FirstArraySlice = 0;
-			right_desc = left_desc;
-			right_desc.Texture2DArray.FirstArraySlice = 1;
-		}
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, &left_desc, ppUAVLeft);
-		if (FAILED(hr))
-			LogDebug(" failed to create left uav %i \n", hr);
-		else
-			mHackerDevice->migotoResourceCount++;
-		//if (is_stereo())
-		//{
-			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, &right_desc, ppUAVRight);
-			if (FAILED(hr))
-				LogDebug(" failed to create right uav on array %i \n", hr);
-			else
-				mHackerDevice->migotoResourceCount++;
-		//}
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
-		if (FAILED(hr))
-			LogDebug(" failed to create uav %i \n", hr);
-	}
-	else if (is_stereo()) {
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mRightTexture2D, pDesc, ppUAVRight);
-		if (FAILED(hr))
-			LogDebug(" failed to create right uav on duplicate %i \n", hr);
-		else
-			mHackerDevice->migotoResourceCount++;
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
-		if (FAILED(hr))
-			LogDebug(" failed to create uav %i \n", hr);
-		*ppUAVLeft = *ppUAV;
-	}
-	else {
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pDesc, ppUAV);
-		if (FAILED(hr))
-			LogDebug(" failed to create uav %i \n", hr);
-		*ppUAVLeft = *ppUAV;
-	}
-
-	return hr;
-}
-void HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11RenderTargetView** ppRTVRight)
-{
-	*ppOrigResource = mOrigTexture2D;
-	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
+		D3D11_RENDER_TARGET_VIEW_DESC leftDesc;
+		D3D11_RENDER_TARGET_VIEW_DESC rightDesc;
 		if (*ppDesc) {
 			*pNewDesc = mHackerDevice->rtv_desc(*ppDesc, this);
 			*ppDesc = pNewDesc;
+			leftDesc = **ppDesc;
+			rightDesc = **ppDesc;
+			switch ((*ppDesc)->ViewDimension)
+			{
+			case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
+				leftDesc.Texture2DArray.ArraySize = 1;
+				leftDesc.Texture2DArray.FirstArraySlice = 0;
+				rightDesc.Texture2DArray.ArraySize = 1;
+				rightDesc.Texture2DArray.FirstArraySlice = 1;
+				break;
+			case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
+				leftDesc.Texture2DMSArray.ArraySize = 1;
+				leftDesc.Texture2DMSArray.FirstArraySlice = 0;
+				rightDesc.Texture2DMSArray.ArraySize = 1;
+				rightDesc.Texture2DMSArray.FirstArraySlice = 1;
+				break;
+			}
 		}
-	}
-	else if (is_stereo()) {
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mRightTexture2D, *ppDesc, ppRTVRight);
+		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
+		if (FAILED(hr)) {
+			LogDebug(" failed to create rtv %i", hr);
+			return hr;
+		}
+		if (!(*ppDesc))
+		{
+			(*ppRTV)->GetDesc(&leftDesc);
+			rightDesc = leftDesc;
+			switch (leftDesc.ViewDimension)
+			{
+			case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
+				leftDesc.Texture2DArray.ArraySize = 1;
+				leftDesc.Texture2DArray.FirstArraySlice = 0;
+				rightDesc.Texture2DArray.ArraySize = 1;
+				rightDesc.Texture2DArray.FirstArraySlice = 1;
+				break;
+			case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
+				leftDesc.Texture2DMSArray.ArraySize = 1;
+				leftDesc.Texture2DMSArray.FirstArraySlice = 0;
+				rightDesc.Texture2DMSArray.ArraySize = 1;
+				rightDesc.Texture2DMSArray.FirstArraySlice = 1;
+				break;
+			}
+		}
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, &leftDesc, ppRTVLeft);
+		if (FAILED(hr))
+			LogDebug(" failed to create left rtv %i", hr);
+		else
+			mHackerDevice->migotoResourceCount++;
+
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, &rightDesc, ppRTVRight);
 		if (FAILED(hr))
 			LogDebug(" failed to create right rtv %i", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
+	else 
+	{
+		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
+		if (FAILED(hr)) {
+			LogDebug(" failed to create rtv %i", hr);
+			return hr;
+		}
+		*ppRTVLeft = *ppRTV;
+		if (is_stereo()) {
+			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mRightTexture2D, *ppDesc, ppRTVRight);
+			if (FAILED(hr))
+				LogDebug(" failed to create right rtv %i", hr);
+			else
+				mHackerDevice->migotoResourceCount++;
+		}
+	}
 }
-void HackerTexture2D::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11DepthStencilView** ppDSVRight)
+HRESULT HackerTexture2D::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11DepthStencilView** ppDSV, ID3D11DepthStencilView** ppDSVLeft, ID3D11DepthStencilView** ppDSVRight)
 {
-	*ppOrigResource = mOrigTexture2D;
+	LogDebug("orig resource_handle = %p\n", origResource);
 	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
+		D3D11_DEPTH_STENCIL_VIEW_DESC leftDesc;
+		D3D11_DEPTH_STENCIL_VIEW_DESC rightDesc;
 		if (*ppDesc) {
 			*pNewDesc = mHackerDevice->dsv_desc(*ppDesc, this);
 			*ppDesc = pNewDesc;
+			leftDesc = **ppDesc;
+			rightDesc = **ppDesc;
+			switch ((*ppDesc)->ViewDimension)
+			{
+			case D3D11_DSV_DIMENSION_TEXTURE2DARRAY:
+				leftDesc.Texture2DArray.ArraySize = 1;
+				leftDesc.Texture2DArray.FirstArraySlice = 0;
+				rightDesc.Texture2DArray.ArraySize = 1;
+				rightDesc.Texture2DArray.FirstArraySlice = 1;
+				break;
+			case D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY:
+				leftDesc.Texture2DMSArray.ArraySize = 1;
+				leftDesc.Texture2DMSArray.FirstArraySlice = 0;
+				rightDesc.Texture2DMSArray.ArraySize = 1;
+				rightDesc.Texture2DMSArray.FirstArraySlice = 1;
+				break;
+			}
 		}
-	}
-	else if (is_stereo()) {
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mRightTexture2D, *ppDesc, ppDSVRight);
+		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
+		if (FAILED(hr)) {
+			LogDebug(" failed to create dsv %i", hr);
+			return hr;
+		}
+		if (!(*ppDesc))
+		{
+			(*ppDSV)->GetDesc(&leftDesc);
+			rightDesc = leftDesc;
+			switch (leftDesc.ViewDimension)
+			{
+			case D3D11_DSV_DIMENSION_TEXTURE2DARRAY:
+				leftDesc.Texture2DArray.ArraySize = 1;
+				leftDesc.Texture2DArray.FirstArraySlice = 0;
+				rightDesc.Texture2DArray.ArraySize = 1;
+				rightDesc.Texture2DArray.FirstArraySlice = 1;
+				break;
+			case D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY:
+				leftDesc.Texture2DMSArray.ArraySize = 1;
+				leftDesc.Texture2DMSArray.FirstArraySlice = 0;
+				rightDesc.Texture2DMSArray.ArraySize = 1;
+				rightDesc.Texture2DMSArray.FirstArraySlice = 1;
+				break;
+			}
+		}
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, &leftDesc, ppDSVLeft);
 		if (FAILED(hr))
-			LogDebug(" failed to create right rtv %i", hr);
+			LogDebug(" failed to create left dsv %i", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
+
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, &rightDesc, ppDSVRight);
+		if (FAILED(hr))
+			LogDebug(" failed to create right dsv %i", hr);
+		else
+			mHackerDevice->migotoResourceCount++;
+	}
+	else {
+		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
+		if (FAILED(hr)) {
+			LogDebug(" failed to create dsv %i", hr);
+			return hr;
+		}
+		*ppDSVLeft = *ppDSV;
+		if (is_stereo()) {
+			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mRightTexture2D, *ppDesc, ppDSVRight);
+			if (FAILED(hr))
+				LogDebug(" failed to create right dsv %i", hr);
+			else
+				mHackerDevice->migotoResourceCount++;
+		}
 	}
 }
 void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc)

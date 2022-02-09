@@ -194,7 +194,7 @@ public:
 
 	bool transform_applied;
 
-	bool stereo_render_target_duplication;
+	bool render_target_arrays;
 	std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource, hash_pair> mMapped_stereo_resources;
 
 	draw_stats stats;
@@ -264,6 +264,7 @@ public:
 	Eye dispatch_eye;
 
 	std::vector<HackerRenderTargetView*> render_targets;
+	std::vector<ID3D11RenderTargetView*> render_targets_array;
 	std::vector<ID3D11RenderTargetView*> render_targets_left;
 	std::vector<ID3D11RenderTargetView*> render_targets_right;
 

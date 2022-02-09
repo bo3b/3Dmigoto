@@ -26,14 +26,14 @@ public:
 	ID3D11UnorderedAccessView *mOrigUnorderedAccessView;
 	ID3D11UnorderedAccessView *mRightUnorderedAccessView;
 	
-	ID3D11UnorderedAccessView *mLeftWindow;
-	ID3D11UnorderedAccessView* mRightWindow;
+	//ID3D11UnorderedAccessView *mLeftWindow;
+	//ID3D11UnorderedAccessView* mRightWindow;
 	//ID3D11UnorderedAccessView* get(Eye eye);
 	//ID3D11UnorderedAccessView* left_eye();
 	//ID3D11UnorderedAccessView* right_eye();
 	//ID3D11UnorderedAccessView* orig();
 
-	HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightWindow, ID3D11UnorderedAccessView *pLeftWindow);// D3D11_UNORDERED_ACCESS_VIEW_DESC *pRightDesc);//HackerTexture2D *pStereoTexture2D, const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc = nullptr);
+	HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView);
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
 		/* [in] */ REFIID riid,

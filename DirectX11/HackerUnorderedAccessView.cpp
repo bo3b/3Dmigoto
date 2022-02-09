@@ -72,15 +72,15 @@ void HackerUnorderedAccessView::Delete()
 		//LogInfo("HackerUnorderedAccessView::Release counter=%d, this=%p\n", ulRef, this);
 	//HackerView::Delete();
 	LogInfo("HackerUnorderedAccessView::Delete this=%p\n", this);
-	if (mRightWindow) {
-		mRightWindow->Release();
+	if (mRightUnorderedAccessView) {
+		mRightUnorderedAccessView->Release();
 		mHackerDevice->migotoResourceCount--;
 	}
-	if (mLeftWindow && mLeftWindow != mOrigUnorderedAccessView)
-	{
-		mLeftWindow->Release();
-		mHackerDevice->migotoResourceCount--;
-	}
+	//if (mLeftWindow && mLeftWindow != mOrigUnorderedAccessView)
+	//{
+	//	mLeftWindow->Release();
+	//	mHackerDevice->migotoResourceCount--;
+	//}
 	if (mHackerResource)
 	{
 		if (mHackerResource->m_init_deferred_views)
@@ -142,9 +142,9 @@ ID3D11UnorderedAccessView* HackerUnorderedAccessView::get(Eye eye, UAVAccess acc
 				if (eye == Eye::Right)
 					return nullptr;
 				else
-					return mLeftWindow;
+					return mOrigUnorderedAccessView;
 			}else
-				return mLeftWindow;
+				return mOrigUnorderedAccessView;
 		}
 //	}
 			//
@@ -158,12 +158,12 @@ ID3D11UnorderedAccessView * HackerUnorderedAccessView::get(Eye eye)
 {
 	if (eye == Eye::Right)
 	{
-		if (mRightWindow)
-			return mRightWindow;
+		if (mRightUnorderedAccessView)
+			return mRightUnorderedAccessView;
 		else
 		{
-			if (mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-			{
+			//if (mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+			//{
 				D3D11_UNORDERED_ACCESS_VIEW_DESC desc;
 				mOrigUnorderedAccessView->GetDesc(&desc);
 				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->rightResource, &desc, &mRightUnorderedAccessView);
@@ -171,25 +171,25 @@ ID3D11UnorderedAccessView * HackerUnorderedAccessView::get(Eye eye)
 					LogDebug("failed to create right uav - %i \n", hr);
 				else
 					mHackerDevice->migotoResourceCount++;
-				mRightWindow = mRightUnorderedAccessView;
+				//mRightWindow = mRightUnorderedAccessView;
 				rightView = mRightUnorderedAccessView;
 				//mRight = mRightUnorderedAccessView;
-				return mRightWindow;
-			}else{
-				D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
-				mLeftWindow->GetDesc(&right_desc);
-				right_desc.Texture2DArray.FirstArraySlice = 1;// += mHackerTexture2D->orig_desc.ArraySize;
-				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->origResource, &right_desc, &mRightWindow);
-				if (FAILED(hr))
-					LogDebug("failed to create right uav - %i \n", hr);
-				else
-					mHackerDevice->migotoResourceCount++;
-				return mRightWindow;
-			}
+				return mRightUnorderedAccessView;
+			//}else{
+			//	D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
+			//	mLeftWindow->GetDesc(&right_desc);
+			//	right_desc.Texture2DArray.FirstArraySlice = 1;// += mHackerTexture2D->orig_desc.ArraySize;
+			//	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->origResource, &right_desc, &mRightWindow);
+			//	if (FAILED(hr))
+			//		LogDebug("failed to create right uav - %i \n", hr);
+			//	else
+			//		mHackerDevice->migotoResourceCount++;
+			//	return mRightWindow;
+			//}
 		}
 	}
 	else
-		return mLeftWindow;
+		return mOrigUnorderedAccessView;
 }
 
 ID3D11UnorderedAccessView * HackerUnorderedAccessView::get_right()
@@ -205,7 +205,7 @@ ID3D11UnorderedAccessView * HackerUnorderedAccessView::get_right()
 			LogDebug("failed to create right uav - %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
-		mRightWindow = mRightUnorderedAccessView;
+		//mRightWindow = mRightUnorderedAccessView;
 		rightView = mRightUnorderedAccessView;
 		return mRightUnorderedAccessView;
 	}
@@ -231,33 +231,18 @@ void HackerUnorderedAccessView::deferredStereoizeCreate()
 {
 	if (mRightUnorderedAccessView)
 		return;
-	//if (mHackerResource->rightResource)
-	//{
-		D3D11_UNORDERED_ACCESS_VIEW_DESC desc;
-		mOrigUnorderedAccessView->GetDesc(&desc);
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->rightResource, &desc, &mRightUnorderedAccessView);
-		if (FAILED(hr))
-			LogDebug("failed to create right uav - %i \n", hr);
-		else
-			mHackerDevice->migotoResourceCount++;
-		mRightWindow = mRightUnorderedAccessView;
-		rightView = mRightUnorderedAccessView;
-		//mRight = mRightUnorderedAccessView;
-	//}
-	//else if (mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array){
-	//	D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
-	//	mLeftUnorderedAccessView->GetDesc(&right_desc);
-	//	right_desc.Texture2DArray.FirstArraySlice = 1;// += mHackerTexture2D->orig_desc.ArraySize;
-	//	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->origResource, &right_desc, &mRight);
-	//	if (FAILED(hr))
-	//		LogDebug("failed to create right uav - %i \n", hr);
-	//	else
-	//		mHackerDevice->migotoResourceCount++;		
-	//}
+	D3D11_UNORDERED_ACCESS_VIEW_DESC desc;
+	mOrigUnorderedAccessView->GetDesc(&desc);
+	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerResource->rightResource, &desc, &mRightUnorderedAccessView);
+	if (FAILED(hr))
+		LogDebug("failed to create right uav - %i \n", hr);
+	else
+		mHackerDevice->migotoResourceCount++;
+	rightView = mRightUnorderedAccessView;
 }
 
-HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightWindow, ID3D11UnorderedAccessView *pLeftWindow)//D3D11_UNORDERED_ACCESS_VIEW_DESC *pRightDesc)//StereoTexture2D *pStereoTexture2D, const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc)
-	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, (!pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array) ? nullptr : pRightWindow), mOrigUnorderedAccessView(pUnorderedAccessView), mRightWindow(pRightWindow), mRightUnorderedAccessView((!pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array) ? nullptr : pRightWindow), mLeftWindow(pLeftWindow)//right_desc(*pRightDesc), mRightUnorderedAccessView(pRightUnorderedAccessView)//, mEyeLastBoundAsInput(BoundEye::Unbound)
+HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView)
+	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView)
 {
 	if (pHackerResource) {
 		pHackerResource->origResource->AddRef();

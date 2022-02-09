@@ -1078,9 +1078,9 @@ HRESULT WINAPI D3D11CreateDevice(
 	//retDevice->AddRef();
 //	test = retDevice->Release();
 
-//#if _DEBUG_LAYER
-//	ShowDebugInfo(retDevice);
-//#endif
+#if _DEBUG_LAYER
+	ShowDebugInfo(retDevice);
+#endif
 	//retDevice->AddRef();
 //	test = retDevice->Release();
 	if (G->gForceStereo == 2)
@@ -1205,9 +1205,9 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	analyse_iunknown(retContext);
 	analyse_iunknown(retSwapChain);
 
-//#if _DEBUG_LAYER
-//	ShowDebugInfo(retDevice);
-//#endif
+#if _DEBUG_LAYER
+	ShowDebugInfo(retDevice);
+#endif
 	if (G->gForceStereo == 2)
 	{
 		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext);

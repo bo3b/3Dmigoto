@@ -50,6 +50,7 @@ HackerView::HackerView(HackerDeviceDirectMode* pHackerDevice, HackerResource *pH
 	, deferredViews(pHackerResource ? pHackerResource->deferredViews() : false)
 	,origView(pOrigView)
 	,rightView(pRightView)
+	,stereoAllowed(pHackerResource ? pHackerResource->stereoAllowed : false)
 {
 	//if (pHackerTexture2D)
 		//pHackerTexture2D->Bound();

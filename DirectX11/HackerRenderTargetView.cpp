@@ -79,6 +79,16 @@ void HackerRenderTargetView::Delete()
 	//if (!gLogDebug)
 	//HackerView::Delete();
 	LogInfo("HackerRenderTargetView::Delete this=%p\n", this);
+	if (mLeftWindow != mOrigRenderTargetView)
+	{
+		mLeftWindow->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
+	if (mRightWindow != mRightRenderTargetView)
+	{
+		mRightWindow->Release();
+		mHackerDevice->migotoResourceCount--;
+	}
 	if (mRightRenderTargetView) {
 		mRightRenderTargetView->Release();
 		mHackerDevice->migotoResourceCount--;
@@ -112,8 +122,8 @@ void HackerRenderTargetView::deferredStereoizeCreate()
 {
 	if (mRightRenderTargetView)
 		return;
-	if (mHackerResource->rightResource)
-	{
+	//if (mHackerResource->rightResource)
+	//{
 		D3D11_RENDER_TARGET_VIEW_DESC desc;
 		mOrigRenderTargetView->GetDesc(&desc);
 		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mHackerResource->rightResource, &desc, &mRightRenderTargetView);
@@ -121,9 +131,9 @@ void HackerRenderTargetView::deferredStereoizeCreate()
 			LogDebug(" failed to create right rtv %i", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
+		mRightWindow = mRightRenderTargetView;
 		rightView = mRightRenderTargetView;
-		//mRightView = mRightRenderTargetView;
-	}
+	//}
 }
 
 ID3D11RenderTargetView * HackerRenderTargetView::get_right()
@@ -178,8 +188,8 @@ ID3D11RenderTargetView * HackerRenderTargetView::get_right()
 	//}
 }
 
-HackerRenderTargetView::HackerRenderTargetView(ID3D11RenderTargetView *pRenderTargetView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11RenderTargetView *pRightRenderTargetView)//const D3D11_RENDER_TARGET_VIEW_DESC *p_desc)//, UINT orig_array_size)//StereoTexture2D *pStereoTexture2D, const D3D11_RENDER_TARGET_VIEW_DESC *pDesc)
-	: HackerView(pHackerDevice, pHackerResource, pRenderTargetView, pRightRenderTargetView), mOrigRenderTargetView(pRenderTargetView), mRightRenderTargetView(pRightRenderTargetView)//, orig_desc(*p_orig_desc)//, orig_array_size(orig_array_size)
+HackerRenderTargetView::HackerRenderTargetView(ID3D11RenderTargetView *pRenderTargetView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11RenderTargetView* pRightWindow, ID3D11RenderTargetView* pLeftWindow)//const D3D11_RENDER_TARGET_VIEW_DESC *p_desc)//, UINT orig_array_size)//StereoTexture2D *pStereoTexture2D, const D3D11_RENDER_TARGET_VIEW_DESC *pDesc)
+	: HackerView(pHackerDevice, pHackerResource, pRenderTargetView, !pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mOrigRenderTargetView(pRenderTargetView), mRightRenderTargetView(!pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mLeftWindow(pLeftWindow), mRightWindow(pRightWindow)
 {
 	if (pHackerResource)
 	{

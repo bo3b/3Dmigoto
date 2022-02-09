@@ -5729,7 +5729,6 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 		_rendertarget = true;
 	if (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 	{
-			
 		dm_desc = *pNewDesc;
 		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 			_stereo = true;
@@ -5737,7 +5736,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc);
-		if (_rendertarget && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 				dm_desc.ArraySize *= 2;
@@ -5792,7 +5791,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			}
 		LeaveCriticalSection(&G->mCriticalSection);
 		hook_resource(pTexture2D);
-		if (newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || (_rendertarget && _rt_stereo_mode == RenderTargetStereoMode::Array))// && b_should_stereoize)// || b_shader_resource))
+		if (newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || (_rt_stereo_mode == RenderTargetStereoMode::Array))// && b_should_stereoize)// || b_shader_resource))
 		{
 			HackerTexture2D *pWrappedTexture = new HackerTexture2D(pTexture2D, this, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, newMode < 0 ? SurfaceCreateMode::Auto : (SurfaceCreateMode)newMode, possibleGameResolution, dm_game_3dvision_fix_stereo_sig);// , _stereo_recreate);// , b_should_stereoize, b_shader_resource);
 			*ppTexture2D = pWrappedTexture;

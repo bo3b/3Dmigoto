@@ -28,6 +28,7 @@ protected:
 	//bool m_is_stereo;
 public:
 	bool deferredViews;
+	bool stereoAllowed;
 	//void Bound();
 	//void Unbound();
 	ID3D11View* rightView;
@@ -38,7 +39,7 @@ public:
 	//HackerResource *mHackerResource;
 	HackerResource* mHackerResource;
 	HackerDeviceDirectMode* mHackerDevice;
-	HackerView(HackerDeviceDirectMode* pHackerDevice, HackerResource*pHackerResource, ID3D11View *pOrigView, ID3D11View *pRightView);
+	HackerView(HackerDeviceDirectMode* pHackerDevice, HackerResource* pHackerResource, ID3D11View *pOrigView, ID3D11View *pRightView);
 	bool is_stereo();
 	//bool is_shader_resource();
 	//ID3D11View* get(Eye eye);

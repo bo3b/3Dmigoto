@@ -21,6 +21,9 @@ public:
 	//UINT orig_array_size;
 	ID3D11RenderTargetView *mOrigRenderTargetView;
 	ID3D11RenderTargetView *mRightRenderTargetView;
+
+	ID3D11RenderTargetView* mLeftWindow;
+	ID3D11RenderTargetView* mRightWindow;
 	//ID3D11RenderTargetView *mRightRenderTarget;
 	//ID3D11RenderTargetView* get(Eye eye);
 	//ID3D11RenderTargetView* left_eye();
@@ -30,7 +33,7 @@ public:
 
 	ID3D11RenderTargetView* get_right();
 
-	HackerRenderTargetView(ID3D11RenderTargetView *pRenderTargetView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11RenderTargetView *pRightRenderTargetView);// const D3D11_RENDER_TARGET_VIEW_DESC *p_desc);// , const D3D11_RENDER_TARGET_VIEW_DESC *pDesc = nullptr);
+	HackerRenderTargetView(ID3D11RenderTargetView *pRenderTargetView, HackerDeviceDirectMode *pHackerDevice, HackerResource *pHackerResource, ID3D11RenderTargetView* pRightWindow, ID3D11RenderTargetView* pLeftWindow);// const D3D11_RENDER_TARGET_VIEW_DESC *p_desc);// , const D3D11_RENDER_TARGET_VIEW_DESC *pDesc = nullptr);
 
 	//STDMETHOD(QueryInterface)(THIS_ REFIID riid, void** ppvObj);
 	//STDMETHOD_(ULONG, AddRef)(THIS);

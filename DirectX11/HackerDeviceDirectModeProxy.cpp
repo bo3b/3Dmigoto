@@ -338,20 +338,19 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
 	ID3D11Resource *pOrigResource = pResource;
 	HackerResource *pHackerRes = nullptr;
 	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
-	ID3D11UnorderedAccessView *pLeftUAVView = nullptr;
+	//ID3D11UnorderedAccessView *pLeftUAVView = nullptr;
 	ID3D11UnorderedAccessView *pRightUAVView = nullptr;
 	ID3D11UnorderedAccessView *pUAVView = nullptr;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pLeftUAVView, &pRightUAVView);
+		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView);
 	else {
 		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pDesc, &pUAVView);
 		if (FAILED(hr))
 			LogDebug(" failed to create orig uav %i \n", hr);
-		pLeftUAVView = pUAVView;
 	}
 	if (pUAVView)
 	{	
-		*ppUAView = reinterpret_cast<ID3D11UnorderedAccessView*>(new HackerUnorderedAccessView(pUAVView, mHackerDevice, pHackerRes, pRightUAVView, pLeftUAVView));
+		*ppUAView = new HackerUnorderedAccessView(pUAVView, mHackerDevice, pHackerRes, pRightUAVView);
 		LogDebug("HackerDeviceDirectModeProxy::CreateUnorderedAccessView = %p \n", *ppUAView);
 	}
 	return hr;
@@ -370,18 +369,20 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRenderTargetView(THIS_
 	HackerResource *pHackerRes = nullptr;
 	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 	D3D11_RENDER_TARGET_VIEW_DESC new_desc;
+	ID3D11RenderTargetView* pLeftRTView = nullptr;
 	ID3D11RenderTargetView *pRightRTView = nullptr;
+	ID3D11RenderTargetView* pRTView = nullptr;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateRenderTargetView(&pDesc, &new_desc, &pOrigResource, &pRightRTView);
-	LogDebug("orig resource_handle = %p\n", pOrigResource);
-	//LogDebug("2DMipSlice - %i , new dimension - %i, first slice - %i, array_size - %i, 2DArrrayMipslice - %i\n", pDesc ? pDesc->Texture2D.MipSlice : -1, pDesc->ViewDimension, pDesc->Texture2DArray.FirstArraySlice, pDesc->Texture2DArray.ArraySize, pDesc->Texture2DArray.MipSlice);
-	ID3D11RenderTargetView *pRTView;
-	hr = mOrigDevice1->CreateRenderTargetView(pOrigResource, pDesc, &pRTView);
+		pHackerRes->CreateRenderTargetView(&pDesc, &new_desc, &pRTView, &pLeftRTView, &pRightRTView);
+	else {
+		hr = mOrigDevice1->CreateRenderTargetView(pOrigResource, pDesc, &pRTView);
+		LogDebug("orig resource_handle = %p\n", pOrigResource);
+	}
 	if (FAILED(hr))
 		LogDebug(" failed to create rtv %i \n", hr);
 	if (pRTView)
 	{
-		*ppRTView = reinterpret_cast<ID3D11RenderTargetView*>(new HackerRenderTargetView(pRTView, mHackerDevice, pHackerRes, pRightRTView));
+		*ppRTView = new HackerRenderTargetView(pRTView, mHackerDevice, pHackerRes, pRightRTView, pLeftRTView);
 		LogDebug("HackerDeviceDirectModeProxy::CreateRenderTargetView = %p \n", *ppRTView);
 	}
 	return hr;
@@ -404,14 +405,18 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateDepthStencilView(THIS_
 		HackerResource *pHackerRes = nullptr;
 		D3D11_DEPTH_STENCIL_VIEW_DESC new_desc;
 		ID3D11DepthStencilView *pRightDepthStencilView = nullptr;
+		ID3D11DepthStencilView* pLeftDepthStencilView = nullptr;
 		hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 		if (!FAILED(hr) && pHackerRes)
-			pHackerRes->CreateDepthStencilView(&pDesc, &new_desc, &pOrigResource, &pRightDepthStencilView);
-		hr = mOrigDevice1->CreateDepthStencilView(pOrigResource, pDesc, &pOrigDepthStencilView);
+			pHackerRes->CreateDepthStencilView(&pDesc, &new_desc, &pOrigDepthStencilView, &pLeftDepthStencilView, &pRightDepthStencilView);
+		else {
+			hr = mOrigDevice1->CreateDepthStencilView(pOrigResource, pDesc, &pOrigDepthStencilView);
+			LogDebug("orig resource_handle = %p\n", pOrigResource);
+		}
 		if (FAILED(hr))
 			LogDebug(" failed to create depth stencil view %i", hr);
 		if (pOrigDepthStencilView) {
-			HackerDepthStencilView *pWrappedDepthStencilView = new HackerDepthStencilView(pOrigDepthStencilView, mHackerDevice, pHackerRes, pRightDepthStencilView);
+			HackerDepthStencilView *pWrappedDepthStencilView = new HackerDepthStencilView(pOrigDepthStencilView, mHackerDevice, pHackerRes, pRightDepthStencilView, pLeftDepthStencilView);
 			*ppDepthStencilView = pWrappedDepthStencilView;
 		}
 		else
@@ -1168,7 +1173,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc);
-		if (_rendertarget && dm_desc.ArraySize == 1 && mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 			dm_desc.ArraySize *= 2;
@@ -1207,7 +1212,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	if (hr == S_OK && ppTexture2D)
 	{
 		hook_resource(pTexture2D);
-		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || (_rendertarget && _rt_stereo_mode == RenderTargetStereoMode::Array))
+		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || _rt_stereo_mode == RenderTargetStereoMode::Array)
 		{
 			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode < 0 ? SurfaceCreateMode::Auto : (SurfaceCreateMode)createMode, false, false);//reverse stereo blit?
 			*ppTexture2D = pWrappedTexture;

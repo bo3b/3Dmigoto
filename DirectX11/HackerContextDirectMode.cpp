@@ -51,9 +51,10 @@ HackerContextDirectMode::HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11
 	mono_rtvs_bound(0),
 	mono_uavs_bound(0),
 	render_targets(std::vector<HackerRenderTargetView*>(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, nullptr)),
+	render_targets_array(std::vector<ID3D11RenderTargetView*>(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, nullptr)),
 	render_targets_left(std::vector<ID3D11RenderTargetView*>(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, nullptr)),
 	render_targets_right(std::vector<ID3D11RenderTargetView*>(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, nullptr)),
-	stereo_render_target_duplication(false),
+	render_target_arrays(false),
 	unordered_access_views(std::vector<HackerUnorderedAccessView*>(D3D11_PS_CS_UAV_REGISTER_COUNT, nullptr)),
 	unordered_access_views_left(std::vector<ID3D11UnorderedAccessView*>(D3D11_PS_CS_UAV_REGISTER_COUNT, nullptr)),
 	unordered_access_views_right(std::vector<ID3D11UnorderedAccessView*>(D3D11_PS_CS_UAV_REGISTER_COUNT, nullptr)),
@@ -3469,7 +3470,7 @@ void HackerContextDirectMode::StateCleared()
 	mSetRealShaderGS = nullptr;
 
 	transform_applied = false;
-	stereo_render_target_duplication = false;
+	//stereo_render_target_duplication = false;
 
 	std::pair<HackerShaderResourceView*, Eye>* pSRV = nullptr;
 	for (UINT i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; i++) {
