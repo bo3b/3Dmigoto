@@ -253,7 +253,7 @@ void ForceDisplayMode(DXGI_SWAP_CHAIN_DESC* pDesc)
 		LogInfo("->Forcing refresh rate to = %f\n",
 			(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
 	}
-	if (G->SCREEN_UPSCALING > 1)
+	if (G->SCREEN_UPSCALING > 0)
 	{
 		if (G->SCREEN_WIDTH >= 0)
 		{
@@ -366,7 +366,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
-		if (G->SCREEN_UPSCALING > 1)
+		if (G->SCREEN_UPSCALING > 0)
 		{
 			if (G->SCREEN_WIDTH > 0)
 			{
@@ -563,7 +563,7 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	}
 	else								// Upscaling case
 	{
-		if (G->SCREEN_UPSCALING == 1) {
+		/*if (G->SCREEN_UPSCALING == 1) {
 			if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 			{
 				origSwapChain->SetFullscreenState(TRUE, nullptr);
@@ -572,12 +572,12 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 				overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
 				origSwapChain->SetFullscreenState(FALSE, nullptr);
 			}
-		}
+		}*/
 		swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
 			origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
 
-		if (G->SCREEN_UPSCALING == 3 || !origSwapChainDesc->Windowed)
+		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 		{
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
@@ -622,22 +622,22 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 
 	hackerContext = hackerDevice->GetHackerContext();
 
-	if (G->SCREEN_UPSCALING == 1) {
-		if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		{
-			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-			overrideSwapChainDesc->BufferDesc.Width = G->SCREEN_WIDTH;
-			overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
-			origSwapChain->SetFullscreenState(FALSE, nullptr);
-		}
-	}
+	//if (G->SCREEN_UPSCALING == 1) {
+	//	if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+	//	{
+	//		origSwapChain->SetFullscreenState(TRUE, nullptr);
+	//		origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
+	//		overrideSwapChainDesc->BufferDesc.Width = G->SCREEN_WIDTH;
+	//		overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
+	//		origSwapChain->SetFullscreenState(FALSE, nullptr);
+	//	}
+	//}
 	
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
-	if (G->SCREEN_UPSCALING == 3 || !origSwapChainDesc->Windowed)
+	if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 	{
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
@@ -858,21 +858,21 @@ static void wrap_factory2_swap_chain(
 	}
 	else								// Upscaling case
 	{
-		if (G->SCREEN_UPSCALING == 1) {
-			if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-			{
-				origSwapChain->SetFullscreenState(TRUE, nullptr);
-				origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-				overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
-				overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
-				origSwapChain->SetFullscreenState(FALSE, nullptr);
-			}
-		}
+		//if (G->SCREEN_UPSCALING == 1) {
+		//	if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		//	{
+		//		origSwapChain->SetFullscreenState(TRUE, nullptr);
+		//		origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
+		//		overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
+		//		overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
+		//		origSwapChain->SetFullscreenState(FALSE, nullptr);
+		//	}
+		//}
 		hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
 			origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
 
-		if (G->SCREEN_UPSCALING == 3 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
@@ -910,20 +910,20 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
-	if (G->SCREEN_UPSCALING == 1) {
-		if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		{
-			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-			overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
-			overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
-			origSwapChain->SetFullscreenState(FALSE, nullptr);
-		}
-	}
+	//if (G->SCREEN_UPSCALING == 1) {
+	//	if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+	//	{
+	//		origSwapChain->SetFullscreenState(TRUE, nullptr);
+	//		origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
+	//		overrideSwapChainDesc->Width = G->SCREEN_WIDTH;
+	//		overrideSwapChainDesc->Height = G->SCREEN_HEIGHT;
+	//		origSwapChain->SetFullscreenState(FALSE, nullptr);
+	//	}
+	//}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
-	if (G->SCREEN_UPSCALING == 3 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+	if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 	{
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start

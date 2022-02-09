@@ -932,12 +932,39 @@ void HackerSwapChainDirectMode::FrameActions()
 #ifdef _WIN64
 				if (G->gDirectMode == SpatialLabs) 
 				{
-					
+					if (!mInitStereoWeaver)
+					{
+						SpatialLabs3D::WeavingInfo info;
+						info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
+						info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
+						info._render_width = G->SCREEN_WIDTH;
+						info._render_height = G->SCREEN_HEIGHT;
+
+						LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+
+						SpatialLabs3D::StartSRWeaver(info);
+
+						//this is neccessary for Kingdom Come Deliverance when upscaling, not exactly sure why. If the target isn't resized after starting the weaver then the camera is on, but 3D doesn't engage.
+						DXGI_SWAP_CHAIN_DESC sc_desc;
+						mOrigSwapChain1->GetDesc(&sc_desc);
+						DXGI_MODE_DESC desc;
+						desc.Width = G->SCREEN_WIDTH;
+						desc.Height = G->SCREEN_HEIGHT;
+						desc.Format = sc_desc.BufferDesc.Format;
+						desc.RefreshRate = sc_desc.BufferDesc.RefreshRate;
+						desc.Scaling = sc_desc.BufferDesc.Scaling;
+						desc.ScanlineOrdering = sc_desc.BufferDesc.ScanlineOrdering;
+						mOrigSwapChain1->ResizeTarget(&desc);
+						//mOrigSwapChain1->SetFullscreenState(TRUE, nullptr);
+						mInitStereoWeaver = true;
+					}
+					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
 					viewport.Width = mActualBBWidth * 2;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
+					
 					SpatialLabs3D::GetRTV(&pSpatialLabsRTV);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
+					pSpatialLabsRTV->Release();
 				}
 				else {
 					viewport.Width = mActualBBWidth;
@@ -960,6 +987,9 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					SpatialLabs3D::Render();
+					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
+					//pSpatialLabsRTV->Release();
 				}
 #endif
 
@@ -1019,20 +1049,40 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 {
 	mHackerDeviceDM = pHackerDevice;
 	mHackerContextDM = pHackerContext;
-#ifdef _WIN64
-	if (G->gDirectMode == SpatialLabs)
-	{
-		SpatialLabs3D::WeavingInfo info;
-		info._device = pHackerDevice->GetPassThroughOrigDevice1();
-		info._deviceContext = pHackerDevice->GetPassThroughOrigContext1();
-		info._render_width = G->SCREEN_WIDTH;
-		info._render_height = G->SCREEN_HEIGHT;
-
-		LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-
-		SpatialLabs3D::StartSRWeaver(info);
-	}
-#endif
+//#ifdef _WIN64
+//	if (G->gDirectMode == SpatialLabs)
+//	{
+////		SpatialLabs3D::WeavingInfo info;
+////		info._device = pHackerDevice->GetPassThroughOrigDevice1();
+////		info._deviceContext = pHackerDevice->GetPassThroughOrigContext1();
+////		info._render_width = G->SCREEN_WIDTH;
+////		info._render_height = G->SCREEN_HEIGHT;
+////
+////		LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+////
+////		SpatialLabs3D::StartSRWeaver(info);
+//
+//			SpatialLabs3D::WeavingInfo info;
+//			info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
+//			info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
+//			info._render_width = G->SCREEN_WIDTH;
+//			info._render_height = G->SCREEN_HEIGHT;
+//
+//			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+//
+//			SpatialLabs3D::StartSRWeaver(info);
+//			DXGI_SWAP_CHAIN_DESC sc_desc;
+//			mOrigSwapChain1->GetDesc(&sc_desc);
+//			DXGI_MODE_DESC desc;
+//			desc.Width = G->SCREEN_WIDTH;
+//			desc.Height = G->SCREEN_HEIGHT;
+//			desc.Format = sc_desc.BufferDesc.Format;
+//			desc.RefreshRate = sc_desc.BufferDesc.RefreshRate;
+//			desc.Scaling = sc_desc.BufferDesc.Scaling;
+//			desc.ScanlineOrdering = sc_desc.BufferDesc.ScanlineOrdering;
+//			mOrigSwapChain1->ResizeTarget(&desc);
+//	}
+//#endif
 
 	// Bump the refcounts on the device and context to make sure they can't
 	// be released as long as the swap chain is alive and we may be
@@ -1076,6 +1126,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
+	, mInitStereoWeaver(false)
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1089,6 +1140,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
+	, mInitStereoWeaver(false)
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1270,6 +1322,10 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 //#ifdef _WIN64
 //		SR::RemoveResources();
 //#endif
+//#ifdef _WIN64
+//		if (G->gDirectMode == SpatialLabs)
+//			SpatialLabs3D::StopSRWeaver();
+//#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
@@ -1277,6 +1333,20 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		{
 			CreateFakeBackBufferResources(BufferCount, Width, Height);
 			CreateRealBackBufferResources();
+//#ifdef _WIN64
+//			if (G->gDirectMode == SpatialLabs)
+//			{
+//				SpatialLabs3D::WeavingInfo info;
+//				info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
+//				info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
+//				info._render_width = G->SCREEN_WIDTH;
+//				info._render_height = G->SCREEN_HEIGHT;
+//
+//				LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+//
+//				SpatialLabs3D::StartSRWeaver(info);
+//			}
+//#endif
 		}
 		return hr;
 	}
@@ -3365,7 +3435,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	else
 	{
-		if (G->SCREEN_UPSCALING == 3)
+		if (G->SCREEN_UPSCALING == 2)
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
 		}
@@ -3650,7 +3720,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 
 	HRESULT hr;
 
-	if (G->SCREEN_UPSCALING == 3)
+	if (G->SCREEN_UPSCALING == 2)
 	{
 		DEVMODE dmScreenSettings;
 		memset(&dmScreenSettings, 0, sizeof(dmScreenSettings));

@@ -298,6 +298,8 @@ private:
 	void AutoconvergenceUAV();
 	void Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext);
 
+	bool mInitStereoWeaver;
+
 public:
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	HackerContextDirectMode* mHackerContextDM;
