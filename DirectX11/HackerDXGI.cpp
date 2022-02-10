@@ -964,7 +964,7 @@ void HackerSwapChainDirectMode::FrameActions()
 					
 					SpatialLabs3D::GetRTV(&pSpatialLabsRTV);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
-					pSpatialLabsRTV->Release();
+					//pSpatialLabsRTV->Release();
 				}
 				else {
 					viewport.Width = mActualBBWidth;
