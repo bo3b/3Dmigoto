@@ -296,8 +296,9 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
-
-	if (G->SCREEN_FULLSCREEN == 3)
+	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -348,8 +349,9 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 		}
 	}
-
-	if (G->SCREEN_FULLSCREEN == 3)
+	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:

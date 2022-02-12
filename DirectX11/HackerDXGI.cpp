@@ -943,19 +943,6 @@ void HackerSwapChainDirectMode::FrameActions()
 						LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
 
 						SpatialLabs3D::StartSRWeaver(info);
-
-						//this is neccessary for Kingdom Come Deliverance when upscaling, not exactly sure why. If the target isn't resized after starting the weaver then the camera is on, but 3D doesn't engage.
-						DXGI_SWAP_CHAIN_DESC sc_desc;
-						mOrigSwapChain1->GetDesc(&sc_desc);
-						DXGI_MODE_DESC desc;
-						desc.Width = G->SCREEN_WIDTH;
-						desc.Height = G->SCREEN_HEIGHT;
-						desc.Format = sc_desc.BufferDesc.Format;
-						desc.RefreshRate = sc_desc.BufferDesc.RefreshRate;
-						desc.Scaling = sc_desc.BufferDesc.Scaling;
-						desc.ScanlineOrdering = sc_desc.BufferDesc.ScanlineOrdering;
-						mOrigSwapChain1->ResizeTarget(&desc);
-						//mOrigSwapChain1->SetFullscreenState(TRUE, nullptr);
 						mInitStereoWeaver = true;
 					}
 					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
@@ -1198,7 +1185,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1328,7 +1317,9 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 //#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
+		G->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+		G->upscaling_hooks_armed = true;
 		if (!FAILED(hr))
 		{
 			CreateFakeBackBufferResources(BufferCount, Width, Height);
@@ -1413,7 +1404,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3741,6 +3734,9 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// force upscaled resolution
 		md.Width = mActualBBWidth;
 		md.Height = mActualBBHeight;
+		//this is neccessary for the cursor and sr rendering to work properly when upscaling. The client rect can be set to weird values otherwise.
+		md.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+
 
 		// Temporarily disable the GetClientRect() hook since DirectX
 		// itself will call that and we want it to get the real
