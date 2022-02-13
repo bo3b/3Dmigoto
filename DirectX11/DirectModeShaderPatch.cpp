@@ -1345,7 +1345,9 @@ enum PatchType
 	Separation,
 	LD,
 	Eye, 
-	RawSeparation
+	RawSeparation,
+	Ret, 
+	Retc
 };
 struct Operand1
 {
@@ -1354,6 +1356,7 @@ struct Operand1
 	uint32_t num_tokens;
 	OPERAND_TYPE type;
 	uint32_t write_mask;
+	uint32_t componet_sel;
 	std::vector<uint32_t> indexDimsImmediate;
 	std::vector<Operand1*> indexDimsRelative;
 	uint32_t extended;
@@ -1614,7 +1617,7 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 		}
 		num_tokens++;
 	}
-	pIns_operands->push_back(Operand1{ operand, operand_reg, num_tokens, type, DecodeOperand4CompMask(*operand), indexDimsImmediate, indexDimsRelative, extended });
+	pIns_operands->push_back(Operand1{ operand, operand_reg, num_tokens, type, DecodeOperand4CompMask(*operand), DecodeOperand4CompSel1(*operand), indexDimsImmediate, indexDimsRelative, extended });
 	ins_offset += num_tokens;
 }
 void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uint32_t ins_length, vector<Operand1>* pInsOperands)
@@ -3915,14 +3918,550 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 //		}
 //	}
 //}
-bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int64_t *p_retPos, int *p_tempIndex, int *p_positionIndex, int RTArrayReg, bool *pStereoTransform, int per_context_reg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+void ToInsertTransformMovc(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)
+{
+	p_to_insert->push_back(OPCODE_ADD + (8 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back(((1 << 31) & 0x80000000) | (((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+	//p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+	p_to_insert->push_back(tempIndex + 2);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 2);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 2);
+
+	if (p_to_insert_auto_scissor)
+	{
+		*p_to_insert_auto_scissor = vector<uint32_t>(*p_to_insert);
+		if (RTArrayReg >= 0)
+			(*p_to_insert_auto_scissor)[2] += 1;
+		//(*p_to_insert_auto_scissor)[p_to_insert_auto_scissor->size() - 3] += 2;
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_NE + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3F800000);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(positionIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_RCP + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (8 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(11);
+		p_to_insert_auto_scissor->push_back(1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3F000000);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_ADD + (8 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(11);
+		p_to_insert_auto_scissor->push_back(1);*/
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(0);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (6 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(0);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3e800000);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(1);
+
+		//p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+
+		p_to_insert_auto_scissor->push_back(OPCODE_LT + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(0);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+	}
+
+	p_to_insert->push_back(OPCODE_MAD + (9 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+	//p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	//p_to_insert->push_back(13);
+	//p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_NE + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0x3F800000);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_AND + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((cComp << 4) & 0x00000030)));
+	p_to_insert->push_back(cReg);
+
+	p_to_insert->push_back(OPCODE_MOVC + (9 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(positionIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	p_to_insert->push_back(tempIndex);
+}
+void ToInsertTransformMov(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg)
+{
+	p_to_insert->push_back(OPCODE_ADD + (8 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back(((1 << 31) & 0x80000000) | (((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+	//p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+	p_to_insert->push_back(tempIndex + 2);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 2);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 2);
+
+	if (p_to_insert_auto_scissor)
+	{
+		*p_to_insert_auto_scissor = vector<uint32_t>(*p_to_insert);
+		if (RTArrayReg >= 0)
+			(*p_to_insert_auto_scissor)[2] += 1;
+		//(*p_to_insert_auto_scissor)[p_to_insert_auto_scissor->size() - 3] += 2;
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_NE + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3F800000);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(positionIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_RCP + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (8 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(11);
+		p_to_insert_auto_scissor->push_back(1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3F000000);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_ADD + (8 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(11);
+		p_to_insert_auto_scissor->push_back(1);*/
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(0);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (6 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(0);
+
+		/*p_to_insert_auto_scissor->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0x3e800000);*/
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_ADD + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+		p_to_insert_auto_scissor->push_back(per_context_reg);
+		p_to_insert_auto_scissor->push_back(1);
+
+		//p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
+
+		p_to_insert_auto_scissor->push_back(OPCODE_LT + (7 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert_auto_scissor->push_back(0);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOVC + (9 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert_auto_scissor->push_back(tempIndex + 1);
+
+		p_to_insert_auto_scissor->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert_auto_scissor->push_back(0);
+		p_to_insert_auto_scissor->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert_auto_scissor->push_back(tempIndex);
+
+	}
+
+	p_to_insert->push_back(OPCODE_MAD + (9 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+	//p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	//p_to_insert->push_back(13);
+	//p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_NE + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0x3F800000);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_MOVC + (9 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(tempIndex);
+
+
+	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(positionIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	p_to_insert->push_back(tempIndex);
+}
+void ToInsertStart(vector<uint32_t>* p_to_insert, int RTArrayReg, int tempIndex, int stereoReg)
+{
+	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+	p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+	p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	p_to_insert->push_back(stereoReg);
+
+	if (RTArrayReg >= 0)
+	{
+		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert->push_back(RTArrayReg);
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert->push_back(tempIndex + 1);
+	}
+}
+void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int32_t* pExtra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
+{
+	uint64_t insertPos = origPos + *pExtra_tokens;
+	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
+	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
+	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
+	*pExtra_tokens += (uint32_t)p_to_insert->size();
+}
+bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, bool stereoTransform, int per_context_reg)
 {
 	uint32_t *pTempDecl = nullptr;
 	vector<Operand> insOperands;
 	bool stereo_param_decl = false;
-	//uint32_t *scissorOperand = nullptr;
-	//bool stereo_param_decl_12 = false;
-	
 	std::vector<Operand1> operands;
 
 	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_sep;
@@ -3938,6 +4477,13 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 	uint32_t slot;
 	uint32_t tempOffset = 0;
 	uint32_t insExtended = 0;
+
+	int32_t startPos = -1;
+	int32_t tempIndex = -1;
+	int32_t positionIndex = -1;
+	bool _stereoTransform = stereoTransform;
+
+	bool declarations = false;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -3949,122 +4495,63 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 		}
 		else {
 			ui32TokenLength = DecodeInstructionLength(*pui32CurrentToken);
-			switch (eOpcode)
+			if (is_declaration(eOpcode))
 			{
-			case OPCODE_DCL_TEMPS:
-				pTempDecl = (pui32CurrentToken + 1);
-				*p_tempIndex = *pTempDecl;
-				tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
-				break;
-			case OPCODE_DCL_OUTPUT_SIV:
-				if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
+				declarations = true;
+				switch (eOpcode)
 				{
-					*p_positionIndex = *(pui32CurrentToken + 2);
-					LogDebug("Direct Mode Patching - reg %i \n", *p_positionIndex);
-				}
-				break;
-			case OPCODE_DCL_OUTPUT:
-				if (*p_positionIndex < 0 && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
-				{
-					*p_positionIndex = *(pui32CurrentToken + 2);
-					LogDebug("Direct Mode Patching - reg %i \n", *p_positionIndex);
-				}
-				break;
-			case OPCODE_DCL_RESOURCE:
-				if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
-				{
-					////replace stereo decl
-					*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
-					//*(pui32CurrentToken + 1) = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-					//*(pui32CurrentToken + 2) = stereo_reg;
-					//*(pui32CurrentToken + 3) = 0x5555;
-					stereo_param_decl = true;
-				}
-				break;
-			case OPCODE_DCL_CONSTANT_BUFFER:
-				if (*(pui32CurrentToken + 2) == 12)
-					*pStereoTransform = false;
-				break;
-			case OPCODE_LD:
-				ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-				if ((*pStereoTransform))
-				{
-					for (uint32_t i = 0; i < operands.size(); i++)
+				case OPCODE_DCL_TEMPS:
+					pTempDecl = (pui32CurrentToken + 1);
+					tempIndex = *pTempDecl;
+					tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
+					break;
+				case OPCODE_DCL_OUTPUT_SIV:
+					if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
 					{
-						if (operands[i].type == OPERAND_TYPE_OUTPUT)
-						{
-							int regIndex = operands[i].operand_reg;// *(pui32CurrentToken + i + 1);
-							if (regIndex == *p_positionIndex)
-							{
-								LogDebug("Direct Mode Patching - rewrite reg \n");
-								(*(operands[i].operand)) &= ~0x000ff000; // clear register type
-								(*(operands[i].operand)) |= ((OPERAND_TYPE_TEMP << 12) & 0x000ff000);
-								if (pTempDecl)
-									(*(operands[i].operand + operands[i].extended + 1)) = *pTempDecl;
-								else
-									(*(operands[i].operand + operands[i].extended + 1)) = 0;
-
-							}
-						}
+						positionIndex = *(pui32CurrentToken + 2);
+						LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
 					}
-				}
-				if (operands[operands.size() - 1].operand_reg == stereo_reg)
-				{
-					to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
-					///pLD = &to_patch[to_patch.size() - 1];
-					ldOffset = (pui32CurrentToken - (*pShaderBytecodeOut).data());
-					uint32_t reg = operands[0].operand_reg;
-					std::vector<uint32_t> dstMaskComponents;
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
-						dstMaskComponents.push_back(0);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-						dstMaskComponents.push_back(1);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-						dstMaskComponents.push_back(2);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
-						dstMaskComponents.push_back(3);
-					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+					break;
+				case OPCODE_DCL_OUTPUT:
+					if (positionIndex < 0 && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
 					{
-						uint32_t srcCmp = componentOfSource(&operands[operands.size() - 1], dstMaskComponents[i]);
-						switch (srcCmp)
-						{
-						case 0:
-							stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 1:
-							stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 2:
-							stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 3:
-							stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						}
+						positionIndex = *(pui32CurrentToken + 2);
+						LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
 					}
-					operands.clear();
+					break;
+				case OPCODE_DCL_RESOURCE:
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+					{
+						////replace stereo decl
+						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
+						//*(pui32CurrentToken + 1) = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+						//*(pui32CurrentToken + 2) = stereo_reg;
+						//*(pui32CurrentToken + 3) = 0x5555;
+						stereo_param_decl = true;
+					}
+					break;
+				case OPCODE_DCL_CONSTANT_BUFFER:
+					if (*(pui32CurrentToken + 2) == 12)
+						_stereoTransform = false;
+					break;
 				}
-				else if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
-					defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended , &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
-				}else
-					operands.clear();
-				
-				break;
-			case OPCODE_RET:
-				*p_retPos = (pui32CurrentToken - (*pShaderBytecodeOut).data());
-				break;
-			default:
-				if ((*pStereoTransform))
+			}
+			else if (declarations)
+			{
+				if (startPos == -1)
+					startPos = pui32CurrentToken - (*pShaderBytecodeOut).data();
+				switch (eOpcode)
 				{
-					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended , &operands);
-					if (operands.size() > 0)
+				case OPCODE_LD:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (_stereoTransform)
 					{
 						for (uint32_t i = 0; i < operands.size(); i++)
 						{
 							if (operands[i].type == OPERAND_TYPE_OUTPUT)
 							{
-								int regIndex = operands[i].operand_reg;// *(pui32CurrentToken + i + 1);
-								if (regIndex == *p_positionIndex)
+								int regIndex = operands[i].operand_reg;
+								if (regIndex == positionIndex)
 								{
 									LogDebug("Direct Mode Patching - rewrite reg \n");
 									(*(operands[i].operand)) &= ~0x000ff000; // clear register type
@@ -4077,20 +4564,97 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 								}
 							}
 						}
-						if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0)
-							defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended , &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
-						else
-							operands.clear();
 					}
-				}
-				else {
-					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+					if (operands[operands.size() - 1].operand_reg == stereo_reg)
+					{
+						to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
+						///pLD = &to_patch[to_patch.size() - 1];
+						ldOffset = (pui32CurrentToken - (*pShaderBytecodeOut).data());
+						uint32_t reg = operands[0].operand_reg;
+						std::vector<uint32_t> dstMaskComponents;
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+							dstMaskComponents.push_back(0);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+							dstMaskComponents.push_back(1);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+							dstMaskComponents.push_back(2);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+							dstMaskComponents.push_back(3);
+						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+						{
+							uint32_t srcCmp = componentOfSource(&operands[operands.size() - 1], dstMaskComponents[i]);
+							switch (srcCmp)
+							{
+							case 0:
+								stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 1:
+								stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 2:
+								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 3:
+								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							}
+						}
+						operands.clear();
+					}
+					else if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+
+					break;
+				case OPCODE_RETC:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					to_patch.push_back(patch{ PatchType::Retc, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
+					operands.clear();
+					break;
+				case OPCODE_RET:
+					to_patch.push_back(patch{ PatchType::Ret, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, std::vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
+					break;
+				default:
+					if (_stereoTransform)
+					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended , &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+						if (operands.size() > 0)
+						{
+							for (uint32_t i = 0; i < operands.size(); i++)
+							{
+								if (operands[i].type == OPERAND_TYPE_OUTPUT)
+								{
+									int regIndex = operands[i].operand_reg;
+									if (regIndex == positionIndex)
+									{
+										LogDebug("Direct Mode Patching - rewrite reg \n");
+										(*(operands[i].operand)) &= ~0x000ff000; // clear register type
+										(*(operands[i].operand)) |= ((OPERAND_TYPE_TEMP << 12) & 0x000ff000);
+										if (pTempDecl)
+											(*(operands[i].operand + operands[i].extended + 1)) = *pTempDecl;
+										else
+											(*(operands[i].operand + operands[i].extended + 1)) = 0;
+
+									}
+								}
+							}
+							if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0)
+								defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+							else
+								operands.clear();
+						}
 					}
+					else {
+						if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+							ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+							defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+						}
+					}
+
+					break;
 				}
-				
-				break;
 			}
 		}
 		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
@@ -4099,11 +4663,11 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 	uint64_t decl_index = ((pui32FirstToken + 2) - pShaderBytecodeOut->data());
 	LogDebug("Direct Mode Patching - decl_index - %zu \n", decl_index);
 
-	if (*p_retPos < 0)
-	{
-		LogDebug("Direct Mode Patching - Could not find vertex return position \n");
-		return false;
-	}
+	//if (pRetPos->size() == 0)
+	//{
+	//	LogDebug("Direct Mode Patching - Could not find return position \n");
+	//	return false;
+	//}
 	if (to_patch.size() > 0 || RTArrayReg >= 0)
 	{
 		if (!stereo_param_decl)
@@ -4179,13 +4743,39 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 		}
 	}
 	tempOffset += *p_extra_tokens;
+
 	std::vector<uint32_t> toInsert;
+	if ((_stereoTransform && positionIndex >= 0))
+	{
+		ToInsertStart(&toInsert, RTArrayReg, tempIndex + 1, stereo_reg);
+		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
+	}
+	else if (RTArrayReg >= 0)
+	{
+		ToInsertStart(&toInsert, RTArrayReg, tempIndex, stereo_reg);
+		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
+	}
+	toInsert.clear();
 	int32_t prevInsIndex = -1;
 	int32_t prevInsOffset = -1;
 	vector<uint32_t>::iterator _it;
+	std::vector<uint32_t> transform;
+	ToInsertTransformMov(&transform, nullptr, tempIndex, positionIndex, stereo_reg, RTArrayReg, per_context_reg);
 	for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
 		switch (it->type)
 		{
+		case PatchType::Ret:
+			if (_stereoTransform && positionIndex >= 0)
+				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &transform);
+			break;
+		case PatchType::Retc:
+			if (_stereoTransform && positionIndex >= 0)
+			{
+				ToInsertTransformMovc(&toInsert, nullptr, tempIndex, positionIndex, stereo_reg, RTArrayReg, per_context_reg, it->operand.operand_reg, it->operand.componet_sel);
+				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &toInsert);
+				toInsert.clear();
+			}
+			break;
 		case PatchType::LD:
 			if (it->ins_extended > 0)
 			{
@@ -4195,8 +4785,6 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 			_it = std::find(rawSep.begin(), rawSep.end(), it->ins_index);
 			if (_it != rawSep.end())
 			{
-				//rawSep = false;
-				//*(pShaderBytecodeOut->data() + tempOffset) += 1;
 				toInsert.emplace_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
 				toInsert.emplace_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
 				toInsert.emplace_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
@@ -4213,7 +4801,6 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 			_it = std::find(eye.begin(), eye.end(), it->ins_index);
 			if (_it != eye.end())
 			{
-				//eye = false;
 				toInsert.emplace_back(OPCODE_MOVC + (9 << 24));
 				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
 				toInsert.emplace_back(it->ins_operands[0].operand_reg);
@@ -4228,206 +4815,8 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 			*p_extra_tokens += toInsert.size();
 			toInsert.clear();
 			break;
-			//case PatchType::Eye:
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030);
-			//	break;
-			//case PatchType::RawSeparation:
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
-
-			//	break;
-			//case PatchType::Seperation:
-			//	if (it->ins_index == prevInsIndex)
-			//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-			//	else
-			//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-			//	prevInsIndex = it->ins_index;
-			//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-			//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-			//	*p_extra_tokens += 1;
-			//	break;11
-			//case PatchType::Convergence:
-			//	if (it->ins_index == prevInsIndex)
-			//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-			//	else
-			//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-			//	prevInsIndex = it->ins_index;
-			//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
-
-			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-			//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-			//	*p_extra_tokens += 1;
-			//	break;
 		}
 	}
-	//tempOffset += *p_extra_tokens;
-	//std::vector<uint32_t> toInsert;
-	//int32_t prevInsIndex = -1;
-	//int32_t prevInsOffset = -1;
-	//for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
-	//	switch (it->type)
-	//	{
-	//	case PatchType::LD:
-	//		if (it->ins_extended > 0)
-	//		{
-	//			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index) + 1)) &= ~0x000007C0; // clear selection
-	//			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index) + 1)) |= ((1 << 6) & 0x000007C0);
-
-	//		}
-	//		if (rawSep)
-	//		{
-	//			rawSep = false;
-	//			*(pShaderBytecodeOut->data() + tempOffset) += 1;
-	//			toInsert.emplace_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
-	//			toInsert.emplace_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
-	//			toInsert.emplace_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
-	//			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	//			toInsert.emplace_back(*(pShaderBytecodeOut->data() + tempOffset));
-	//			toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
-	//			toInsert.emplace_back(1);
-	//			toInsert.emplace_back(0);
-	//			toInsert.emplace_back(0);
-	//			toInsert.emplace_back(0);
-	//			toInsert.emplace_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-	//			toInsert.emplace_back(stereo_reg);
-	//		}
-	//		if (eye)
-	//		{
-	//			eye = false;
-	//			toInsert.emplace_back(OPCODE_MOVC + (9 << 24));
-	//			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-	//			toInsert.emplace_back(*(pShaderBytecodeOut->data() + tempOffset));
-	//			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-	//			toInsert.emplace_back(it->operand.operand_reg);
-	//			toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-	//			toInsert.emplace_back(0x3f800000);
-	//			toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-	//			toInsert.emplace_back(0xbf800000);
-	//		}
-	//		pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index + it->ins_length))), toInsert.begin(), toInsert.end());
-	//		*p_extra_tokens += toInsert.size();
-	//		toInsert.clear();
-	//		break;
-	//	case PatchType::Eye:
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-	//		//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-	//		//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030);
-	//		break;
-	//	case PatchType::RawSeparation:
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
-
-	//		break;
-	//		//case PatchType::Seperation:
-	//		//	if (it->ins_index == prevInsIndex)
-	//		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-	//		//	else
-	//		//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-	//		//	prevInsIndex = it->ins_index;
-	//		//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-	//		//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-	//		//	*p_extra_tokens += 1;
-	//		//	break;11
-	//		//case PatchType::Convergence:
-	//		//	if (it->ins_index == prevInsIndex)
-	//		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-	//		//	else
-	//		//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-	//		//	prevInsIndex = it->ins_index;
-	//		//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
-
-	//		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-	//		//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-	//		//	*p_extra_tokens += 1;
-	//		//	break;
-	//	}
-	//}
-	//		int32_t prevInsIndex = -1;
-	//		int32_t prevInsOffset = -1;
-	//for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
-	//	switch (it->type)
-	//	{
-	//	case PatchType::LD:
-	//		pShaderBytecodeOut->erase((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))), (pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index)) + it->ins_length));
-	//		*p_extra_tokens -= it->ins_length;
-	//		break;
-	//	case PatchType::Seperation:
-	//		if (it->ins_index == prevInsIndex)
-	//			*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-	//		else
-	//			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
-	//		prevInsIndex = it->ins_index;
-	//		prevInsOffset = (*p_extra_tokens + (it->ins_index));
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-	//		pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-	//		*p_extra_tokens += 1;
-	//		break;
-	//	case PatchType::Convergence:
-	//		if (it->ins_index == prevInsIndex)
-	//			*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-	//		else
-	//			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-	//		prevInsIndex = it->ins_index;
-	//		prevInsOffset = (*p_extra_tokens + (it->ins_index));
-	//	//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
-	//		
-	//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-	//		pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-	//		*p_extra_tokens += 1;
-	//		break;
-	//	}
-	//}
 	return true;
 }
 //bool _PatchRasterizerShaderStereoReg(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t* p_extra_tokens, int64_t* p_retPos, int* p_tempIndex, int* p_positionIndex, int RTArrayReg, bool* pNvidiaStereoTransformDisabled, int patch_stereo_reg, int per_context_reg){
@@ -6041,15 +6430,45 @@ bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *p
 
 	return true;
 }
-bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int64_t *p_retPos, int RTArrayReg, int per_context_reg, bool stereoTransform)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int32_t* pExtra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
 {
-	int tempIndex = 0;
-	int positionIndex = -1;
-	bool _stereoTransform = stereoTransform;
-	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, p_extra_tokens, p_retPos, &tempIndex, &positionIndex, RTArrayReg, &_stereoTransform, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
-		return false;
+	uint64_t insertPos = origPos + *pExtra_tokens;
+	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
+	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
+	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
+	*pExtra_tokens += (uint32_t)p_to_insert->size();
 
-	ToInsertReplacement(p_to_insert, RTArrayReg, _stereoTransform, tempIndex, positionIndex, stereo_reg, per_context_reg);
+	LogDebug("Direct Mode Patching - extra_tokens - %i \n", *pExtra_tokens);
+	int32_t extra_bytes = (*pExtra_tokens * 4);
+	LogDebug("Direct Mode Patching - extra_bytes - %i \n", extra_bytes);
+	*(pShaderBytecodeOut->begin() + shaderChunkHeaderSizei) += extra_bytes;
+	for (auto it = begin(*pChunk_offsets); it != end(*pChunk_offsets); ++it) {
+		uint32_t* offset = (pShaderBytecodeOut->begin() + (*it))._Ptr;
+		*offset += extra_bytes;
+		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
+	}
+}
+void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, int32_t extra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
+{
+	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
+	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
+}
+bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+{
+	int32_t extra_tokens = 0;
+	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, stereoTransform, per_context_reg))
+		return false;
+	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
+
+	LogDebug("Direct Mode Patching - extra_tokens - %i \n", extra_tokens);
+	int32_t extra_bytes = (extra_tokens * 4);
+	LogDebug("Direct Mode Patching - extra_bytes - %i \n", extra_bytes);
+	*(pShaderBytecodeOut->begin() + shaderChunkHeaderSizei) += extra_bytes;
+	for (auto it = begin(*pChunk_offsets); it != end(*pChunk_offsets); ++it) {
+		uint32_t* offset = (pShaderBytecodeOut->begin() + (*it))._Ptr;
+		*offset += extra_bytes;
+		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
+	}
 
 	return true;
 }
@@ -6099,37 +6518,6 @@ bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_t
 //
 //	return true;
 //}
-void InsertBytes(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int32_t *pExtra_tokens, int64_t origPos, vector<uint32_t> *p_to_insert)
-{
-	uint64_t insertPos = origPos + *pExtra_tokens;
-	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
-	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
-	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
-	*pExtra_tokens += (uint32_t)p_to_insert->size();
-
-	LogDebug("Direct Mode Patching - extra_tokens - %i \n", *pExtra_tokens);
-	int32_t extra_bytes = (*pExtra_tokens * 4);
-	LogDebug("Direct Mode Patching - extra_bytes - %i \n", extra_bytes);
-	*(pShaderBytecodeOut->begin() + shaderChunkHeaderSizei) += extra_bytes;
-	for (auto it = begin(*pChunk_offsets); it != end(*pChunk_offsets); ++it) {
-		uint32_t *offset = (pShaderBytecodeOut->begin() + (*it))._Ptr;
-		*offset += extra_bytes;
-		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
-	}
-}
-void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int32_t* pExtra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
-{
-	uint64_t insertPos = origPos + *pExtra_tokens;
-	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
-	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
-	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
-	*pExtra_tokens += (uint32_t)p_to_insert->size();
-}
-void InsertBytes(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, int32_t extra_tokens, int64_t origPos, vector<uint32_t> *p_to_insert)
-{
-	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
-	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
-}
 bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int RTArrayReg, int per_context_reg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	int32_t extra_tokens = 0;
@@ -6257,10 +6645,10 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 				return false;
 		}
 		else {
-			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &to_insert, &retPos, RTArrayReg, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
+			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, RTArrayReg, stereo_reg, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
 				return false;
-			if (extra_tokens > 0)
-				InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
+			//if (extra_tokens > 0)
+				//InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
 		}
 	}
 	else {
