@@ -932,6 +932,7 @@ void HackerSwapChainDirectMode::FrameActions()
 #ifdef _WIN64
 				if (G->gDirectMode == SpatialLabs) 
 				{
+					G->upscaling_hooks_armed = false;
 					if (!mInitStereoWeaver)
 					{
 						SpatialLabs3D::WeavingInfo info;
@@ -941,7 +942,6 @@ void HackerSwapChainDirectMode::FrameActions()
 						info._render_height = G->SCREEN_HEIGHT;
 
 						LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-
 						SpatialLabs3D::StartSRWeaver(info);
 						mInitStereoWeaver = true;
 					}
@@ -974,6 +974,7 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					SpatialLabs3D::Render();
+					G->upscaling_hooks_armed = true;
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 					//pSpatialLabsRTV->Release();
