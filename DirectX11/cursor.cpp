@@ -44,6 +44,10 @@ static BOOL(WINAPI* trampoline_GetCursorPos)(_Out_ LPPOINT lpPoint) = GetCursorP
 static BOOL(WINAPI* trampoline_ScreenToClient)(_In_ HWND hWnd, LPPOINT lpPoint) = ScreenToClient;
 static BOOL(WINAPI* trampoline_GetClientRect)(_In_ HWND hWnd, _Out_ LPRECT lpRect) = GetClientRect;
 
+static BOOL(WINAPI* trampoline_ClipCursor) (
+	const RECT* lpRect
+) = ClipCursor;
+
 // This routine creates an invisible cursor that we can set whenever we are
 // hiding the cursor. It is static, so will only be created the first time this
 // is called.
@@ -298,6 +302,18 @@ static LRESULT WINAPI Hooked_DefWindowProcW(_In_ HWND hWnd, _In_ UINT Msg, _In_ 
 	return Hooked_DefWindowProc(hWnd, Msg, wParam, lParam, trampoline_DefWindowProcW);
 }
 
+static BOOL WINAPI Hooked_ClipCursor(
+	const RECT* lpRect
+) {
+	if (G->upscaling_hooks_armed && G->SCREEN_UPSCALING > 0 && lpRect)
+	{
+		RECT adjusted = *lpRect;
+		adjusted.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
+		adjusted.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+		return trampoline_ClipCursor(&adjusted);
+	}
+	return trampoline_ClipCursor(lpRect);
+}
 
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook)
 {
@@ -352,6 +368,8 @@ void InstallMouseHooks(bool hide)
 	fail |= InstallHookLate(hUser32, "GetCursorPos", (void**)&trampoline_GetCursorPos, Hooked_GetCursorPos);
 	fail |= InstallHookLate(hUser32, "ScreenToClient", (void**)&trampoline_ScreenToClient, Hooked_ScreenToClient);
 	fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
+	
+	fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
