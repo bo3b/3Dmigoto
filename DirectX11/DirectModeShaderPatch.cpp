@@ -4478,7 +4478,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 //		}
 //	}
 //}
-bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, bool stereoTransform, int per_context_reg)
+bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, bool stereoTransform, int per_context_reg, int CBNumber)
 {
 	uint32_t *pTempDecl = nullptr;
 	vector<Operand> insOperands;
@@ -4551,7 +4551,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 					}
 					break;
 				case OPCODE_DCL_CONSTANT_BUFFER:
-					if (*(pui32CurrentToken + 2) == 12)
+					if (*(pui32CurrentToken + 2) == CBNumber)
 						_stereoTransform = false;
 					break;
 				}
@@ -5620,9 +5620,6 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand> insOperands;
 	bool stereo_param_decl = false;
-	//uint32_t *scissorOperand = nullptr;
-	//bool stereo_param_decl_12 = false;
-
 	std::vector<Operand1> operands;
 
 	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_sep;
@@ -5642,7 +5639,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	int32_t startPos = -1;
 	int32_t tempIndex = 0;
 	int32_t positionIndex = -1;
-	bool _stereoTransform = stereoTransform;
+	//bool _stereoTransform = stereoTransform;
 	bool declarations = false;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
@@ -5684,16 +5681,13 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					{
 						////replace stereo decl
 						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
-						//*(pui32CurrentToken + 1) = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-						//*(pui32CurrentToken + 2) = stereo_reg;
-						//*(pui32CurrentToken + 3) = 0x5555;
 						stereo_param_decl = true;
 					}
 					break;
-				case OPCODE_DCL_CONSTANT_BUFFER:
-					if (*(pui32CurrentToken + 2) == 12)
-						_stereoTransform = false;
-					break;
+				//case OPCODE_DCL_CONSTANT_BUFFER:
+				//	if (*(pui32CurrentToken + 2) == 12)
+				//		_stereoTransform = false;
+				//	break;
 				}
 			}
 			else if (declarations)
@@ -5704,13 +5698,13 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				{
 				case OPCODE_LD:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (_stereoTransform)
-					{
+					//if (_stereoTransform)
+					//{
 						for (uint32_t i = 0; i < operands.size(); i++)
 						{
 							if (operands[i].type == OPERAND_TYPE_OUTPUT)
 							{
-								int regIndex = operands[i].operand_reg;// *(pui32CurrentToken + i + 1);
+								int regIndex = operands[i].operand_reg;
 								if (regIndex == positionIndex)
 								{
 									LogDebug("Direct Mode Patching - rewrite reg \n");
@@ -5724,7 +5718,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 								}
 							}
 						}
-					}
+				//	}
 					if (operands[operands.size() - 1].operand_reg == stereoReg)
 					{
 						to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
@@ -5775,8 +5769,8 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					to_patch.push_back(patch{ PatchType::Transform, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
 					break;
 				default:
-					if (_stereoTransform)
-					{
+					//if (_stereoTransform)
+					//{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
 						if (operands.size() > 0)
 						{
@@ -5803,13 +5797,13 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 							else
 								operands.clear();
 						}
-					}
-					else {
-						if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
-							ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-							defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
-						}
-					}
+					//}
+					//else {
+					//	if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+					//		ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					//		defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					//	}
+					//}
 
 					break;
 				}
@@ -5821,11 +5815,6 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	uint64_t decl_index = ((pui32FirstToken + 2) - pShaderBytecodeOut->data());
 	LogDebug("Direct Mode Patching - decl_index - %zu \n", decl_index);
 
-	//if (pEmitPos->size() == 0)
-	//{
-	//	LogDebug("Direct Mode Patching - Could not find geometry emit position \n");
-	//	return false;
-	//}
 	if (to_patch.size() > 0 || RTArrayReg >= 0)
 	{
 		if (!stereo_param_decl)
@@ -5903,7 +5892,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	tempOffset += *p_extra_tokens;
 	std::vector<uint32_t> toInsert;
 	std::vector<uint32_t> transform;
-	if ((_stereoTransform && positionIndex >= 0))
+	if (positionIndex >= 0)
 	{
 		ToInsertStart(&toInsert, -1, tempIndex + 1, stereoReg);
 		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
@@ -5925,7 +5914,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 		switch (it->type)
 		{
 		case PatchType::Transform:
-			if (_stereoTransform && positionIndex >= 0)
+			if (positionIndex >= 0)
 				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &transform);
 			break;
 		case PatchType::LD:
@@ -6460,10 +6449,10 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSi
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 }
-bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform)
+bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, stereoTransform, per_context_reg))
+	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, stereoTransform, per_context_reg, CBNumber))
 		return false;
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 
@@ -6626,7 +6615,7 @@ bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t 
 	}
 	return true;
 }
-bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, const wchar_t *shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, const wchar_t *shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -6640,7 +6629,7 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 				return false;
 		}
 		else {
-			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, RTArrayReg, stereo_reg, per_context_reg, stereoTransform))
+			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, CBNumber))
 				return false;
 			//if (extra_tokens > 0)
 				//InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
@@ -7930,7 +7919,7 @@ bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T Bytecode
 
 	return true;
 }
-bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t * shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t * shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -7969,7 +7958,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
+			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
 				return false;
 			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature, &chunk_offsets_after_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
 				return false;
@@ -7978,7 +7967,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
+			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
 				return false;
 			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature1, &chunk_offsets_after_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
 				return false;
@@ -7987,7 +7976,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
+			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
 				return false;
 			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignatureStream, &chunk_offsets_after_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
 				return false;
@@ -7995,7 +7984,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 	}
 	else
 	{
-		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, -1, per_context_reg, stereoTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
+		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, -1, per_context_reg, stereoTransform, CBNumber))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
 			return false;
 	}
 

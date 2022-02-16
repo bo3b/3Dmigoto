@@ -572,7 +572,10 @@ struct Globals
 	HWND hWnd; // To translate mouse coordinates to the window
 	bool hide_cursor;
 	bool cursor_upscaling_bypass;
+	//geo-11 additions
 	bool force_disable_cursor_hooking;
+	bool cursor_upscaling_offset;
+	
 	bool check_foreground_window;
 
 	CRITICAL_SECTION mCriticalSection;
@@ -662,6 +665,8 @@ struct Globals
 	bool dm_single_frame_compute_shader_if_possible;
 	bool dm_auto_convergence_afr_specific;
 	bool dm_auto_convergence_uav_buffer_updates;
+	int DX10VSCBNumber;
+	int DX10DSCBNumber;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
 //	nvstusb_context *nvusb_ctx;
@@ -778,6 +783,7 @@ struct Globals
 		hide_cursor(false),
 		cursor_upscaling_bypass(true),
 		force_disable_cursor_hooking(false),
+		cursor_upscaling_offset(false),
 		check_foreground_window(false),
 
 		GAME_INTERNAL_WIDTH(1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
@@ -861,6 +867,8 @@ struct Globals
 			, dm_single_frame_compute_shader_if_possible(true)
 			, dm_auto_convergence_afr_specific(true)
 			, dm_auto_convergence_uav_buffer_updates(true)
+			, DX10VSCBNumber(12)
+			, DX10DSCBNumber(12)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)
 	{
