@@ -48,6 +48,8 @@ static BOOL(WINAPI* trampoline_ClipCursor) (
 	const RECT* lpRect
 ) = ClipCursor;
 
+static int(*trampoline_ShowCursor)(BOOL bShow) = ShowCursor;
+
 // This routine creates an invisible cursor that we can set whenever we are
 // hiding the cursor. It is static, so will only be created the first time this
 // is called.
@@ -85,6 +87,23 @@ static HCURSOR InvisibleCursor()
 static HCURSOR WINAPI Hooked_SetCursor(
 	_In_opt_ HCURSOR hCursor)
 {
+	if ((current_cursor == nullptr) != (hCursor == nullptr))
+	{
+		RECT rect;
+		GetClipCursor(&rect);
+		if (hCursor != nullptr)
+		{
+			rect.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
+			rect.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+			trampoline_ClipCursor(&rect);
+		}
+		else {
+			rect.right *= (G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH);
+			rect.bottom *= (G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT);
+			trampoline_ClipCursor(&rect);
+		}
+	}
+
 	current_cursor = hCursor;
 
 	if (G->hide_cursor)
@@ -118,7 +137,7 @@ static BOOL WINAPI Hooked_GetCursorInfo(
 	BOOL rc = HideCursor_GetCursorInfo(pci);
 	RECT client;
 
-	if (rc && G->SCREEN_UPSCALING > 0 && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom)
+	if (rc && G->SCREEN_UPSCALING > 0 && (pci->flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom)
 	{
 		pci->ptScreenPos.x = pci->ptScreenPos.x * G->GAME_INTERNAL_WIDTH / client.right;
 		pci->ptScreenPos.y = pci->ptScreenPos.y * G->GAME_INTERNAL_HEIGHT / client.bottom;
@@ -142,7 +161,10 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 {
 	BOOL rc;
 	RECT client;
-	bool translate = G->SCREEN_UPSCALING > 0 && lpPoint
+	CURSORINFO ci;
+	ci.cbSize = sizeof(CURSORINFO);
+	trampoline_GetCursorInfo(&ci);
+	bool translate = G->SCREEN_UPSCALING > 0 && lpPoint && (ci.flags & CURSOR_SHOWING)
 		&& trampoline_GetClientRect(G->hWnd, &client)
 		&& client.right && client.bottom
 		&& G->GAME_INTERNAL_WIDTH && G->GAME_INTERNAL_HEIGHT;
@@ -197,8 +219,10 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 {
 	BOOL res = trampoline_GetCursorPos(lpPoint);
 	RECT client;
-
-	if (lpPoint && res && G->SCREEN_UPSCALING > 0 && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom)
+	CURSORINFO ci;
+	ci.cbSize = sizeof(CURSORINFO);
+	trampoline_GetCursorInfo(&ci);
+	if (lpPoint && res && G->SCREEN_UPSCALING > 0 && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom)
 	{
 		// This should work with all games that uses this function to gatter the mouse coords
 		// Tested with witcher 3 and dreamfall chapters
@@ -213,8 +237,10 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 static BOOL WINAPI Hooked_SetCursorPos(_In_ int X, _In_ int Y)
 {
 	RECT client;
-
-	if (G->SCREEN_UPSCALING > 0 && trampoline_GetClientRect(G->hWnd, &client) && G->GAME_INTERNAL_WIDTH && G->GAME_INTERNAL_HEIGHT)
+	CURSORINFO ci;
+	ci.cbSize = sizeof(CURSORINFO);
+	trampoline_GetCursorInfo(&ci);
+	if (G->SCREEN_UPSCALING > 0 && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && G->GAME_INTERNAL_WIDTH && G->GAME_INTERNAL_HEIGHT)
 	{
 		// TODO: Maybe there is a better way than use globals for the original game resolution
 		const int new_x = X * client.right / G->GAME_INTERNAL_WIDTH;
@@ -305,7 +331,10 @@ static LRESULT WINAPI Hooked_DefWindowProcW(_In_ HWND hWnd, _In_ UINT Msg, _In_ 
 static BOOL WINAPI Hooked_ClipCursor(
 	const RECT* lpRect
 ) {
-	if (G->upscaling_hooks_armed && G->SCREEN_UPSCALING > 0 && lpRect)
+	CURSORINFO ci;
+	ci.cbSize = sizeof(CURSORINFO);
+	trampoline_GetCursorInfo(&ci);
+	if (G->upscaling_hooks_armed && G->SCREEN_UPSCALING > 0 && lpRect && (ci.flags & CURSOR_SHOWING) && !G->cursor_upscaling_offset)
 	{
 		RECT adjusted = *lpRect;
 		adjusted.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
@@ -314,7 +343,37 @@ static BOOL WINAPI Hooked_ClipCursor(
 	}
 	return trampoline_ClipCursor(lpRect);
 }
-
+int Hooked_ShowCursor(
+	BOOL bShow
+)
+{
+	if (G->upscaling_hooks_armed && G->SCREEN_UPSCALING > 0 && !G->cursor_upscaling_offset)
+	{
+		CURSORINFO ci;
+		ci.cbSize = sizeof(CURSORINFO);
+		trampoline_GetCursorInfo(&ci);
+		bool is_show_before = (ci.flags & CURSOR_SHOWING);
+		int is_shown_after = trampoline_ShowCursor(bShow);
+		if (is_show_before != (is_shown_after >= 0))
+		{
+			RECT rect;
+			GetClipCursor(&rect);
+			if (is_shown_after >= 0)
+			{
+				rect.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
+				rect.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+				trampoline_ClipCursor(&rect);
+			}
+			else {
+				rect.right *= (G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH);
+				rect.bottom *= (G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT);
+				trampoline_ClipCursor(&rect);
+			}
+		}
+		return is_shown_after;
+	}else
+		return trampoline_ShowCursor(bShow);
+}
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook)
 {
 	SIZE_T hook_id;
@@ -361,16 +420,19 @@ void InstallMouseHooks(bool hide)
 	hUser32 = NktHookLibHelpers::GetModuleBaseAddress(L"User32.dll");
 	fail |= InstallHookLate(hUser32, "SetCursor", (void**)&trampoline_SetCursor, Hooked_SetCursor);
 	fail |= InstallHookLate(hUser32, "GetCursor", (void**)&trampoline_GetCursor, Hooked_GetCursor);
-	fail |= InstallHookLate(hUser32, "GetCursorInfo", (void**)&trampoline_GetCursorInfo, Hooked_GetCursorInfo);
+	
 	fail |= InstallHookLate(hUser32, "DefWindowProcA", (void**)&trampoline_DefWindowProcA, Hooked_DefWindowProcA);
 	fail |= InstallHookLate(hUser32, "DefWindowProcW", (void**)&trampoline_DefWindowProcW, Hooked_DefWindowProcW);
+
+	fail |= InstallHookLate(hUser32, "GetCursorInfo", (void**)&trampoline_GetCursorInfo, Hooked_GetCursorInfo);
 	fail |= InstallHookLate(hUser32, "SetCursorPos", (void**)&trampoline_SetCursorPos, Hooked_SetCursorPos);
 	fail |= InstallHookLate(hUser32, "GetCursorPos", (void**)&trampoline_GetCursorPos, Hooked_GetCursorPos);
 	fail |= InstallHookLate(hUser32, "ScreenToClient", (void**)&trampoline_ScreenToClient, Hooked_ScreenToClient);
+	fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
+	fail |= InstallHookLate(hUser32, "ShowCursor", (void**)&trampoline_ShowCursor, Hooked_ShowCursor);
+
 	fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
 	
-	fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
-
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
 		return;
