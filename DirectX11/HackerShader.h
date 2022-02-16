@@ -230,6 +230,8 @@ public:
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::unordered_map<std::string, buffer_info> *pMatrices, ID3D11VertexShader *pHudShader = nullptr, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);// , ID3D11VertexShader *p_VS_DMPatched = nullptr);
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);// , ID3D11VertexShader *p_VS_DMPatched = nullptr);
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, std::wstring* pTagline) override;
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+
 
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
 	void BindBuffers(HackerContextDirectMode*pContext, DrawCallInfoDM* call_info);
@@ -574,6 +576,9 @@ public:
 		_In_opt_  const IUnknown *pData) override;
 
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, std::wstring* pTagline) override;
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
+
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
 	void BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info);
 	//void SwitchPerEyeBuffer(HackerContext *pContext, ID3D11Buffer *pBuffer) override;

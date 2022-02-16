@@ -916,7 +916,7 @@ void log_all_nv_profiles(NvDRSSessionHandle session)
 		log_nv_error(status);
 }
 
-static NvDRSProfileHandle get_cur_nv_profile(NvDRSSessionHandle session)
+NvDRSProfileHandle get_cur_nv_profile(NvDRSSessionHandle session)
 {
 	NvDRSProfileHandle profile = 0;
 	NvAPI_Status status = NVAPI_OK;
