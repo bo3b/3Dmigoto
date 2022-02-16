@@ -3168,6 +3168,12 @@ static void UpdateCursorInfo(CommandListState<HackerDevice, HackerContext> *stat
 		CursorUpscalingBypass_ScreenToClient(G->hWnd, &state->cursor_window_coords);
 	else
 		LogDebug("UpdateCursorInfo: No hWnd\n");
+
+	if (G->SCREEN_UPSCALING > 0 && G->cursor_upscaling_offset)
+	{
+		state->cursor_window_coords.x *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
+		state->cursor_window_coords.y *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+	}
 }
 template<class HackerDevice, class HackerContext>
 static void UpdateCursorInfoEx(CommandListState<HackerDevice, HackerContext> *state)
