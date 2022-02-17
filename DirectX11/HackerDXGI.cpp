@@ -147,6 +147,34 @@ void InstallSetWindowPosHook()
 	return;
 }
 
+void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain)
+{
+	if (*pWidth > 0 && *pHeight > 0)
+		return;
+	if (G->SCREEN_UPSCALING == 0)
+	{
+		if (pSwapchain)
+		{
+			DXGI_SWAP_CHAIN_DESC desc;
+			pSwapchain->GetDesc(&desc);
+			*pWidth = desc.BufferDesc.Width;
+			*pHeight = desc.BufferDesc.Height;
+		}
+		else
+		{
+			RECT rect;
+			trampoline_GetClientRect(G->hWnd, &rect);
+			*pWidth = rect.right - rect.left;
+			*pHeight = rect.bottom - rect.top;
+		}
+	}
+	else
+	{
+		*pWidth = G->GAME_INTERNAL_WIDTH;
+		*pHeight = G->GAME_INTERNAL_HEIGHT;
+	}
+}
+
 void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
@@ -1304,19 +1332,15 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CH
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
 	LogDebug("HackerSwapChainDirectMode::ResizeBuffers(%s@%p) BufferCount - %i, Width - %i, Height - %i, Format - %i, Flags - %i \n", type_name(this), this, BufferCount, Width, Height, NewFormat, SwapChainFlags);
-	G->GAME_INTERNAL_WIDTH = Width;
-	G->GAME_INTERNAL_HEIGHT = Height;
-	ProcessResolution(Width, Height);
-	InternalDimensionsSet();
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
-//#ifdef _WIN64
-//		SR::RemoveResources();
-//#endif
-//#ifdef _WIN64
-//		if (G->gDirectMode == SpatialLabs)
-//			SpatialLabs3D::StopSRWeaver();
-//#endif
+		//#ifdef _WIN64
+		//		SR::RemoveResources();
+		//#endif
+		//#ifdef _WIN64
+		//		if (G->gDirectMode == SpatialLabs)
+		//			SpatialLabs3D::StopSRWeaver();
+		//#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		G->upscaling_hooks_armed = false;
@@ -1324,36 +1348,49 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		G->upscaling_hooks_armed = true;
 		if (!FAILED(hr))
 		{
-			CreateFakeBackBufferResources(BufferCount, Width, Height);
+			UINT actualWidth = Width;
+			UINT actualHeight = Height;
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			G->GAME_INTERNAL_WIDTH = actualWidth;
+			G->GAME_INTERNAL_HEIGHT = actualHeight;
+			ProcessResolution(actualWidth, actualHeight);
+			InternalDimensionsSet();
+			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 			CreateRealBackBufferResources();
-//#ifdef _WIN64
-//			if (G->gDirectMode == SpatialLabs)
-//			{
-//				SpatialLabs3D::WeavingInfo info;
-//				info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
-//				info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
-//				info._render_width = G->SCREEN_WIDTH;
-//				info._render_height = G->SCREEN_HEIGHT;
-//
-//				LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-//
-//				SpatialLabs3D::StartSRWeaver(info);
-//			}
-//#endif
+			//#ifdef _WIN64
+			//			if (G->gDirectMode == SpatialLabs)
+			//			{
+			//				SpatialLabs3D::WeavingInfo info;
+			//				info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
+			//				info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
+			//				info._render_width = G->SCREEN_WIDTH;
+			//				info._render_height = G->SCREEN_HEIGHT;
+			//
+			//				LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+			//
+			//				SpatialLabs3D::StartSRWeaver(info);
+			//			}
+			//#endif
 		}
 		return hr;
 	}
 	else {
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
-//#ifdef _WIN64
-//		SR::RemoveResources();
-//#endif
+		//#ifdef _WIN64
+		//		SR::RemoveResources();
+		//#endif
 
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (!FAILED(hr)) {
-			mActualBBWidth = Width;
-			mActualBBHeight = Height;
+			UINT actualWidth = Width;
+			UINT actualHeight = Height;
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			G->GAME_INTERNAL_WIDTH = actualWidth;
+			G->GAME_INTERNAL_HEIGHT = actualHeight;
+			ProcessResolution(actualWidth, actualHeight);
+			mActualBBWidth = actualWidth;
+			mActualBBHeight = actualHeight;
 			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 			CreateFakeBackBufferResources(BufferCount, Width, Height);
 			CreateRealBackBufferResources();
@@ -3496,9 +3533,13 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	// TODO: not sure if it belongs here, in the resize target function or in both
 	// or maybe it is better to put it in the getviewport function?
 	// Require in case the software mouse and upscaling are on at the same time
-	G->GAME_INTERNAL_WIDTH = Width;
-	G->GAME_INTERNAL_HEIGHT = Height;
-	ProcessResolution(Width, Height);
+
+	UINT actualWidth = Width;
+	UINT actualHeight = Height;
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+	G->GAME_INTERNAL_WIDTH = actualWidth;
+	G->GAME_INTERNAL_HEIGHT = actualHeight;
+	ProcessResolution(actualWidth, actualHeight);
 	InternalDimensionsSet();
 	//if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	//{

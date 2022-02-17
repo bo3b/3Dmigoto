@@ -448,28 +448,15 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 
 	// Save window handle so we can translate mouse coordinates to the window:
 	G->hWnd = pDesc->OutputWindow;
-	// Copy input swap chain desc in case it's modified
-	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 
-	// Required in case the software mouse and upscaling are on at the same time
-	// TODO: Use a helper class to track *all* different resolutions
-	G->GAME_INTERNAL_WIDTH = pDesc->BufferDesc.Width;
-	G->GAME_INTERNAL_HEIGHT = pDesc->BufferDesc.Height;
+	RECT rect;
+	trampoline_GetClientRect(G->hWnd, &rect);
+	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
+	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
 	InternalDimensionsSet();
 
-	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
-	{
-		// TODO: Use a helper class to track *all* different resolutions
-		G->mResolutionInfo.width = pDesc->BufferDesc.Width;
-		G->mResolutionInfo.height = pDesc->BufferDesc.Height;
-		LogInfo("Got resolution from swap chain: %ix%i\n",
-			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	}
-	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (pDesc->BufferDesc.Width != G->SCREEN_WIDTH || pDesc->BufferDesc.Height != G->SCREEN_HEIGHT))
-	{
-		G->mResolutionInfo.lastSeenSwapChainWidth = pDesc->BufferDesc.Width;
-		G->mResolutionInfo.lastSeenSwapChainHeight = pDesc->BufferDesc.Height;
-	}
+	// Copy input swap chain desc in case it's modified
+	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 
 	if (G->gForceStereo == 2) {
 		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
@@ -495,27 +482,13 @@ static void override_factory2_swap_chain(
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice)
 {
+	RECT rect;
+	trampoline_GetClientRect(G->hWnd, &rect);
+	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
+	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
+	InternalDimensionsSet();
 	if (ppDesc && *ppDesc != nullptr)
 	{
-		// Required in case the software mouse and upscaling are on at the same time
-		// TODO: Use a helper class to track *all* different resolutions
-		G->GAME_INTERNAL_WIDTH = (*ppDesc)->Width;
-		G->GAME_INTERNAL_HEIGHT = (*ppDesc)->Height;
-		InternalDimensionsSet();
-
-		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
-		{
-			// TODO: Use a helper class to track *all* different resolutions
-			G->mResolutionInfo.width = (*ppDesc)->Width;
-			G->mResolutionInfo.height = (*ppDesc)->Height;
-			LogInfo("  Got resolution from swap chain: %ix%i\n",
-				G->mResolutionInfo.width, G->mResolutionInfo.height);
-		}
-		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
-		{
-			G->mResolutionInfo.lastSeenSwapChainWidth = (*ppDesc)->Width;
-			G->mResolutionInfo.lastSeenSwapChainHeight = (*ppDesc)->Height;
-		}
 		memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		if (G->gForceStereo == 2) {
 			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
@@ -559,6 +532,29 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		origSwapChain = reinterpret_cast<IDXGISwapChain1*>(*ppSwapChain);
 
 	hackerContext = hackerDevice->GetHackerContext();
+
+	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
+	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	G->GAME_INTERNAL_WIDTH = actualWidth;
+	G->GAME_INTERNAL_HEIGHT = actualHeight;
+	InternalDimensionsSet();
+	origSwapChainDesc->BufferDesc.Width = actualWidth;
+	origSwapChainDesc->BufferDesc.Height = actualHeight;
+
+	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	{
+		// TODO: Use a helper class to track *all* different resolutions
+		G->mResolutionInfo.width = actualWidth;
+		G->mResolutionInfo.height = actualHeight;
+		LogInfo("  Got resolution from swap chain: %ix%i\n",
+			G->mResolutionInfo.width, G->mResolutionInfo.height);
+	}
+	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
+	{
+		G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
+		G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
+	}
 
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -627,6 +623,29 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		origSwapChain = reinterpret_cast<IDXGISwapChain1*>(*ppSwapChain);
 
 	hackerContext = hackerDevice->GetHackerContext();
+
+	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
+	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	G->GAME_INTERNAL_WIDTH = actualWidth;
+	G->GAME_INTERNAL_HEIGHT = actualHeight;
+	InternalDimensionsSet();
+	origSwapChainDesc->BufferDesc.Width = actualWidth;
+	origSwapChainDesc->BufferDesc.Height = actualHeight;
+
+	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	{
+		// TODO: Use a helper class to track *all* different resolutions
+		G->mResolutionInfo.width = actualWidth;
+		G->mResolutionInfo.height = actualHeight;
+		LogInfo("  Got resolution from swap chain: %ix%i\n",
+			G->mResolutionInfo.width, G->mResolutionInfo.height);
+	}
+	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
+	{
+		G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
+		G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
+	}
 
 	//if (G->SCREEN_UPSCALING == 1) {
 	//	if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
@@ -857,6 +876,30 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
+
+	UINT actualWidth = origSwapChainDesc->Width;
+	UINT actualHeight = origSwapChainDesc->Height;
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	G->GAME_INTERNAL_WIDTH = actualWidth;
+	G->GAME_INTERNAL_HEIGHT = actualHeight;
+	InternalDimensionsSet();
+	origSwapChainDesc->Width = actualWidth;
+	origSwapChainDesc->Height = actualHeight;
+
+	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	{
+		// TODO: Use a helper class to track *all* different resolutions
+		G->mResolutionInfo.width = actualWidth;
+		G->mResolutionInfo.height = actualHeight;
+		LogInfo("  Got resolution from swap chain: %ix%i\n",
+			G->mResolutionInfo.width, G->mResolutionInfo.height);
+	}
+	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
+	{
+		G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
+		G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
+	}
+
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
 		hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
@@ -916,6 +959,29 @@ static void wrap_factory2_swap_chain(
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
+
+	UINT actualWidth = origSwapChainDesc->Width;
+	UINT actualHeight = origSwapChainDesc->Height;
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	G->GAME_INTERNAL_WIDTH = actualWidth;
+	G->GAME_INTERNAL_HEIGHT = actualHeight;
+	InternalDimensionsSet();
+	origSwapChainDesc->Width = actualWidth;
+	origSwapChainDesc->Height = actualHeight;
+
+	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	{
+		// TODO: Use a helper class to track *all* different resolutions
+		G->mResolutionInfo.width = actualWidth;
+		G->mResolutionInfo.height = actualHeight;
+		LogInfo("  Got resolution from swap chain: %ix%i\n",
+			G->mResolutionInfo.width, G->mResolutionInfo.height);
+	}
+	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && ((*ppDesc)->Width != G->SCREEN_WIDTH || (*ppDesc)->Height != G->SCREEN_HEIGHT))
+	{
+		G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
+		G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
+	}
 	//if (G->SCREEN_UPSCALING == 1) {
 	//	if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	//	{
