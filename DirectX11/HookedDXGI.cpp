@@ -24,6 +24,8 @@
 
 #include <d3d9.h>
 #include "FrameAnalysis.h"
+
+#include "cursor.h"
 //#include <mfapi.h>
 
 
@@ -453,6 +455,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	// TODO: Use a helper class to track *all* different resolutions
 	G->GAME_INTERNAL_WIDTH = pDesc->BufferDesc.Width;
 	G->GAME_INTERNAL_HEIGHT = pDesc->BufferDesc.Height;
+	InternalDimensionsSet();
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -498,6 +501,7 @@ static void override_factory2_swap_chain(
 		// TODO: Use a helper class to track *all* different resolutions
 		G->GAME_INTERNAL_WIDTH = (*ppDesc)->Width;
 		G->GAME_INTERNAL_HEIGHT = (*ppDesc)->Height;
+		InternalDimensionsSet();
 
 		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 		{

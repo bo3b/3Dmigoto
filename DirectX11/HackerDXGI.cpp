@@ -1298,7 +1298,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CH
 		pDesc->BufferUsage |= DXGI_USAGE_SHADER_INPUT;
 	pDesc->BufferDesc.Width = mHackerBackBuffers[0]->orig_desc.Width;
 	pDesc->BufferDesc.Height = mHackerBackBuffers[0]->orig_desc.Height;
-	LogDebug("Returning Width - %i, Height - %i /n", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
+	LogDebug("Returning Width - %i, Height - %i \n", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
 	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
@@ -1307,6 +1307,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	G->GAME_INTERNAL_WIDTH = Width;
 	G->GAME_INTERNAL_HEIGHT = Height;
 	ProcessResolution(Width, Height);
+	InternalDimensionsSet();
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 //#ifdef _WIN64
@@ -1378,7 +1379,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc1(DXGI_SWAP_C
 		pDesc->BufferUsage |= DXGI_USAGE_SHADER_INPUT;
 	pDesc->Width = mHackerBackBuffers[0]->orig_desc.Width;
 	pDesc->Height = mHackerBackBuffers[0]->orig_desc.Height;
-	LogDebug("Returning Width - %i, Height - %i", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
+	LogDebug("Returning Width - %i, Height - %i \n", mHackerBackBuffers[0]->orig_desc.Width, mHackerBackBuffers[0]->orig_desc.Height);
 	return hr;
 }
 HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS* pPresentParameters)
@@ -3497,9 +3498,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	// Require in case the software mouse and upscaling are on at the same time
 	G->GAME_INTERNAL_WIDTH = Width;
 	G->GAME_INTERNAL_HEIGHT = Height;
-
 	ProcessResolution(Width, Height);
-
+	InternalDimensionsSet();
 	//if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	//{
 	//	G->mResolutionInfo.width = Width;
@@ -3705,6 +3705,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// Require in case the software mouse and upscaling are on at the same time
 		G->GAME_INTERNAL_WIDTH = pNewTargetParameters->Width;
 		G->GAME_INTERNAL_HEIGHT = pNewTargetParameters->Height;
+		InternalDimensionsSet();
 	}
 
 	// Some games like Witcher seems to drop fullscreen everytime the resizetarget is called (original one)
@@ -4586,6 +4587,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 	G->GAME_INTERNAL_WIDTH = Width;
 	G->GAME_INTERNAL_HEIGHT = Height;
 	ProcessResolution(Width, Height);
+	InternalDimensionsSet();
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 		ReleaseFakeBackBufferResources();

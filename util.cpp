@@ -208,6 +208,8 @@ std::string NameFromIID(IID id)
 		return "ID3D11RasterizerState";
 	if (__uuidof(ID3D11Texture2D) == id)	// Used to fetch backbuffer
 		return "ID3D11Texture2D";
+	if (__uuidof(ID3D11Resource) == id)	
+		return "ID3D11Resource";
 #endif // __d3d11_h__
 
 #ifdef __d3d11_1_h__

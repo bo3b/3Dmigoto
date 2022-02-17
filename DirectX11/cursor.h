@@ -9,3 +9,4 @@ BOOL WINAPI CursorUpscalingBypass_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint
 
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook);
 void InstallMouseHooks(bool hide);
+void InternalDimensionsSet();

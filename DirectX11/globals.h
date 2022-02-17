@@ -472,6 +472,7 @@ struct Globals
 	int enable_create_device;
 	bool enable_platform_update;
 
+	bool upscaling_hooks_enabled;
 	int GAME_INTERNAL_WIDTH; // this variable stores the resolution width provided by the game (required for the upscaling feature)
 	int GAME_INTERNAL_HEIGHT; // this variable stores the resolution height provided by the game (required for the upscaling feature)
 	int SCREEN_WIDTH;
@@ -786,8 +787,9 @@ struct Globals
 		cursor_upscaling_offset(false),
 		check_foreground_window(false),
 
-		GAME_INTERNAL_WIDTH(1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
-		GAME_INTERNAL_HEIGHT(1),//  the swap chain is created and the proper data set to avoid errors in the hooked winapi functions
+		upscaling_hooks_enabled(false),
+		GAME_INTERNAL_WIDTH(-1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
+		GAME_INTERNAL_HEIGHT(-1),//  the swap chain is created and the proper data set to avoid errors in the hooked winapi functions
 		SCREEN_WIDTH(-1),
 		SCREEN_HEIGHT(-1),
 		//WINDOW_WIDTH(-1),
