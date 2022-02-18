@@ -301,6 +301,8 @@ static EnumName_t<const wchar_t *, D3DCompileFlags> D3DCompileFlagNames[] = {
 class CustomShader
 {
 public:
+	//new addition
+	bool vs_patch, hs_patch, ds_patch, gs_patch, ps_patch, cs_patch;
 	bool vs_override, hs_override, ds_override, gs_override, ps_override, cs_override;
 	D3DCompileFlags compile_flags;
 	ID3D11VertexShader *vs;

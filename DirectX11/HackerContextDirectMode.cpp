@@ -177,6 +177,28 @@ static UINT vertex_count(DrawCallInfo& call_info)
 		return 0;
 	}
 }
+template<class HackerShader>
+static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context, DrawCallInfoDM* call_info, HackerShader* pShader)
+{
+	if (pShader->mVPosReg >= 0)
+	{
+		if (!call_info->transformShader) {
+			call_info->transformShader = pShader;
+			pShader->BindBuffers(context, call_info);
+			if (!pShader->mShaderFix)
+				pShader->DeferredSetTransformShader(context);
+		}
+		else {
+			if (pShader->mShaderFix)
+				pShader->BindBuffers(context, call_info);
+			else
+				pShader->DeferredSetNonFixedShader(context);
+
+		}
+	}
+	else if (pShader->mShaderFix)
+		pShader->BindBuffers(context, call_info);
+}
 void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport)
 {
 	if (mSetVertexShader != nullptr)
@@ -204,13 +226,13 @@ void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data, boo
 		mContextProxy->PixelShaderAfterRenderTargets(&data->call_info_dm);
 
 	if (mSetHullShader != nullptr)
-		mContextProxy->HullShaderAfterRenderTargets(&data->call_info_dm);
+		RasterizerShaderAfterRenderTargets<HackerHullShader>(this, &data->call_info_dm, mSetHullShader);
 
 	if (mSetDomainShader != nullptr)
-		mContextProxy->DomainShaderAfterRenderTargets(&data->call_info_dm);
+		RasterizerShaderAfterRenderTargets<HackerDomainShader>(this, &data->call_info_dm, mSetDomainShader);
 
 	if (mSetGeometryShader != nullptr)
-		mContextProxy->GeometryShaderAfterRenderTargets(&data->call_info_dm);
+		RasterizerShaderAfterRenderTargets<HackerGeometryShader>(this, &data->call_info_dm, mSetGeometryShader);
 }
 void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data)
 {

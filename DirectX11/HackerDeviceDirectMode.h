@@ -141,6 +141,7 @@ private:
 		const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, string &shaderModel, FILETIME &ftWrite, wstring &headerLine, const char * &overrideShaderModel, ShaderByteCode &bytecodeOut, SIZE_T &bytecodeSizeOut, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int CBNumber );
 	void dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
 	void dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int *pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex);
+	void dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
 	void dm_shader_replacement_analysis(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex);
 
 	template <class ID3D11Shader, class ID3D11ShaderWrapper,
@@ -910,5 +911,65 @@ public:
 		_In_reads_opt_(_Inexpressible_(pDesc->MipLevels))  const D3D11_SUBRESOURCE_DATA* pInitialData,
 		/* [annotation] */
 		_Out_opt_  ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode);
+
+	HRESULT STDMETHODCALLTYPE CreateVertexShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateGeometryShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreatePixelShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateHullShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateDomainShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateComputeShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch);
 };
 

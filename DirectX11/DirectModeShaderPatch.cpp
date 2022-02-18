@@ -3503,6 +3503,7 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 	int32_t positionIndex = -1;
 	bool declarations = false;
 	vector<uint32_t> emitPos;
+	UINT insSinceLastEmit = 1;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -3557,9 +3558,13 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 				case OPCODE_EMIT_STREAM:
 				case OPCODE_EMITTHENCUT:
 				case OPCODE_EMITTHENCUT_STREAM:
-					emitPos.emplace_back(pui32CurrentToken - (*pShaderBytecodeOut).data());
+					if (insSinceLastEmit > 0) {
+						emitPos.emplace_back(pui32CurrentToken - (*pShaderBytecodeOut).data());
+						insSinceLastEmit = 0;
+					}
 					break;
 				default:
+					insSinceLastEmit++;
 					for (uint32_t i = 1; i < ui32TokenLength; ++i)
 					{
 						OPERAND_TYPE type = DecodeOperandType(*(pui32CurrentToken + i));
@@ -5641,6 +5646,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	int32_t positionIndex = -1;
 	//bool _stereoTransform = stereoTransform;
 	bool declarations = false;
+	UINT insSinceLastEmit = 1;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -5697,6 +5703,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				switch (eOpcode)
 				{
 				case OPCODE_LD:
+					insSinceLastEmit++;
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
 					//if (_stereoTransform)
 					//{
@@ -5766,9 +5773,13 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				case OPCODE_EMIT_STREAM:
 				case OPCODE_EMITTHENCUT:
 				case OPCODE_EMITTHENCUT_STREAM:
-					to_patch.push_back(patch{ PatchType::Transform, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
+					if (insSinceLastEmit > 0) {
+						to_patch.push_back(patch{ PatchType::Transform, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
+						insSinceLastEmit = 0;
+					}
 					break;
 				default:
+					insSinceLastEmit++;
 					//if (_stereoTransform)
 					//{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);

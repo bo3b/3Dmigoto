@@ -1935,6 +1935,8 @@ void Draw3DMigotoOverlayCommand::run(CommandListState<HackerDeviceDirectMode, Ha
 	RunDraw3DMigotoOverlayCommand(state);
 }
 CustomShader::CustomShader() :
+	vs_patch(false), hs_patch(false), ds_patch(false),
+	gs_patch(false), ps_patch(false), cs_patch(false),
 	vs_override(false), hs_override(false), ds_override(false),
 	gs_override(false), ps_override(false), cs_override(false),
 	vs(NULL), hs(NULL), ds(NULL), gs(NULL), ps(NULL), cs(NULL),
@@ -2251,7 +2253,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 	mHackerDevice = pHackerDevice;
 	HRESULT hr;
 	if (vs_bytecode) {
-		hr = pOrigDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
+		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 //		CleanupShaderMaps(vs);
@@ -2259,7 +2261,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 		vs_bytecode = NULL;
 	}
 	if (hs_bytecode) {
-		hr = pOrigDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
+		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 //		CleanupShaderMaps(hs);
@@ -2267,7 +2269,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 		hs_bytecode = NULL;
 	}
 	if (ds_bytecode) {
-		hr = pOrigDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
+		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//	CleanupShaderMaps(ds);
@@ -2275,7 +2277,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 		ds_bytecode = NULL;
 	}
 	if (gs_bytecode) {
-		hr = pOrigDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
+		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 //		CleanupShaderMaps(gs);
@@ -2283,7 +2285,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 		gs_bytecode = NULL;
 	}
 	if (ps_bytecode) {
-		hr = pOrigDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
+		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 //		CleanupShaderMaps(ps);
@@ -2291,7 +2293,7 @@ void CustomShader::substantiate(HackerDevice *pHackerDevice, ID3D11Device1 *pOri
 		ps_bytecode = NULL;
 	}
 	if (cs_bytecode) {
-		hr = pOrigDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
+		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++; 
 //		CleanupShaderMaps(cs);

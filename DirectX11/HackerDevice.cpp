@@ -3683,6 +3683,36 @@ HRESULT __stdcall HackerDevice::CreateTexture3D(const D3D11_TEXTURE3D_DESC* pDes
 	return mOrigDevice1->CreateTexture3D(pDesc, pInitialData, ppTexture3D);
 }
 
+HRESULT __stdcall HackerDevice::CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader, bool patch)
+{
+	return mOrigDevice1->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
+}
+
+HRESULT __stdcall HackerDevice::CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppGeometryShader, bool patch)
+{
+	return mOrigDevice1->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader);
+}
+
+HRESULT __stdcall HackerDevice::CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader, bool patch)
+{
+	return mOrigDevice1->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
+}
+
+HRESULT __stdcall HackerDevice::CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppHullShader, bool patch)
+{
+	return mOrigDevice1->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader);
+}
+
+HRESULT __stdcall HackerDevice::CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppDomainShader, bool patch)
+{
+	return mOrigDevice1->CreateDomainShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader);
+}
+
+HRESULT __stdcall HackerDevice::CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader, bool patch)
+{
+	return mOrigDevice1->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader);
+}
+
 bool HackerDevice::heuristic_could_be_possible_resolution(unsigned width, unsigned height)
 {
 	// Exclude very small resolutions:

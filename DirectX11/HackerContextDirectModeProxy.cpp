@@ -1399,24 +1399,20 @@ static void RasterizerShaderBeforeDraw(HackerContextDirectModeProxy *context, Dr
 template<class HackerShader>
 static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context, DrawCallInfoDM* call_info, HackerShader* pShader)
 {
+	pShader->BindBuffers(context, call_info);
 	if (pShader->mVPosReg >= 0)
 	{
 		if (!call_info->transformShader) {
 			call_info->transformShader = pShader;
-			pShader->BindBuffers(context, call_info);
-			if (!pShader->mShaderFix)
-				pShader->DeferredSetTransformShader(context);
+			pShader->DeferredSetTransformShader(context);
 		}
 		else {
-			if (pShader->mShaderFix)
-				pShader->BindBuffers(context, call_info);
-			else
+			if (pShader->mNonFixedShader)
 				pShader->DeferredSetNonFixedShader(context);
-			
+			else
+				pShader->DeferredSetTransformShader(context);
 		}
 	}
-	else if (pShader->mShaderFix)
-		pShader->BindBuffers(context, call_info);
 }
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
@@ -2117,10 +2113,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSSetShader(THIS_
 				mHackerContext->defer_BindStereoGeometry = false;
 				mHackerContext->mSetGeometryShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-			mHackerContext->mSetRealShaderGS = mHackerContext->mSetGeometryShader->mOrigShader;
-			mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);
 		}
-		else if (mHackerContext->mSetGeometryShader->mVPosReg >= 0)
+		if (mHackerContext->mSetGeometryShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesGS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
@@ -2824,10 +2818,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::HSSetShader(THIS_
 				mHackerContext->defer_BindStereoHull = false;
 				mHackerContext->mSetHullShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-			mHackerContext->mSetRealShaderHS = mHackerContext->mSetHullShader->mOrigShader;
-			mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
 		}
-		else if (mHackerContext->mSetHullShader->mVPosReg >= 0)
+		if (mHackerContext->mSetHullShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesHS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
@@ -2898,10 +2890,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DSSetShader(THIS_
 				mHackerContext->defer_BindStereoDomain = false;
 				mHackerContext->mSetDomainShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-			mHackerContext->mSetRealShaderDS = mHackerContext->mSetDomainShader->mOrigShader;
-			mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
 		}
-		else if (mHackerContext->mSetDomainShader->mVPosReg >= 0)
+		if (mHackerContext->mSetDomainShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesDS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)

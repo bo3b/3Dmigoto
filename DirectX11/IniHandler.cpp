@@ -23,6 +23,8 @@
 
 #include "shellscalingapi.h"
 
+#include <filesystem>
+
 #define INI_FILENAME L"d3dx.ini"
 #define INI_FILENAME_DM L"d3dxdm.ini"
 
@@ -3879,19 +3881,38 @@ static void ParseCustomShaderSections()
 		}
 
 		get_namespaced_section_path(i->first.c_str(), &namespace_path);
-
-		if (GetIniString(shader_id->c_str(), L"vs", 0, setting, MAX_PATH))
+		std::experimental::filesystem::path shaderPathDM = (G->SHADER_PATH_DM);
+		if (GetIniString(shader_id->c_str(), L"vs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('v', setting, shader_id, &namespace_path);
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->vs_patch = true;
+		}
 		if (GetIniString(shader_id->c_str(), L"hs", 0, setting, MAX_PATH))
+		{
 			failed |= custom_shader->compile('h', setting, shader_id, &namespace_path);
-		if (GetIniString(shader_id->c_str(), L"ds", 0, setting, MAX_PATH))
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->hs_patch = true;
+		}
+		if (GetIniString(shader_id->c_str(), L"ds", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('d', setting, shader_id, &namespace_path);
-		if (GetIniString(shader_id->c_str(), L"gs", 0, setting, MAX_PATH))
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->ds_patch = true;
+		}
+		if (GetIniString(shader_id->c_str(), L"gs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('g', setting, shader_id, &namespace_path);
-		if (GetIniString(shader_id->c_str(), L"ps", 0, setting, MAX_PATH))
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->gs_patch = true;
+		}
+		if (GetIniString(shader_id->c_str(), L"ps", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('p', setting, shader_id, &namespace_path);
-		if (GetIniString(shader_id->c_str(), L"cs", 0, setting, MAX_PATH))
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->ps_patch = true;
+		}
+		if (GetIniString(shader_id->c_str(), L"cs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('c', setting, shader_id, &namespace_path);
+			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
+				custom_shader->cs_patch = true;
+		}
 
 		if (failed) {
 			// Don't want to allow a shader to be run if it had an
@@ -4299,6 +4320,7 @@ void LoadConfigFile()
 //	G->dm_patching_mode = GetIniInt(L"Stereo", L"dm_patching_mode", 0, NULL);
 //	G->dm_no_depth_buffer_disable_transform = GetIniBool(L"Stereo", L"dm_no_depth_buffer_disable_transform", false, NULL);
 	G->dm_auto_scissor_rect = GetIniBool(L"Stereo", L"dm_auto_scissor_rect", true, NULL);
+	G->dm_patch_geometry_shaders = GetIniBool(L"Stereo", L"dm_patch_geometry_shaders", false, NULL);
 //	G->dm_auto_scissor_always_defer_create = GetIniBool(L"Stereo", L"dm_auto_scissor_always_defer_create", true, NULL);
 	//G->dm_scale_single_frame = GetIniBool(L"Stereo", L"dm_scale_single_frame", true, NULL);
 

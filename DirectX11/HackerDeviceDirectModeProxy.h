@@ -58,23 +58,23 @@ private:
 		__out_opt ID3D11Shader** ppShader),
 		HRESULT(HackerDeviceDirectModeProxy::*CreateHackerShader)(
 			const void* pShaderBytecode, SIZE_T BytecodeLength,
-				ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
+				ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, bool patch)
 		>
 	HRESULT ProcessShader(const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader**ppShader);
+		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader**ppShader, bool patch);
 	
 	HRESULT CreateHackerVertexShader(const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11VertexShader **ppShader);
+		ID3D11ClassLinkage *pClassLinkage, ID3D11VertexShader **ppShader, bool patch);
 	HRESULT CreateHackerPixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader, bool patch);
 	HRESULT CreateHackerDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader, bool patch);
 	HRESULT CreateHackerHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, bool patch);
 	HRESULT CreateHackerGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, bool patch);
 	HRESULT CreateHackerComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, bool patch);
 
 public:
 	HackerDeviceDirectMode* mHackerDevice;
@@ -486,4 +486,64 @@ public:
 		_In_reads_opt_(_Inexpressible_(pDesc->MipLevels))  const D3D11_SUBRESOURCE_DATA* pInitialData,
 		/* [annotation] */
 		_Out_opt_  ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode);
+
+	HRESULT STDMETHODCALLTYPE CreateVertexShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateGeometryShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreatePixelShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateHullShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateDomainShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch);
+
+	HRESULT STDMETHODCALLTYPE CreateComputeShader(
+		/* [annotation] */
+		_In_  const void* pShaderBytecode,
+		/* [annotation] */
+		_In_  SIZE_T BytecodeLength,
+		/* [annotation] */
+		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
+		/* [annotation] */
+		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch);
 };
