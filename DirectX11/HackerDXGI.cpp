@@ -163,7 +163,7 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 		else
 		{
 			RECT rect;
-			trampoline_GetClientRect(G->hWnd, &rect);
+			real_GetClientRect(G->hWnd, &rect);
 			*pWidth = rect.right - rect.left;
 			*pHeight = rect.bottom - rect.top;
 		}

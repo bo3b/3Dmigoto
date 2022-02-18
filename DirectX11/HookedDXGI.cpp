@@ -450,7 +450,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	G->hWnd = pDesc->OutputWindow;
 
 	RECT rect;
-	trampoline_GetClientRect(G->hWnd, &rect);
+	real_GetClientRect(G->hWnd, &rect);
 	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
 	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
 	InternalDimensionsSet();
@@ -483,7 +483,7 @@ static void override_factory2_swap_chain(
 		ID3D11Device *pDevice)
 {
 	RECT rect;
-	trampoline_GetClientRect(G->hWnd, &rect);
+	real_GetClientRect(G->hWnd, &rect);
 	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
 	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
 	InternalDimensionsSet();
