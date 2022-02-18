@@ -16,12 +16,12 @@ void HackerDepthStencilView::Delete()
 	if (mHackerDevice->depth_buffer == this)
 		mHackerDevice->depth_buffer = nullptr;
 	depthBufferCleanUp();*/
-	if (mLeftWindow != mOrigDepthStencilView)
+	if (mLeftWindow && mLeftWindow != mOrigDepthStencilView)
 	{
 		mLeftWindow->Release();
 		mHackerDevice->migotoResourceCount--;
 	}
-	if (mRightWindow != mRightDepthStencilView)
+	if (mRightWindow && mRightWindow != mRightDepthStencilView)
 	{
 		mRightWindow->Release();
 		mHackerDevice->migotoResourceCount--;

@@ -79,12 +79,12 @@ void HackerRenderTargetView::Delete()
 	//if (!gLogDebug)
 	//HackerView::Delete();
 	LogInfo("HackerRenderTargetView::Delete this=%p\n", this);
-	if (mLeftWindow != mOrigRenderTargetView)
+	if (mLeftWindow && mLeftWindow != mOrigRenderTargetView)
 	{
 		mLeftWindow->Release();
 		mHackerDevice->migotoResourceCount--;
 	}
-	if (mRightWindow != mRightRenderTargetView)
+	if (mRightWindow && mRightWindow != mRightRenderTargetView)
 	{
 		mRightWindow->Release();
 		mHackerDevice->migotoResourceCount--;
