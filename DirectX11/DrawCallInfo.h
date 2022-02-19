@@ -5,7 +5,7 @@
 #include <unordered_map>
 class HackerContext;
 class HackerRasterizerShader;
-class EyeBufferPair;
+struct EyeBufferPair;
 enum Eye;
 // These values can now be exposed through draw_type and their values should
 // not be changed. Any additions should be added to the end of the list.
