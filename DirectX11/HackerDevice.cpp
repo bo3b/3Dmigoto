@@ -3713,28 +3713,28 @@ HRESULT __stdcall HackerDevice::CreateComputeShader(const void* pShaderBytecode,
 	return mOrigDevice1->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader);
 }
 
-bool HackerDevice::heuristic_could_be_possible_resolution(unsigned width, unsigned height)
-{
-	// Exclude very small resolutions:
-	if (width < 640 || height < 480)
-		return false;
-
-	// Assume square textures are not a resolution, like 3D Vision:
-	if (width == height)
-		return false;
-
-	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-	// shadow maps on ultra that are mistaken for the resolution. I don't
-	// think that 4 is ever a valid aspect radio, so exclude it:
-	if (width == height * 4)
-		return false;
-
-	//GTA V seems to do something simlar, but with a height 4x the width
-	if (height == width * 4)
-		return false;
-
-	return true;
-}
+//bool HackerDevice::heuristic_could_be_possible_resolution(unsigned width, unsigned height)
+//{
+//	// Exclude very small resolutions:
+//	if (width < 640 || height < 480)
+//		return false;
+//
+//	// Assume square textures are not a resolution, like 3D Vision:
+//	if (width == height)
+//		return false;
+//
+//	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+//	// shadow maps on ultra that are mistaken for the resolution. I don't
+//	// think that 4 is ever a valid aspect radio, so exclude it:
+//	if (width == height * 4)
+//		return false;
+//
+//	//GTA V seems to do something simlar, but with a height 4x the width
+//	if (height == width * 4)
+//		return false;
+//
+//	return true;
+//}
 bool HackerDevice::PossibleGameResDepthStencilCreated(UINT Height, UINT Width)
 {
 	bool ret = false;

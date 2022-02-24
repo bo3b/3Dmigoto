@@ -192,7 +192,7 @@ public:
 	ID3D11ShaderResourceView* mStereoParams;
 	ID3D11Resource* mStereoParamsRes;
 
-	bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
+	//bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
 	UINT migotoResourceCount;
 
 	StereoHandle mStereoHandle;

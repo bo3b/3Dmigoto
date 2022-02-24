@@ -233,6 +233,43 @@ static HackerDevice* sort_out_swap_chain_device_mess(IUnknown **device)
 
 	return hackerDevice;
 }
+void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
+{
+	// Historically we have only forced the refresh rate when full-screen.
+// I don't know if we ever had a good reason for that, but it
+// complicates forcing the refresh rate in games that start windowed
+// and later switch to full screen, so now forcing it unconditionally
+// to see how that goes. Helps Unity games work with 3D TV Play.
+//
+// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
+// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
+	if (G->SCREEN_REFRESH >= 0)
+	{
+		// FIXME: This may disable flipping (and use blitting instead)
+		// if the forced numerator and denominator does not exactly
+		// match a mode enumerated on the output. e.g. We would force
+		// 60Hz as 60/1, but the display might actually use 60000/1001
+		// for 60Hz and we would lose flipping and degrade performance.
+		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
+		BufferDesc->RefreshRate.Denominator = 1;
+		LogInfo("->Forcing refresh rate to = %f\n",
+			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
+	}
+	if (G->SCREEN_UPSCALING > 0)
+	{
+		if (G->SCREEN_WIDTH >= 0)
+		{
+			BufferDesc->Width = G->SCREEN_WIDTH;
+			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
+		}
+		if (G->SCREEN_HEIGHT >= 0)
+		{
+			BufferDesc->Height = G->SCREEN_HEIGHT;
+			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
+		}
+	}
+}
+
 void ForceDisplayMode(DXGI_SWAP_CHAIN_DESC* pDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
@@ -451,9 +488,12 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
-	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(rect.right - rect.left, rect.bottom - rect.top))
+	{
+		G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
+		G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
+		InternalDimensionsSet();
+	}
 
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
@@ -484,9 +524,12 @@ static void override_factory2_swap_chain(
 {
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
-	G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(rect.right - rect.left, rect.bottom - rect.top))
+	{
+		G->GAME_INTERNAL_WIDTH = rect.right - rect.left;
+		G->GAME_INTERNAL_HEIGHT = rect.bottom - rect.top;
+		InternalDimensionsSet();
+	}
 	if (ppDesc && *ppDesc != nullptr)
 	{
 		memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
@@ -536,11 +579,19 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
 	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
-	G->GAME_INTERNAL_WIDTH = actualWidth;
-	G->GAME_INTERNAL_HEIGHT = actualHeight;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	{
+		G->GAME_INTERNAL_WIDTH = actualWidth;
+		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		InternalDimensionsSet();
+	}
 	origSwapChainDesc->BufferDesc.Width = actualWidth;
 	origSwapChainDesc->BufferDesc.Height = actualHeight;
+	if (G->SCREEN_UPSCALING == 0)
+	{
+		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
+		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
+	}
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -627,11 +678,19 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
 	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
-	G->GAME_INTERNAL_WIDTH = actualWidth;
-	G->GAME_INTERNAL_HEIGHT = actualHeight;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	{
+		G->GAME_INTERNAL_WIDTH = actualWidth;
+		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		InternalDimensionsSet();
+	}
 	origSwapChainDesc->BufferDesc.Width = actualWidth;
 	origSwapChainDesc->BufferDesc.Height = actualHeight;
+	if (G->SCREEN_UPSCALING == 0)
+	{
+		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
+		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
+	}
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -880,11 +939,19 @@ static void wrap_factory2_swap_chain(
 	UINT actualWidth = origSwapChainDesc->Width;
 	UINT actualHeight = origSwapChainDesc->Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
-	G->GAME_INTERNAL_WIDTH = actualWidth;
-	G->GAME_INTERNAL_HEIGHT = actualHeight;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	{
+		G->GAME_INTERNAL_WIDTH = actualWidth;
+		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		InternalDimensionsSet();
+	}
 	origSwapChainDesc->Width = actualWidth;
 	origSwapChainDesc->Height = actualHeight;
+	if (G->SCREEN_UPSCALING == 0)
+	{
+		overrideSwapChainDesc->Width = actualWidth;
+		overrideSwapChainDesc->Height = actualHeight;
+	}
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -963,11 +1030,19 @@ static void wrap_factory2_swap_chain(
 	UINT actualWidth = origSwapChainDesc->Width;
 	UINT actualHeight = origSwapChainDesc->Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
-	G->GAME_INTERNAL_WIDTH = actualWidth;
-	G->GAME_INTERNAL_HEIGHT = actualHeight;
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	{
+		G->GAME_INTERNAL_WIDTH = actualWidth;
+		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		InternalDimensionsSet();
+	}
 	origSwapChainDesc->Width = actualWidth;
 	origSwapChainDesc->Height = actualHeight;
+	if (G->SCREEN_UPSCALING == 0)
+	{
+		overrideSwapChainDesc->Width = actualWidth;
+		overrideSwapChainDesc->Height = actualHeight;
+	}
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{

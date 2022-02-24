@@ -327,8 +327,16 @@ public:
 
 	void DrawOverlay();
 
-	//~HackerSwapChainDirectMode();
+	HRESULT STDMETHODCALLTYPE QueryInterface(
+		/* [in] */ REFIID riid,
+		/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject);
 	ULONG STDMETHODCALLTYPE Release(void);
+
+	HRESULT STDMETHODCALLTYPE GetDevice(
+		/* [annotation][in] */
+		_In_  REFIID riid,
+		/* [annotation][retval][out] */
+		_Out_  void** ppDevice);
 
 	HRESULT STDMETHODCALLTYPE Present(
 		/* [in] */ UINT SyncInterval,

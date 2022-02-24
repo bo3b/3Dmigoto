@@ -99,6 +99,8 @@ extern syncMSNVStereo_Type fnsyncMSNVStereo;
 
 extern StereoSvcInterfaceFactory_Type fnStereoSvcInterfaceFactory;
 
+bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
+
 // These are moved up to the header file so we can call them from elsewhere.
 // We can't include d3d11.lib as a linker connection, because we are reimplementing
 // all those routines, and thus get duplicate symbols.

@@ -65,6 +65,7 @@
 //#include <iostream>
 #include <filesystem>
 #include "HackerDXGI.h"
+#include <d3d11_4.h>
 
 DWORD D3D9PresentFlags(UINT D3D11Flags)
 {
@@ -5070,7 +5071,70 @@ HRESULT STDMETHODCALLTYPE HackerDeviceDirectMode::QueryInterface(
 	/* [in] */ REFIID riid,
 	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
 {
-	return HackerDevice::QueryInterface(riid, ppvObject);
+	//return HackerDevice::QueryInterface(riid, ppvObject);
+	LogDebug("HackerDevice::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	if (ppvObject && IsEqualIID(riid, IID_HackerDevice)) {
+		// This is a special case - only 3DMigoto itself should know
+		// this IID, so this is us checking if it has a HackerDevice.
+		// There's no need to call through to DX for this one.
+		AddRef();
+		*ppvObject = this;
+		return S_OK;
+	}
+	if (riid == __uuidof(ID3D11Device))
+	{
+		if (!(G->enable_hooks & EnableHooks::DEVICE)) {
+			// If we are hooking we don't return the wrapped device
+			mOrigDevice1->AddRef();
+			*ppvObject = this;
+			LogDebug("  return HackerDevice(%s@%p) wrapper of %p\n", type_name(this), this, mRealOrigDevice1);
+			return S_OK;
+		}
+		
+	}
+	else if (riid == __uuidof(ID3D11Device1) || riid == __uuidof(ID3D11Device2) || riid == __uuidof(ID3D11Device3) || riid == __uuidof(ID3D11Device4) || riid == __uuidof(ID3D11Device5))
+	{
+		// Well, bizarrely, this approach to upcasting to a ID3D11Device1 is supported on Win7, 
+		// but only if you have the 'evil update', the platform update installed.  Since that
+		// is an optional update, that certainly means that numerous people do not have it 
+		// installed. Ergo, a game developer cannot in good faith just assume that it's there,
+		// and it's very unlikely they would require it. No performance advantage on Win8.
+		// So, that means that a game developer must support a fallback path, even if they
+		// actually want Device1 for some reason.
+		//
+		// Sooo... Current plan is to return an error here, and pretend that the platform
+		// update is not installed, or missing feature on Win8.1.  This will force the game
+		// to use a more compatible path and make our job easier.
+		// This worked in DragonAge, to avoid a crash. Wrapping Device1 also progressed but
+		// adds a ton of undesirable complexity, so let's keep it simpler since we don't 
+		// seem to lose anything. Not features, not performance.
+		//
+		// Dishonored 2 is the first known game that lacks a fallback
+		// and requires the platform update.
+
+		if (!G->enable_platform_update) {
+			LogInfo("  returns E_NOINTERFACE as error for ID3D11Device1 (try allow_platform_update=1 if the game refuses to run).\n");
+			*ppvObject = NULL;
+			return E_NOINTERFACE;
+		}
+
+		if (!(G->enable_hooks & EnableHooks::DEVICE)) {
+			// If we are hooking we don't return the wrapped device
+			mOrigDevice1->AddRef();
+			*ppvObject = this;
+			LogDebug("  return HackerDevice(%s@%p) wrapper of %p\n", type_name(this), this, mRealOrigDevice1);
+			return S_OK;
+		}
+	}
+	HRESULT hr = mOrigDevice1->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
 }
 
 // -----------------------------------------------------------------------------------------------

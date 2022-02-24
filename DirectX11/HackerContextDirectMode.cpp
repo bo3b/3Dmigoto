@@ -39,6 +39,7 @@
 // -----------------------------------------------------------------------------------------------
 //#include "HookedRenderTargetView.h"
 #include "HackerDXGI.h"
+#include <d3d11_4.h>
 HackerContextDirectMode::HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) :
 	HackerContext(pDevice1, pContext1),
 	stats(draw_stats()), start_clear_index(-1), start_clear_stats(draw_stats()), current_clear_stats(draw_stats()), depth_func(D3D11_COMPARISON_LESS), depth_enabled(false), depth_info(std::unordered_map<HackerTexture2D*, depth_source_info>()),
@@ -718,7 +719,56 @@ HRESULT STDMETHODCALLTYPE HackerContextDirectMode::QueryInterface(
 	/* [in] */ REFIID riid,
 	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
 {
-	return HackerContext::QueryInterface(riid, ppvObject);
+	//return HackerContext::QueryInterface(riid, ppvObject);
+	LogDebug("HackerContext::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	if (ppvObject && IsEqualIID(riid, IID_HackerContext)) {
+		// This is a special case - only 3DMigoto itself should know
+		// this IID, so this is us checking if it has a HackerContext.
+		// There's no need to call through to DX for this one.
+		AddRef();
+		*ppvObject = this;
+		return S_OK;
+	}
+
+	// To avoid letting the game bypass our hooked object, we need to return the 
+	// HackerContext/this in this case.
+	if (riid == __uuidof(ID3D11DeviceContext))
+	{
+		mActualOrigContext1->AddRef();
+		*ppvObject = this;
+		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, mOrigContext1);
+		return S_OK;
+	}
+	else if (riid == __uuidof(ID3D11DeviceContext1) || riid == __uuidof(ID3D11DeviceContext2) || riid == __uuidof(ID3D11DeviceContext3) || riid == __uuidof(ID3D11DeviceContext4))
+	{
+		if (!G->enable_platform_update)
+		{
+			LogInfo("***  returns E_NOINTERFACE as error for ID3D11DeviceContext1 (try allow_platform_update=1 if the game refuses to run).\n");
+			*ppvObject = NULL;
+			return E_NOINTERFACE;
+		}
+
+		// For Batman: TellTale games, they call this to fetch the DeviceContext1.
+		// We need to return a hooked version as part of fleshing it out for games like this
+		// that require the evil-update to run.
+
+		// In this case, we are already an ID3D11DeviceContext1, so just return self.
+		mActualOrigContext1->AddRef();
+		*ppvObject = this;
+		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, ppvObject);
+		return S_OK;
+	}
+
+	HRESULT hr = mOrigContext1->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogDebug("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, ppvObject);
+	return hr;
 }
 
 // -----------------------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 #include "HackerTexture2D.h"
+#include "HackerDXGI.h"
 void HackerTexture2D::Delete()
 {
 	//ULONG ulRef = mOrigTexture2D->Release();
@@ -1129,39 +1130,23 @@ HRESULT STDMETHODCALLTYPE HackerTexture2D::QueryInterface(
 	}
 	LogDebug("HackerTexture2D::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
+	if (riid == __uuidof(ID3D11Texture2D) || riid == __uuidof(ID3D11Resource))
+	{
+		mOrigTexture2D->AddRef();
+		*ppvObject = this;
+		LogDebug("  __uuidof(ID3D11Texture2D) return HackerTexture2D(%s@%p) wrapper of %p\n", type_name(this), this, mOrigTexture2D);
+		return S_OK;
+	}
 	HRESULT hr = TrampolineQueryInterface(mOrigTexture2D, riid, ppvObject);
-	//mOrigTexture2D->QueryInterface(riid, ppvObject);
 	if (FAILED(hr))
 	{
+		if (mHackerDevice->GetHackerSwapChain()->mHackerBackBuffers[0] == this) {
+			hr = TrampolineQueryInterface(mHackerDevice->mRealBackBuffer, riid, ppvObject);
+			LogInfo("  forwarded to real back buffer, result = %x for %p\n", hr, ppvObject);
+		}
 		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
 		return hr;
 	}
-
-	// No need for further checks of null ppvObject, as it could not have successfully
-	// called the original in that case.
-
-	if (riid == __uuidof(ID3D11Texture2D))
-	{
-		*ppvObject = this;
-		LogDebug("  __uuidof(ID3D11Texture2D) return HackerTexture2D(%s@%p) wrapper of %p\n", type_name(this), this, mOrigTexture2D);
-	}
-	//else if (riid == __uuidof(ID3D11Resource))
-	//{
-	//	LogDebug("  __uuidof(ID3D11Resource \n");
-	//}
-	//else if (riid == __uuidof(ID3D11DeviceChild))
-	//{
-	//	LogDebug("  __uuidof(ID3D11DeviceChild \n");
-	//}
-	//else if (riid == __uuidof(IUnknown))
-	//{
-	//	LogDebug("  __uuidof(IUnknown \n");
-	//}
-	//else if (riid == __uuidof(IDXGISurface1))
-	//{
-	//	LogDebug("  __uuidof(IDXGISurface \n");
-	//}
-
 	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
 	return hr;
 }

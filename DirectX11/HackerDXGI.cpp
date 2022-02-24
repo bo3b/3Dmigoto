@@ -84,6 +84,7 @@
 #include <algorithm>
 #ifdef _WIN64
 #include "SR\SpatialLabs3D.h"
+#include <d3d11_4.h>
 //#pragma optimize("", off)
 namespace SR
 {
@@ -174,44 +175,6 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 		*pHeight = G->GAME_INTERNAL_HEIGHT;
 	}
 }
-
-void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
-{
-	// Historically we have only forced the refresh rate when full-screen.
-// I don't know if we ever had a good reason for that, but it
-// complicates forcing the refresh rate in games that start windowed
-// and later switch to full screen, so now forcing it unconditionally
-// to see how that goes. Helps Unity games work with 3D TV Play.
-//
-// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
-// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
-	if (G->SCREEN_REFRESH >= 0)
-	{
-		// FIXME: This may disable flipping (and use blitting instead)
-		// if the forced numerator and denominator does not exactly
-		// match a mode enumerated on the output. e.g. We would force
-		// 60Hz as 60/1, but the display might actually use 60000/1001
-		// for 60Hz and we would lose flipping and degrade performance.
-		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
-		BufferDesc->RefreshRate.Denominator = 1;
-		LogInfo("->Forcing refresh rate to = %f\n",
-			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
-	}
-	if (G->SCREEN_UPSCALING > 0)
-	{
-		if (G->SCREEN_WIDTH >= 0)
-		{
-			BufferDesc->Width = G->SCREEN_WIDTH;
-			LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
-		}
-		if (G->SCREEN_HEIGHT >= 0)
-		{
-			BufferDesc->Height = G->SCREEN_HEIGHT;
-			LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
-		}
-	}
-}
-
 // -----------------------------------------------------------------------------
 
 // In the Elite Dangerous case, they Release the HackerContext objects before creating the 
@@ -1169,6 +1132,69 @@ void HackerSwapChainDirectMode::DrawOverlay()
 	reinterpret_cast<OverlayDM*>(mOverlay)->DrawOverlay();
 }
 
+HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** ppvObject)
+{
+	LogInfo("HackerSwapChainDirectMode::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	if (riid == __uuidof(IDXGISwapChain2))
+	{
+		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
+		*ppvObject = NULL;
+		return E_NOINTERFACE;
+	}
+	if (riid == __uuidof(IDXGISwapChain3))
+	{
+		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain3.\n");
+		*ppvObject = NULL;
+		return E_NOINTERFACE;
+	}
+	if (riid == __uuidof(IDXGISwapChain4))
+	{
+		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain4.\n");
+		*ppvObject = NULL;
+		return E_NOINTERFACE;
+	}
+
+
+	HRESULT hr = mOrigSwapChain1->QueryInterface(riid, ppvObject);
+	if (FAILED(hr) || !*ppvObject)
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// For TheDivision, only upon Win10, it will request these.  Even though the object
+	// we would return is the exact same pointer in memory, it still calls into the object
+	// with a vtable entry that does not match what they expected. Somehow they decide
+	// they are on Win10, and know these APIs ought to exist.  Does not crash on Win7.
+	//
+	// Returning an E_NOINTERFACE here seems to work, but this does call into question our 
+	// entire wrapping strategy.  If the object we've wrapped is a superclass of the
+	// object they desire, the vtable is not going to match.
+
+	IUnknown* unk_this;
+	HRESULT hr_this = mOrigSwapChain1->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
+
+	IUnknown* unk_ppvObject;
+	HRESULT hr_ppvObject = reinterpret_cast<IUnknown*>(*ppvObject)->QueryInterface(__uuidof(IUnknown), (void**)&unk_ppvObject);
+
+	if (SUCCEEDED(hr_this) && SUCCEEDED(hr_ppvObject))
+	{
+		// For an actual case of this->QueryInterface(this), just return our HackerSwapChain object.
+		if (unk_this == unk_ppvObject)
+			*ppvObject = this;
+
+		unk_this->Release();
+		unk_ppvObject->Release();
+
+		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain1);
+		return hr;
+	}
+
+	LogInfo("  returns result = %x for %p\n", hr, ppvObject);
+	return hr;
+}
+
 ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 {
 	ULONG ulRef = mOrigSwapChain1->Release();
@@ -1186,6 +1212,59 @@ ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 	}
 	return ulRef;
 
+}
+
+HRESULT __stdcall HackerSwapChainDirectMode::GetDevice(REFIID riid, void** ppDevice)
+{
+	LogDebug("HackerSwapChainDirectMode::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+	if (riid == __uuidof(ID3D11Device))
+	{
+		if (!(G->enable_hooks & EnableHooks::DEVICE)) {
+			// If we are hooking we don't return the wrapped device
+			mHackerDeviceDM->GetPassThroughOrigDevice1()->AddRef();
+			*ppDevice = mHackerDeviceDM;
+			LogDebug("  return HackerDeviceDirectMode(%s@%p) wrapper of %p\n", type_name(mHackerDeviceDM), mHackerDeviceDM, mHackerDeviceDM->GetPossiblyHookedOrigDevice1());
+			return S_OK;
+		}
+
+	}
+	else if (riid == __uuidof(ID3D11Device1) || riid == __uuidof(ID3D11Device2) || riid == __uuidof(ID3D11Device3) || riid == __uuidof(ID3D11Device4) || riid == __uuidof(ID3D11Device5))
+	{
+		// Well, bizarrely, this approach to upcasting to a ID3D11Device1 is supported on Win7, 
+		// but only if you have the 'evil update', the platform update installed.  Since that
+		// is an optional update, that certainly means that numerous people do not have it 
+		// installed. Ergo, a game developer cannot in good faith just assume that it's there,
+		// and it's very unlikely they would require it. No performance advantage on Win8.
+		// So, that means that a game developer must support a fallback path, even if they
+		// actually want Device1 for some reason.
+		//
+		// Sooo... Current plan is to return an error here, and pretend that the platform
+		// update is not installed, or missing feature on Win8.1.  This will force the game
+		// to use a more compatible path and make our job easier.
+		// This worked in DragonAge, to avoid a crash. Wrapping Device1 also progressed but
+		// adds a ton of undesirable complexity, so let's keep it simpler since we don't 
+		// seem to lose anything. Not features, not performance.
+		//
+		// Dishonored 2 is the first known game that lacks a fallback
+		// and requires the platform update.
+
+		if (!G->enable_platform_update) {
+			LogInfo("  returns E_NOINTERFACE as error for ID3D11Device1 (try allow_platform_update=1 if the game refuses to run).\n");
+			*ppDevice = NULL;
+			return E_NOINTERFACE;
+		}
+
+		if (!(G->enable_hooks & EnableHooks::DEVICE)) {
+			// If we are hooking we don't return the wrapped device
+			mHackerDeviceDM->GetPassThroughOrigDevice1()->AddRef();
+			*ppDevice = mHackerDeviceDM;
+			LogDebug("  return HackerDeviceDirectMode(%s@%p) wrapper of %p\n", type_name(mHackerDeviceDM), mHackerDeviceDM, mHackerDeviceDM->GetPossiblyHookedOrigDevice1());
+			return S_OK;
+		}
+	}
+	HRESULT hr = mOrigSwapChain1->GetDevice(riid, ppDevice);
+	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
+	return hr;
 }
 
 STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
@@ -1273,12 +1352,14 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 			*ppSurface = back_buffer;
 			return D3D_OK;
 		}
-		else
+		else {
 			hr = back_buffer->mOrigTexture2D->QueryInterface(riid, ppSurface);
+			if (FAILED(hr))
+				hr = mOrigSwapChain1->GetBuffer(Buffer, riid, ppSurface);
+		}
 	}
 	else
 		hr = mOrigSwapChain1->GetBuffer(Buffer, riid, ppSurface);
-	//DXGI_SWAP_CHAIN_FLAG
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -1351,10 +1432,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			UINT actualWidth = Width;
 			UINT actualHeight = Height;
 			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
-			G->GAME_INTERNAL_WIDTH = actualWidth;
-			G->GAME_INTERNAL_HEIGHT = actualHeight;
-			ProcessResolution(actualWidth, actualHeight);
-			InternalDimensionsSet();
+			if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+			{
+				G->GAME_INTERNAL_WIDTH = actualWidth;
+				G->GAME_INTERNAL_HEIGHT = actualHeight;
+				ProcessResolution(actualWidth, actualHeight);
+				InternalDimensionsSet();
+			}
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 			CreateRealBackBufferResources();
 			//#ifdef _WIN64
@@ -3537,10 +3621,13 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	UINT actualWidth = Width;
 	UINT actualHeight = Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
-	G->GAME_INTERNAL_WIDTH = actualWidth;
-	G->GAME_INTERNAL_HEIGHT = actualHeight;
-	ProcessResolution(actualWidth, actualHeight);
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	{
+		G->GAME_INTERNAL_WIDTH = actualWidth;
+		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		ProcessResolution(actualWidth, actualHeight);
+		InternalDimensionsSet();
+	}
 	//if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	//{
 	//	G->mResolutionInfo.width = Width;
@@ -3744,9 +3831,12 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// TODO: not sure if it belongs here, in the resize buffers function or in both
 		// or maybe it is better to put it in the getviewport function?
 		// Require in case the software mouse and upscaling are on at the same time
-		G->GAME_INTERNAL_WIDTH = pNewTargetParameters->Width;
-		G->GAME_INTERNAL_HEIGHT = pNewTargetParameters->Height;
-		InternalDimensionsSet();
+		if (heuristic_could_be_possible_resolution(pNewTargetParameters->Width, pNewTargetParameters->Height))
+		{
+			G->GAME_INTERNAL_WIDTH = pNewTargetParameters->Width;
+			G->GAME_INTERNAL_HEIGHT = pNewTargetParameters->Height;
+			InternalDimensionsSet();
+		}	
 	}
 
 	// Some games like Witcher seems to drop fullscreen everytime the resizetarget is called (original one)
@@ -4625,10 +4715,14 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc(DXGI_SWAP_CHAIN_DESC * 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
-	G->GAME_INTERNAL_WIDTH = Width;
-	G->GAME_INTERNAL_HEIGHT = Height;
-	ProcessResolution(Width, Height);
-	InternalDimensionsSet();
+	if (heuristic_could_be_possible_resolution(Width, Height))
+	{
+		G->GAME_INTERNAL_WIDTH = Width;
+		G->GAME_INTERNAL_HEIGHT = Height;
+		ProcessResolution(Width, Height);
+		InternalDimensionsSet();
+	}
+	
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 		ReleaseFakeBackBufferResources();

@@ -1209,7 +1209,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc);
-		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 			dm_desc.ArraySize *= 2;
@@ -1254,7 +1254,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			*ppTexture2D = pWrappedTexture;
 			if (_rendertarget)
 			{
-				if (mHackerDevice->heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+				if (heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 				{
 					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
 						EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoTextures);

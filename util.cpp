@@ -13,6 +13,8 @@
 #include "DirectX11\HackerContextDirectMode.h"
 #endif // MIGOTO_DX
 #include "DirectX11\HackerDXGI.h"
+#include <d3d11_4.h>
+#include <dxgi1_6.h>
 // Sometimes game directories get funny permissions that cause us problems. I
 // have no clue how or why this happens, and the usual way to deal with it is
 // to recursively reset the permissions and ownership on the game directory
@@ -233,6 +235,18 @@ std::string NameFromIID(IID id)
 	if (__uuidof(ID3D11DeviceContext2) == id) // d3d11_2.h when the time comes
 		return "ID3D11DeviceContext2";
 
+	if (__uuidof(ID3D11Device3) == id)
+		return "ID3D11Device3";
+	if (__uuidof(ID3D11Device4) == id)
+		return "ID3D11Device4";
+	if (__uuidof(ID3D11Device5) == id)
+		return "ID3D11Device5";
+	if (__uuidof(ID3D11DeviceContext3) == id)
+		return "ID3D11DeviceContext3";
+	if (__uuidof(ID3D11DeviceContext4) == id)
+		return "ID3D11DeviceContext4";
+
+
 #ifdef __d3d11sdklayers_h__
 	if (__uuidof(ID3D11InfoQueue) == id)
 		return "ID3D11InfoQueue";
@@ -289,6 +303,10 @@ std::string NameFromIID(IID id)
 		return "IDXGISurface2";
 	if (__uuidof(IDXGISwapChain1) == id)
 		return "IDXGISwapChain1";
+	if (__uuidof(IDXGIFactory) == id)
+		return "IDXGIFactory";
+	if (__uuidof(IDXGIFactory2) == id)
+		return "IDXGIFactory2";
 #endif // __dxgi1_2_h__
 
 	// XXX: From newer Windows SDK than we are using. Defined in util.h for now
@@ -298,6 +316,17 @@ std::string NameFromIID(IID id)
 		return "IDXGISwapChain3";
 	if (__uuidof(IDXGISwapChain4) == id)		// dxgi1_5 3D585D5A-BD4A-489E-B1F4-3DBCB6452FFB
 		return "IDXGISwapChain4";
+
+	if (__uuidof(IDXGIFactory3) == id)
+		return "IDXGIFactory3";
+	if (__uuidof(IDXGIFactory4) == id)
+		return "IDXGIFactory4";
+	if (__uuidof(IDXGIFactory5) == id)
+		return "IDXGIFactory5";
+	if (__uuidof(IDXGIFactory6) == id)
+		return "IDXGIFactory6";
+	if (__uuidof(IDXGIFactory7) == id)
+		return "IDXGIFactory7";
 
 	// For unknown IIDs lets return the hex string.
 	// Converting from wchar_t to string using stackoverflow suggestion.
