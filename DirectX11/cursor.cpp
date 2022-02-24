@@ -224,7 +224,7 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 	CURSORINFO ci;
 	ci.cbSize = sizeof(CURSORINFO);
 	trampoline_GetCursorInfo(&ci);
-	if (lpPoint && res && G->upscaling_hooks_enabled && G->upscaling_hooks_armed && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset)
+	if (lpPoint && res && G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset)
 	{
 		// This should work with all games that uses this function to gatter the mouse coords
 		// Tested with witcher 3 and dreamfall chapters
