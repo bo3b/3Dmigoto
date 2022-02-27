@@ -171,8 +171,18 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 	}
 	else
 	{
-		*pWidth = G->GAME_INTERNAL_WIDTH;
-		*pHeight = G->GAME_INTERNAL_HEIGHT;
+		if (G->GAME_INTERNAL_WIDTH > 0 || G->GAME_INTERNAL_HEIGHT > 0)
+		{
+
+			*pWidth = G->GAME_INTERNAL_WIDTH;
+			*pHeight = G->GAME_INTERNAL_HEIGHT;
+		}
+		else {
+			RECT rect;
+			real_GetClientRect(G->hWnd, &rect);
+			*pWidth = rect.right - rect.left;
+			*pHeight = rect.bottom - rect.top;
+		}
 	}
 }
 // -----------------------------------------------------------------------------
