@@ -4483,7 +4483,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 //		}
 //	}
 //}
-bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, bool stereoTransform, int per_context_reg, int CBNumber)
+bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	uint32_t *pTempDecl = nullptr;
 	vector<Operand> insOperands;
@@ -5705,8 +5705,8 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				case OPCODE_LD:
 					insSinceLastEmit++;
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					//if (_stereoTransform)
-					//{
+					if (stereoTransform)
+					{
 						for (uint32_t i = 0; i < operands.size(); i++)
 						{
 							if (operands[i].type == OPERAND_TYPE_OUTPUT)
@@ -5725,7 +5725,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 								}
 							}
 						}
-				//	}
+					}
 					if (operands[operands.size() - 1].operand_reg == stereoReg)
 					{
 						to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
@@ -5780,8 +5780,8 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					break;
 				default:
 					insSinceLastEmit++;
-					//if (_stereoTransform)
-					//{
+					if (stereoTransform)
+					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
 						if (operands.size() > 0)
 						{
@@ -5808,13 +5808,13 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 							else
 								operands.clear();
 						}
-					//}
-					//else {
-					//	if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
-					//		ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					//		defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
-					//	}
-					//}
+					}
+					else {
+						if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+							ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+							defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+						}
+					}
 
 					break;
 				}
@@ -5905,27 +5905,30 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	std::vector<uint32_t> transform;
 	if (positionIndex >= 0)
 	{
-		ToInsertStart(&toInsert, -1, tempIndex + 1, stereoReg);
-		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
-		if(RTArrayReg >= 0)
-			ToInsertEye(&transform, tempIndex + 1, RTArrayReg);
-	}
-	else if (RTArrayReg >= 0)
-	{
-		ToInsertStart(&toInsert, -1, tempIndex, stereoReg);
-		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
-		ToInsertEye(&transform, tempIndex, RTArrayReg);
+		if (stereoTransform)
+		{
+			ToInsertStart(&toInsert, -1, tempIndex + 1, stereoReg);
+			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
+			if (RTArrayReg >= 0)
+				ToInsertEye(&transform, tempIndex + 1, RTArrayReg);
+			ToInsertTransformMov(&transform, nullptr, tempIndex, positionIndex, stereoReg, RTArrayReg, per_context_reg);
+		}
+		else if (RTArrayReg >= 0)
+		{
+			ToInsertStart(&toInsert, -1, tempIndex, stereoReg);
+			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
+			ToInsertEye(&transform, tempIndex, RTArrayReg);
+		}
 	}
 	toInsert.clear();
 	int32_t prevInsIndex = -1;
 	int32_t prevInsOffset = -1;
 	vector<uint32_t>::iterator _it;
-	ToInsertTransformMov(&transform, nullptr, tempIndex, positionIndex, stereoReg, RTArrayReg, per_context_reg);
 	for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
 		switch (it->type)
 		{
 		case PatchType::Transform:
-			if (positionIndex >= 0)
+			if (positionIndex >= 0 && (stereoTransform || RTArrayReg >= 0))
 				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &transform);
 			break;
 		case PatchType::LD:
@@ -6463,7 +6466,7 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSi
 bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, stereoTransform, per_context_reg, CBNumber))
+	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber))
 		return false;
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 

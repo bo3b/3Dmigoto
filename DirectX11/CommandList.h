@@ -360,6 +360,10 @@ public:
 	~CustomShader();
 
 	bool compile(char type, wchar_t *filename, const wstring *wname, const wstring *mod_namespace);
+
+	void _substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOrigDevice);
+	void _substantiate(HackerDeviceDirectMode* pHackerDevice, ID3D11Device1* pOrigDevice);
+
 	template<class HackerDevice>
 	void substantiate(HackerDevice *pHackerDevice, ID3D11Device1* pOrigDevice);
 
