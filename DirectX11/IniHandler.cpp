@@ -4323,6 +4323,7 @@ void LoadConfigFile()
 //	G->dm_patch_geometry_shaders = GetIniBool(L"Stereo", L"dm_patch_geometry_shaders", true, NULL);
 //	G->dm_auto_scissor_always_defer_create = GetIniBool(L"Stereo", L"dm_auto_scissor_always_defer_create", true, NULL);
 	//G->dm_scale_single_frame = GetIniBool(L"Stereo", L"dm_scale_single_frame", true, NULL);
+	G->dm_max_transform = GetIniInt(L"Stereo", L"dm_max_transform", 100, NULL);
 
 	G->dm_min_convergence = GetIniFloat(L"Stereo", L"dm_min_convergence", 0.1f, NULL);
 	G->dm_max_convergence_soft = GetIniFloat(L"Stereo", L"dm_max_convergence_soft", 11.0f, NULL);

@@ -58,7 +58,7 @@ void HackerShader::ReleaseResources()
 bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
 {
 	if (!all_dm)
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform));
 
 	return false;
 }
@@ -171,12 +171,12 @@ bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, v
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, -1));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, -1, G->dm_max_transform));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, -1));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, -1, G->dm_max_transform));
 		return false;
 	}
-	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1));
+	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform));
 	return false;
 }
 bool HackerVertexShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
@@ -200,12 +200,12 @@ bool HackerVertexShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vecto
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10VSCBNumber));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10VSCBNumber, G->dm_max_transform));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10VSCBNumber));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform));
 		return false;
 	}
-	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10VSCBNumber));
+	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform));
 	return false;
 }
 void HackerVertexShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pContext)
@@ -1273,12 +1273,12 @@ bool HackerDomainShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vecto
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10DSCBNumber));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10DSCBNumber, G->dm_max_transform));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10DSCBNumber));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform));
 		return false;
 	}
-	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10DSCBNumber));
+	else if (!all_dm) return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform));
 	return false;
 }
 bool HackerDomainShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
