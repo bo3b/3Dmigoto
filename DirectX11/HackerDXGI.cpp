@@ -110,7 +110,7 @@ static BOOL WINAPI Hooked_SetWindowPos(
 {
 	LogDebug("Hooked_SetWindowPos, width - %i, height - %i \n", cx, cy);
 	if (G->SCREEN_UPSCALING != 0 && G->upscaling_hooks_armed) {
-		if (cx && cy && heuristic_could_be_possible_resolution(cx, cy))
+		if (cx != 0 && cy != 0 && heuristic_could_be_possible_resolution(cx, cy))
 		{
 			G->GAME_INTERNAL_WIDTH = cx;
 			G->GAME_INTERNAL_HEIGHT = cy;

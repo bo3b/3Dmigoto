@@ -345,7 +345,7 @@ static BOOL WINAPI Hooked_ClipCursor(
 		return trampoline_ClipCursor(&adjusted);
 	}
 	BOOL rc = trampoline_ClipCursor(lpRect);
-	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect->right, lpRect->bottom);
+	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
 }
 int Hooked_ShowCursor(
