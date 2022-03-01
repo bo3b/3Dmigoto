@@ -85,7 +85,7 @@ static HCURSOR InvisibleCursor()
 static HCURSOR WINAPI Hooked_SetCursor(
 	_In_opt_ HCURSOR hCursor)
 {
-	if ((current_cursor == nullptr) != (hCursor == nullptr) && G->upscaling_hooks_enabled && !G->cursor_upscaling_offset)
+	if ((current_cursor == nullptr) != (hCursor == nullptr) && G->upscaling_hooks_enabled && !G->cursor_upscaling_offset_if_hidden)
 	{
 		RECT rect;
 		GetClipCursor(&rect);
@@ -135,7 +135,7 @@ static BOOL WINAPI Hooked_GetCursorInfo(
 	BOOL rc = HideCursor_GetCursorInfo(pci);
 	RECT client;
 
-	if (rc && G->upscaling_hooks_enabled && G->upscaling_hooks_armed && (pci->flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset)
+	if (rc && G->upscaling_hooks_enabled && G->upscaling_hooks_armed && (pci->flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset_if_hidden)
 	{
 		pci->ptScreenPos.x = pci->ptScreenPos.x * G->GAME_INTERNAL_WIDTH / client.right;
 		pci->ptScreenPos.y = pci->ptScreenPos.y * G->GAME_INTERNAL_HEIGHT / client.bottom;
@@ -164,7 +164,7 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 	trampoline_GetCursorInfo(&ci);
 	bool translate = G->upscaling_hooks_enabled && lpPoint && (ci.flags & CURSOR_SHOWING)
 		&& trampoline_GetClientRect(G->hWnd, &client)
-		&& client.right && client.bottom && !G->cursor_upscaling_offset && G->upscaling_hooks_armed;
+		&& client.right && client.bottom && !G->cursor_upscaling_offset_if_hidden && G->upscaling_hooks_armed;
 
 	if (translate)
 	{
@@ -224,7 +224,7 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 	CURSORINFO ci;
 	ci.cbSize = sizeof(CURSORINFO);
 	trampoline_GetCursorInfo(&ci);
-	if (lpPoint && res && G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset)
+	if (lpPoint && res && G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->cursor_upscaling_offset_if_hidden)
 	{
 		// This should work with all games that uses this function to gatter the mouse coords
 		// Tested with witcher 3 and dreamfall chapters
@@ -242,7 +242,7 @@ static BOOL WINAPI Hooked_SetCursorPos(_In_ int X, _In_ int Y)
 	CURSORINFO ci;
 	ci.cbSize = sizeof(CURSORINFO);
 	trampoline_GetCursorInfo(&ci);
-	if (G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && !G->cursor_upscaling_offset)
+	if (G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && !G->cursor_upscaling_offset_if_hidden)
 	{
 		// TODO: Maybe there is a better way than use globals for the original game resolution
 		const int new_x = X * client.right / G->GAME_INTERNAL_WIDTH;
@@ -336,7 +336,7 @@ static BOOL WINAPI Hooked_ClipCursor(
 	CURSORINFO ci;
 	ci.cbSize = sizeof(CURSORINFO);
 	trampoline_GetCursorInfo(&ci);
-	if (G->upscaling_hooks_enabled && lpRect && (ci.flags & CURSOR_SHOWING) && !G->cursor_upscaling_offset)
+	if (G->upscaling_hooks_enabled && lpRect && (ci.flags & CURSOR_SHOWING) && !G->cursor_upscaling_offset_if_hidden)
 	{
 		RECT adjusted = *lpRect;
 		adjusted.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
@@ -352,7 +352,7 @@ int Hooked_ShowCursor(
 	BOOL bShow
 )
 {
-	if (G->upscaling_hooks_enabled && !G->cursor_upscaling_offset)
+	if (G->upscaling_hooks_enabled && !G->cursor_upscaling_offset_if_hidden)
 	{
 		CURSORINFO ci;
 		ci.cbSize = sizeof(CURSORINFO);
@@ -459,7 +459,7 @@ void InternalDimensionsSet()
 			current_cursor = ci.hCursor;
 			if (G->hide_cursor)
 				trampoline_SetCursor(InvisibleCursor());
-			if (!G->cursor_upscaling_offset && (ci.flags & CURSOR_SHOWING))
+			if (!G->cursor_upscaling_offset_if_hidden && (ci.flags & CURSOR_SHOWING))
 			{
 				RECT rect;
 				GetClipCursor(&rect);
