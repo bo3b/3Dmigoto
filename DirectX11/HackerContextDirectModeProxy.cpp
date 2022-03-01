@@ -585,20 +585,22 @@ void HackerContextDirectModeProxy::SwitchResources(DrawCallInfoDM *call_info)
 				//SwitchDMStereoBufferRight();
 				for (UINT i = 0; i < call_info->dmPerDrawBufferSwitchCount; i++)
 					(mOrigContext1->*(mHackerContext->dmPerDrawBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pOtherEye);
-			if (((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
-				if (!mHackerContext->stereo_rt_bound && (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo()))
-					SwitchDMOutputMergerDepthStencilRight();
+				if (((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
+					if (!mHackerContext->stereo_rt_bound && (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo()))
+						SwitchDMOutputMergerDepthStencilRight();
+					else
+						SwitchDMOutputMergerRight();
+				else if ((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
+					//if((mono_rt_bound || (mHackerContext->stereo_rt_bound && mHackerContext->stereo_render_target_duplication)))
+					if (!mHackerContext->stereo_rt_bound && (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo()))
+						SwitchDMDepthStencilRight();
+					else
+						SwitchDMRenderTargetsRight();
+				//else if (!mHackerContext->render_target_arrays)
+				else if (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)
+					SwitchDMUAVsRight();
 				else
-					SwitchDMOutputMergerRight();
-			else if ((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
-				//if((mono_rt_bound || (mHackerContext->stereo_rt_bound && mHackerContext->stereo_render_target_duplication)))
-				if (!mHackerContext->stereo_rt_bound && (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo()))
-					SwitchDMDepthStencilRight();
-				else
-					SwitchDMRenderTargetsRight();
-			//else if (!mHackerContext->render_target_arrays)
-			else if (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)
-				SwitchDMUAVsRight();
+					LogDebug("no render target switch, array rendertargets \n");
 
 		}
 		else {
@@ -613,6 +615,8 @@ void HackerContextDirectModeProxy::SwitchResources(DrawCallInfoDM *call_info)
 			//else if (!mHackerContext->render_target_arrays)
 			else if (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)
 				SwitchDMUAVsLeft();
+			else
+				LogDebug("no render target switch, array rendertargets \n");
 		}
 		SwitchShaderResources(call_info);
 }

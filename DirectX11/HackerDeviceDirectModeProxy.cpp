@@ -876,6 +876,7 @@ HRESULT HackerDeviceDirectModeProxy::ProcessShader(
 	SIZE_T shaderSize = 0;
 	char* shader = LoadPatchedShader(fileName, shaderType, pShaderBytecode, BytecodeLength, shaderSize);
 	if (shader) {
+		LogDebug("Loading patched shader- %ls", fileName);
 		hr = (this->*CreateHackerShader)(shader, shaderSize, pClassLinkage, ppShader, false, fileName);
 		delete shader;
 	}

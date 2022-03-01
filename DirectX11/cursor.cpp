@@ -201,7 +201,7 @@ static BOOL WINAPI Hooked_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 		lpRect->right = G->GAME_INTERNAL_WIDTH;
 		lpRect->bottom = G->GAME_INTERNAL_HEIGHT;
 	}
-
+	LogDebug("Hooked_GetClientRect, width - %i, height - %i \n", lpRect ? lpRect->right : -1, lpRect? lpRect->bottom : -1);
 	return rc;
 }
 
@@ -341,9 +341,12 @@ static BOOL WINAPI Hooked_ClipCursor(
 		RECT adjusted = *lpRect;
 		adjusted.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
 		adjusted.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+		LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
 		return trampoline_ClipCursor(&adjusted);
 	}
-	return trampoline_ClipCursor(lpRect);
+	BOOL rc = trampoline_ClipCursor(lpRect);
+	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect->right, lpRect->bottom);
+	return rc;
 }
 int Hooked_ShowCursor(
 	BOOL bShow
@@ -445,6 +448,7 @@ void InstallMouseHooks(bool hide)
 
 void InternalDimensionsSet()
 {
+	LogDebug("GAME_INTERNAL_WIDTH = %i, GAME_INTERNAL_HEIGHT = %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT);
 	if (G->SCREEN_UPSCALING > 0 && !G->upscaling_hooks_enabled)
 	{
 		G->upscaling_hooks_enabled = true;

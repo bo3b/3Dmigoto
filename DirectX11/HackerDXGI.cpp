@@ -108,7 +108,14 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ int cy,
 	_In_ UINT uFlags)
 {
-	if (G->SCREEN_UPSCALING != 0) {
+	LogDebug("Hooked_SetWindowPos, width - %i, height - %i \n", cx, cy);
+	if (G->SCREEN_UPSCALING != 0 && G->upscaling_hooks_armed) {
+		if (cx && cy && heuristic_could_be_possible_resolution(cx, cy))
+		{
+			G->GAME_INTERNAL_WIDTH = cx;
+			G->GAME_INTERNAL_HEIGHT = cy;
+			InternalDimensionsSet();
+		}
 		// Force desired upscaled resolution (only when desired resolution is provided!)
 		if (cx != 0 && cy != 0) {
 			cx = G->SCREEN_WIDTH;
@@ -171,18 +178,8 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 	}
 	else
 	{
-		if (G->GAME_INTERNAL_WIDTH > 0 || G->GAME_INTERNAL_HEIGHT > 0)
-		{
-
-			*pWidth = G->GAME_INTERNAL_WIDTH;
-			*pHeight = G->GAME_INTERNAL_HEIGHT;
-		}
-		else {
-			RECT rect;
-			real_GetClientRect(G->hWnd, &rect);
-			*pWidth = rect.right - rect.left;
-			*pHeight = rect.bottom - rect.top;
-		}
+		*pWidth = G->GAME_INTERNAL_WIDTH;
+		*pHeight = G->GAME_INTERNAL_HEIGHT;
 	}
 }
 // -----------------------------------------------------------------------------
