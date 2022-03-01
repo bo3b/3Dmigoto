@@ -46,7 +46,8 @@ enum SurfaceCreateMode
 	Stereo = 1,
 	Mono = 2
 };
-
+bool LoadCachedShader(wchar_t* binPath, const wchar_t* pShaderType,
+	__out char*& pCode, SIZE_T& pCodeSize, string& pShaderModel, FILETIME& pTimeStamp);
 class HackerDevice : public ID3D11Device1
 {
 protected:
@@ -625,7 +626,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch);
+		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName);
 
 	HRESULT STDMETHODCALLTYPE CreateGeometryShader(
 		/* [annotation] */
@@ -635,7 +636,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch);
+		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName);
 
 	HRESULT STDMETHODCALLTYPE CreatePixelShader(
 		/* [annotation] */
@@ -645,7 +646,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch);
+		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName);
 
 	HRESULT STDMETHODCALLTYPE CreateHullShader(
 		/* [annotation] */
@@ -655,7 +656,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch);
+		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName);
 
 	HRESULT STDMETHODCALLTYPE CreateDomainShader(
 		/* [annotation] */
@@ -665,7 +666,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch);
+		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName);
 
 	HRESULT STDMETHODCALLTYPE CreateComputeShader(
 		/* [annotation] */
@@ -675,7 +676,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch);
+		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t *fileName);
 };
 
 HackerDevice* lookup_hacker_device(IUnknown *unknown);

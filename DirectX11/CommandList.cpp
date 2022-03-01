@@ -2253,7 +2253,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 	mHackerDevice = pHackerDevice;
 	HRESULT hr;
 	if (vs_bytecode) {
-		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch);
+		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch, vs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//		CleanupShaderMaps(vs);
@@ -2261,7 +2261,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 		vs_bytecode = NULL;
 	}
 	if (hs_bytecode) {
-		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch);
+		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch, hs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//		CleanupShaderMaps(hs);
@@ -2269,7 +2269,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 		hs_bytecode = NULL;
 	}
 	if (ds_bytecode) {
-		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch);
+		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch, ds_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//	CleanupShaderMaps(ds);
@@ -2277,7 +2277,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 		ds_bytecode = NULL;
 	}
 	if (gs_bytecode) {
-		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch);
+		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch, gs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//		CleanupShaderMaps(gs);
@@ -2285,7 +2285,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 		gs_bytecode = NULL;
 	}
 	if (ps_bytecode) {
-		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch);
+		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch, ps_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//		CleanupShaderMaps(ps);
@@ -2293,7 +2293,7 @@ void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOr
 		ps_bytecode = NULL;
 	}
 	if (cs_bytecode) {
-		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch);
+		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch, cs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		//		CleanupShaderMaps(cs);
@@ -2338,7 +2338,7 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 	HRESULT hr;
 	bool transformShader = false;
 	if (vs_bytecode) {
-		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch);
+		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch, vs_filename.c_str());
 		if (!FAILED(hr)) {
 			mHackerDevice->migotoResourceCount++;
 			if (reinterpret_cast<HackerVertexShader*>(vs)->mVPosReg >= 0)
@@ -2348,7 +2348,7 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		vs_bytecode = NULL;
 	}
 	if (hs_bytecode) {
-		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch && !transformShader);
+		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch && !transformShader, hs_filename.c_str());
 		if (!FAILED(hr)) {
 			mHackerDevice->migotoResourceCount++;
 			if (reinterpret_cast<HackerHullShader*>(hs)->mVPosReg >= 0)
@@ -2358,7 +2358,7 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		hs_bytecode = NULL;
 	}
 	if (ds_bytecode) {
-		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch && !transformShader);
+		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch && !transformShader, ds_filename.c_str());
 		if (!FAILED(hr)){
 			mHackerDevice->migotoResourceCount++;
 			if (reinterpret_cast<HackerDomainShader*>(ds)->mVPosReg >= 0)
@@ -2368,21 +2368,21 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		ds_bytecode = NULL;
 	}
 	if (gs_bytecode) {
-		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch && !transformShader);
+		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch && !transformShader, gs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		gs_bytecode->Release();
 		gs_bytecode = NULL;
 	}
 	if (ps_bytecode) {
-		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch);
+		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch, ps_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		ps_bytecode->Release();
 		ps_bytecode = NULL;
 	}
 	if (cs_bytecode) {
-		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch);
+		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch, cs_filename.c_str());
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++; 
 		cs_bytecode->Release();

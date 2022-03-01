@@ -3884,34 +3884,64 @@ static void ParseCustomShaderSections()
 		std::experimental::filesystem::path shaderPathDM = (G->SHADER_PATH_DM);
 		if (GetIniString(shader_id->c_str(), L"vs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('v', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->vs_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->vs_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->vs_filename = filePath.filename().c_str();
+			}
 		}
 		if (GetIniString(shader_id->c_str(), L"hs", 0, setting, MAX_PATH))
 		{
 			failed |= custom_shader->compile('h', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->hs_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->hs_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->hs_filename = filePath.filename().c_str();
+			}
 		}
 		if (GetIniString(shader_id->c_str(), L"ds", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('d', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->ds_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->ds_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->ds_filename = filePath.filename().c_str();
+			}
 		}
 		if (GetIniString(shader_id->c_str(), L"gs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('g', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->gs_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->gs_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->gs_filename = filePath.filename().c_str();
+			}
 		}
 		if (GetIniString(shader_id->c_str(), L"ps", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('p', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->ps_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->ps_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->ps_filename = filePath.filename().c_str();
+			}
 		}
 		if (GetIniString(shader_id->c_str(), L"cs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('c', setting, shader_id, &namespace_path);
-			if (!failed && shaderPathDM.filename().append(L"\\") != namespace_path)
-				custom_shader->cs_patch = true;
+			if (!failed)
+			{
+				if (shaderPathDM.filename().append(L"\\") != namespace_path)
+					custom_shader->cs_patch = true;
+				std::experimental::filesystem::path filePath = setting;
+				custom_shader->cs_filename = filePath.filename().c_str();
+			}
 		}
 
 		if (failed) {

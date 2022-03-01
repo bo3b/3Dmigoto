@@ -3024,6 +3024,37 @@ void HackerDeviceDirectMode::writeToShaderFixes(UINT64 hash, ShaderByteCode *pBy
 		}
 	}
 }
+void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType)
+{
+	string asmText, hlslText, errText;
+	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
+	if (asmText.empty())
+		return;
+	wchar_t fileName[MAX_PATH];
+	wchar_t fullName[MAX_PATH];
+	swprintf_s(fileName, MAX_PATH, L"%ls-%ls.txt", file, shaderType);
+	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, nullptr))
+		return;
+	if (G->CACHE_SHADERS)
+	{
+		wchar_t path[MAX_PATH];
+		// Write reassembled binary output as a cached shader.
+		FILE* fw;
+		swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADER_PATH_DM, file, shaderType);
+		wfopen_ensuring_access(&fw, path, L"wb");
+		if (fw)
+		{
+			LogInfoW(L"    storing reassembled binary to %s\n", path);
+			fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
+			fclose(fw);
+		}
+		else
+		{
+			LogInfoW(L"    error storing reassembled binary to %s\n", path);
+		}
+	}
+}
 void HackerDeviceDirectMode::dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
 {
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs);
@@ -6702,32 +6733,32 @@ HRESULT __stdcall HackerDeviceDirectMode::CreateTexture3D(const D3D11_TEXTURE3D_
 	return mDeviceProxy->CreateTexture3D(pDesc, pInitialData, ppTexture3D, createMode);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, patch);
+	return mDeviceProxy->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, patch, fileName);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppGeometryShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, patch);
+	return mDeviceProxy->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, patch, fileName);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, patch);
+	return mDeviceProxy->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, patch, fileName);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppHullShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, patch);
+	return mDeviceProxy->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, patch, fileName);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppDomainShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreateDomainShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, patch);
+	return mDeviceProxy->CreateDomainShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, patch, fileName);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader, bool patch)
+HRESULT __stdcall HackerDeviceDirectMode::CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t* fileName)
 {
-	return mDeviceProxy->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, patch);
+	return mDeviceProxy->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, patch, fileName);
 }
