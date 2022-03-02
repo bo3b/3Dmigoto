@@ -1361,9 +1361,9 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	if (hr == S_OK && ppTexture2D)
 	{
 		hook_resource(pTexture2D);
-		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || _rt_stereo_mode == RenderTargetStereoMode::Array)
+		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
 		{
-			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode < 0 ? SurfaceCreateMode::Auto : (SurfaceCreateMode)createMode, false, false);//reverse stereo blit?
+			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, false, false);
 			*ppTexture2D = pWrappedTexture;
 			if (_rendertarget)
 			{

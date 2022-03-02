@@ -94,12 +94,12 @@ public:
 	CRITICAL_SECTION mDSVsCS;
 	CRITICAL_SECTION mSRVsCS;
 
-	HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, bool stereoAllowed, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig = false);
+	HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig = false);
 	
 	bool is_stereo();
 	void deferred_stereoize_create_views();
 
-	bool stereoAllowed;
+	//bool stereoAllowed;
 	bool deferredViews();
 
 	virtual void deferred_stereoize() = 0;

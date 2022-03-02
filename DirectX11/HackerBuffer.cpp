@@ -157,7 +157,7 @@ void HackerBuffer::Delete()
 	delete this;
 }
 HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pHackerDevice, const D3D11_BUFFER_DESC* pOrigDesc, ID3D11Buffer *pRightBuffer)
-	: HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightBuffer ? true : false, 1, 1, 1, pOrigDesc->ByteWidth, true, pOrigBuffer, pRightBuffer),
+	: HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightBuffer ? true : false, 1, 1, 1, pOrigDesc->ByteWidth, pOrigBuffer, pRightBuffer),
 	mOrigBuffer(pOrigBuffer)
 	, orig_desc(*pOrigDesc)
 	, mRightBuffer(pRightBuffer)

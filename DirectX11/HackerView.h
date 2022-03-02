@@ -28,7 +28,7 @@ protected:
 	//bool m_is_stereo;
 public:
 	bool deferredViews;
-	bool stereoAllowed;
+	//bool stereoAllowed;
 	//void Bound();
 	//void Unbound();
 	ID3D11View* rightView;

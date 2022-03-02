@@ -37,7 +37,7 @@ private:
 	//bool m_is_shader_resource;
 	//ID3D11Texture1D *m_stereo_marker;
 	//bool _dm_game_3dvision_fix_stereo_sig;
-	SurfaceCreateMode mCreateMode;
+	//SurfaceCreateMode mCreateMode;
 public:
 	
 	//bool possibleDepthBuffer;
@@ -72,7 +72,7 @@ public:
 	//ID3D11Texture2D* get(Eye eye);
 	//ID3D11Texture2D* left_eye();
 	//ID3D11Texture2D* right_eye();
-	HackerTexture2D(ID3D11Texture2D *pOrigTexture2D, HackerDeviceDirectMode*pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, SurfaceCreateMode createMode, bool possibleGameResolution = false, bool dm_game_3dvision_fix_stereo_sig = false);// , bool stereoRecreate);// , bool unknown_game_res_possibly_stereo);// , bool is_stereo);// , bool shader_resource);// , const D3D11_TEXTURE2D_DESC * pDesc = nullptr, const D3D11_SUBRESOURCE_DATA *pInitialData = nullptr);
+	HackerTexture2D(ID3D11Texture2D *pOrigTexture2D, HackerDeviceDirectMode*pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, bool possibleGameResolution = false, bool dm_game_3dvision_fix_stereo_sig = false);// , bool stereoRecreate);// , bool unknown_game_res_possibly_stereo);// , bool is_stereo);// , bool shader_resource);// , const D3D11_TEXTURE2D_DESC * pDesc = nullptr, const D3D11_SUBRESOURCE_DATA *pInitialData = nullptr);
 
 	//bool is_stereo();
 

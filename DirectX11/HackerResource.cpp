@@ -62,11 +62,11 @@ HackerResource* HackerResource::hackerResource()
 	return this;
 }
 
-HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, bool stereoAllowed, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig)
+HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig)
 	: //mOrigResource(pOrigResource), 
 	mHackerDevice(pHackerDevice), m_rt_stereo_mode(rt_stereo_mode), m_is_stereo(is_stereo)//, mRightResource(pRightResource)
 	, mip_levels(mip_levels), array_size(array_size), height(height), width(width)
-	, stereoAllowed(stereoAllowed)
+	//, stereoAllowed(stereoAllowed)
 	, possibleDepthBuffer(false)
 	, origResource(pOrigResource)
 	, rightResource(pRightResource)

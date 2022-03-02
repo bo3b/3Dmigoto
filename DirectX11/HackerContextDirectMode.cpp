@@ -567,7 +567,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		UINT _vertices = vertex_count(data.call_info);
 		stats.vertices_count += _vertices;
 		stats.drawcall_count += 1;
-		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource->possibleDepthBuffer)
+		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->possibleDepthBuffer)
 		{
 			if (!G->detect_depth_buffer_ignore_draws_scissor_enabled || !mScissorEnabled || (game_res_viewport && !partial_scissor))
 			{
@@ -1398,7 +1398,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::ClearDepthStencilView(THIS_
 	if (pDepthStencilWrapper)
 	{
 		pOrigDepthStencilView = pDepthStencilWrapper->mOrigDepthStencilView;
-		if (mHackerDeviceDM->preserve_depth_buffers && mHackerDeviceDM->depth_buffer == pDepthStencilWrapper->mHackerResource && (ClearFlags & D3D11_CLEAR_DEPTH))
+		if (mHackerDeviceDM->preserve_depth_buffers && pDepthStencilWrapper->mHackerResource && mHackerDeviceDM->depth_buffer == pDepthStencilWrapper->mHackerResource && (ClearFlags & D3D11_CLEAR_DEPTH))
 		{
 			LogDebug("  Clear db \n");
 			// Reset draw call stats for clears
@@ -2981,7 +2981,7 @@ void STDMETHODCALLTYPE HackerContextDirectMode::ClearView(
 	ID3D11View *pOrigView = pView;
 	if (pView)
 	{
-		if (mHackerDeviceDM->preserve_depth_buffers && mHackerDeviceDM->depth_buffer == reinterpret_cast<HackerView*>(pView)->mHackerResource)
+		if (mHackerDeviceDM->preserve_depth_buffers && reinterpret_cast<HackerView*>(pView)->mHackerResource && mHackerDeviceDM->depth_buffer == reinterpret_cast<HackerView*>(pView)->mHackerResource)
 		{
 			LogDebug("  Clear db \n");
 			// Reset draw call stats for clears

@@ -160,7 +160,7 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DrawCallInf
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
 		if (!pUAV->second->first->is_stereo())
 		{
-			if (call_info->stereo_inputs && pUAV->second->first->mHackerResource && pUAV->second->first->mHackerResource->stereoAllowed && (pUAV->first->second & UAVAccess::Write))
+			if (call_info->stereo_inputs && pUAV->second->first->mHackerResource && (pUAV->first->second & UAVAccess::Write))
 				pUAV->second->first->deferred_stereoize();
 		}
 		LogDebug("SwitchUAVsBeforeDispatchDuplicate - %i \n", i);
@@ -355,22 +355,36 @@ void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, H
 {
 	if (pHackerResSrc && pHackerResSrc->is_stereo())
 	{
-		if (pHackerResDst && pHackerResDst->stereoAllowed)
+		if (pHackerResDst)
 		{
 			if (!pHackerResDst->is_stereo())
-			{
-				//pHackerTexDst->dirty = false;
 				pHackerResDst->deferred_stereoize();
-			}
-			//else
-				//pHackerTexDst->dirty = true;
 			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
 			{
-				mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-				mOrigContext1->CopyResource(pHackerResDst->rightResource, pHackerResSrc->rightResource);
+				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+				{
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+					mOrigContext1->CopyResource(pHackerResDst->rightResource, pHackerResSrc->rightResource);
+				}
+				else {
+					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip + pHackerResSrc->mip_levels, 0, 0, 0, pHackerResSrc->rightResource, mip, nullptr);
+					}
+				}
 			}
 			else
-				mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+			{
+				if (pHackerResDst->m_rt_stereo_mode != RenderTargetStereoMode::Duplication)
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+				else
+				{
+					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, mip, 0, 0, 0, pOrigResourceSrc, mip + pHackerResSrc->mip_levels, nullptr);
+					}
+				}
+			}
 		}
 		else {
 			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
@@ -408,7 +422,6 @@ void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, H
 				}
 				else
 					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-				//pHackerTexDst->dirty = true;
 			}
 		}
 		else
@@ -681,7 +694,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 {
 	if (call_info->stereo_inputs)
 	{
-		if (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->stereoAllowed && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
+		if (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->mHackerResource && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
 			LogDebug("  deferred stereoize dsv - %p \n", mHackerContext->mSetDepthStencilView);
 			mHackerContext->mSetDepthStencilView->deferred_stereoize();
 			if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
@@ -692,7 +705,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 			LogDebug("  deferred stereoize rtvs \n");
 			for (UINT i = 0; i < mHackerContext->num_rtvs; i++) {
 				HackerRenderTargetView* render_target = mHackerContext->render_targets[i];
-				if (render_target && render_target->stereoAllowed && !render_target->mHackerResource->is_stereo())
+				if (render_target && render_target->mHackerResource && !render_target->mHackerResource->is_stereo())
 				{
 					mHackerContext->mono_rtvs_bound--;
 					LogDebug("  deferred stereoize rtv - %p \n", render_target);
@@ -713,7 +726,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 			LogDebug("  deferred stereoize uavs \n");
 			for (UINT i = 0; i < mHackerContext->num_uavs; i++) {
 				HackerUnorderedAccessView* uav = mHackerContext->unordered_access_views[i];
-				if (uav && uav->stereoAllowed && !uav->mHackerResource->is_stereo() && mHackerContext->mMonoUAVWrite[i]) {
+				if (uav && uav->mHackerResource && !uav->mHackerResource->is_stereo() && mHackerContext->mMonoUAVWrite[i]) {
 					LogDebug("  deferred stereoize uav - %p \n", uav);
 					uav->deferred_stereoize();
 					mHackerContext->mono_uavs_bound--;
@@ -2356,78 +2369,57 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CopySubresourceRegion(THIS_
 	/* [annotation] */
 	__in_opt  const D3D11_BOX *pSrcBox)
 {
-	//LogDebug("HackerContextDirectModeProxy::CopySubResourceRegion \n");
 	ID3D11Resource *pOrigResourceSrc = pSrcResource;
 	ID3D11Resource *pOrigResourceDst = pDstResource;
-		HackerResource *pHackerResSrc = nullptr;
-		HackerResource *pHackerResDst = nullptr;
-		UINT src_offset = 0;
-		//Profiling::State profiling_state_query_interface;
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_interface);
-		HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
-	//	if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		UINT src_right_subresource = SrcSubresource;
-		bool src_is_stereo = false;
-		ID3D11Resource *pRightResourceSrc = nullptr;
-		if (!FAILED(hr) && pHackerResSrc)
+	HackerResource *pHackerResSrc = nullptr;
+	HackerResource *pHackerResDst = nullptr;
+	UINT src_offset = 0;
+	HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
+	UINT src_right_subresource = SrcSubresource;
+	bool src_is_stereo = false;
+	ID3D11Resource *pRightResourceSrc = nullptr;
+	if (!FAILED(hr) && pHackerResSrc)
+	{
+		pOrigResourceSrc = pHackerResSrc->origResource;
+		pRightResourceSrc = pHackerResSrc->origResource;
+		if (pHackerResSrc->is_stereo())
 		{
-			pOrigResourceSrc = pHackerResSrc->origResource;
-			pRightResourceSrc = pHackerResSrc->origResource;
-			if (pHackerResSrc->is_stereo())
-			{
-				src_is_stereo = true;
-				if (pHackerResSrc->rightResource)
-					pRightResourceSrc = pHackerResSrc->rightResource;
-				else
-					src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
-			}
+			src_is_stereo = true;
+			if (pHackerResSrc->rightResource)
+				pRightResourceSrc = pHackerResSrc->rightResource;
+			else
+				src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
 		}
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_interface);
-		hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		if (!FAILED(hr) && pHackerResDst) {
-			pOrigResourceDst = pHackerResDst->origResource;
-			if (pHackerResDst->is_stereo())
+	}
+	hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
+	if (!FAILED(hr) && pHackerResDst) {
+		pOrigResourceDst = pHackerResDst->origResource;
+		if (pHackerResDst->is_stereo())
+		{
+			if (pHackerResDst->dm_game_3dvision_fix_stereo_sig && DstX == 0 && DstSubresource == 0 && pSrcBox && pSrcBox->left == 0 && pSrcBox->right == reinterpret_cast<HackerTexture2D*>(pHackerResDst->wrappedRealResource)->orig_desc.Width)
 			{
-				//LogDebug("pHackerResDst->dm_game_3dvision_fix_stereo_sig - %i, width - %i \n", pHackerResDst->dm_game_3dvision_fix_stereo_sig, reinterpret_cast<HackerTexture2D*>(pHackerResDst->wrappedRealResource)->orig_desc.Width);
-				if (pHackerResDst->dm_game_3dvision_fix_stereo_sig && DstX == 0 && DstSubresource == 0 && pSrcBox && pSrcBox->left == 0 && pSrcBox->right == reinterpret_cast<HackerTexture2D*>(pHackerResDst->wrappedRealResource)->orig_desc.Width)
-				{
-					LogDebug("3DVision fix stereo param is dst \n");
-					D3D11_BOX rightBox = *pSrcBox;
-					rightBox.left = pSrcBox->right;
-					rightBox.right = pSrcBox->right * 2;
-					mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pOrigResourceSrc, 0, &rightBox);
-				}
-				else {
-					if (pHackerResDst->rightResource)
-						mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
-					else
-						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
-				}
-				
+				LogDebug("3DVision fix stereo param is dst \n");
+				D3D11_BOX rightBox = *pSrcBox;
+				rightBox.left = pSrcBox->right;
+				rightBox.right = pSrcBox->right * 2;
+				mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pOrigResourceSrc, 0, &rightBox);
 			}
-			else if (src_is_stereo && pHackerResDst->stereoAllowed)
-			{
-				if (!DstX && !DstY)
-				{
-					UINT dst_height = pSrcBox ? pSrcBox->bottom - pSrcBox->top : pHackerResSrc->height;
-					UINT dst_width = pSrcBox ? pSrcBox->right - pSrcBox->left : pHackerResSrc->width;
-					//if (dst_height == pHackerTexDst->orig_desc.Height && dst_width == pHackerTexDst->orig_desc.Width)
-					//	pHackerTexDst->dirty = false;
-				}
-				pHackerResDst->deferred_stereoize();
+			else {
 				if (pHackerResDst->rightResource)
 					mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
 				else
 					mOrigContext1->CopySubresourceRegion(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
-			}
-			//else
-				//pHackerTexDst->dirty = true;
+			}	
 		}
+		else if (src_is_stereo)
+		{
+			pHackerResDst->deferred_stereoize();
+			if (pHackerResDst->rightResource)
+				mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
+			else
+				mOrigContext1->CopySubresourceRegion(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
+		}
+	}
 	 mOrigContext1->CopySubresourceRegion(pOrigResourceDst, DstSubresource, DstX, DstY, DstZ,
 		 pOrigResourceSrc, SrcSubresource, pSrcBox);
 
@@ -2581,7 +2573,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CopyStructureCount(THIS_
 		LogDebug("  CopyStructureCount hacker buffer \n");
 		HackerBuffer* pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerResDst->wrappedRealResource);
 		pDstBuffer = pHackerBuffer->mOrigBuffer;
-		if (pHackerBuffer->is_stereo() || (pHackerSrcView->is_stereo() && pHackerBuffer->stereoAllowed))
+		if (pHackerBuffer->is_stereo() || pHackerSrcView->is_stereo())
 		{
 			LogDebug("  Duplicate CopyStructureCount \n");
 
@@ -2721,57 +2713,44 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ResolveSubresource(THIS_
 
 	ID3D11Resource *pOrigResourceSrc = pSrcResource;
 	ID3D11Resource *pOrigResourceDst = pDstResource;
-		HackerResource *pHackerResSrc = nullptr;
-		HackerResource *pHackerResDst = nullptr;
-		//UINT src_offset = 0;
-		//Profiling::State profiling_state_query_interface;
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_interface);
-		HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
-	//	if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		UINT src_right_subresource = SrcSubresource;
-		bool src_is_stereo = false;
-		ID3D11Resource *pRightResourceSrc = nullptr;
-		if (!FAILED(hr) && pHackerResSrc)
+	HackerResource *pHackerResSrc = nullptr;
+	HackerResource *pHackerResDst = nullptr;
+	HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
+	UINT src_right_subresource = SrcSubresource;
+	bool src_is_stereo = false;
+	ID3D11Resource *pRightResourceSrc = nullptr;
+	if (!FAILED(hr) && pHackerResSrc)
+	{
+		pOrigResourceSrc = pHackerResSrc->origResource;
+		pRightResourceSrc = pHackerResSrc->origResource;
+		if (pHackerResSrc->is_stereo())
 		{
-			pOrigResourceSrc = pHackerResSrc->origResource;
-			pRightResourceSrc = pHackerResSrc->origResource;
-			if (pHackerResSrc->is_stereo())
-			{
-				src_is_stereo = true;
-				if (pHackerResSrc->rightResource)
-					pRightResourceSrc = pHackerResSrc->rightResource;
-				else
-					src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
-			}
+			src_is_stereo = true;
+			if (pHackerResSrc->rightResource)
+				pRightResourceSrc = pHackerResSrc->rightResource;
+			else
+				src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
 		}
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-		//	Profiling::start(&profiling_state_query_interface);
-		hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-		//	Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		if (!FAILED(hr) && pHackerResDst) {
-			pOrigResourceDst = pHackerResDst->origResource;
-			if (pHackerResDst->is_stereo())
-			{
-				if (pHackerResDst->rightResource)
-					mOrigContext1->ResolveSubresource(pHackerResDst->rightResource, DstSubresource, pRightResourceSrc, src_right_subresource, Format);
-				else
-					mOrigContext1->ResolveSubresource(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), pRightResourceSrc, src_right_subresource, Format);
-			}
-			else if (src_is_stereo && pHackerResDst->stereoAllowed)
-			{
-//				pHackerTexDst->dirty = false;
-				pHackerResDst->deferred_stereoize();
-				if (pHackerResDst->rightResource)
-					mOrigContext1->ResolveSubresource(pHackerResDst->rightResource, DstSubresource, pRightResourceSrc, src_right_subresource, Format);
-				else
-					mOrigContext1->ResolveSubresource(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), pRightResourceSrc, src_right_subresource, Format);
-			}
-			//else
-				//pHackerTexDst->dirty = true;
-		}		
+	}
+	hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
+	if (!FAILED(hr) && pHackerResDst) {
+		pOrigResourceDst = pHackerResDst->origResource;
+		if (pHackerResDst->is_stereo())
+		{
+			if (pHackerResDst->rightResource)
+				mOrigContext1->ResolveSubresource(pHackerResDst->rightResource, DstSubresource, pRightResourceSrc, src_right_subresource, Format);
+			else
+				mOrigContext1->ResolveSubresource(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), pRightResourceSrc, src_right_subresource, Format);
+		}
+		else if (src_is_stereo)
+		{
+			pHackerResDst->deferred_stereoize();
+			if (pHackerResDst->rightResource)
+				mOrigContext1->ResolveSubresource(pHackerResDst->rightResource, DstSubresource, pRightResourceSrc, src_right_subresource, Format);
+			else
+				mOrigContext1->ResolveSubresource(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), pRightResourceSrc, src_right_subresource, Format);
+		}
+	}		
 	mOrigContext1->ResolveSubresource(pOrigResourceDst, DstSubresource, pOrigResourceSrc, SrcSubresource,
 				Format);
 }
@@ -4106,7 +4085,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 		{
 			if (mHackerContext->mSetDepthStencilView->mHackerResource)
 			{
-				if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo() && mHackerContext->mSetDepthStencilView->stereoAllowed)
+				if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo())
 					mHackerContext->mSetDepthStencilView->deferred_stereoize();
 				if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
 					mHackerContext->render_target_arrays = false;
@@ -4410,7 +4389,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 			{
 				if (mHackerContext->mSetDepthStencilView->mHackerResource)
 				{
-					if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo() && mHackerContext->mSetDepthStencilView->stereoAllowed)
+					if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo())
 						mHackerContext->mSetDepthStencilView->deferred_stereoize();
 					if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
 						mHackerContext->render_target_arrays = false;
@@ -4553,62 +4532,44 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::CopySubresourceRegion1(
 {
 	ID3D11Resource *pOrigResourceSrc = pSrcResource;
 	ID3D11Resource *pOrigResourceDst = pDstResource;
-		HackerResource *pHackerResSrc = nullptr;
-		HackerResource *pHackerResDst = nullptr;
-		//Profiling::State profiling_state_query_interface;
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_interface);
-		HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		UINT src_right_subresource = SrcSubresource;
-		bool src_is_stereo = false;
-		ID3D11Resource *pRightResourceSrc = nullptr;
-		if (!FAILED(hr) && pHackerResSrc)
+	HackerResource *pHackerResSrc = nullptr;
+	HackerResource *pHackerResDst = nullptr;
+	HRESULT hr = pSrcResource->QueryInterface(IID_HackerResource, (void**)&pHackerResSrc);
+	UINT src_right_subresource = SrcSubresource;
+	bool src_is_stereo = false;
+	ID3D11Resource *pRightResourceSrc = nullptr;
+	if (!FAILED(hr) && pHackerResSrc)
+	{
+		pOrigResourceSrc = pHackerResSrc->origResource;
+		pRightResourceSrc = pHackerResSrc->origResource;
+		if (pHackerResSrc->is_stereo())
 		{
-			pOrigResourceSrc = pHackerResSrc->origResource;
-			pRightResourceSrc = pHackerResSrc->origResource;
-			if (pHackerResSrc->is_stereo())
-			{
-				src_is_stereo = true;
-				if (pHackerResSrc->rightResource)
-					pRightResourceSrc = pHackerResSrc->rightResource;
-				else
-					src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
-			}
+			src_is_stereo = true;
+			if (pHackerResSrc->rightResource)
+				pRightResourceSrc = pHackerResSrc->rightResource;
+			else
+				src_right_subresource += (pHackerResSrc->array_size * pHackerResSrc->mip_levels);
 		}
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_interface);
-		hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		if (!FAILED(hr) && pHackerResDst) {
-			pOrigResourceDst = pHackerResDst->origResource;
-			if (pHackerResDst->is_stereo())
-			{
-				if (pHackerResDst->rightResource)
-					mOrigContext1->CopySubresourceRegion1(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
-				else
-					mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
-			}
-			else if (src_is_stereo && pHackerResDst->stereoAllowed)
-			{
-				if (!DstX && !DstY)
-				{
-					UINT dst_height = pSrcBox ? pSrcBox->bottom - pSrcBox->top : pHackerResSrc->height;
-					UINT dst_width = pSrcBox ? pSrcBox->right - pSrcBox->left : pHackerResSrc->width;
-					//if (dst_height == pHackerTexDst->orig_desc.Height && dst_width == pHackerTexDst->orig_desc.Width)
-						//pHackerTexDst->dirty = false;
-				}
-				pHackerResDst->deferred_stereoize();
-				if (pHackerResDst->rightResource)
-					mOrigContext1->CopySubresourceRegion1(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
-				else
-					mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
-			}
-			//else
-				//pHackerTexDst->dirty = true;
+	}
+	hr = pDstResource->QueryInterface(IID_HackerResource, (void**)&pHackerResDst);
+	if (!FAILED(hr) && pHackerResDst) {
+		pOrigResourceDst = pHackerResDst->origResource;
+		if (pHackerResDst->is_stereo())
+		{
+			if (pHackerResDst->rightResource)
+				mOrigContext1->CopySubresourceRegion1(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
+			else
+				mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
 		}
+		else if (src_is_stereo)
+		{
+			pHackerResDst->deferred_stereoize();
+			if (pHackerResDst->rightResource)
+				mOrigContext1->CopySubresourceRegion1(pHackerResDst->rightResource, DstSubresource, DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
+			else
+				mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
+		}
+	}
 
 	mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, DstSubresource, DstX, DstY, DstZ, pOrigResourceSrc, SrcSubresource, pSrcBox, CopyFlags);
 }
