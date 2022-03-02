@@ -576,6 +576,7 @@ struct Globals
 	//geo-11 additions
 	bool force_disable_cursor_hooking;
 	bool disable_cursor_pos_hooking_if_hidden;
+	bool upscale_software_cursor;
 	
 	bool check_foreground_window;
 
@@ -787,6 +788,7 @@ struct Globals
 		cursor_upscaling_bypass(true),
 		force_disable_cursor_hooking(false),
 		disable_cursor_pos_hooking_if_hidden(true),
+		upscale_software_cursor(false),
 		check_foreground_window(false),
 
 		upscaling_hooks_enabled(false),

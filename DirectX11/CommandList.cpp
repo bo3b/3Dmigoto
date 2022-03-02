@@ -3401,7 +3401,7 @@ static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState<Ha
 		LogInfo("Software Mouse: GetObject() failed\n");
 		return;
 	}
-	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled)
+	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled && !G->upscale_software_cursor)
 	{
 		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
 		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);
@@ -3431,7 +3431,7 @@ static void CreateTextureFromAnimatedCursor(
 		return;
 	}
 
-	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled)
+	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled && !G->upscale_software_cursor)
 	{
 		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
 		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);

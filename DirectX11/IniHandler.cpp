@@ -4313,6 +4313,7 @@ void LoadConfigFile()
 	G->cursor_upscaling_bypass = GetIniBool(L"Device", L"cursor_upscaling_bypass", true, NULL);
 	G->force_disable_cursor_hooking = GetIniBool(L"Device", L"force_disable_cursor_hooking", false, NULL);
 	G->disable_cursor_pos_hooking_if_hidden = G->hide_cursor && GetIniBool(L"Device", L"disable_cursor_pos_hooking_if_hidden", true, NULL);
+	G->upscale_software_cursor = GetIniBool(L"Device", L"upscale_software_cursor", false, NULL);
 
 	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
 	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
