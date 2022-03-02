@@ -88,16 +88,17 @@ static HCURSOR WINAPI Hooked_SetCursor(
 	if ((current_cursor == nullptr) != (hCursor == nullptr) && G->upscaling_hooks_enabled && !G->cursor_upscaling_offset_if_hidden)
 	{
 		RECT rect;
-		GetClipCursor(&rect);
+		rect.top = 0;
+		rect.left = 0;
 		if (hCursor != nullptr)
 		{
-			rect.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
-			rect.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+			rect.right = G->SCREEN_WIDTH;
+			rect.bottom = G->SCREEN_HEIGHT;
 			trampoline_ClipCursor(&rect);
 		}
 		else {
-			rect.right *= (G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH);
-			rect.bottom *= (G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT);
+			rect.right = G->GAME_INTERNAL_WIDTH;
+			rect.bottom = G->GAME_INTERNAL_HEIGHT;
 			trampoline_ClipCursor(&rect);
 		}
 	}
@@ -333,17 +334,37 @@ static LRESULT WINAPI Hooked_DefWindowProcW(_In_ HWND hWnd, _In_ UINT Msg, _In_ 
 static BOOL WINAPI Hooked_ClipCursor(
 	const RECT* lpRect
 ) {
-	CURSORINFO ci;
-	ci.cbSize = sizeof(CURSORINFO);
-	trampoline_GetCursorInfo(&ci);
-	if (G->upscaling_hooks_enabled && lpRect && (ci.flags & CURSOR_SHOWING) && !G->cursor_upscaling_offset_if_hidden)
+	if (G->upscaling_hooks_enabled && !G->cursor_upscaling_offset_if_hidden)
 	{
-		RECT adjusted = *lpRect;
-		adjusted.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
-		adjusted.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
-		LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
-		return trampoline_ClipCursor(&adjusted);
-	}
+		CURSORINFO ci;
+		ci.cbSize = sizeof(CURSORINFO);
+		trampoline_GetCursorInfo(&ci);
+		if (lpRect)
+		{
+			if (ci.flags & CURSOR_SHOWING)
+			{
+				RECT adjusted;
+				adjusted.left = 0;
+				adjusted.top = 0;
+				adjusted.right = G->SCREEN_WIDTH;
+				adjusted.bottom = G->SCREEN_HEIGHT;
+				LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
+				return trampoline_ClipCursor(&adjusted);
+			}
+		}	
+		else {
+			if (!(ci.flags & CURSOR_SHOWING))
+			{
+				RECT adjusted;
+				adjusted.left = 0;
+				adjusted.top = 0;
+				adjusted.right = G->GAME_INTERNAL_WIDTH;
+				adjusted.bottom = G->GAME_INTERNAL_HEIGHT;
+				LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
+				return trampoline_ClipCursor(&adjusted);
+			}
+		}
+	}	
 	BOOL rc = trampoline_ClipCursor(lpRect);
 	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
@@ -362,18 +383,18 @@ int Hooked_ShowCursor(
 		if (is_show_before != (is_shown_after >= 0))
 		{
 			RECT rect;
-			GetClipCursor(&rect);
+			rect.top = 0;
+			rect.left = 0;
 			if (is_shown_after >= 0)
 			{
-				rect.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
-				rect.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
-				trampoline_ClipCursor(&rect);
+				rect.right = G->SCREEN_WIDTH;
+				rect.bottom = G->SCREEN_HEIGHT;
 			}
 			else {
-				rect.right *= (G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH);
-				rect.bottom *= (G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT);
-				trampoline_ClipCursor(&rect);
+				rect.right = G->GAME_INTERNAL_WIDTH;
+				rect.bottom = G->GAME_INTERNAL_HEIGHT;
 			}
+			trampoline_ClipCursor(&rect);
 		}
 		return is_shown_after;
 	}else
@@ -462,9 +483,10 @@ void InternalDimensionsSet()
 			if (!G->cursor_upscaling_offset_if_hidden && (ci.flags & CURSOR_SHOWING))
 			{
 				RECT rect;
-				GetClipCursor(&rect);
-				rect.right *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
-				rect.bottom *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
+				rect.top = 0;
+				rect.left = 0;
+				rect.right = G->SCREEN_WIDTH;
+				rect.bottom = G->SCREEN_HEIGHT;
 				trampoline_ClipCursor(&rect);
 			}
 		}
