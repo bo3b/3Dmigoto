@@ -3262,12 +3262,6 @@ static void UpdateCursorInfo(CommandListState<HackerDevice, HackerContext> *stat
 		CursorUpscalingBypass_ScreenToClient(G->hWnd, &state->cursor_window_coords);
 	else
 		LogDebug("UpdateCursorInfo: No hWnd\n");
-
-	if (G->cursor_upscaling_offset_if_hidden)
-	{
-		state->cursor_window_coords.x *= (G->SCREEN_WIDTH / G->GAME_INTERNAL_WIDTH);
-		state->cursor_window_coords.y *= (G->SCREEN_HEIGHT / G->GAME_INTERNAL_HEIGHT);
-	}
 }
 template<class HackerDevice, class HackerContext>
 static void UpdateCursorInfoEx(CommandListState<HackerDevice, HackerContext> *state)
@@ -3407,7 +3401,13 @@ static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState<Ha
 		LogInfo("Software Mouse: GetObject() failed\n");
 		return;
 	}
-
+	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled)
+	{
+		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
+		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);
+		bitmap_obj.bmWidth = (LONG)ceil(scaledWidth);
+		bitmap_obj.bmHeight = (LONG)ceil(scaledHeight);
+	}
 	_CreateTextureFromBitmap(dc, &bitmap_obj, hbitmap, state, tex, view);
 }
 template<class HackerDevice, class HackerContext>
@@ -3429,6 +3429,14 @@ static void CreateTextureFromAnimatedCursor(
 	if (!GetObject(static_bitmap, sizeof(BITMAP), &bitmap_obj)) {
 		LogInfo("Software Mouse: GetObject() failed\n");
 		return;
+	}
+
+	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled)
+	{
+		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
+		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);
+		bitmap_obj.bmWidth = (LONG)ceil(scaledWidth);
+		bitmap_obj.bmHeight = (LONG)ceil(scaledHeight);
 	}
 
 	dc_mem = CreateCompatibleDC(dc);
