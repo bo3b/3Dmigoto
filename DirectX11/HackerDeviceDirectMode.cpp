@@ -5517,27 +5517,6 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 
 	if (hr == S_OK && ppBuffer && pBuffer)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[pBuffer];
-			new ResourceReleaseTracker(pBuffer);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
-
-			// XXX: This is only used for hash tracking, which we
-			// don't enable for buffers for performance reasons:
-			// if (pDesc)
-			//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
-
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
-		LeaveCriticalSection(&G->mCriticalSection);
 		hook_resource(pBuffer);
 		if (!(pNewDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && !(pNewDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
 		{
@@ -5553,8 +5532,32 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 			else
 				*ppBuffer = pBuffer;
 		}
-		else
+		else {
 			*ppBuffer = pBuffer;
+			//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.
+			new ResourceReleaseTracker(*ppBuffer);
+		}
+
+		EnterCriticalSectionPretty(&G->mResourcesLock);
+		ResourceHandleInfo* handle_info = &G->mResources[*ppBuffer];
+		handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
+
+		// XXX: This is only used for hash tracking, which we
+		// don't enable for buffers for performance reasons:
+		// if (pDesc)
+		//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
+
+		LeaveCriticalSection(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+		// For stat collection and hash contamination tracking:
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
+		LeaveCriticalSection(&G->mCriticalSection);
 	}
 	if (ppBuffer && *ppBuffer) LogDebug("  returns result = %x, handle = %p\n", hr, *ppBuffer);
 	return hr;
@@ -5590,26 +5593,6 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture1D(THIS_
 
 	if (hr == S_OK && ppTexture1D && pTexture1D)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[pTexture1D];
-			new ResourceReleaseTracker(pTexture1D);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
-
-			// TODO: For hash tracking if we ever need it for Texture1Ds:
-			// if (pDesc)
-			// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-
-			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
-		LeaveCriticalSection(&G->mCriticalSection);
 		hook_resource(pTexture1D);
 		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 			ID3D11Texture1D* pRightTex = nullptr;
@@ -5620,8 +5603,31 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture1D(THIS_
 		}
 		else if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
 			*ppTexture1D = new HackerTexture1D(pTexture1D, this, pNewDesc, nullptr);
-		else
+		else {
 			*ppTexture1D = pTexture1D;
+			//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.
+			new ResourceReleaseTracker(*ppTexture1D);
+		}
+
+		EnterCriticalSectionPretty(&G->mResourcesLock);
+		ResourceHandleInfo* handle_info = &G->mResources[*ppTexture1D];
+		handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
+
+		// TODO: For hash tracking if we ever need it for Texture1Ds:
+		// if (pDesc)
+		// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
+		LeaveCriticalSection(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+
+		// For stat collection and hash contamination tracking:
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
+		LeaveCriticalSection(&G->mCriticalSection);
 		
 	}
 	if (ppTexture1D && *ppTexture1D) LogDebug("  returns result = %x, handle = %p\n", hr, *ppTexture1D);
@@ -5781,22 +5787,6 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 	// Register texture. Every one seen.
 	if (hr == S_OK && ppTexture2D)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[pTexture2D];
-			new ResourceReleaseTracker(pTexture2D);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE2D;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
-			if (pDesc)
-				memcpy(&handle_info->desc2D, pDesc, sizeof(D3D11_TEXTURE2D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
-		LeaveCriticalSection(&G->mCriticalSection);
 		hook_resource(pTexture2D);
 		if (newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
 		{
@@ -5825,8 +5815,27 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 				}
 			}
 		}
-		else 
+		else {
 			*ppTexture2D = pTexture2D;
+			//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.
+			new ResourceReleaseTracker(*ppTexture2D);
+		}
+
+		EnterCriticalSectionPretty(&G->mResourcesLock);
+		ResourceHandleInfo* handle_info = &G->mResources[*ppTexture2D];
+		handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE2D;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
+		if (pDesc)
+			memcpy(&handle_info->desc2D, pDesc, sizeof(D3D11_TEXTURE2D_DESC));
+		LeaveCriticalSection(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
+		LeaveCriticalSection(&G->mCriticalSection);
 			
 	}else
 		LogDebug("  failed to create texture, result = %x \n", hr);
@@ -5883,22 +5892,6 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 	// Register texture.
 	if (hr == S_OK && ppTexture3D)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[pTexture3D];
-			new ResourceReleaseTracker(pTexture3D);
-			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
-			handle_info->hash = hash;
-			handle_info->orig_hash = hash;
-			handle_info->data_hash = data_hash;
-			if (pDesc)
-				memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
-			if (G->hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
-			}
-		LeaveCriticalSection(&G->mCriticalSection);
 		hook_resource(pTexture3D);
 		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 			ID3D11Texture3D* pRightTex = nullptr;
@@ -5908,8 +5901,27 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 			*ppTexture3D = new HackerTexture3D(pTexture3D, this, pNewDesc, pRightTex);
 		}else if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)// && ((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 			*ppTexture3D = new HackerTexture3D(pTexture3D, this, pNewDesc, nullptr);
-		else
+		else {
 			*ppTexture3D = pTexture3D;
+			//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.
+			new ResourceReleaseTracker(*ppTexture3D);
+		}
+
+		EnterCriticalSectionPretty(&G->mResourcesLock);
+		ResourceHandleInfo* handle_info = &G->mResources[*ppTexture3D];
+		handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+		handle_info->hash = hash;
+		handle_info->orig_hash = hash;
+		handle_info->data_hash = data_hash;
+		if (pDesc)
+			memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
+		LeaveCriticalSection(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+		if (G->hunting && pDesc) {
+			G->mResourceInfo[hash] = *pDesc;
+			G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+		}
+		LeaveCriticalSection(&G->mCriticalSection);
 	}
 	if (ppTexture3D && *ppTexture3D) LogDebug("  returns result = %x, handle = %p\n", hr, *ppTexture3D);
 	return hr;

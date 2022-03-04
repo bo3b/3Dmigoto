@@ -34,7 +34,9 @@ void HackerResource::Delete()
 		rightResource->Release();
 		mHackerDevice->migotoResourceCount--;
 	}
-
+	EnterCriticalSectionPretty(&G->mResourcesLock);
+	G->mResources.erase(wrappedRealResource);
+	LeaveCriticalSection(&G->mResourcesLock);
 	/*EnterCriticalSectionPretty(&mRTVsCS);
 	for (UINT i = 0; i < mRTVs.size(); i++)
 		mRTVs[i]->deferredViews = false;
