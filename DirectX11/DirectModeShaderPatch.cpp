@@ -759,14 +759,16 @@ void OffsetInstructionInputReg(uint32_t *ins_token, uint32_t ins_length, bool vP
 	while (x < ins_length)
 		OffsetInputReg(ins_token, x, ins_length, vPosDef, vPosReg);
 }
-bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int32_t *p_insertPos, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int32_t *p_insertPos, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	uint32_t *pTempDecl = nullptr;
 	//int position_index = -1;
 	bool declarations = false;
 	bool posInput = false;
-	pui32CurrentToken += 2;
+	//pui32CurrentToken += 2;
 	uint32_t slot;
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -1087,10 +1089,12 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	return true;
 }
 
-bool PatchGeometryHullDomainShader(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int64_t *p_insertPos, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchGeometryHullDomainShader(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int64_t *p_insertPos, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	//int64_t retPos = -1;
 	bool declarations = false;
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -3208,18 +3212,21 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int32_t* pExtra_tokens, int
 	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
 	*pExtra_tokens += (uint32_t)p_to_insert->size();
 }
-bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int32_t *p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg)
+bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, int32_t *p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg)
 {
 	uint32_t *pTempDecl = nullptr;
 	vector<Operand> insOperands;
 	uint32_t *scissorOperand = nullptr;
-	pui32CurrentToken += 2;
+	//CurrentTokeni += 2;
 	uint32_t slot;
 	int32_t startPos = -1;
 	int32_t tempIndex = 0;
 	int32_t positionIndex = -1;
 	bool declarations = false;
 	map<uint32_t, std::pair<uint32_t, uint32_t>> retPos;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -3493,12 +3500,12 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 	return true;
 
 }
-bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t* p_extra_tokens, int32_t* p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg)
+bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t* p_extra_tokens, int32_t* p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand> insOperands;
 	uint32_t* scissorOperand = nullptr;
-	pui32CurrentToken += 2;
+	//CurrentTokeni += 2;
 	uint32_t slot;
 	int32_t startPos = -1;
 	int32_t tempIndex = 0;
@@ -3512,6 +3519,9 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 	uint32_t curMax = 0;
 	PRIMITIVE_TOPOLOGY topology = PRIMITIVE_TOPOLOGY::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
 	float verticesPerPrimitive = 3.0f;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -4139,7 +4149,7 @@ uint32_t componentOfSource(Operand1* pSrc, uint32_t writingToComponentIndex)
 		return DecodeOperand4CompSel1(*(pSrc->operand));
 	}
 }
-bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int per_context_reg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite )
+bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int per_context_reg)
 {
 	uint32_t *pTempDecl = nullptr;
 	//vector<Operand> insOperands;
@@ -4162,6 +4172,10 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 
 	uint32_t slot;
 	uint32_t insExtended = 0;
+	bool declarations = false;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -4173,71 +4187,82 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 		}
 		else {
 			ui32TokenLength = DecodeInstructionLength(*pui32CurrentToken);
-			switch (eOpcode)
+			if (is_declaration(eOpcode))
 			{
-			case OPCODE_DCL_TEMPS:
-				pTempDecl = (pui32CurrentToken + 1);
-				tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
-				break;
-			case OPCODE_DCL_RESOURCE:
-				if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+				declarations = true;
+				switch (eOpcode)
 				{
-					////replace stereo decl
-					*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
-					//*(pui32CurrentToken + 1) = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-					//*(pui32CurrentToken + 2) = stereo_reg;
-					//*(pui32CurrentToken + 3) = 0x5555;
-					stereo_param_decl = true;
-				}
-				break;
-			case OPCODE_LD:
-				ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-				if (operands[operands.size() - 1].operand_reg == stereo_reg)
-				{
-					to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
-					ldOffset = (pui32CurrentToken - pShaderBytecodeOut->data());
-					uint32_t reg = operands[0].operand_reg;
-					std::vector<uint32_t> dstMaskComponents;
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
-						dstMaskComponents.push_back(0);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-						dstMaskComponents.push_back(1);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-						dstMaskComponents.push_back(2);
-					if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
-						dstMaskComponents.push_back(3);
-					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+				case OPCODE_DCL_TEMPS:
+					pTempDecl = (pui32CurrentToken + 1);
+					tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
+					break;
+				case OPCODE_DCL_RESOURCE:
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
 					{
-						uint32_t srcCmp = componentOfSource(&operands[operands.size() - 1], dstMaskComponents[i]);
-						switch (srcCmp)
-						{
-						case 0:
-							stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 1:
-							stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 2:
-							stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						case 3:
-							stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-							break;
-						}
+						////replace stereo decl
+						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
+						//*(pui32CurrentToken + 1) = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+						//*(pui32CurrentToken + 2) = stereo_reg;
+						//*(pui32CurrentToken + 3) = 0x5555;
+						stereo_param_decl = true;
 					}
-					operands.clear();
-				}else if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
-					defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					break;
 				}
-				else
-					operands.clear();
-				break;
-			default:
-				if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+			}
+			else if (declarations)
+			{
+				switch (eOpcode)
+				{
+				case OPCODE_LD:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					if (operands[operands.size() - 1].operand_reg == stereo_reg)
+					{
+						to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
+						ldOffset = (pui32CurrentToken - pShaderBytecodeOut->data());
+						uint32_t reg = operands[0].operand_reg;
+						std::vector<uint32_t> dstMaskComponents;
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+							dstMaskComponents.push_back(0);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+							dstMaskComponents.push_back(1);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+							dstMaskComponents.push_back(2);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+							dstMaskComponents.push_back(3);
+						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+						{
+							uint32_t srcCmp = componentOfSource(&operands[operands.size() - 1], dstMaskComponents[i]);
+							switch (srcCmp)
+							{
+							case 0:
+								stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 1:
+								stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 2:
+								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 3:
+								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							}
+						}
+						operands.clear();
+					}
+					else if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				default:
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					break;
 				}
-				break;
 			}
 		}
 		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
@@ -4540,7 +4565,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 //		}
 //	}
 //}
-bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber)
+bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	uint32_t *pTempDecl = nullptr;
 	vector<Operand> insOperands;
@@ -4566,6 +4591,9 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 	int32_t positionIndex = -1;
 	bool _stereoTransform = stereoTransform;
 	bool declarations = false;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -5677,7 +5705,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 //	//}
 //	return true;
 //}
-bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int32_t* p_extra_tokens, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform)
+bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t* p_extra_tokens, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand> insOperands;
@@ -5710,6 +5738,10 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	uint32_t curMax = 0;
 	PRIMITIVE_TOPOLOGY topology = PRIMITIVE_TOPOLOGY::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
 	float verticesPerPrimitive = 3.0f;
+
+	//CurrentTokeni += 2;
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -6596,10 +6628,10 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSi
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 }
-bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber)
+bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber))
+	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber))
 		return false;
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 
@@ -6661,11 +6693,11 @@ bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_
 //
 //	return true;
 //}
-bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int RTArrayReg, int per_context_reg)
+bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg)
 {
 	int32_t extra_tokens = 0;
 	int32_t extra_tokens_auto_scissor = 0;
-	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg))
+	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg))
 		return false;
 	//if (pShaderBytecodeOutHud)
 		//InsertBytes(pShaderBytecodeOutHud, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert_hud);
@@ -6686,11 +6718,11 @@ bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *p
 	
 	return true;
 }
-bool PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, int RTArrayReg, int per_context_reg)
+bool PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg)
 {
 	int32_t extra_tokens = 0;
 	int32_t extra_tokens_auto_scissor = 0;
-	if (!_PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg))
+	if (!_PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg))
 		return false;
 
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
@@ -6724,29 +6756,29 @@ bool PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBy
 	
 	return true;
 }
-bool PatchShaderAutoScissorPS(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchShaderAutoScissorPS(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	int32_t extra_tokens = 0;
 	int32_t insertPos = -1;
 	vector<uint32_t> to_insert;
-	if (!PatchPixelShader(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, &extra_tokens, &to_insert, &insertPos, vPosReg, vPosDef, svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
+	if (!PatchPixelShader(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, &extra_tokens, &to_insert, &insertPos, vPosReg, vPosDef, svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
 		return false;
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, insertPos, &to_insert);
 	return true;
 }
-bool PatchShaderAutoScissor(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchShaderAutoScissor(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	int32_t extra_tokens = 0;
 	int64_t insertPos = -1;
 	vector<uint32_t> to_insert;
-	if (!PatchGeometryHullDomainShader(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, &extra_tokens, &to_insert, &insertPos, vPosReg, inputVPosReg, pOutputVPosReg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
+	if (!PatchGeometryHullDomainShader(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, &extra_tokens, &to_insert, &insertPos, vPosReg, inputVPosReg, pOutputVPosReg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
 		return false;
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, insertPos, &to_insert);
 }
-bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform)
+bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchGeometryShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, &extra_tokens, RTArrayReg, stereoReg, per_context_reg, stereoTransform, maxTransform))
+	if (!_PatchGeometryShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, &extra_tokens, RTArrayReg, stereoReg, per_context_reg, stereoTransform, maxTransform))
 		return false;
 
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
@@ -6762,7 +6794,7 @@ bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t 
 	}
 	return true;
 }
-bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, int stereo_reg, const wchar_t *shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform)
+bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, const wchar_t *shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -6772,18 +6804,18 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 	{
 		if (shaderType[0] == 'g')
 		{
-			if (!PatchGeometryShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, maxTransform))
+			if (!PatchGeometryShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, maxTransform))
 				return false;
 		}
 		else {
-			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, CBNumber))
+			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, CBNumber))
 				return false;
 			//if (extra_tokens > 0)
 				//InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
 		}
 	}
 	else {
-		if (!_PatchShaderReplacement(pShaderBytecodeOut, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &to_insert, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))
+		if (!_PatchShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &to_insert, per_context_reg))
 			return false;
 		if (extra_tokens > 0)
 			InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
@@ -7203,7 +7235,7 @@ bool PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(ShaderByteCode *pShader
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
@@ -7290,17 +7322,17 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
 	*p_prevShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	*(pui32CurrentTokeni)++;//Move to shader length
+	*(pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
 	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
 
 	*p_shaderChunkHeaderSizeiInputSignature = (&pShaderChunkHeaderInputSignature->size - pShaderBytecodeOut->data());
@@ -7313,7 +7345,7 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignature, int64_t *p_shaderChunkHeaderSizeiOutputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_output_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignature, int64_t *p_shaderChunkHeaderSizeiOutputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_output_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
@@ -7400,17 +7432,17 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
 	*p_prevShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
 	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
 
 	*p_shaderChunkHeaderSizeiInputSignature = (&pShaderChunkHeaderInputSignature->size - pShaderBytecodeOut->data());
@@ -7423,7 +7455,7 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiSignature, int64_t *p_shaderChunkHeaderSizeiSignature1, int64_t *p_shaderChunkHeaderSizeiSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiSignature, int64_t *p_shaderChunkHeaderSizeiSignature1, int64_t *p_shaderChunkHeaderSizeiSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream, std::vector<unsigned int> *pChunkOrder)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
@@ -7447,35 +7479,38 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 		switch (chunk->fourcc)
 		{
 		case FOURCC_OSGN:
-		{
+			pChunkOrder->emplace_back(chunk->fourcc);
 			pShaderChunkHeaderSignature = chunk;
 			*ppui32Outputs = (uint32_t*)(chunk + 1);
 			*pNumOutputs = **ppui32Outputs;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
 			break;
-		}
 		case FOURCC_OSG1:
-		{
+			pChunkOrder->emplace_back(chunk->fourcc);
 			pShaderChunkHeaderSignature1 = chunk;
 			*ppui32Outputs1 = (uint32_t*)(chunk + 1);
 			*pNumOutputs1 = **ppui32Outputs1;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
 			break;
-		}
 		case FOURCC_OSG5:
+			pChunkOrder->emplace_back(chunk->fourcc);
 			pShaderChunkHeaderSignatureStream = chunk;
 			*ppui32OutputsStream = (uint32_t*)(chunk + 1);
 			*pNumOutputsStream = **ppui32OutputsStream;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
 			break;
 		case FOURCC_SHDR:
 		case FOURCC_SHEX:
-		{
+			pChunkOrder->emplace_back(chunk->fourcc);
 			if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
 				p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
 			pShaderChunkHeaderShader = chunk;
 			shaderChunk = (uint32_t*)(chunk + 1);
 			break;
-		}
 		default:
-		{
 			if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
 				p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
 			if (pShaderChunkHeaderShader)
@@ -7483,22 +7518,24 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 			LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
 			break;
 		}
-		}
 	}
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
 	*p_prevShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+
+	//*ppui32CurrentToken++;//Move to shader length
+	//*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
 	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
 	*p_shaderChunkHeaderSizeiSignature = (&pShaderChunkHeaderSignature->size - pShaderBytecodeOut->data());
 	*p_shaderChunkHeaderSizeiSignature1 = (&pShaderChunkHeaderSignature1->size - pShaderBytecodeOut->data());
@@ -7507,7 +7544,7 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiSignature, int64_t* p_shaderChunkHeaderSizeiSignature1, int64_t* p_shaderChunkHeaderSizeiSignatureStream, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t** ppui32ResDef, uint32_t* pNumOutputs, uint32_t* pNumOutputs1, uint32_t* pNumOutputsStream, uint32_t* pNumResDef)
+bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiSignature, int64_t* p_shaderChunkHeaderSizeiSignature1, int64_t* p_shaderChunkHeaderSizeiSignatureStream, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t** ppui32ResDef, uint32_t* pNumOutputs, uint32_t* pNumOutputs1, uint32_t* pNumOutputsStream, uint32_t* pNumResDef)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
@@ -7578,17 +7615,17 @@ bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* 
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
 	*p_prevShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
 	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
 	*p_shaderChunkHeaderSizeiSignature = (&pShaderChunkHeaderSignature->size - pShaderBytecodeOut->data());
 	*p_shaderChunkHeaderSizeiSignature1 = (&pShaderChunkHeaderSignature1->size - pShaderBytecodeOut->data());
@@ -7597,7 +7634,7 @@ bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* 
 	return true;
 
 }
-bool ResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32ResDef, uint32_t* pNumResDef)
+bool ResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32ResDef, uint32_t* pNumResDef)
 {
 	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
 	DXBCChunkHeader* pShaderChunkHeaderResDef = nullptr;
@@ -7635,17 +7672,17 @@ bool ResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeade
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
 	*p_prevShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
 	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
 	*p_shaderChunkHeaderSizeiResDef = (&pShaderChunkHeaderResDef->size - pShaderBytecodeOut->data());
 	return true;
@@ -7693,8 +7730,10 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	//uint32_t* pui32FirstToken = nullptr;
+	//uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -7708,7 +7747,7 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 	uint32_t pui32Inputsi;
 	uint32_t pui32Inputs1i;
 
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 	{
 		LogDebug("Direct Mode Patching -failed to parse bytecode \n");
 		return false;
@@ -7718,7 +7757,7 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 	if (pui32Inputs)
 	{
 		pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
-		if (!PatchShaderAutoScissorPS(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, vPosReg, psVPos, &svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+		if (!PatchShaderAutoScissorPS(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, vPosReg, psVPos, &svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 			return false;
 		if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, vPosIndex, pVSOutputSignature, psVPos, svgInputs))
 			return false;
@@ -7727,7 +7766,7 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 	if (pui32Inputs1)
 	{
 		pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
-		if (!PatchShaderAutoScissorPS(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, vPosReg, psVPos, &svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+		if (!PatchShaderAutoScissorPS(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, vPosReg, psVPos, &svgInputs))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 			return false;
 		if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, vPosIndex, pVSOutputSignature, psVPos, svgInputs))
 			return false;
@@ -7759,8 +7798,8 @@ bool AutoScissorPassthroughD3D11(const void * pShaderBytecodeIn, SIZE_T Bytecode
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -7789,10 +7828,10 @@ bool AutoScissorPassthroughD3D11(const void * pShaderBytecodeIn, SIZE_T Bytecode
 	int outputVPosReg = -1;
 	uint32_t svgInputs = 0;
 
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 		return false;
 
-	if (!PatchShaderAutoScissor(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, vPosReg, inputVPosReg, &outputVPosReg))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+	if (!PatchShaderAutoScissor(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, vPosReg, inputVPosReg, &outputVPosReg))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 		return false;
 
 	if (pui32Inputs)
@@ -7850,8 +7889,8 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -7868,8 +7907,9 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 	uint32_t pui32Outputs1i;
 	uint32_t pui32OutputsStreami;
 
+	std::vector<unsigned int> chunkOrder;
 
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream))
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
 		return false;
 
 	if (RTArrayIndex >= 0)
@@ -7877,73 +7917,113 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-			if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutHud)
-				if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-					return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-			if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutHud)
-				if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-					return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-			if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutHud)
-				if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-					return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 	}
 	else
 	{
-		if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg,  -1, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-			return false;
-		if (pShaderBytecodeOutAutoScissor)
+		for (int i = (chunkOrder.size() - 1); i >= 0; i--)
 		{
-			if (pui32Outputs)
+			switch (chunkOrder[i])
 			{
-				pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, 0, nullptr, true, 0))
+			case FOURCC_SHDR:
+			case FOURCC_SHEX:
+				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 					return false;
-			}
+				break;
+			default:
+				if (pShaderBytecodeOutAutoScissor)
+				{
+					if (pui32Outputs)
+					{
+						pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, 0, nullptr, true, 0))
+							return false;
+					}
 
-			if (pui32Outputs1)
-			{
-				pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, 0, nullptr, true, 0))
-					return false;
-			}
+					if (pui32Outputs1)
+					{
+						pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, 0, nullptr, true, 0))
+							return false;
+					}
 
-			if (pui32OutputsStream)
-			{
-				pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, 0, nullptr, true, 0))
-					return false;
+					if (pui32OutputsStream)
+					{
+						pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, 0, nullptr, true, 0))
+							return false;
+					}
+				}
 			}
 		}
 	}
@@ -7971,8 +8051,8 @@ bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T Bytecode
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -7989,8 +8069,8 @@ bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T Bytecode
 	uint32_t pui32Outputs1i;
 	uint32_t pui32OutputsStreami;
 
-
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream))
+	std::vector<unsigned int> chunkOrder;
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
 		return false;
 
 	if (RTArrayIndex >= 0)
@@ -7998,64 +8078,104 @@ bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T Bytecode
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-			if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-			if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-			if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, RTArrayIndex, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-				return false;
-			if (pShaderBytecodeOutAutoScissor)
-				if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-					return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+							return false;
+				}
+			}
 		}
 	}
 	else
 	{
-		if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, -1, per_context_reg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
-			return false;
-		if (pShaderBytecodeOutAutoScissor)
+		for (int i = (chunkOrder.size() - 1); i >= 0; i--)
 		{
-			if (pui32Outputs)
+			switch (chunkOrder[i])
 			{
-				pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, 0, nullptr, true, 0))
+			case FOURCC_SHDR:
+			case FOURCC_SHEX:
+				if (!PatchGSShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg))
 					return false;
-			}
+				break;
+			default:
+				if (pShaderBytecodeOutAutoScissor)
+				{
+					if (pui32Outputs)
+					{
+						pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, 0, nullptr, true, 0))
+							return false;
+					}
 
-			if (pui32Outputs1)
-			{
-				pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, 0, nullptr, true, 0))
-					return false;
-			}
+					if (pui32Outputs1)
+					{
+						pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, 0, nullptr, true, 0))
+							return false;
+					}
 
-			if (pui32OutputsStream)
-			{
-				pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-				if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, 0, nullptr, true, 0))
-					return false;
+					if (pui32OutputsStream)
+					{
+						pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, 0, nullptr, true, 0))
+							return false;
+					}
+				}
 			}
 		}
 	}
@@ -8079,8 +8199,8 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -8097,7 +8217,8 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 	uint32_t NumOutputs1;
 	uint32_t NumOutputsStream;
 
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiSignature, &shaderChunkHeaderSizeiSignature1, &shaderChunkHeaderSizeiSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream))
+	std::vector<unsigned int> chunkOrder;
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiSignature, &shaderChunkHeaderSizeiSignature1, &shaderChunkHeaderSizeiSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
 		return false;
 
 	if (RTArrayIndex >= 0)
@@ -8105,33 +8226,64 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature, &chunk_offsets_after_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
-				return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature, &chunk_offsets_after_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+						return false;
+				}
+			}
 		}
 
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature1, &chunk_offsets_after_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
-				return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))
+						return false;
+					break;
+				default:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignature1, &chunk_offsets_after_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+						return false;
+				}
+			}
 		}
 
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
-			if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
-				return false;
-			if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignatureStream, &chunk_offsets_after_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
-				return false;
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform))
+						return false;
+					break;
+				default:
+
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiSignatureStream, &chunk_offsets_after_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+						return false;
+				}
+			}
 		}
 	}
 	else
 	{
-		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, shaderType, -1, per_context_reg, stereoTransform, CBNumber, maxTransform))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))// !passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))//, p_output_index))//, pBound2DTextures, shaderType, pStereoTex, pStereoRes, pStereoUAV))
+		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, -1, per_context_reg, stereoTransform, CBNumber, maxTransform))
 			return false;
 	}
 
@@ -8141,56 +8293,56 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 
 	return true;
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiShader, vector<int64_t>* p_chunk_offsets_after_shader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion)
-{
-	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
-	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
-	uint32_t i;
-	uint32_t chunkCount;
-	uint32_t* chunkOffsets;
-	uint32_t* shaderChunk = 0;
-	chunkOffsets = (uint32_t*)(pHeader + 1);
-	chunkCount = pHeader->chunkCount;
-	for (i = 0; i < chunkCount; ++i)
-	{
-		uint32_t offset = chunkOffsets[i];
-		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
-		switch (chunk->fourcc)
-		{
-		case FOURCC_SHDR:
-		case FOURCC_SHEX:
-		{
-			pShaderChunkHeaderShader = chunk;
-			shaderChunk = (uint32_t*)(chunk + 1);
-			break;
-		}
-		default:
-		{
-			if (pShaderChunkHeaderShader)
-				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
-			LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
-			break;
-		}
-		}
-	}
-	if (!shaderChunk)
-		return false;
-
-	*ppui32CurrentToken = shaderChunk;
-	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
-	*p_prevShaderLength = shaderChunk[1];
-
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
-
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
-	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
-	*ppui32FirstToken = shaderChunk;
-	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
-	return true;
-
-}
+//bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiShader, vector<int64_t>* p_chunk_offsets_after_shader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion)
+//{
+//	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+//	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+//	uint32_t i;
+//	uint32_t chunkCount;
+//	uint32_t* chunkOffsets;
+//	uint32_t* shaderChunk = 0;
+//	chunkOffsets = (uint32_t*)(pHeader + 1);
+//	chunkCount = pHeader->chunkCount;
+//	for (i = 0; i < chunkCount; ++i)
+//	{
+//		uint32_t offset = chunkOffsets[i];
+//		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+//		switch (chunk->fourcc)
+//		{
+//		case FOURCC_SHDR:
+//		case FOURCC_SHEX:
+//		{
+//			pShaderChunkHeaderShader = chunk;
+//			shaderChunk = (uint32_t*)(chunk + 1);
+//			break;
+//		}
+//		default:
+//		{
+//			if (pShaderChunkHeaderShader)
+//				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+//			LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
+//			break;
+//		}
+//		}
+//	}
+//	if (!shaderChunk)
+//		return false;
+//
+//	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+//	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
+//	*p_prevShaderLength = shaderChunk[1];
+//
+//	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+//	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+//
+//	(*pui32CurrentTokeni)++;//Move to shader length
+//	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+//	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
+//	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+//	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
+//	return true;
+//
+//}
 //bool PatchD3D11ShaderStereoRegDirectMode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, int patch_stereo_reg, int per_context_reg)
 //{
 //	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
@@ -8540,7 +8692,7 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_s
 //	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
 //	return true;
 //}
-bool ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t *p_ShaderLength, uint32_t** ppui32FirstToken, uint32_t** ppui32CurrentToken, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion)
+bool ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t *p_ShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion)
 {
 	DXBCContainerHeader *pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
 	uint32_t i;
@@ -8570,23 +8722,25 @@ bool ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t *p_ShaderLeng
 	if (!shaderChunk)
 		return false;
 
-	*ppui32CurrentToken = shaderChunk;
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
 	*p_ShaderLength = shaderChunk[1];
 
-	*pui32MajorVersion = DecodeProgramMajorVersion(**ppui32CurrentToken);
-	*pui32MinorVersion = DecodeProgramMinorVersion(**ppui32CurrentToken);
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
 
-	*ppui32CurrentToken++;//Move to shader length
-	*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
 
-	*ppui32FirstToken = shaderChunk;
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
 	return true;
 
 }
-bool _ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t ShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool _ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	vector<Operand> insOperands;
 	uint32_t slot;
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + ShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -8655,15 +8809,15 @@ bool ParseD3D11Shader(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, c
 		return false;
 
 	uint32_t ShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 	uint32_t major_ver;
 	uint32_t minor_ver;
 
-	if (!ParseD3D11Shader(&shaderBytecode, &ShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver))
+	if (!ParseD3D11Shader(&shaderBytecode, &ShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
 		return false;
 
-	return _ParseD3D11Shader(&shaderBytecode, ShaderLength, pui32FirstToken, pui32CurrentToken, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
+	return _ParseD3D11Shader(&shaderBytecode, ShaderLength, FirstTokeni, CurrentTokeni, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
 }
 struct referencesSort {
 	bool operator() (const std::set<uint32_t>* lhs, const std::set<uint32_t>* rhs) const {
@@ -8731,7 +8885,7 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 	//return nullptr;
 }
 
-static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t* pui32FirstToken, uint32_t* pui32CurrentToken, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::unordered_map<MatrixBinding, std::set<uint32_t>>* pMatrices = nullptr,  MatrixBinding *pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool *pPosMatrixFound = nullptr)
+static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::unordered_map<MatrixBinding, std::set<uint32_t>>* pMatrices = nullptr,  MatrixBinding *pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool *pPosMatrixFound = nullptr)
 {
 	//bool vPosMatrixFound = false;
 	std::set<UINT> _boundTextures;
@@ -8743,7 +8897,9 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 	//uint32_t slot;
 	int32_t positionReg = -1;
 	//bump along to declarations
-	pui32CurrentToken += 2;
+	//pui32CurrentToken += 2;
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	while (pui32CurrentToken < (pui32FirstToken + ShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -9444,8 +9600,10 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	//uint32_t* pui32FirstToken = nullptr;
+	//uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -9471,7 +9629,7 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	{
 		if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
 		{
-			if (!OutputSignatureAndResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &pui32ResDef, &NumOutputs, &NumOutputs1, &NumOutputsStream, &NumResDef))
+			if (!OutputSignatureAndResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &pui32ResDef, &NumOutputs, &NumOutputs1, &NumOutputsStream, &NumResDef))
 			{
 				LogDebug("ShaderAnalyzer - failed to parse output signature and resource def \n");
 				return;
@@ -9501,7 +9659,7 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 			}
 		}
 		else {
-			if (!ResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32ResDef, &NumResDef))
+			if (!ResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32ResDef, &NumResDef))
 			{
 				LogDebug("ShaderAnalyzer - failed to parse resource def \n");
 				return;
@@ -9516,7 +9674,8 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	else {
 		if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
 		{
-			if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream))
+			std::vector<unsigned int> chunkOrder;
+			if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
 			{
 				LogDebug("ShaderAnalyzer - failed to parse shader \n");
 				return;
@@ -9542,7 +9701,7 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 		}
 		else
 		{
-			if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver))
+			if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
 			{
 				LogDebug("ShaderAnalyzer - failed to parse shader \n");
 				return;
@@ -9559,13 +9718,13 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	if (pBoundTextures || pUAVs || pMatrices || pPosMatrix)
 	{
 		if (pPosMatrix && pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, pui32FirstToken, pui32CurrentToken, pBoundTextures, pUAVs, &matrixAnalysis, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, &matrixAnalysis, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pPosMatrix)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, pui32FirstToken, pui32CurrentToken, pBoundTextures, pUAVs, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, pui32FirstToken, pui32CurrentToken, pBoundTextures, pUAVs, &matrixAnalysis);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, &matrixAnalysis);
 		else
-			_ShaderReflection(&shaderBytecode, prevShaderLength, pui32FirstToken, pui32CurrentToken, pBoundTextures, pUAVs);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs);
 	}
 	//remove overlapping
 	/*int32_t current_offset = -1;
@@ -9674,8 +9833,10 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 	vector<int64_t> chunk_offsets_after_shader;
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
-	uint32_t* pui32FirstToken = nullptr;
-	uint32_t* pui32CurrentToken = nullptr;
+	//uint32_t* pui32FirstToken = nullptr;
+	//uint32_t* pui32CurrentToken = nullptr;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
 
 	uint32_t major_ver;
 	uint32_t minor_ver;
@@ -9702,7 +9863,7 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 	uint32_t pui32Inputs1i;
 	if ((pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg) && pInputVPosReg)
 	{
-		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
 			return;
@@ -9741,8 +9902,8 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 	}
 	else if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
 	{
-
-		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream))
+		std::vector<unsigned int> chunkOrder;
+		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
 			return;
@@ -9770,7 +9931,7 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		//OutputSignature(pReflector, &shader_desc, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex);
 	}
 	else if (pInputVPosReg) {
-		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
 			return;
@@ -9790,14 +9951,14 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 	}
 	else
 	{
-		if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &pui32FirstToken, &pui32CurrentToken, &major_ver, &minor_ver))
+		if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
 			return;
 		}	
 	}
 
-	_ShaderReflection(&shaderBytecode, prevShaderLength, pui32FirstToken, pui32CurrentToken, pBoundTextures, pUAVs);
+	_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs);
 
 	//if (pBoundUnorderedAccessViews && pOutputMerger)
 		//_ShaderReflection(pReflector, &shader_desc, pBoundTextures, pOutput_signature, pBoundUnorderedAccessViews, pOutputMerger);

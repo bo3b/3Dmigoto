@@ -4193,19 +4193,6 @@ void LoadConfigFile()
 	ParseIniFile(iniFile);
 	InsertBuiltInIniSections();
 
-	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
-	if (G->gForceStereo == 2) 
-	{
-		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
-		wcsrchr(iniFileDM, L'\\')[1] = 0;
-		wcscat(iniFileDM, INI_FILENAME_DM);
-		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
-		if (f) {
-			wstring dmNameSpace = L"DirectMode";
-			ParseIniStream(&f, &dmNameSpace);
-		}
-	}
-
 	G->gLogInput = GetIniBool(L"Logging", L"input", false, NULL);
 	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
 
@@ -4285,7 +4272,18 @@ void LoadConfigFile()
 		if (G->SCREEN_HEIGHT <= 0 && height > 0)
 			G->SCREEN_HEIGHT = height;
 	}
-
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	if (G->gForceStereo == 2)
+	{
+		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+		wcsrchr(iniFileDM, L'\\')[1] = 0;
+		wcscat(iniFileDM, INI_FILENAME_DM);
+		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+		if (f) {
+			wstring dmNameSpace = L"DirectMode";
+			ParseIniStream(&f, &dmNameSpace);
+		}
+	}
 	G->SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
 	G->SCREEN_UPSCALING = GetIniInt(L"Device", L"upscaling", 0, NULL);
 	G->UPSCALE_MODE = GetIniInt(L"Device", L"upscale_mode", 0, NULL);
