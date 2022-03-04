@@ -532,15 +532,15 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 }
 
 static void override_factory2_swap_chain(
-		_In_ const DXGI_SWAP_CHAIN_DESC1 **ppDesc,
-		_In_ DXGI_SWAP_CHAIN_DESC1 *descCopy,
+		_In_ const DXGI_SWAP_CHAIN_DESC1 *pDesc,
+		_In_ DXGI_SWAP_CHAIN_DESC1 * pOverrideDesc,
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice)
 {
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	UINT actualWidth = (*ppDesc && (*ppDesc)->Width) ? (*ppDesc)->Width : rect.right - rect.left;
-	UINT actualHeight = (*ppDesc && (*ppDesc)->Height) ? (*ppDesc)->Height : rect.bottom - rect.top;
+	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
+	UINT actualHeight = (pDesc && pDesc->Height) ? pDesc->Height : rect.bottom - rect.top;
 	if ((G->GAME_INTERNAL_WIDTH <= 0 || G->GAME_INTERNAL_HEIGHT <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
 		G->GAME_INTERNAL_WIDTH = actualWidth;
@@ -560,25 +560,26 @@ static void override_factory2_swap_chain(
 			G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
 		}
 	}
-	if (ppDesc && *ppDesc != nullptr)
+	if (pDesc != nullptr)
 	{
-		memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
+		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
+		*pOverrideDesc = *pDesc;
 		if (G->gForceStereo == 2) {
 			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
 				if (pDevice)
 				{
 					UINT formatSupport = 0;
-					pDevice->CheckFormatSupport(descCopy->Format, &formatSupport);
+					pDevice->CheckFormatSupport(pOverrideDesc->Format, &formatSupport);
 					if (formatSupport & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW)
-						descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+						pOverrideDesc->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
 				}
 				else //if (format_support_type_uav(descCopy->Format))
-					descCopy->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
+					pOverrideDesc->BufferUsage |= DXGI_USAGE_UNORDERED_ACCESS;
 			}
-			descCopy->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
+			pOverrideDesc->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
 		}
-		ForceDisplayParams1(descCopy, fullscreenCopy);
-		*ppDesc = descCopy;
+		ForceDisplayParams1(pOverrideDesc, fullscreenCopy);
+		//*ppDesc = descCopy;
 	}
 }
 
@@ -1117,7 +1118,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	}
 
 	HackerDevice *hackerDevice = NULL;
-	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 overrideDesc = { 0 };
 	DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreenCopy = { 0 };
 	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
 	
@@ -1175,7 +1176,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
-	override_factory2_swap_chain(&pDesc, &descCopy, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1());
+	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1());
 	HRESULT hr;
 	if (G->gForceStereo == 2)
 	{
@@ -1239,7 +1240,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			}
 			pSwapChain->Release();
 			HackerSwapChain* pHackerSwapChain = nullptr;
-			wrap_factory2_swap_chain_hwd_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), &descCopy, &origDescCopy, pFullscreenDesc, This, pRestrictToOutput, nullptr, &pHackerSwapChain);
+			wrap_factory2_swap_chain_hwd_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc, This, pRestrictToOutput, nullptr, &pHackerSwapChain);
 			*ppSwapChain = pHackerSwapChain;
 			/*WNDCLASSEX wndClass;
 			LPCWSTR className = L"3Dmigoto";
@@ -1263,7 +1264,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		else
 		{
 			get_tls()->hooking_quirk_protection = true;
-			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, &descCopy, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
 
 			if (FAILED(hr))
@@ -1272,12 +1273,12 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 				goto out_release;
 			}
 
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, pFullscreenDesc);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
 		}
 	}
 	else {
 		get_tls()->hooking_quirk_protection = true;
-		hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, &descCopy, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+		hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
 
 		if (FAILED(hr))
@@ -1286,7 +1287,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			goto out_release;
 		}
 
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, pFullscreenDesc);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
 	}
 
 	
@@ -1342,7 +1343,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 	}
 	HRESULT hr;
 	HackerDevice *hackerDevice = NULL;
-	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 overrideDesc = { 0 };
 	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
 
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForCoreWindow(%p) called\n", This);
@@ -1358,18 +1359,18 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
 
 	if (G->gForceStereo == 2)
 	{
 		if (G->gDirectMode == 1) {
-			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, &descCopy, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
+			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
 				goto out_release;
 		}
 		else
 		{
 			get_tls()->hooking_quirk_protection = true;
-			HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, &descCopy, pRestrictToOutput, ppSwapChain);
+			HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
 
 			if (FAILED(hr))
@@ -1378,19 +1379,19 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
 		}
 	}
 	else {
 		get_tls()->hooking_quirk_protection = true;
-		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, &descCopy, pRestrictToOutput, ppSwapChain);
+		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 out_release:
@@ -1433,7 +1434,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	HRESULT hr;
 	HackerDevice* hackerDevice = NULL;
-	DXGI_SWAP_CHAIN_DESC1 descCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 overrideDesc = { 0 };
 	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
 
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForComposition(%p) called\n", This);
@@ -1445,7 +1446,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
 	// FIXME: Need the hWnd for mouse support
@@ -1457,13 +1458,13 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 	if (G->gForceStereo == 2)
 	{
 		if (G->gDirectMode == 1) {
-			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, &descCopy, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
+			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
 				goto out_release;
 		}
 		else
 		{
 			get_tls()->hooking_quirk_protection = true;
-			HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, &descCopy, pRestrictToOutput, ppSwapChain);
+			HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
 
 			if (FAILED(hr))
@@ -1472,19 +1473,19 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, &descCopy, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
 		}
 	}
 	else {
 		get_tls()->hooking_quirk_protection = true;
-		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, &descCopy, pRestrictToOutput, ppSwapChain);
+		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, &descCopy, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 
@@ -1732,6 +1733,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	}
 	LogInfo("->IDXGIFactory::CreateSwapChain return result %#x\n\n", hr);
 out_release:
+	*pDesc = origSwapChainDesc;
 	if (hackerDevice)
 		hackerDevice->Release();
 	return hr;

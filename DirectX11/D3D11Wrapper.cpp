@@ -1218,10 +1218,10 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	HRESULT ret = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
 		FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
 	get_tls()->hooking_quirk_protection = false;
-
 	if (FAILED(ret))
 	{
 		LogInfo("->failed with HRESULT=%x\n", ret);
+		*pSwapChainDesc = origSwapChainDesc;
 		return ret;
 	}
 
@@ -1252,7 +1252,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
 
 	LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", ret);
-
+	*pSwapChainDesc = origSwapChainDesc;
 	return ret;
 }
 
