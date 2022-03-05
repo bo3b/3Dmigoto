@@ -327,16 +327,18 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-	if (G->SCREEN_UPSCALING > 0)
+	if (G->SCREEN_UPSCALING > 0) {
 		// For the upscaling case, fullscreen has to be set after swap chain is created
 		pDesc->Windowed = true;
+		pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	}
 	else if (G->SCREEN_FULLSCREEN > 0)
 	{
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
@@ -363,9 +365,11 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
 		LogInfo("     Refresh rate = %f\n",
 			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
-		if (G->SCREEN_UPSCALING > 0)
+		if (G->SCREEN_UPSCALING > 0) {
 			// For the upscaling case, fullscreen has to be set after swap chain is created
 			pFullscreenDesc->Windowed = true;
+			pFullscreenDesc->Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		}
 		else if(G->SCREEN_FULLSCREEN > 0)
 		{
 			pFullscreenDesc->Windowed = false;
@@ -388,8 +392,8 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 		}
 	}
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
@@ -409,6 +413,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 		if (G->SCREEN_UPSCALING > 0)
 		{
+			pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
 			if (G->SCREEN_WIDTH > 0)
 			{
 				pDesc->Width = G->SCREEN_WIDTH;
@@ -617,6 +622,18 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		G->upscaling_hooks_armed = true;
+	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
@@ -694,6 +711,18 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	{
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
+	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		G->upscaling_hooks_armed = true;
 	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -902,6 +931,7 @@ static void wrap_factory2_swap_chain(
 	_Out_ IDXGISwapChain1 **ppSwapChain,
 	DXGI_SWAP_CHAIN_DESC1 *overrideSwapChainDesc,
 	DXGI_SWAP_CHAIN_DESC1 *origSwapChainDesc,
+	DXGI_SWAP_CHAIN_FULLSCREEN_DESC* overrideFullscreenDesc,
 	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *origFullscreenDesc)
 {
 	HackerContext *hackerContext = NULL;
@@ -923,6 +953,18 @@ static void wrap_factory2_swap_chain(
 	{
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
+	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		G->upscaling_hooks_armed = true;
 	}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
@@ -972,6 +1014,7 @@ static void wrap_factory2_swap_chain(
 	_Out_ IDXGISwapChain1** ppSwapChain,
 	DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc,
 	DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc,
+	DXGI_SWAP_CHAIN_FULLSCREEN_DESC* overrideFullscreenDesc,
 	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* origFullscreenDesc)
 {
 	HackerContextDirectMode* hackerContext = NULL;
@@ -993,6 +1036,18 @@ static void wrap_factory2_swap_chain(
 	{
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
+	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		G->upscaling_hooks_armed = true;
 	}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
@@ -1273,7 +1328,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 				goto out_release;
 			}
 
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
 		}
 	}
 	else {
@@ -1287,7 +1342,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			goto out_release;
 		}
 
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
 	}
 
 	
@@ -1379,7 +1434,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 		}
 	}
 	else {
@@ -1391,7 +1446,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 out_release:
@@ -1473,7 +1528,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 		}
 	}
 	else {
@@ -1485,7 +1540,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 
