@@ -140,5 +140,13 @@ del SpatialLabs.addon
 del SpatialLabs_Depth3D.fxh
 del SR_Weaver.fxh
 
+REM Remove possible SR dlls temporarily used during development
+DimencoWeaving.dll
+glog.dll
+opencv_world343.dll
+SimulatedRealityCore.dll
+SimulatedRealityDirectX.dll
+SimulatedRealityDisplays.dll
+SimulatedRealityFaceTrackers.dll
 
 del uninstall.bat

@@ -691,6 +691,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
 xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
+xcopy "$(SolutionDir)SR-SDK-1.19\bin\*.dll" "$(TargetDir)"  /S /Y
 call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
@@ -796,6 +797,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
 xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
+xcopy "$(SolutionDir)SR-SDK-1.19\bin\*.dll" "$(TargetDir)"  /S /Y
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
@@ -835,6 +837,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
 xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
+xcopy "$(SolutionDir)SR-SDK-1.19\bin\*.dll" "$(TargetDir)"  /S /Y
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
