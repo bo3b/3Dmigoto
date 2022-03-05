@@ -22,6 +22,7 @@
 #include "nvprofile.h"
 #include "nvstusb.h"
 #include "SimpleMath.h"
+#include "cursor.h"
 //#include "HackerShader.h"
 class HackerShader;
 extern HINSTANCE migoto_handle;
@@ -903,6 +904,10 @@ struct Globals
 			FILTER_REFRESH[i] = 0;
 
 		ticks_at_launch = GetTickCount();
+	}
+	~Globals() {
+		if (upscaling_hooks_enabled)
+			real_ClipCursor(nullptr);
 	}
 };
 
