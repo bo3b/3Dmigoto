@@ -597,48 +597,48 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)x32\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x32\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)x64\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x64\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)x32\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x32\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)x64\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x64\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)x32\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x32\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.17\include;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.17\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)SR-SDK-1.17\lib;$(SolutionDir)SR-SDK-1.17\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
+    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)SR-SDK-1.19\include;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\include;$(SolutionDir)SR-SDK-1.19\third_party;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib;$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)x64\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x64\$(Configuration)\</IntDir>
   </PropertyGroup>
