@@ -3523,6 +3523,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	else
 	{
+		G->upscaling_hooks_armed = false;
 		if (G->SCREEN_UPSCALING == 2)
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
@@ -3531,6 +3532,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
 		}
+		G->upscaling_hooks_armed = true;
 	}
 
 	LogInfo("  returns %x\n", hr);
