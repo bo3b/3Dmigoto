@@ -77,22 +77,29 @@
 #include "profiling.h"
 #include "cursor.h" // For InstallHookLate
 #include "D3D11Wrapper.h"
+
+#include "HackerDeviceDirectMode.h"
+
 //#include <mfapi.h>
+#include <algorithm>
+#include <d3d11_4.h>
+
+// The SR SDK is x64 only, so only include these items then.
+#ifdef _WIN64
+	#include "SR\SpatialLabs3D.h"
+
+	namespace SR
+	{
+		// YES extern because I was lazy to add another header file :P
+		extern void RemoveResources();
+		extern void RenderFrame(IDXGISwapChain1* swapChain, ID3D11Texture2D* back_buffer);
+	}  // namespace SR
+#endif _WIN64
+
+//#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
-#include "HackerDeviceDirectMode.h"
-#include <algorithm>
-#ifdef _WIN64
-#include "SR\SpatialLabs3D.h"
-#include <d3d11_4.h>
-//#pragma optimize("", off)
-namespace SR
-{
-	// YES extern because I was lazy to add another header file :P
-	extern void RemoveResources();
-	extern void RenderFrame(IDXGISwapChain1* swapChain, ID3D11Texture2D* back_buffer);
-}
-#endif
+
 // -----------------------------------------------------------------------------
 // SetWindowPos hook, activated by full_screen=2 in d3dx.ini
 
