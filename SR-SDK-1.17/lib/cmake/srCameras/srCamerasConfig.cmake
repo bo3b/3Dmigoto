@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srCameras")
 
-set(srCameras_VERSION 1.17.0.177559104)
+set(srCameras_VERSION 1.19.1.177559104)
 set(srCameras_LIBRARY srCameras::srCameras)

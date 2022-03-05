@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srDisplays")
 
-set(srDisplays_VERSION 1.17.0.8402976)
+set(srDisplays_VERSION 1.19.1.163608830)
 set(srDisplays_LIBRARY srDisplays::srDisplays)

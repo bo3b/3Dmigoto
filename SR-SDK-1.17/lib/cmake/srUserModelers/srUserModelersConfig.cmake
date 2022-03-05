@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srUserModelers")
 
-set(srUserModelers_VERSION 1.17.0.16792652)
+set(srUserModelers_VERSION 1.19.1.16792652)
 set(srUserModelers_LIBRARY srUserModelers::srUserModelers)

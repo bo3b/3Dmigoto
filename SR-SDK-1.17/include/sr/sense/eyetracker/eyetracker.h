@@ -32,7 +32,15 @@ public:
      */
     static EyeTracker* create(SRContext &context);
 
-    // TODO Review visibility of this function
+    /**
+     * \brief Creates a functional EyeTracker instance providing unfiltered data
+     *
+     * \param context is the environment in which created senses are kept track of
+     * \return EyeTracker* which can provide streams of eye position data
+     *
+     * The EyeTracker class is abstract and requires a device specific implementation to be used in applications.
+     * This function constructs an EyeTracker suitable for use in your application on the current device.
+     */
     static EyeTracker* createRaw(SRContext &context);
 
     /**

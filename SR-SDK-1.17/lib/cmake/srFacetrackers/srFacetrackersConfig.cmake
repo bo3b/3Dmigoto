@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srFacetrackers")
 
-set(srFacetrackers_VERSION 1.17.0.199345458)
+set(srFacetrackers_VERSION 1.19.1.169775023)
 set(srFacetrackers_LIBRARY srFacetrackers::srFacetrackers)

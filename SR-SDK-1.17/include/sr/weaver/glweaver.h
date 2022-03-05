@@ -4,6 +4,7 @@
 #include "../../glm-0.9.7.1/glm/glm.hpp"
 #include<memory>
 #include "sr/management/srcontext.h"
+#include "windows.h"
 
 // GL types
 typedef unsigned int GLuint;
@@ -45,6 +46,7 @@ namespace SR {
          * The relative position of the user to the display in full-screen mode is equal to the direct output of the SR::EyeTracker class.
          */
         void weave(unsigned int width, unsigned int height);
+        void weave(unsigned int width, unsigned int height, unsigned int xOffset, unsigned int yOffset);
     };
 
     class GLWeaver : public GLWeaverBase {
@@ -83,6 +85,7 @@ namespace SR {
          * \param height of the side-by-side image to be weaved together
          */
         PredictingGLWeaver(SR::SRContext& context, unsigned int width, unsigned int height);
+        PredictingGLWeaver(SR::SRContext& context, unsigned int width, unsigned int height, HWND window);
 
         /*!
          * \brief Handles proper destruction of all weaver related classes and buffers

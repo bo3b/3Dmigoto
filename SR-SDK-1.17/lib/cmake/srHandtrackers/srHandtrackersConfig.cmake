@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srHandtrackers")
 
-set(srHandtrackers_VERSION 1.17.0.92979303)
+set(srHandtrackers_VERSION 1.19.1.92979303)
 set(srHandtrackers_LIBRARY srHandtrackers::srHandtrackers)

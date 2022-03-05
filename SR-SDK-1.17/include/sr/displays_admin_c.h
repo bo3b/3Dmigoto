@@ -84,4 +84,16 @@ SRAPI char* getVersion(SR_switchableLensHintAdmin lensAdmin);
 
 SRAPI char* getSerialNumber(SR_switchableLensHintAdmin lensAdmin);
 
+/**
+ * \brief Get the Additional Serial Numbers of the switchable lens
+ *
+ * \param lensAdmin ( void* ) provided by the createSwitchableLensHintAdmin function.
+ *
+ * \param index refers to the number of serial number which can be between 1-4, otherwise it returns ""
+ *
+ * \ingroup ADMIN_C
+ */
+
+SRAPI char* getAdditionalSerialNumber(SR_switchableLensHintAdmin lensAdmin, unsigned char index);
+
 #endif  // DISPLAYS_ADMIN_C_H

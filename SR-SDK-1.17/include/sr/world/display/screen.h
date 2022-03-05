@@ -19,7 +19,7 @@ namespace SR {
  */
 class Screen : public WorldObject {
     const int resolutionHeight = 1440; // height in pixel count of the resolution that is accepted by the screen
-    const int resulutionWidth = 2560; // width in pixel count of the resolution that is accepted by the screen
+    const int resolutionWidth = 2560; // width in pixel count of the resolution that is accepted by the screen
 
     // physical resolution <-> native resolution
     const int physicalResolutionHeight = 1440; // height in pixel count of the native resolution of the physical screen itself

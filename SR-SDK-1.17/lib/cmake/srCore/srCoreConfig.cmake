@@ -39,5 +39,5 @@ endif()
 
 check_required_components("srCore")
 
-set(srCore_VERSION 1.17.0.171386946)
+set(srCore_VERSION 1.19.1.171386946)
 set(srCore_LIBRARY srCore::srCore)

@@ -39,6 +39,7 @@ namespace SR
          * \param height of the image to be rendered to the bound rendertarget
          */
         void weave(ID3D12GraphicsCommandList* commandList, unsigned int width, unsigned int height);
+        void weave(ID3D12GraphicsCommandList* commandList, unsigned int width, unsigned int height, unsigned int xOffset, unsigned int yOffset);
 
         /*!
          * \brief Set the latency to match the expected duration of the rendering pipeline
@@ -59,6 +60,7 @@ namespace SR
          * \param outputFramebuffer the framebuffer (usually the a backbuffer) to output to
          */
         DX12Weaver(SR::SRContext& context, ID3D12Device* device, ID3D12CommandAllocator* commandAllocator, ID3D12CommandQueue* commandQueue, ID3D12Resource* inputFramebuffer, ID3D12Resource* outputFramebuffer);
+        DX12Weaver(SR::SRContext& context, ID3D12Device* device, ID3D12CommandAllocator* commandAllocator, ID3D12CommandQueue* commandQueue, ID3D12Resource* inputFramebuffer, ID3D12Resource* outputFramebuffer, HWND window);
 
         /*!
          * \brief Handles proper destruction of all weaver related classes and buffers
@@ -78,6 +80,7 @@ namespace SR
          * \param outputFramebuffer the framebuffer (usually the a backbuffer) to output to
          */
         PredictingDX12Weaver(SR::SRContext& context, ID3D12Device* device, ID3D12CommandAllocator* commandAllocator, ID3D12CommandQueue* commandQueue, ID3D12Resource* inputFramebuffer, ID3D12Resource* outputFramebuffer);
+        PredictingDX12Weaver(SR::SRContext& context, ID3D12Device* device, ID3D12CommandAllocator* commandAllocator, ID3D12CommandQueue* commandQueue, ID3D12Resource* inputFramebuffer, ID3D12Resource* outputFramebuffer, HWND window);
 
         /*!
          * \brief Handles proper destruction of all weaver related classes and buffers
