@@ -3531,24 +3531,33 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 
 	// dont call setfullscreenstate again to avoid starting mode switching and flooding winproc with unnecessary messages
 	// can disable fullscreen mode somehow
+	bool fullscreen = Fullscreen;
+	G->upscaling_hooks_armed = false;
 	if (fullscreen_state && Fullscreen)
 	{
 		hr = S_OK;
 	}
 	else
 	{
-		G->upscaling_hooks_armed = false;
 		if (G->SCREEN_UPSCALING == 2)
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
+			fullscreen = true;
 		}
 		else
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
 		}
-		G->upscaling_hooks_armed = true;
 	}
-
+	if (!FAILED(hr))
+	{
+		G->cursor_clip_hooks_armed = false;
+		if (fullscreen)
+			ClipCursor();
+		else
+			real_ClipCursor(nullptr);
+	}
+	G->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
 	return hr;
 }

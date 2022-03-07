@@ -485,6 +485,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //}
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice)
 {
+	G->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
@@ -542,6 +543,7 @@ static void override_factory2_swap_chain(
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice)
 {
+	G->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
@@ -630,9 +632,9 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
-		G->upscaling_hooks_armed = false;
+		//G->upscaling_hooks_armed = false;
 		origSwapChain->ResizeTarget(&desc);
-		G->upscaling_hooks_armed = true;
+		//G->upscaling_hooks_armed = true;
 	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -675,7 +677,9 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
@@ -720,9 +724,9 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
-		G->upscaling_hooks_armed = false;
+		//G->upscaling_hooks_armed = false;
 		origSwapChain->ResizeTarget(&desc);
-		G->upscaling_hooks_armed = true;
+		//G->upscaling_hooks_armed = true;
 	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -744,7 +748,9 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain_d3d9(
@@ -806,7 +812,9 @@ void wrap_swap_chain_d3d9(
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppHackerSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
 }
 //static void wrap_factory2_swap_chain(
@@ -923,7 +931,9 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppHackerSwapChain = hackerSwapChain;
-
+	if (origFullscreenDesc && !origFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -962,9 +972,9 @@ static void wrap_factory2_swap_chain(
 		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
-		G->upscaling_hooks_armed = false;
+		//G->upscaling_hooks_armed = false;
 		origSwapChain->ResizeTarget(&desc);
-		G->upscaling_hooks_armed = true;
+		//G->upscaling_hooks_armed = true;
 	}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
@@ -1006,7 +1016,9 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-
+	if (overrideFullscreenDesc && !overrideFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -1045,9 +1057,9 @@ static void wrap_factory2_swap_chain(
 		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
-		G->upscaling_hooks_armed = false;
+		//G->upscaling_hooks_armed = false;
 		origSwapChain->ResizeTarget(&desc);
-		G->upscaling_hooks_armed = true;
+		//G->upscaling_hooks_armed = true;
 	}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
@@ -1068,7 +1080,9 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-
+	if (overrideFullscreenDesc && !overrideFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_DESC1* pDescCopy, DXGI_SWAP_CHAIN_DESC1* pOrigDescCopy,
