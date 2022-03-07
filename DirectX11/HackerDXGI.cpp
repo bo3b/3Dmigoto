@@ -83,6 +83,7 @@
 //#include <mfapi.h>
 #include <algorithm>
 #include <d3d11_4.h>
+#include "HackerRasterizerState.h"
 
 // The SR SDK is x64 only, so only include these items then.
 #ifdef _WIN64
@@ -1893,6 +1894,8 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+
 	depth_info_params params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
@@ -2006,6 +2009,11 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(11, 3, savedBuffers);
+
+	ID3D11RasterizerState* savedRSState = nullptr;
+	if (mHackerContextDM->mHackerRasterizerState)
+		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
@@ -2242,6 +2250,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
 
 	auto_convergence_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
@@ -2403,6 +2412,11 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(10, 3, savedBuffers);
+
+	ID3D11RasterizerState* savedRSState = nullptr;
+	if (mHackerContextDM->mHackerRasterizerState)
+		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
