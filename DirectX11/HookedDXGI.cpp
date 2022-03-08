@@ -1249,7 +1249,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HRESULT hr;
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1325,6 +1325,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			wndClass.lpszMenuName = NULL;
 			wndClass.lpszClassName = className;
 			wndClass.hIconSm = 0;
+			wndClass.hIconSm = 0;
 			HRESULT rhr = RegisterClassEx(&wndClass);
 			window = CreateWindow(className, L"3Dmigoto hidden", WS_OVERLAPPEDWINDOW, 0, 0, pDesc->Width,
 				pDesc->Height, GetDesktopWindow(), NULL, GetModuleHandle(0), NULL);
@@ -1332,10 +1333,17 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		}
 		else
 		{
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
-
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);
@@ -1432,7 +1440,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 1) {
+		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
 				goto out_release;
 		}
@@ -1452,9 +1460,17 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		}
 	}
 	else {
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
@@ -1526,7 +1542,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 1) {
+		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
 				goto out_release;
 		}
@@ -1546,9 +1562,17 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		}
 	}
 	else {
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to mono stereo creation mode for direct mode.\n");
+		}
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
@@ -1705,7 +1729,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	HRESULT hr;
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1766,9 +1790,17 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			*ppSwapChain = pHackerSwapChain;
 		}
 		else {
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);

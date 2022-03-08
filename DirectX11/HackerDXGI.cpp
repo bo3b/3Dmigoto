@@ -605,7 +605,7 @@ void HackerSwapChainDirectMode::FrameActions()
 	LogDebug("FrameActions \n");
 		OMState state;
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			ID3D11ShaderResourceView *saved_tex = nullptr;
 			ID3D11VertexShader *saved_vertex = nullptr;
@@ -727,7 +727,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			if (saved_rs_state)
 				saved_rs_state->Release();
 		}
-		else if (G->gDirectMode == 1)
+		else if (G->gDirectMode == DirectMode::NvidiaDX11)
 		{
 			ID3D11ShaderResourceView *saved_tex = nullptr;
 			ID3D11VertexShader *saved_vertex = nullptr;
@@ -735,13 +735,24 @@ void HackerSwapChainDirectMode::FrameActions()
 			UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 			D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
 			D3D11_PRIMITIVE_TOPOLOGY saved_topology;
+
+			ID3D11RasterizerState* saved_rs_state = nullptr;
+			ID3D11BlendState* pSavedBS;
+			float savedBlendFactor[4];
+			UINT savedSampleMask;
+
 			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
 
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
+
 			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 
 			D3D11_VIEWPORT viewport;
 			viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
@@ -756,15 +767,15 @@ void HackerSwapChainDirectMode::FrameActions()
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mSamplePS, nullptr, 0);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 
-			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
+			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
 			if (nvret != NVAPI_OK)
 				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
-			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
+			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
 			if (nvret != NVAPI_OK)
-				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
+				LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
@@ -782,6 +793,14 @@ void HackerSwapChainDirectMode::FrameActions()
 				saved_pixel->Release();
 			if (saved_tex)
 				saved_tex->Release();
+
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
+
+			if (pSavedBS)
+				pSavedBS->Release();
+			if (saved_rs_state)
+				saved_rs_state->Release();
 		}
 
 		// SpatialLabs 3D Mode using SDK is x64 only.
@@ -896,7 +915,7 @@ void HackerSwapChainDirectMode::FrameActions()
 #ifdef _WIN64
 				if (G->gDirectMode == SpatialLabs) 
 				{
-					G->upscaling_hooks_armed = false;
+				//	G->upscaling_hooks_armed = false;
 					if (!mInitStereoWeaver)
 					{
 						SpatialLabs3D::WeavingInfo info;
@@ -938,7 +957,7 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					SpatialLabs3D::Render();
-					G->upscaling_hooks_armed = true;
+					//G->upscaling_hooks_armed = true;
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 					//pSpatialLabsRTV->Release();
@@ -1251,6 +1270,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+	G->upscaling_hooks_armed = false;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -1266,9 +1286,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
-	G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1303,7 +1321,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
+	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -1397,9 +1415,17 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		//#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		G->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		G->upscaling_hooks_armed = true;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (!FAILED(hr))
 		{
 			UINT actualWidth = Width;
@@ -1437,8 +1463,15 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		//#ifdef _WIN64
 		//		SR::RemoveResources();
 		//#endif
-
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (!FAILED(hr)) {
 			UINT actualWidth = Width;
 			UINT actualHeight = Height;
@@ -1457,11 +1490,20 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	}
+	HRESULT hr;
 	if (G->SCREEN_UPSCALING > 0)
-		return HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
+		hr = HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
 	else 
-		return HackerSwapChain::ResizeTarget(pNewTargetParameters);
-	
+		hr =  HackerSwapChain::ResizeTarget(pNewTargetParameters);
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	}
+	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
 {
@@ -1485,6 +1527,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+	G->upscaling_hooks_armed = false;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -1500,9 +1543,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
-	G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1532,7 +1573,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
+	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -3478,6 +3519,14 @@ ULONG __stdcall HackerUpscalingSwapChain::Release(void)
 	return ulRef;
 }
 
+STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::Present(UINT SyncInterval, UINT Flags)
+{
+	G->upscaling_hooks_armed = false;
+	HRESULT hr = HackerSwapChain::Present(SyncInterval, Flags);
+	G->upscaling_hooks_armed = true;
+	return hr;
+}
+
 STDMETHODIMP HackerUpscalingSwapChain::GetBuffer(THIS_
 	/* [in] */ UINT Buffer,
 	/* [annotation][in] */
@@ -3886,6 +3935,13 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 	}
 
 	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS* pPresentParameters)
+{
+	G->upscaling_hooks_armed = false;
+	HRESULT hr = HackerSwapChain::Present1(SyncInterval, PresentFlags, pPresentParameters);
+	G->upscaling_hooks_armed = true;
 	return hr;
 }
 //HackerSwapChainD3D9::HackerSwapChainD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex * pSwapChain, HackerDevice * pDevice, HackerContext * pContext, UINT bufferCount, UINT width, UINT height, DXGI_FORMAT format)//, bool fullscreen, DXGI_MODE_SCALING scaling, DXGI_MODE_SCANLINE_ORDER scanlineOrdering, DXGI_RATIONAL refreshrate)
@@ -4577,6 +4633,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+	G->upscaling_hooks_armed = false;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -4624,7 +4681,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
+	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -4999,6 +5056,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+	G->upscaling_hooks_armed = false;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -5047,7 +5105,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
+	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(PresentFlags, [this, SyncInterval, PresentFlags]()->HRESULT {

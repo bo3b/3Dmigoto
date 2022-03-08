@@ -254,6 +254,10 @@ private:
 public:
 	ULONG STDMETHODCALLTYPE Release(void);
 
+	STDMETHOD(Present)(THIS_
+		/* [in] */ UINT SyncInterval,
+		/* [in] */ UINT Flags);
+
 	STDMETHOD(GetBuffer)(THIS_
 		/* [in] */ UINT Buffer,
 		/* [annotation][in] */
@@ -286,6 +290,12 @@ public:
 	STDMETHOD(ResizeTarget)(THIS_
 		/* [annotation][in] */
 		_In_  const DXGI_MODE_DESC *pNewTargetParameters);
+
+	STDMETHOD(Present1)(THIS_
+		/* [in] */ UINT SyncInterval,
+		/* [in] */ UINT PresentFlags,
+		/* [annotation][in] */
+		_In_  const DXGI_PRESENT_PARAMETERS* pPresentParameters);
 
 };
 class HackerSwapChainDirectMode : public HackerUpscalingSwapChain

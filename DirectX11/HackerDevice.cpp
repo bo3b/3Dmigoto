@@ -289,7 +289,7 @@ HRESULT HackerDevice::CreateStereoParamResources()
 		//float test;
 		//nvret = NvAPI_Stereo_GetEyeSeparation(mStereoHandle, &test);
 
-		if (G->gDirectMode == 1)
+		/*if (G->gDirectMode == DirectMode::NvidiaDX11)
 		{
 			nvret = NvAPI_Stereo_Activate(mStereoHandle);
 			if (nvret != NVAPI_OK)
@@ -300,7 +300,7 @@ HRESULT HackerDevice::CreateStereoParamResources()
 			}
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
+		}*/
 
 		LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 	
@@ -460,7 +460,7 @@ HRESULT HackerDevice::SetGlobalNVSurfaceCreationMode()
 	HRESULT hr;
 
 	// Override custom settings.
-	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && (G->gForceStereo != 2 || G->gDirectMode == 1))
+	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && G->gForceStereo != 2)
 	{
 		NvAPIOverride();
 		LogInfo("  setting custom surface creation mode.\n");
