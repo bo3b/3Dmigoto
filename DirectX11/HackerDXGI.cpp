@@ -3524,6 +3524,8 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 
 	BOOL fullscreen_state = FALSE;
 	IDXGIOutput *target = nullptr;
+
+	G->upscaling_hooks_armed = false;
 	mOrigSwapChain1->GetFullscreenState(&fullscreen_state, &target);
 
 	if (target)
@@ -3532,7 +3534,6 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	// dont call setfullscreenstate again to avoid starting mode switching and flooding winproc with unnecessary messages
 	// can disable fullscreen mode somehow
 	bool fullscreen = Fullscreen;
-	G->upscaling_hooks_armed = false;
 	if (fullscreen_state && Fullscreen)
 	{
 		hr = S_OK;
@@ -3559,6 +3560,14 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	G->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
+{
+	G->upscaling_hooks_armed = false;
+	HRESULT hr = HackerSwapChain::GetFullscreenState(pFullscreen, ppTarget);
+	G->upscaling_hooks_armed = true;
 	return hr;
 }
 
