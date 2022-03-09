@@ -111,28 +111,28 @@ private:
 		__out_opt ID3D11Shader** ppShader)
 		, HRESULT(HackerDevice::* ProcessShader)(
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
 			SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper)>
 		HRESULT ProcessShaderNotFoundInShaderFixes(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 			ID3D11ClassLinkage* pClassLinkage, wchar_t* shaderType, ID3D11ShaderWrapper** ppShaderWrapper);
 
 	HRESULT ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerVertexShader **ppShaderWrapper);
 	HRESULT ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerPixelShader **ppShaderWrapper);
 	HRESULT ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerGeometryShader **ppShaderWrapper);
 	HRESULT ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerHullShader **ppShaderWrapper);
 	HRESULT ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerDomainShader **ppShaderWrapper);
 	HRESULT ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, HackerComputeShader **ppShaderWrapper);
 
 	HRESULT CreateStereoParamResources();
@@ -146,7 +146,7 @@ private:
 		__out_opt ID3D11Shader **ppShader),
 		HRESULT(HackerDevice::*ProcessShader)(
 		UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode* pBytecodeOut,
 			SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper **ppShaderWrapper),
 		HRESULT(HackerDevice::*ReplaceShader)(
 			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
@@ -188,7 +188,7 @@ public:
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeDS;
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType);
 	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber);
-	bool ShaderReplacementRegEx(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, ShaderRegexCache* pCacheRes);
+	bool ShaderReplacementRegEx(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, ShaderRegexCache* pCacheRes);
 
 	ID3D11ShaderResourceView* mStereoParams;
 	ID3D11Resource* mStereoParamsRes;

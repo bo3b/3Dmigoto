@@ -18,9 +18,9 @@ enum class ShaderRegexCache {
 };
 
 bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, HackerShader *pShader, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm = nullptr);
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 shaderHash, ShaderOverride *pShaderOverride, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm = nullptr);
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 shaderHash, ShaderOverride** ppShaderOverride, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm = nullptr);
 ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path);
-ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride *pShaderOverride, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path);
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path);
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, const void* bytecode, SIZE_T bytecode_size, wchar_t *shader_cache_path);
 bool unlink_shader_regex_command_lists_and_filter_index(HackerShader *pShader);
 
@@ -73,7 +73,7 @@ public:
 
 	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch);
 	void link_command_lists_and_filter_index(HackerShader *pShader);
-	void link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride *pShaderOverride);
+	void link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride** ppShaderOverride);
 
 	ShaderRegexGroup() :
 		filter_index(FLT_MAX),

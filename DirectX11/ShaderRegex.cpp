@@ -365,7 +365,7 @@ void ShaderRegexGroup::apply_regex_patterns(std::string *asm_text, bool *match, 
 
 void ShaderRegexGroup::link_command_lists_and_filter_index(HackerShader *pShader)
 {
-	link_command_lists_and_filter_index(pShader->mHash, pShader->mShaderOverride);
+	link_command_lists_and_filter_index(pShader->mHash, &pShader->mShaderOverride);
 	//ShaderOverride *shader_override = NULL;
 	//wstring ini_section, ini_line;
 	//CommandList::Commands::reverse_iterator i;
@@ -428,7 +428,7 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(HackerShader *pShader
 	//if (!post_command_list.commands.empty())
 	//	post_link = LinkCommandLists(&shader_override->post_command_list, &post_command_list, &ini_line);
 }
-void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride *pShaderOverride)
+void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride **ppShaderOverride)
 {
 	ShaderOverride *shader_override = NULL;
 	wstring ini_section, ini_line;
@@ -441,10 +441,12 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shaderHash, Sh
 	if (command_list.commands.empty() && post_command_list.commands.empty() && filter_index == FLT_MAX)
 		return;
 
-	if (pShaderOverride)
-		shader_override = pShaderOverride;
-	else
+	if (*ppShaderOverride)
+		shader_override = *ppShaderOverride;
+	else {
 		shader_override = &G->mShaderOverrideMap[shaderHash];
+		*ppShaderOverride = shader_override;
+	}
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
@@ -548,7 +550,7 @@ struct ShaderRegexCacheHeader {
 
 ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path)
 {
-	return load_shader_regex_cache(pShader->mHash, pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path);
+	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path);
 //	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 //	HANDLE meta_f = INVALID_HANDLE_VALUE;
 //	HANDLE bin_f = INVALID_HANDLE_VALUE;
@@ -636,7 +638,7 @@ ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *s
 //	return ret;
 }
 
-ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride *pShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path)
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path)
 {
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	HANDLE meta_f = INVALID_HANDLE_VALUE;
@@ -699,7 +701,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride *pSha
 		if (header->patched && tagline)
 			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
-		group->link_command_lists_and_filter_index(shaderHash, pShaderOverride);
+		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
 	}
 
 	if (header->patched) {
@@ -809,7 +811,7 @@ void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, const 
 
 bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, HackerShader *pShader, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm)
 {
-	return apply_shader_regex_groups(asm_text, shader_type, shader_model, pShader->mHash, pShader->mShaderOverride, tagline, shader_cache_path, all_dm);
+	return apply_shader_regex_groups(asm_text, shader_type, shader_model, pShader->mHash, &pShader->mShaderOverride, tagline, shader_cache_path, all_dm);
 	//ShaderRegexGroups::iterator i;
 	//ShaderRegexGroup *group;
 	//bool patched = false;
@@ -858,7 +860,7 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 	//return patched;
 }
 
-bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride *pShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, bool * all_dm)
+bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride **ppShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, bool * all_dm)
 {
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
@@ -896,7 +898,7 @@ bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_ty
 		if (patch && tagline)
 			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
-		group->link_command_lists_and_filter_index(shaderHash, pShaderOverride);
+		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
 	}
 
 	// We save the cache metadata even if we didn't match anything. That
