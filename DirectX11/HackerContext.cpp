@@ -897,7 +897,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->gForceStereo == 2 ? G->SHADER_CACHE_PATH_DM : G->SHADER_CACHE_PATH)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		goto out_drop;
@@ -922,7 +922,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 			goto out_drop;
 
 		try {
-			patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->gForceStereo == 2 ? G->SHADER_CACHE_PATH_DM : G->SHADER_CACHE_PATH, &all_dm);
+			patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->SHADER_CACHE_PATH, &all_dm);
 		}
 		catch (...) {
 			LogInfo("    *** Exception while patching shader\n");
