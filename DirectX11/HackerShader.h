@@ -91,6 +91,9 @@ public:
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, std::wstring* pTagline, const wchar_t *suffix);
 	bool CopyToFixesFullname(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, const wchar_t *fullname);
 	ShaderOverride *mShaderOverride;
+
+	virtual void ShaderReplacementRegEx(HackerDevice* pDevice) = 0;
+	virtual void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) = 0;
 	//virtual void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext) = 0;
 	//virtual void SwitchPerEyeBuffer(HackerContext *pContext, ID3D11Buffer *pBuffer) = 0;
 	//virtual void SetAutoScissorShader(HackerContext* pContext) = 0;
@@ -244,6 +247,9 @@ public:
 	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
 	void DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetTransformShader(HackerContextDirectMode* pContext);
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerPixelShader : public ID3D11PixelShader, public HackerOutputMergerShader
 {
@@ -327,6 +333,9 @@ public:
 	//void SetAutoScissorShader(HackerContext* pContext) override;
 	void DeferredSetAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerGeometryShader : public ID3D11GeometryShader, public HackerRasterizerShader
 {
@@ -406,6 +415,9 @@ public:
 	void DeferredSetTransformShader(HackerContextDirectMode* pContext);
 	void DeferredSetAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerHullShader : public ID3D11HullShader, public HackerRasterizerShader
 {
@@ -497,6 +509,9 @@ public:
 	void DeferredSetTransformShader(HackerContextDirectMode* pContext);
 	void DeferredSetAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerDomainShader : public ID3D11DomainShader, public HackerRasterizerShader
 {
@@ -590,6 +605,9 @@ public:
 	void DeferredSetTransformShader(HackerContextDirectMode* pContext);
 	void DeferredSetAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 
 class HackerComputeShader : public ID3D11ComputeShader, public HackerShader
@@ -648,6 +666,9 @@ public:
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
 	void BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info);
 	//void SwitchPerEyeBuffer(HackerContext *pContext, ID3D11Buffer *pBuffer) override;
+
+	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
+	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
 };
 
 
