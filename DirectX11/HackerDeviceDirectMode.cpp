@@ -5431,8 +5431,8 @@ static const DescType* process_texture_override(uint32_t hash,
 	// StereoMode in TextureOverrides, but realistically we always want the
 	// TextureOverrides to be able to override this since they are more
 	// specific, so now we do this first.
-	if (is_square_surface(origDesc))
-		*newMode = (NVAPI_STEREO_SURFACECREATEMODE) G->gSurfaceSquareCreateMode;
+	//if (is_square_surface(origDesc))
+		//*newMode = (NVAPI_STEREO_SURFACECREATEMODE) G->gSurfaceSquareCreateMode;
 
 	find_texture_overrides(hash, origDesc, &matches, NULL);
 
@@ -5746,7 +5746,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
-		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 				dm_desc.ArraySize *= 2;
@@ -5791,23 +5791,21 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			*ppTexture2D = pWrappedTexture;
 			if (_rendertarget)
 			{
-				if (heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+				if (!_stereo && possibly_stereo_resource(pDesc->Width, pDesc->Height))
 				{
-					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
-						EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
-						mPossiblyStereoResources.emplace_back(pWrappedTexture);
-						LeaveCriticalSection(&mCSPossiblyStereoResources);
-					}
-					if (G->auto_detect_depth_buffer && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL))
+					EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
+					mPossiblyStereoResources.emplace_back(pWrappedTexture);
+					LeaveCriticalSection(&mCSPossiblyStereoResources);	
+				}
+				if (G->auto_detect_depth_buffer && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+				{
+					if (G->mResolutionInfo.width > 0 && G->mResolutionInfo.height > 0)
+						PossibleDepthBuffer(pWrappedTexture);
+					if (!pWrappedTexture->possibleDepthBuffer)
 					{
-						if (G->mResolutionInfo.width > 0 && G->mResolutionInfo.height > 0)
-							PossibleDepthBuffer(pWrappedTexture);
-						if (!pWrappedTexture->possibleDepthBuffer)
-						{
-							EnterCriticalSectionPretty(&mCSDeferredPossibleDepthBuffers);
-							mDeferredPossibleDepthBuffers.emplace_back(pWrappedTexture);
-							LeaveCriticalSection(&mCSDeferredPossibleDepthBuffers);
-						}
+						EnterCriticalSectionPretty(&mCSDeferredPossibleDepthBuffers);
+						mDeferredPossibleDepthBuffers.emplace_back(pWrappedTexture);
+						LeaveCriticalSection(&mCSDeferredPossibleDepthBuffers);
 					}
 				}
 			}
@@ -5930,7 +5928,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 		//	
 		if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
 			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, this, pNewDesc, right_tex);
-			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget  && possibly_stereo_resource(pDesc->Width, pDesc->Height))
 			{
 				EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
 				mPossiblyStereoResources.emplace_back(pWrappedTex);

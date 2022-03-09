@@ -10,20 +10,6 @@
 //	Duplication
 //};
 #include "HackerResource.h"
-static bool stereo_rendertarget(UINT Width, UINT Height)
-{
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width)// && pDesc->Height != pDesc->Width)
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)
-	//if (!(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && (((pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width))
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && ((((G->mResolutionInfo.width / G->mResolutionInfo.height) == (pDesc->Width / pDesc->Height)) && (G->mResolutionInfo.width / pDesc->Width <= 4)) || (pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)))
-	//if ((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) && pDesc->Height == (UINT)G->mResolutionInfo.height && pDesc->Width == (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)
-	//if ((((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && (!(pDesc->BindFlags & D3D11_BIND_SHADER_RESOURCE) || ((pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width) && pDesc->Height != pDesc->Width))))
-	//if ((((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && (!(pDesc->BindFlags & D3D11_BIND_SHADER_RESOURCE) || pDesc->Height != pDesc->Width)))
-	if (Height >= (UINT)G->mResolutionInfo.height && Width >= (UINT)G->mResolutionInfo.width && Height != Width && (Height * 4) != Width && (Width * 4) != Height)
-		return true;
-	return false;
-}
-
 class HackerTexture2D : public ID3D11Texture2D, public HackerResource
 {
 private:

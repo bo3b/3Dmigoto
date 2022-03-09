@@ -1406,7 +1406,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 		//else 
 		if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
 			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, mHackerDevice, pNewDesc, right_tex);
-			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && possibly_stereo_resource(pDesc->Width, pDesc->Height))
 			{
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTex);
@@ -1448,7 +1448,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
-		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 			dm_desc.ArraySize *= 2;
@@ -1491,16 +1491,10 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 		{
 			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, false, false);
 			*ppTexture2D = pWrappedTexture;
-			if (_rendertarget)
-			{
-				if (heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
-				{
-					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
-						EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
-						mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
-						LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
-					}
-				}
+			if (_rendertarget && !_stereo && possibly_stereo_resource(pDesc->Width, pDesc->Height)) {
+				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
+				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
 			}
 		}
 		else

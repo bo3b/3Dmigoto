@@ -448,6 +448,7 @@ struct Globals
 	bool gWipeUserConfig;
 	bool gLogInput;
 	bool dump_all_profiles;
+	bool debugger_break_on_d3d_error;
 	DWORD ticks_at_launch;
 
 	wchar_t SHADER_PATH_DM[MAX_PATH];
@@ -842,7 +843,8 @@ struct Globals
 		gWipeUserConfig(false),
 		user_config_dirty(0),
 		gLogInput(false),
-		dump_all_profiles(false),//,
+		dump_all_profiles(false),
+		debugger_break_on_d3d_error(true),
 		//nvusb_ctx(nullptr)
 		dm_stereo_enabled(true),
 		dm_seperation(15.0f),

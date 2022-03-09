@@ -133,6 +133,48 @@ static bool InitializeDLL()
 			if (status == NVAPI_OK)
 				G->DX10DSCBNumber = driver_setting.u32CurrentValue;
 		}
+		if (G->gSurfaceSquareCreateMode == -1)
+		{
+			i = profile_settings.find(0x70EDB381);
+			if (i != profile_settings.end())
+			{
+				if (i->second.u32CurrentValue == 0x00000027)
+					G->gSurfaceSquareCreateMode = 2;
+			}
+			else if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x70EDB381, &driver_setting);
+				if (status == NVAPI_OK)
+					if (driver_setting.u32CurrentValue == 0x00000027)
+						G->gSurfaceSquareCreateMode = 2;
+			}
+			i = profile_settings.find(0x70E1518C);
+			if (i != profile_settings.end())
+			{
+				if (i->second.u32CurrentValue == 0x00000027)
+					G->gSurfaceSquareCreateMode = 2;
+			}
+			else if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x70E1518C, &driver_setting);
+				if (status == NVAPI_OK)
+					if (driver_setting.u32CurrentValue == 0x00000027)
+						G->gSurfaceSquareCreateMode = 2;
+			}
+			i = profile_settings.find(0x70C0125E);
+			if (i != profile_settings.end())
+			{
+				if (i->second.u32CurrentValue == 0x00000027)
+					G->gSurfaceSquareCreateMode = 2;
+			}
+			else if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x70C0125E, &driver_setting);
+				if (status == NVAPI_OK)
+					if (driver_setting.u32CurrentValue == 0x00000027)
+						G->gSurfaceSquareCreateMode = 2;
+			}
+		}
 	}
 
 	// This sequence is to make the force_no_nvapi work.  When the game pCars
@@ -710,7 +752,8 @@ void ShowDebugInfo(ID3D11Device *origDevice)
 			if (SUCCEEDED(d3dDebug->QueryInterface(__uuidof(ID3D11InfoQueue), (void**)&d3dInfoQueue)))
 			{
 				d3dInfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_CORRUPTION, true);
-				//d3dInfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_ERROR, true);
+				if (G->debugger_break_on_d3d_error)
+					d3dInfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_ERROR, true);
 				d3dInfoQueue->Release();
 			}
 		}
