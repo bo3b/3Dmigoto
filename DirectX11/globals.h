@@ -672,6 +672,7 @@ struct Globals
 	int DX10VSCBNumber;
 	int DX10DSCBNumber;
 	int dm_max_transform;
+	bool dm_texture3d_creation_heuristics;
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
@@ -879,6 +880,7 @@ struct Globals
 			, DX10VSCBNumber(12)
 			, DX10DSCBNumber(12)
 			, dm_max_transform(100)
+			, dm_texture3d_creation_heuristics(true)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

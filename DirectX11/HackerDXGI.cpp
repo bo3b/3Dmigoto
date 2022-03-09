@@ -320,7 +320,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 		G->mResolutionInfo.height = Height;
 		LogInfo("  Got resolution from swap chain: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
-		//mHackerDevice->ProcessTextures();
+		//mHackerDevice->ProcessResources();
 	}
 	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
 	{
@@ -339,7 +339,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 					G->mResolutionInfo.height = Height;
 					LogInfo("  Got resolution from swap chain: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					//mHackerDeviceDM->ProcessTextures();
+					//mHackerDeviceDM->ProcessResources();
 				}
 			}
 			else
@@ -358,7 +358,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = iter->first.x;
 						LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						//mHackerDeviceDM->ProcessTextures();
+						//mHackerDeviceDM->ProcessResources();
 					}
 
 					found = true;
@@ -372,7 +372,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = Height;
 						LogInfo("  Got resolution from swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						//mHackerDeviceDM->ProcessTextures();
+						//mHackerDeviceDM->ProcessResources();
 					}
 				}
 			}
@@ -2187,7 +2187,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 		G->mResolutionInfo.height = Height;
 		LogInfo("  Got resolution from swap chain: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
-		mHackerDeviceDM->ProcessTextures();
+		mHackerDeviceDM->ProcessResources();
 	}
 	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	{
@@ -2206,7 +2206,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 					G->mResolutionInfo.height = Height;
 					LogInfo("  Got resolution from swap chain: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					mHackerDeviceDM->ProcessTextures();
+					mHackerDeviceDM->ProcessResources();
 				}
 			}
 			else
@@ -2225,7 +2225,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = iter->first.x;
 						LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						mHackerDeviceDM->ProcessTextures();
+						mHackerDeviceDM->ProcessResources();
 					}
 
 					found = true;
@@ -2239,7 +2239,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = Height;
 						LogInfo("  Got resolution from swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						mHackerDeviceDM->ProcessTextures();
+						mHackerDeviceDM->ProcessResources();
 					}
 				}
 			}
@@ -3686,11 +3686,11 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//	G->mResolutionInfo.height = Height;
 	//	LogInfo("Got resolution from swap chain: %ix%i\n",
 	//		G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//	//mHackerDeviceDM->ProcessTextures();
+	//	//mHackerDeviceDM->ProcessResources();
 	//}
 	//else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	//{
-	//	/*mHackerDeviceDM->mPossiblyStereoTextures.clear();
+	//	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
 	//	G->mResolutionInfo.swap_chain_seen_non_native = true;
 	//	G->mResolutionInfo.width = Width;
 	//	G->mResolutionInfo.height = Height;
@@ -3711,7 +3711,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//				G->mResolutionInfo.height = Height;
 	//				LogInfo("  Got resolution from swap chain: %ix%i\n",
 	//					G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//mHackerDeviceDM->ProcessTextures();
+	//				//mHackerDeviceDM->ProcessResources();
 	//			}
 	//		}
 	//		else
@@ -3724,7 +3724,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
 	//		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
 	//			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//		mHackerDeviceDM->ProcessTextures();*/
+	//		mHackerDeviceDM->ProcessResources();*/
 	//		bool found = false;
 	//		//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	//		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
@@ -3736,7 +3736,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//					G->mResolutionInfo.height = iter->first.x;
 	//					LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//	mHackerDeviceDM->ProcessTextures();
+	//				//	mHackerDeviceDM->ProcessResources();
 	//				}
 
 	//				found = true;
@@ -3750,7 +3750,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//					G->mResolutionInfo.height = Height;
 	//					LogInfo("  Got resolution from swap chain: %ix%i\n",
 	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//					//mHackerDeviceDM->ProcessTextures();
+	//					//mHackerDeviceDM->ProcessResources();
 	//				}
 	//			}
 	//		}
@@ -3760,7 +3760,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	////else if (G->mResolutionInfo.from == GetResolutionFrom::LARGEST_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	////{
-	////	/*mHackerDeviceDM->mPossiblyStereoTextures.clear();
+	////	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
 	////	G->mResolutionInfo.swap_chain_seen_non_native = true;
 	////	G->mResolutionInfo.width = Width;
 	////	G->mResolutionInfo.height = Height;
@@ -3811,7 +3811,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	////			G->mResolutionInfo.height = Height;
 	////			LogInfo("  Got resolution from swap chain: %ix%i\n",
 	////				G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////			mHackerDeviceDM->ProcessTextures();
+	////			mHackerDeviceDM->ProcessResources();
 	////		}
 	////		else
 	////			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
@@ -3823,7 +3823,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	////		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
 	////		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
 	////			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////		mHackerDeviceDM->ProcessTextures();
+	////		mHackerDeviceDM->ProcessResources();
 	////	}
 	////	else
 	////		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);

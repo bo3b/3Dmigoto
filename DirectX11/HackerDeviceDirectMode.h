@@ -478,11 +478,11 @@ public:
 	ID3D11ComputeShader *mResolveShaderArrayMin;
 	ID3D11ComputeShader *mResolveShaderArrayMax;
 
-	void ProcessTextures();
+	void ProcessResources();
 
-	CRITICAL_SECTION mCSPossiblyStereoTextures;
-	std::vector<HackerTexture2D*> mPossiblyStereoTextures;
-	void ProcessPossiblyStereoTextures();
+	CRITICAL_SECTION mCSPossiblyStereoResources;
+	std::vector<HackerResource*> mPossiblyStereoResources;
+	void ProcessPossiblyStereoResources();
 
 	CRITICAL_SECTION mCSDeferredPossibleDepthBuffers;
 	std::vector<HackerTexture2D*> mDeferredPossibleDepthBuffers;

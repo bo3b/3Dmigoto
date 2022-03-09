@@ -38,29 +38,18 @@ void HackerTexture2D::Delete()
 	
 	if (!m_is_stereo)
 	{
-		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoTextures);
-		//mHackerDevice->mPossiblyStereoTextures.erase(this);
-		auto it = std::find(mHackerDevice->mPossiblyStereoTextures.begin(), mHackerDevice->mPossiblyStereoTextures.end(), this);
-		if (it != mHackerDevice->mPossiblyStereoTextures.end()) { mHackerDevice->mPossiblyStereoTextures.erase(it); }
-		LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoTextures);
+		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+		auto it = std::find(mHackerDevice->mPossiblyStereoResources.begin(), mHackerDevice->mPossiblyStereoResources.end(), this);
+		if (it != mHackerDevice->mPossiblyStereoResources.end()) { mHackerDevice->mPossiblyStereoResources.erase(it); }
+		LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
 	}
-		//if (mRightTexture2D) {
-		//	mRightTexture2D->Release();
-		//	mHackerDevice->migotoResourceCount--;
-		//}
-		HackerResource::Delete();
-		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoTextures);
-		std::vector<HackerTexture2D*>::iterator it = std::find(mHackerDevice->mPossiblyStereoTextures.begin(), mHackerDevice->mPossiblyStereoTextures.end(), this);
-		if (it != mHackerDevice->mPossiblyStereoTextures.end())
-			mHackerDevice->mPossiblyStereoTextures.erase(it);
-		LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoTextures);
-		/*if (!gLogDebug)
-			LogInfo("HackerTexture2D::Release counter=%d, this=%p\n", ulRef, this);
-		LogInfo("  deleting self\n");*/
-		delete this;
-	//	return 0L;
-	//}
-	//return ulRef;
+	HackerResource::Delete();
+	//EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+	//std::vector<HackerResource*>::iterator it = std::find(mHackerDevice->mPossiblyStereoResources.begin(), mHackerDevice->mPossiblyStereoResources.end(), this);
+	//if (it != mHackerDevice->mPossiblyStereoResources.end())
+	//	mHackerDevice->mPossiblyStereoResources.erase(it);
+	//LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
+	delete this;
 }
 D3D11_COMPARISON_FUNC HackerTexture2D::depth_func()
 {

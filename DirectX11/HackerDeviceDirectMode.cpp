@@ -408,34 +408,23 @@ failed:
 		depthBuffer->depthBufferCleanUp();
 	return false;
 }
-void HackerDeviceDirectMode::ProcessTextures()
+void HackerDeviceDirectMode::ProcessResources()
 {
-	ProcessPossiblyStereoTextures();
+	ProcessPossiblyStereoResources();
 	if (G->auto_detect_depth_buffer)
 		ProcessDeferredPossibleDepthBuffers();
 }
-void HackerDeviceDirectMode::ProcessPossiblyStereoTextures()
+void HackerDeviceDirectMode::ProcessPossiblyStereoResources()
 {
-	EnterCriticalSectionPretty(&mCSPossiblyStereoTextures);
-	for (HackerTexture2D *pTex : mPossiblyStereoTextures)
+	EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
+	for (HackerResource *pRes : mPossiblyStereoResources)
 	{
-		LogDebug("  mPossiblyStereoTextures = %p \n", pTex);
-		/*if (pTex->orig_desc.Height >= (UINT)G->mResolutionInfo.height && pTex->orig_desc.Width >= (UINT)G->mResolutionInfo.width)
-		{
-			LogDebug("  deferred stereoize possible texture = %p \n", pTex);
-			if (pTex->m_rt_stereo_mode == RenderTargetStereoMode::Array && pTex->mStereoRecreate)
-				pTex->StereoRecreate(true);
-			else
-				pTex->deferred_stereoize();
-		}
-		else
-			pTex->m_rt_stereo_mode = RenderTargetStereoMode::Duplication;*/
-		if (pTex->orig_desc.Height >= (UINT)G->mResolutionInfo.height && pTex->orig_desc.Width >= (UINT)G->mResolutionInfo.width)
-			pTex->deferred_stereoize();
-
+		LogDebug("  mPossiblyStereoResources = %p \n", pRes);
+		if (pRes->height >= (UINT)G->mResolutionInfo.height && pRes->width >= (UINT)G->mResolutionInfo.width)
+			pRes->deferred_stereoize();
 	}
-	mPossiblyStereoTextures.clear();
-	LeaveCriticalSection(&mCSPossiblyStereoTextures);
+	mPossiblyStereoResources.clear();
+	LeaveCriticalSection(&mCSPossiblyStereoResources);
 }
 void HackerDeviceDirectMode::ProcessDeferredPossibleDepthBuffers()
 {
@@ -963,7 +952,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			}
 		}
 	}
-		InitializeCriticalSection(&mCSPossiblyStereoTextures);
+		InitializeCriticalSection(&mCSPossiblyStereoResources);
 		if (G->dm_auto_scissor_rect)
 		{
 			InitializeCriticalSection(&csAutoScissorPS);
@@ -1825,7 +1814,7 @@ void HackerDeviceDirectMode::PossibleGameResDepthStencilDeleted(UINT Height, UIN
 						G->mResolutionInfo.height = iter->first.x;
 						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						ProcessTextures();
+						ProcessResources();
 					}
 					
 					found = true;
@@ -1840,7 +1829,7 @@ void HackerDeviceDirectMode::PossibleGameResDepthStencilDeleted(UINT Height, UIN
 					G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
 					LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					ProcessTextures();
+					ProcessResources();
 				}
 			}
 		}
@@ -5689,7 +5678,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 						G->mResolutionInfo.height = pDesc->Height;
 						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						ProcessTextures();
+						ProcessResources();
 					}
 				}	
 			}
@@ -5698,7 +5687,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 				G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
 				LogInfo("Got resolution from last seen swap chain: %ix%i\n",
 					G->mResolutionInfo.width, G->mResolutionInfo.height);
-				ProcessTextures();
+				ProcessResources();
 			}
 		}
 		else {
@@ -5706,7 +5695,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			G->mResolutionInfo.height = pDesc->Height;
 			LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
 				G->mResolutionInfo.width, G->mResolutionInfo.height);
-			ProcessTextures();
+			ProcessResources();
 		}
 	}
 
@@ -5756,7 +5745,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 		else if(newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
-			_stereo = stereo_rendertarget(pNewDesc);
+			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
 		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
@@ -5805,9 +5794,9 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 				if (heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 				{
 					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
-						EnterCriticalSectionPretty(&mCSPossiblyStereoTextures);
-						mPossiblyStereoTextures.emplace_back(pWrappedTexture);
-						LeaveCriticalSection(&mCSPossiblyStereoTextures);
+						EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
+						mPossiblyStereoResources.emplace_back(pWrappedTexture);
+						LeaveCriticalSection(&mCSPossiblyStereoResources);
 					}
 					if (G->auto_detect_depth_buffer && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL))
 					{
@@ -5882,7 +5871,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 			G->mResolutionInfo.height = pDesc->Height;
 			LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
 				G->mResolutionInfo.width, G->mResolutionInfo.height);
-			ProcessTextures();
+			ProcessResources();
 		}
 	// Create hash code from raw texture data and description.
 	// Initial data is optional, so we might have zero data to add to the hash there.
@@ -5895,20 +5884,60 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 	// Override custom settings?
 	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
 
-	HRESULT hr = GetPassThroughOrigDevice1()->CreateTexture3D(pNewDesc, pInitialData, &pTexture3D);
+	bool _rendertarget = false;
+	bool _stereo = false;
+	D3D11_TEXTURE3D_DESC dm_desc;
+	ID3D11Texture3D* right_tex = nullptr;
+	HRESULT hr;
+	LogDebug("    NvAPI surface create mode - %i \n", newMode);
+	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+		_rendertarget = true;
+	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	{
+		dm_desc = *pNewDesc;
+		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+			_stereo = true;
+		else if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			_stereo = false;
+		else if (G->mResolutionInfo.width != -1)
+			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
+		if (_stereo)
+		{
+			hr = GetPassThroughOrigDevice1()->CreateTexture3D(&dm_desc, pInitialData, &right_tex);
+			if (FAILED(hr))
+				LogDebug("failed to reate right_tex - %i \n", hr);
+			else
+				migotoResourceCount++;
+		}
+		pNewDesc = &dm_desc;
+	}
+
+	LogDebug("  is_stereo = %i \n", _stereo);
+
+	hr = GetPassThroughOrigDevice1()->CreateTexture3D(pNewDesc, pInitialData, &pTexture3D);
 	
 	// Register texture.
 	if (hr == S_OK && ppTexture3D)
 	{
 		hook_resource(pTexture3D);
-		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
-			ID3D11Texture3D* pRightTex = nullptr;
-			HRESULT hrRight = GetPassThroughOrigDevice1()->CreateTexture3D(pNewDesc, pInitialData, &pRightTex);
-			if (FAILED(hrRight))
-				LogDebug("Failed to create right texture3D - %i \n", hrRight);
-			*ppTexture3D = new HackerTexture3D(pTexture3D, this, pNewDesc, pRightTex);
-		}else if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)// && ((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
-			*ppTexture3D = new HackerTexture3D(pTexture3D, this, pNewDesc, nullptr);
+		//if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+		//	ID3D11Texture3D* pRightTex = nullptr;
+		//	HRESULT hrRight = GetPassThroughOrigDevice1()->CreateTexture3D(pNewDesc, pInitialData, &pRightTex);
+		//	if (FAILED(hrRight))
+		//		LogDebug("Failed to create right texture3D - %i \n", hrRight);
+		//	*ppTexture3D = new HackerTexture3D(pTexture3D, this, pNewDesc, pRightTex);
+		//}else 
+		//	
+		if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
+			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, this, pNewDesc, right_tex);
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+			{
+				EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
+				mPossiblyStereoResources.emplace_back(pWrappedTex);
+				LeaveCriticalSection(&mCSPossiblyStereoResources);
+			}
+			*ppTexture3D = pWrappedTex;
+		}
 		else {
 			*ppTexture3D = pTexture3D;
 			//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.

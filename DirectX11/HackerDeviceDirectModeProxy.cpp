@@ -1364,20 +1364,56 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 	__out_opt  ID3D11Texture3D** ppTexture3D, SurfaceCreateMode createMode)
 {
 	ID3D11Texture3D* pTexture3D = NULL;
-	HRESULT hr = mOrigDevice1->CreateTexture3D(pDesc, pInitialData, &pTexture3D);
+	const D3D11_TEXTURE3D_DESC* pNewDesc = pDesc;
+	bool _rendertarget = false;
+	bool _stereo = false;
+	D3D11_TEXTURE3D_DESC dm_desc;
+	ID3D11Texture3D* right_tex = nullptr;
+	HRESULT hr;
+	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+		_rendertarget = true;
+	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	{
+		dm_desc = *pNewDesc;
+		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+			_stereo = true;
+		else if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			_stereo = false;
+		else if (G->mResolutionInfo.width != -1)
+			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
+		if (_stereo)
+		{
+			hr = GetPassThroughOrigDevice1()->CreateTexture3D(&dm_desc, pInitialData, &right_tex);
+			if (FAILED(hr))
+				LogDebug("failed to reate right_tex - %i \n", hr);;
+		}
+		pNewDesc = &dm_desc;
+	}
+
+	LogDebug("  is_stereo = %i \n", _stereo);
+	hr = mOrigDevice1->CreateTexture3D(pNewDesc, pInitialData, &pTexture3D);
 	// Register texture.
 	if (hr == S_OK && ppTexture3D)
 	{
 		hook_resource(pTexture3D);
-		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
-			ID3D11Texture3D* pRightTex = nullptr;
-			HRESULT hrRight = mOrigDevice1->CreateTexture3D(pDesc, pInitialData, &pRightTex);
-			if (FAILED(hrRight))
-				LogDebug("Failed to create right texture3D - %i \n", hrRight);
-			*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, pRightTex);
+		//if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+		//	ID3D11Texture3D* pRightTex = nullptr;
+		//	HRESULT hrRight = mOrigDevice1->CreateTexture3D(pDesc, pInitialData, &pRightTex);
+		//	if (FAILED(hrRight))
+		//		LogDebug("Failed to create right texture3D - %i \n", hrRight);
+		//	*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, pRightTex);
+		//}
+		//else 
+		if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
+			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, mHackerDevice, pNewDesc, right_tex);
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+			{
+				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTex);
+				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
+				*ppTexture3D = pWrappedTex;
+			}
 		}
-		else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
-			*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, nullptr);
 		else
 			*ppTexture3D = pTexture3D;
 	}
@@ -1411,7 +1447,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 		else if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
-			_stereo = stereo_rendertarget(pNewDesc);
+			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
 		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
@@ -1460,9 +1496,9 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 				if (heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 				{
 					if (G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && !stereo_rendertarget && createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
-						EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoTextures);
-						mHackerDevice->mPossiblyStereoTextures.emplace_back(pWrappedTexture);
-						LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoTextures);
+						EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+						mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
+						LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
 					}
 				}
 			}
