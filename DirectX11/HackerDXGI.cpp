@@ -602,6 +602,7 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
 {
+	G->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
 		OMState state;
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
@@ -957,7 +958,6 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					SpatialLabs3D::Render();
-					//G->upscaling_hooks_armed = true;
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 					//pSpatialLabsRTV->Release();
@@ -1014,7 +1014,8 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerDeviceDM->afrSpecific = false;
 			}
 		}
-		
+
+		G->upscaling_hooks_armed = true;
 }
 void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
 {
@@ -1270,7 +1271,6 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
-	G->upscaling_hooks_armed = false;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -1286,7 +1286,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1321,7 +1323,6 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -1527,7 +1528,6 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
-	G->upscaling_hooks_armed = false;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -1543,7 +1543,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1573,7 +1575,6 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -2877,7 +2878,9 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_enabled = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	G->upscaling_hooks_enabled = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3175,7 +3178,9 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_enabled = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	G->upscaling_hooks_enabled = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3517,14 +3522,6 @@ ULONG __stdcall HackerUpscalingSwapChain::Release(void)
 		return 0L;
 	}
 	return ulRef;
-}
-
-STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::Present(UINT SyncInterval, UINT Flags)
-{
-	G->upscaling_hooks_armed = false;
-	HRESULT hr = HackerSwapChain::Present(SyncInterval, Flags);
-	G->upscaling_hooks_armed = true;
-	return hr;
 }
 
 STDMETHODIMP HackerUpscalingSwapChain::GetBuffer(THIS_
@@ -3935,13 +3932,6 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 	}
 
 	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
-STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS* pPresentParameters)
-{
-	G->upscaling_hooks_armed = false;
-	HRESULT hr = HackerSwapChain::Present1(SyncInterval, PresentFlags, pPresentParameters);
-	G->upscaling_hooks_armed = true;
 	return hr;
 }
 //HackerSwapChainD3D9::HackerSwapChainD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex * pSwapChain, HackerDevice * pDevice, HackerContext * pContext, UINT bufferCount, UINT width, UINT height, DXGI_FORMAT format)//, bool fullscreen, DXGI_MODE_SCALING scaling, DXGI_MODE_SCANLINE_ORDER scanlineOrdering, DXGI_RATIONAL refreshrate)
@@ -4633,7 +4623,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
-	G->upscaling_hooks_armed = false;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -4652,7 +4641,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	DWORD d3d9Flags = 0;
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -4681,7 +4672,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -5056,7 +5046,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
-	G->upscaling_hooks_armed = false;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -5075,7 +5064,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	DWORD d3d9Flags = 0;
 	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -5105,7 +5096,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(PresentFlags, [this, SyncInterval, PresentFlags]()->HRESULT {

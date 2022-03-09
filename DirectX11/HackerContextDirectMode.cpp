@@ -202,6 +202,19 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 }
 void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport)
 {
+	if (mSetPixelShader != nullptr)
+		mContextProxy->PixelShaderAfterRenderTargets(&data->call_info_dm);
+
+	if (mSetGeometryShader != nullptr)
+		mContextProxy->GeometryShaderAfterRenderTargets(&data->call_info_dm);
+		//RasterizerShaderAfterRenderTargets<HackerGeometryShader>(this, &data->call_info_dm, mSetGeometryShader);
+
+	if (mSetDomainShader != nullptr)
+		RasterizerShaderAfterRenderTargets<HackerDomainShader>(this, &data->call_info_dm, mSetDomainShader);
+
+	if (mSetHullShader != nullptr)
+		RasterizerShaderAfterRenderTargets<HackerHullShader>(this, &data->call_info_dm, mSetHullShader);
+
 	if (mSetVertexShader != nullptr)
 	{
 		if (mSetVertexShader->mHudShader)
@@ -209,31 +222,24 @@ void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data, boo
 			if (data->call_info_dm.rasterShaderCount == 1 && ShouldSetVSHudShader(game_res_viewport, data)) {
 				mSetVertexShader->DeferredSetHudShader(this);
 				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-				if (mSetVertexShader->mVPosReg >= 0)
+				if (mSetVertexShader->mVPosReg >= 0 && !data->call_info_dm.transformShader)
 					data->call_info_dm.transformShader = mSetVertexShader;
 			}
 			else if (mSetVertexShader->mVPosReg >= 0) {
-				data->call_info_dm.transformShader = mSetVertexShader;
-				mSetVertexShader->DeferredSetTransformShader(this);
-				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+				if (!data->call_info_dm.transformShader) {
+					data->call_info_dm.transformShader = mSetVertexShader;
+					mSetVertexShader->DeferredSetTransformShader(this);
+					mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+				}else
+					mSetVertexShader->DeferredSetNonFixedShader(this);
 			}
 			else
 				mSetVertexShader->DeferredSetNonFixedShader(this);
 		}
 		else
-			mContextProxy->VertexShaderAfterRenderTargets(&data->call_info_dm);
+			RasterizerShaderAfterRenderTargets<HackerVertexShader>(this, &data->call_info_dm, mSetVertexShader);
+			//mContextProxy->VertexShaderAfterRenderTargets(&data->call_info_dm);
 	}
-	if (mSetPixelShader != nullptr)
-		mContextProxy->PixelShaderAfterRenderTargets(&data->call_info_dm);
-
-	if (mSetHullShader != nullptr)
-		RasterizerShaderAfterRenderTargets<HackerHullShader>(this, &data->call_info_dm, mSetHullShader);
-
-	if (mSetDomainShader != nullptr)
-		RasterizerShaderAfterRenderTargets<HackerDomainShader>(this, &data->call_info_dm, mSetDomainShader);
-
-	if (mSetGeometryShader != nullptr)
-		RasterizerShaderAfterRenderTargets<HackerGeometryShader>(this, &data->call_info_dm, mSetGeometryShader);
 }
 void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data)
 {
@@ -372,53 +378,6 @@ void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, 
 }
 void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM* data, bool game_res_viewport, bool autoScissor)
 {
-	if (mSetVertexShader != nullptr)
-	{
-		if (autoScissor) {
-			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-			if (mSetVertexShader->mVPosReg >= 0) {
-				mSetVertexShader->DeferredSetTransformAutoScissorShader(this);
-				data->call_info_dm.transformShader = mSetVertexShader;
-			}else
-				mSetVertexShader->DeferredSetAutoScissorShader(this);
-		}
-		else if (mSetVertexShader->mShaderFix)
-		{
-			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-			if (mSetVertexShader->mVPosReg >= 0)
-				data->call_info_dm.transformShader = mSetVertexShader;
-		}
-		else if (mSetVertexShader->mHudShader)
-		{
-			if (data->call_info_dm.rasterShaderCount == 1 && ShouldSetVSHudShader(game_res_viewport, data)) {
-				mSetVertexShader->DeferredSetHudShader(this);
-				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-				if (mSetVertexShader->mVPosReg >= 0)
-					data->call_info_dm.transformShader = mSetVertexShader;
-			}
-			else if (mSetVertexShader->mVPosReg >= 0) {
-				data->call_info_dm.transformShader = mSetVertexShader;
-				mSetVertexShader->DeferredSetTransformShader(this);
-				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-			}
-			else
-				mSetVertexShader->DeferredSetNonFixedShader(this);
-		}
-		else if (mSetVertexShader->mScissorRectShaderPermitted)
-		{
-			if (mSetVertexShader->mVPosReg >= 0) {
-				data->call_info_dm.transformShader = mSetVertexShader;
-				mSetVertexShader->DeferredSetTransformShader(this);
-				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-			}
-			else
-				mSetVertexShader->DeferredSetNonFixedShader(this);
-		}
-		else if (mSetVertexShader->mVPosReg >= 0) {
-			data->call_info_dm.transformShader = mSetVertexShader;
-			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-		}
-	}
 	if (mSetPixelShader != nullptr)
 	{
 		if (autoScissor)
@@ -428,41 +387,36 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 		}else if (mSetPixelShader->mShaderFix)
 			mSetPixelShader->BindBuffers(this, &data->call_info_dm);
 	}
-	if (mSetHullShader != nullptr)
+	if (mSetGeometryShader != nullptr)
 	{
 		if (autoScissor) {
-			mSetHullShader->BindBuffers(this, &data->call_info_dm);
-			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0) {
-				mSetHullShader->DeferredSetTransformAutoScissorShader(this);
-				data->call_info_dm.transformShader = mSetHullShader;
+			mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
+			if (mSetGeometryShader->mVPosReg >= 0) {
+				mSetGeometryShader->DeferredSetTransformAutoScissorShader(this);
+				data->call_info_dm.transformShader = mSetGeometryShader;
 			}
 			else
-				mSetHullShader->DeferredSetAutoScissorShader(this);
+				mSetGeometryShader->DeferredSetAutoScissorShader(this);
 		}
-		else if (mSetHullShader->mShaderFix)
+		else if (mSetGeometryShader->mShaderFix)
 		{
-			mSetHullShader->BindBuffers(this, &data->call_info_dm);
-			if (mSetHullShader->mVPosReg >= 0)
-				data->call_info_dm.transformShader = mSetHullShader;
+			mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
+			if (mSetGeometryShader->mVPosReg >= 0)
+				data->call_info_dm.transformShader = mSetGeometryShader;
 		}
-		else if (mSetHullShader->mScissorRectShaderPermitted)
+		else if (mSetGeometryShader->mScissorRectShaderPermitted)
 		{
-			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0) {
-				data->call_info_dm.transformShader = mSetHullShader;
-				mSetHullShader->DeferredSetTransformShader(this);
-				mSetHullShader->BindBuffers(this, &data->call_info_dm);
+			if (mSetGeometryShader->mVPosReg >= 0) {
+				data->call_info_dm.transformShader = mSetGeometryShader;
+				mSetGeometryShader->DeferredSetTransformShader(this);
+				mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
 			}
 			else
-				mSetHullShader->DeferredSetNonFixedShader(this);
+				mSetGeometryShader->DeferredSetNonFixedShader(this);
 		}
-		else if (mSetHullShader->mVPosReg >= 0) {
-			if (!data->call_info_dm.transformShader) {
-				data->call_info_dm.transformShader = mSetHullShader;
-				mSetHullShader->DeferredSetTransformShader(this);
-				mSetHullShader->BindBuffers(this, &data->call_info_dm);
-			}
-			else 
-				mSetHullShader->DeferredSetNonFixedShader(this);
+		else if (mSetGeometryShader->mVPosReg >= 0) {
+			data->call_info_dm.transformShader = mSetGeometryShader;
+			mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
 		}
 	}
 	if (mSetDomainShader != nullptr)
@@ -479,7 +433,7 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 		else if (mSetDomainShader->mShaderFix)
 		{
 			mSetDomainShader->BindBuffers(this, &data->call_info_dm);
-			if (mSetDomainShader->mVPosReg >= 0)
+			if (!data->call_info_dm.transformShader && mSetDomainShader->mVPosReg >= 0)
 				data->call_info_dm.transformShader = mSetDomainShader;
 		}
 		else if (mSetDomainShader->mScissorRectShaderPermitted)
@@ -502,41 +456,95 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 				mSetDomainShader->DeferredSetNonFixedShader(this);
 		}
 	}
-	if (mSetGeometryShader != nullptr)
+	if (mSetHullShader != nullptr)
 	{
 		if (autoScissor) {
-			mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
-			if (!data->call_info_dm.transformShader && mSetGeometryShader->mVPosReg >= 0) {
-				mSetGeometryShader->DeferredSetTransformAutoScissorShader(this);
-				data->call_info_dm.transformShader = mSetGeometryShader;
+			mSetHullShader->BindBuffers(this, &data->call_info_dm);
+			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0) {
+				mSetHullShader->DeferredSetTransformAutoScissorShader(this);
+				data->call_info_dm.transformShader = mSetHullShader;
 			}
 			else
-				mSetGeometryShader->DeferredSetAutoScissorShader(this);
+				mSetHullShader->DeferredSetAutoScissorShader(this);
 		}
-		else if (mSetGeometryShader->mShaderFix)
+		else if (mSetHullShader->mShaderFix)
 		{
-			mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
-			if (mSetGeometryShader->mVPosReg >= 0)
-				data->call_info_dm.transformShader = mSetGeometryShader;
+			mSetHullShader->BindBuffers(this, &data->call_info_dm);
+			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0)
+				data->call_info_dm.transformShader = mSetHullShader;
 		}
-		else if (mSetGeometryShader->mScissorRectShaderPermitted)
+		else if (mSetHullShader->mScissorRectShaderPermitted)
 		{
-			if (!data->call_info_dm.transformShader && mSetGeometryShader->mVPosReg >= 0) {
-				data->call_info_dm.transformShader = mSetGeometryShader;
-				mSetGeometryShader->DeferredSetTransformShader(this);
-				mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
+			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0) {
+				data->call_info_dm.transformShader = mSetHullShader;
+				mSetHullShader->DeferredSetTransformShader(this);
+				mSetHullShader->BindBuffers(this, &data->call_info_dm);
 			}
 			else
-				mSetGeometryShader->DeferredSetNonFixedShader(this);
+				mSetHullShader->DeferredSetNonFixedShader(this);
 		}
-		else if (mSetGeometryShader->mVPosReg >= 0) {
+		else if (mSetHullShader->mVPosReg >= 0) {
 			if (!data->call_info_dm.transformShader) {
-				data->call_info_dm.transformShader = mSetGeometryShader;
-				mSetGeometryShader->DeferredSetTransformShader(this);
-				mSetGeometryShader->BindBuffers(this, &data->call_info_dm);
+				data->call_info_dm.transformShader = mSetHullShader;
+				mSetHullShader->DeferredSetTransformShader(this);
+				mSetHullShader->BindBuffers(this, &data->call_info_dm);
 			}
 			else
-				mSetGeometryShader->DeferredSetNonFixedShader(this);
+				mSetHullShader->DeferredSetNonFixedShader(this);
+		}
+	}
+	if (mSetVertexShader != nullptr)
+	{
+		if (autoScissor) {
+			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0) {
+				mSetVertexShader->DeferredSetTransformAutoScissorShader(this);
+				data->call_info_dm.transformShader = mSetVertexShader;
+			}
+			else
+				mSetVertexShader->DeferredSetAutoScissorShader(this);
+		}
+		else if (mSetVertexShader->mShaderFix)
+		{
+			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0)
+				data->call_info_dm.transformShader = mSetVertexShader;
+		}
+		else if (mSetVertexShader->mHudShader)
+		{
+			if (data->call_info_dm.rasterShaderCount == 1 && ShouldSetVSHudShader(game_res_viewport, data)) {
+				mSetVertexShader->DeferredSetHudShader(this);
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+				if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0)
+					data->call_info_dm.transformShader = mSetVertexShader;
+			}
+			else if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0) {
+				data->call_info_dm.transformShader = mSetVertexShader;
+				mSetVertexShader->DeferredSetTransformShader(this);
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+			}
+			else
+				mSetVertexShader->DeferredSetNonFixedShader(this);
+		}
+		else if (mSetVertexShader->mScissorRectShaderPermitted)
+		{
+			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0) {
+				data->call_info_dm.transformShader = mSetVertexShader;
+				mSetVertexShader->DeferredSetTransformShader(this);
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+			}
+			else
+				mSetVertexShader->DeferredSetNonFixedShader(this);
+		}
+		else if (mSetVertexShader->mVPosReg >= 0) {
+			if (!data->call_info_dm.transformShader)
+			{
+				data->call_info_dm.transformShader = mSetVertexShader;
+				mSetVertexShader->DeferredSetTransformShader(this);
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
+			}
+			else
+				mSetVertexShader->DeferredSetNonFixedShader(this);
 		}
 	}
 }
@@ -933,26 +941,10 @@ STDMETHODIMP_(void) HackerContextDirectMode::GSSetShader(THIS_
 				defer_BindStereoGeometry = false;
 				mSetGeometryShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
 			}
-			mSetRealShaderGS = pRealShader;
-			mActualOrigContext1->GSSetShader(mSetRealShaderGS, ppClassInstances, NumClassInstances);
-		}
-		else if (mSetGeometryShader->mVPosReg >= 0)
-		{
-			mNumClassInstancesGS = NumClassInstances;
-			for (UINT i = 0; i < NumClassInstances; i++)
-				mSetGeometryClassInstances[i] = ppClassInstances[i];
-		}
-		else
-		{
-			mSetRealShaderGS = pRealShader;
-			mActualOrigContext1->GSSetShader(mSetRealShaderGS, ppClassInstances, NumClassInstances);
 		}
 	}
-	else
-	{
-		mSetRealShaderGS = pRealShader;
-		mActualOrigContext1->GSSetShader(mSetRealShaderGS, ppClassInstances, NumClassInstances);
-	}
+	mSetRealShaderGS = pRealShader;
+	mActualOrigContext1->GSSetShader(mSetRealShaderGS, ppClassInstances, NumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::IASetPrimitiveTopology(THIS_
@@ -2402,6 +2394,12 @@ STDMETHODIMP_(void) HackerContextDirectMode::VSSetShader(THIS_
 			mActualOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
 		}
 		else if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader)
+		{
+			mNumClassInstancesVS = NumClassInstances;
+			for (UINT i = 0; i < NumClassInstances; i++)
+				mSetVertexClassInstances[i] = ppClassInstances[i];
+		}
+		else if (mSetVertexShader->mVPosReg >= 0)
 		{
 			mNumClassInstancesVS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)

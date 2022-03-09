@@ -3485,6 +3485,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 {
 	HRESULT hr;
 	ID3D11VertexShader *pRealShader = nullptr;
+	ID3D11VertexShader* pNonTransformShader = nullptr;
 	LogDebug(" create vertex shader \n");
 	//std::wstring infoText = L"";
 	std::unordered_map<MatrixBinding, MatrixInfo> matrices;
@@ -3845,6 +3846,13 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 
 					}
 				}
+				hr = GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pNonTransformShader);
+				if (FAILED(hr))
+				{
+					LogDebug(" failed to create non transform shader - %i \n", hr);
+					return hr;
+				}
+				migotoResourceCount++;
 			}
 			else {
 				hr = GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
@@ -3855,7 +3863,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 			}
 		}
-			*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex ,&output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures, &uavs);
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pNonTransformShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex ,&output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures, &uavs);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -4209,7 +4217,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 {
 	HRESULT hr;
 	ID3D11GeometryShader* pRealShader = nullptr;
-	ID3D11GeometryShader* pNonFixedShader = nullptr;
+	//ID3D11GeometryShader* pNonFixedShader = nullptr;
 	LogDebug(" create geometry shader \n");
 	//std::wstring infoText = L"";
 	ShaderByteCode bytecodeOutAutoScissor;
@@ -4383,13 +4391,13 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 					}
 				}
 			}
-			hr = GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pNonFixedShader);
-			if (FAILED(hr))
-			{
-				LogDebug(" failed to create orig shader - %i \n", hr);
-				return hr;
-			}
-			migotoResourceCount++;
+			//hr = GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pNonFixedShader);
+			//if (FAILED(hr))
+			//{
+			//	LogDebug(" failed to create orig shader - %i \n", hr);
+			//	return hr;
+			//}
+			//migotoResourceCount++;
 		}
 		else {
 			hr = GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
@@ -4400,7 +4408,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 			}
 		}
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs);
 	return hr;
 }
 
@@ -6167,7 +6175,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 	{
 		LogDebug(" ProcessShaderNotFoundInShaderFixes, hash -  %016I64x\n", hash);
 		bool deferPatch = false;
-		ID3D11GeometryShader* pNonFixedShader = nullptr;
+		//ID3D11GeometryShader* pNonFixedShader = nullptr;
 		std::wstring infoText = L"";
 		ShaderByteCode bytecodeOutAutoScissor;
 		SIZE_T bytecodeSizeOutAutoScissor = 0;
@@ -6301,10 +6309,10 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 									memcpy(autoScissorBytecode->GetBufferPointer(), bytecodeOutAutoScissor.data(), autoScissorBytecode->GetBufferSize());
 								}
 							}
-							hr = GetPassThroughOrigDevice1()->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pNonFixedShader);
-							if (FAILED(hr))
-								LogDebug(" failed to create non fixed shader - %i \n", hr);
-							migotoResourceCount++;
+							//hr = GetPassThroughOrigDevice1()->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pNonFixedShader);
+							//if (FAILED(hr))
+							//	LogDebug(" failed to create non fixed shader - %i \n", hr);
+							//migotoResourceCount++;
 						}
 					}
 					else {
@@ -6342,14 +6350,14 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 							if (FAILED(hr))
 								LogDebug(" failed to create orig shader - %i \n", hr);
 						}
-						else {
+						/*else {
 							hr = GetPassThroughOrigDevice1()->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration, NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, &pNonFixedShader);
 							if (FAILED(hr))
 							{
 								LogDebug(" failed to create non fixed shader - %i \n", hr);
 							}
 							migotoResourceCount++;
-						}
+						}*/
 					}
 					else {
 						LogDebug(" failed to patch shader \n");
@@ -6369,7 +6377,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogDebug("Failed to process shader \n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pNonFixedShader, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &boundResources);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &boundResources);
 			if (G->hunting || deferPatch) {
 				ID3DBlob* blob;
 				if (G->gForceStereo == 2 && bytecodeOutSize)
