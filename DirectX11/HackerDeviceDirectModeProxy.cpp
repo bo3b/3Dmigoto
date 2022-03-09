@@ -1370,7 +1370,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 	D3D11_TEXTURE3D_DESC dm_desc;
 	ID3D11Texture3D* right_tex = nullptr;
 	HRESULT hr;
-	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
 	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 	{
@@ -1405,8 +1405,8 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 		//}
 		//else 
 		if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
-			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, mHackerDevice, pNewDesc, right_tex);
-			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && possibly_stereo_resource(pDesc->Width, pDesc->Height))
+			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, right_tex);
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 			{
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTex);
@@ -1437,7 +1437,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	HRESULT hr;
 	const D3D11_SUBRESOURCE_DATA* pNewInitialData = pInitialData;
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
-	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
 	if (_rendertarget || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 	{
@@ -1448,17 +1448,17 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
-		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 			dm_desc.ArraySize *= 2;
 			if (pInitialData)
 			{
 				int mip_levels;
-				if (pDesc->MipLevels)
-					mip_levels = pDesc->MipLevels;
+				if (pNewDesc->MipLevels)
+					mip_levels = pNewDesc->MipLevels;
 				else
-					mip_levels = GetNumMipLevels(pDesc->Width, pDesc->Height);
+					mip_levels = GetNumMipLevels(pNewDesc->Width, pNewDesc->Height);
 				vecInitData.resize(mip_levels * 2);
 				for (int i = 0; i < mip_levels; ++i) {
 					vecInitData[i] = pInitialData[i];
@@ -1491,7 +1491,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 		{
 			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, false, false);
 			*ppTexture2D = pWrappedTexture;
-			if (_rendertarget && !_stereo && possibly_stereo_resource(pDesc->Width, pDesc->Height)) {
+			if (_rendertarget && !_stereo && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height)) {
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
 				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);

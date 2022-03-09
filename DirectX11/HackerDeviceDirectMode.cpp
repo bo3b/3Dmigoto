@@ -5735,7 +5735,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 	const D3D11_SUBRESOURCE_DATA *pNewInitialData = pInitialData;
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
 	LogDebug("    NvAPI surface create mode - %i \n", newMode);
-	if (((pDesc->BindFlags& D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+	if (((pNewDesc->BindFlags& D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
 	if (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 	{
@@ -5746,17 +5746,17 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
-		if (_rendertarget && !(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pDesc->Width, pDesc->Height))
+		if (_rendertarget && !(pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 				dm_desc.ArraySize *= 2;
 				if (pInitialData)
 				{
 					int mip_levels;
-					if (pDesc->MipLevels)
-						mip_levels = pDesc->MipLevels;
+					if (pNewDesc->MipLevels)
+						mip_levels = pNewDesc->MipLevels;
 					else
-						mip_levels = GetNumMipLevels(pDesc->Width, pDesc->Height);
+						mip_levels = GetNumMipLevels(pNewDesc->Width, pNewDesc->Height);
 					vecInitData.resize(mip_levels * 2);
 					for (int i = 0; i < mip_levels; ++i) {
 						vecInitData[i] = pInitialData[i];
@@ -5791,13 +5791,13 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 			*ppTexture2D = pWrappedTexture;
 			if (_rendertarget)
 			{
-				if (!_stereo && possibly_stereo_resource(pDesc->Width, pDesc->Height))
+				if (!_stereo && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 				{
 					EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
 					mPossiblyStereoResources.emplace_back(pWrappedTexture);
 					LeaveCriticalSection(&mCSPossiblyStereoResources);	
 				}
-				if (G->auto_detect_depth_buffer && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
+				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
 				{
 					if (G->mResolutionInfo.width > 0 && G->mResolutionInfo.height > 0)
 						PossibleDepthBuffer(pWrappedTexture);
@@ -5888,7 +5888,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 	ID3D11Texture3D* right_tex = nullptr;
 	HRESULT hr;
 	LogDebug("    NvAPI surface create mode - %i \n", newMode);
-	if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
 	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
 	{
@@ -5928,7 +5928,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 		//	
 		if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
 			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, this, pNewDesc, right_tex);
-			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget  && possibly_stereo_resource(pDesc->Width, pDesc->Height))
+			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget  && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 			{
 				EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
 				mPossiblyStereoResources.emplace_back(pWrappedTex);
