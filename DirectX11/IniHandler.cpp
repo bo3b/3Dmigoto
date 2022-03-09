@@ -4833,7 +4833,6 @@ static void MarkAllShadersDeferredUnprocessed()
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index
 }
-template <class HackerDevice>
 static void ReloadShaderOverrides(HackerDevice* device)
 {
 	std::unique_lock<std::mutex> lck(device->mShaderOverrideReloadMtx);
@@ -4849,8 +4848,6 @@ static void ReloadShaderOverrides(HackerDevice* device)
 			pShader->mShaderOverride = &it->second;
 			pShader->shaderModel = pShader->mShaderOverride->model;
 		}
-		if (!shader_regex_groups.empty() && !G->hunting)
-			pShader->ShaderReplacementRegEx(device);
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
 	device->mShaderOverrideReload = false;
@@ -4900,10 +4897,10 @@ void _ReloadConfig(HackerDevice *device)
 	OverrideSave.Reset(device);
 
 	LoadConfigFile();
+	ReloadShaderOverrides(device);
 	optimise_command_lists(device);
 
 	MarkAllShadersDeferredUnprocessed();
-	ReloadShaderOverrides(device);
 
 	LeaveCriticalSection(&G->mCriticalSection);
 
