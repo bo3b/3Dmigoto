@@ -752,7 +752,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
 
 			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 
 			D3D11_VIEWPORT viewport;
@@ -905,7 +905,7 @@ void HackerSwapChainDirectMode::FrameActions()
 				mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 				D3D11_VIEWPORT viewport;
 				viewport.Height = mActualBBHeight;
@@ -1936,7 +1936,7 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 
 	depth_info_params params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
@@ -2292,7 +2292,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 
 	auto_convergence_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
