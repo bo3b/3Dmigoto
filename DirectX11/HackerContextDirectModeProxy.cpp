@@ -3092,7 +3092,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader);
+	GetRasterShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader, &mHackerContext->mSetVertexClassInstances, mHackerContext->mNumClassInstancesVS);
+	//GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::PSGetConstantBuffers(THIS_
@@ -3158,7 +3159,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader, &mHackerContext->mSetGeometryClassInstances, mHackerContext->mNumClassInstancesGS);
+	GetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader);
+	//GetRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader, &mHackerContext->mSetGeometryClassInstances, mHackerContext->mNumClassInstancesGS);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::IAGetPrimitiveTopology(THIS_
@@ -3799,8 +3801,9 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSSetShader(THIS_
 				mHackerContext->defer_BindStereoVertex = false;
 				mHackerContext->mSetVertexShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-		}
-		if (mHackerContext->mSetVertexShader->mVPosReg >= 0)
+			mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+			mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		}else if (mHackerContext->mSetVertexShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesVS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)

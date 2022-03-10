@@ -1917,7 +1917,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::VSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	if (mSetVertexShader && !mSetVertexShader->mShaderFix && (mSetVertexShader->mScissorRectShaderPermitted || mSetVertexShader->mHudShader))
+	if (mSetVertexShader && !mSetVertexShader->mShaderFix && (mSetVertexShader->mScissorRectShaderPermitted || mSetVertexShader->mHudShader || mSetVertexShader->mVPosReg >= 0))
 		GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mSetVertexShader, &mSetVertexClassInstances, mNumClassInstancesVS);
 	else
 		GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mSetVertexShader);
@@ -2021,7 +2021,10 @@ STDMETHODIMP_(void) HackerContextDirectMode::GSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mSetGeometryShader, &mSetGeometryClassInstances, mNumClassInstancesGS);
+	if (mSetGeometryShader && !mSetGeometryShader->mShaderFix && mSetGeometryShader->mScissorRectShaderPermitted)
+		GetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mSetGeometryShader, &mSetGeometryClassInstances, mNumClassInstancesGS);
+	else
+		GetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mSetGeometryShader);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::IAGetPrimitiveTopology(THIS_
@@ -2393,13 +2396,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::VSSetShader(THIS_
 			mSetRealShaderVS = pRealShader;
 			mActualOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
 		}
-		else if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader)
-		{
-			mNumClassInstancesVS = NumClassInstances;
-			for (UINT i = 0; i < NumClassInstances; i++)
-				mSetVertexClassInstances[i] = ppClassInstances[i];
-		}
-		else if (mSetVertexShader->mVPosReg >= 0)
+		else if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)
 		{
 			mNumClassInstancesVS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
