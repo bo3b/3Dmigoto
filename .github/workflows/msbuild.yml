@@ -43,11 +43,13 @@ jobs:
         cat ".\Zip Release\Version-*" | Set-Variable -Name "BUILD_VERSION"
         echo "Set BUILD_VERSION=" ${BUILD_VERSION}
         echo "BUILD_VERSION=${BUILD_VERSION}" | Out-File -FilePath $Env:GITHUB_ENV -Encoding utf-8 -Append
-      
+
+# We add the git pull --ff 
     - name: Commit version change
       run: |
         git config --global user.name 'CI Build'
         git config --global user.email 'spatial3d@users.noreply.github.com'
+        git pull --ff-only
         git commit -am "CI Build - ${{env.BUILD_VERSION}}"
         git push
 
