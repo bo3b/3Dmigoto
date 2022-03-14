@@ -228,7 +228,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		LogDebug(" failed to create fake back buffer \n");
 	else
 		mHackerDeviceDM->migotoResourceCount++;
-	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr, SurfaceCreateMode::Auto);
+	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
@@ -4406,7 +4406,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	else
 		mHackerDeviceDM->migotoResourceCount++;
 
-	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr, SurfaceCreateMode::Auto);
+	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
 	{
 		//IDirect3DSurface9 *back_buffer = nullptr;

@@ -3898,14 +3898,16 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 //{
 //	return mStereoResourceView;
 //}
-bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType)
+bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, -1, G->dm_max_transform));
+	else if (contains2DUAV)
+		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 
 	return false;
 }
-bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber)
+bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber, bool contains2DUAV)
 {
 	if (vPosReg >= 0)
 	{
@@ -3919,11 +3921,23 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>
 				LogDebug("Failed to patch bytecode of shader regex patch \n");
 			else
 				return true;
+		else if (contains2DUAV)
+			if (!(PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(),pBytecodeOut, pBytecodeSize)))
+				LogDebug("Failed to patch bytecode of shader regex patch \n");
+			else
+				return true;
 		return false;
 	}
 	else if (!all_dm)
 	{
 		if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform)))
+			LogDebug("Failed to patch bytecode of shader regex patch \n");
+		else
+			return true;
+	}
+	else if (contains2DUAV)
+	{
+		if (!(PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize)))
 			LogDebug("Failed to patch bytecode of shader regex patch \n");
 		else
 			return true;

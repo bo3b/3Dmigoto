@@ -585,8 +585,8 @@ void HackerTexture2D::PreserveDepthBuffer(HackerContext *pContext)
 //		return mRightUnorderedAccessView;
 //	}
 //}
-HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, bool possibleGameResolution, bool dm_game_3dvision_fix_stereo_sig)
-	: HackerResource(pHackerDevice, rt_stereo_mode, is_stereo, pOrigDesc->MipLevels, pOrigDesc->ArraySize, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture2D, pRightTexture2D, dm_game_3dvision_fix_stereo_sig),
+HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, bool stereoAllowed, bool possibleGameResolution, bool dm_game_3dvision_fix_stereo_sig)
+	: HackerResource(pHackerDevice, rt_stereo_mode, is_stereo, pOrigDesc->MipLevels, pOrigDesc->ArraySize, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture2D, pRightTexture2D, stereoAllowed, dm_game_3dvision_fix_stereo_sig),
 	mOrigTexture2D(pOrigTexture2D)
 	, orig_desc(*pOrigDesc), new_desc(*pNewDesc)
 	, mRightTexture2D(pRightTexture2D)
@@ -705,6 +705,45 @@ void HackerTexture2D::deferred_stereoize()
 	//	dirty = false;
 	//}
 	
+}
+HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight)
+{
+	HRESULT hr;
+	D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
+	const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
+	if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
+		newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+		newDesc.Format = pDesc ? pDesc->Format : orig_desc.Format;
+		newDesc.Texture2DArray.ArraySize = 1;
+		newDesc.Texture2DArray.FirstArraySlice = 0;
+		newDesc.Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
+		pNewDesc = &newDesc;
+	}
+	hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pNewDesc, ppUAV);
+	if (FAILED(hr)) {
+		LogDebug(" failed to create uav %i \n", hr);
+		return hr;
+	}
+	if (m_rt_stereo_mode == RenderTargetStereoMode::Array)
+	{
+		newDesc.Texture2DArray.FirstArraySlice = 1;
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, &newDesc, ppUAVRight);
+		if (FAILED(hr))
+			LogDebug(" failed to create right uav on array %i \n", hr);
+		else
+			mHackerDevice->migotoResourceCount++;
+	}
+	else {
+		if (is_stereo()) {
+			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mRightTexture2D, pNewDesc, ppUAVRight);
+			if (FAILED(hr))
+				LogDebug(" failed to create right uav on duplicate %i \n", hr);
+			else
+				mHackerDevice->migotoResourceCount++;
+		}
+	}
+	
+	return hr;
 }
 //HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVLeft, ID3D11UnorderedAccessView** ppUAVRight)
 //{

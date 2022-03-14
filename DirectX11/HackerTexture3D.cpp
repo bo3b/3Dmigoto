@@ -168,7 +168,7 @@ void HackerTexture3D::Delete()
 	delete this;
 }
 HackerTexture3D::HackerTexture3D(ID3D11Texture3D* pOrigTexture3D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE3D_DESC* pOrigDesc, ID3D11Texture3D* pRightTex) :
-	HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightTex ? true : false, pOrigDesc->MipLevels, 1, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture3D, pRightTex),
+	HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightTex ? true : false, pOrigDesc->MipLevels, 1, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture3D, pRightTex, true),
 	mOrigTexture3D(pOrigTexture3D)
 	, orig_desc(*pOrigDesc)
 	, mRightTexture3D(pRightTex)

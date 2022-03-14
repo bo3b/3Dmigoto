@@ -186,8 +186,8 @@ public:
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeGS;
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeHS;
 	std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> mAutoScissorBytecodeDS;
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType);
-	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber);
+	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV);
+	bool PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber, bool contains2DUAV);
 	bool ShaderReplacementRegEx(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, ShaderRegexCache* pCacheRes);
 
 	ID3D11ShaderResourceView* mStereoParams;
