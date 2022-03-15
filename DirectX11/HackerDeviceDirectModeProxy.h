@@ -43,7 +43,6 @@ enum SurfaceCreateMode;
 class HackerDeviceDirectModeProxy : public ID3D11Device1
 {
 private:
-	ID3D11Device1* mOrigDevice1;
 	//ID3D11Device1 *mRealOrigDevice1;
 	//ID3D11DeviceContext1 *mOrigContext1;
 	//IUnknown *mUnknown;
@@ -82,7 +81,8 @@ private:
 public:
 	HackerDeviceDirectMode* mHackerDevice;
 	HackerDeviceDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerDeviceDirectMode* pHackerDevice);
-
+	
+	ID3D11Device1* mOrigDevice1;
 	//void SetHackerContext(HackerContext *pHackerContext);
 	//void SetHackerSwapChain(HackerSwapChain *pHackerSwapChain);
 

@@ -5250,6 +5250,11 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 	}
 	return ulRef;
 }
+void HackerDeviceDirectMode::HookDevice()
+{
+	HackerDevice::HookDevice();
+	mDeviceProxy->mOrigDevice1 = mOrigDevice1;
+}
 HRESULT STDMETHODCALLTYPE HackerDeviceDirectMode::QueryInterface(
 	/* [in] */ REFIID riid,
 	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
