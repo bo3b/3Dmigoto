@@ -272,7 +272,10 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				LogDebug(" error creating back buffer shader resource view : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
+		}
 
+		if (G->gDirectMode > 0)
+		{
 			D3D11_RENDER_TARGET_VIEW_DESC left_desc;
 			D3D11_RENDER_TARGET_VIEW_DESC right_desc;
 
@@ -295,7 +298,6 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				right_desc.Texture2DArray.FirstArraySlice = 1;
 			}
 
-
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &left_desc, &mHackerDeviceDM->mFakeBackBufferRTVLeft);
 			if (FAILED(hr))
 				LogDebug(" error creating fake back buffer left rtv : %i \n", hr);
@@ -308,6 +310,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
+		
 	}
 	mHackerBackBuffers.push_back(pHackerBackBuffer);
 	back_buffer->Release();
