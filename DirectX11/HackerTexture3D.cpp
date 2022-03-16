@@ -156,12 +156,19 @@
 #include "HackerTexture3D.h"
 void HackerTexture3D::Delete()
 {
+	if (!m_is_stereo)
+	{
+		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
+		auto it = std::find(mHackerDevice->mPossiblyStereoResources.begin(), mHackerDevice->mPossiblyStereoResources.end(), this);
+		if (it != mHackerDevice->mPossiblyStereoResources.end()) { mHackerDevice->mPossiblyStereoResources.erase(it); }
+		LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
+	}
 	HackerResource::Delete();
 
 	delete this;
 }
 HackerTexture3D::HackerTexture3D(ID3D11Texture3D* pOrigTexture3D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE3D_DESC* pOrigDesc, ID3D11Texture3D* pRightTex) :
-	HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightTex ? true : false, pOrigDesc->MipLevels, 1, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture3D, pRightTex),
+	HackerResource(pHackerDevice, RenderTargetStereoMode::Duplication, pRightTex ? true : false, pOrigDesc->MipLevels, 1, pOrigDesc->Height, pOrigDesc->Width, pOrigTexture3D, pRightTex, true),
 	mOrigTexture3D(pOrigTexture3D)
 	, orig_desc(*pOrigDesc)
 	, mRightTexture3D(pRightTex)

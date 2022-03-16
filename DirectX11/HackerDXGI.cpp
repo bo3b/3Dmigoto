@@ -83,6 +83,7 @@
 //#include <mfapi.h>
 #include <algorithm>
 #include <d3d11_4.h>
+#include "HackerRasterizerState.h"
 
 // The SR SDK is x64 only, so only include these items then.
 #ifdef _WIN64
@@ -227,7 +228,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		LogDebug(" failed to create fake back buffer \n");
 	else
 		mHackerDeviceDM->migotoResourceCount++;
-	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr, SurfaceCreateMode::Auto);
+	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
@@ -319,7 +320,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 		G->mResolutionInfo.height = Height;
 		LogInfo("  Got resolution from swap chain: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
-		//mHackerDevice->ProcessTextures();
+		//mHackerDevice->ProcessResources();
 	}
 	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
 	{
@@ -338,7 +339,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 					G->mResolutionInfo.height = Height;
 					LogInfo("  Got resolution from swap chain: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					//mHackerDeviceDM->ProcessTextures();
+					//mHackerDeviceDM->ProcessResources();
 				}
 			}
 			else
@@ -357,7 +358,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = iter->first.x;
 						LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						//mHackerDeviceDM->ProcessTextures();
+						//mHackerDeviceDM->ProcessResources();
 					}
 
 					found = true;
@@ -371,7 +372,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = Height;
 						LogInfo("  Got resolution from swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						//mHackerDeviceDM->ProcessTextures();
+						//mHackerDeviceDM->ProcessResources();
 					}
 				}
 			}
@@ -601,10 +602,11 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
 {
+	G->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
 		OMState state;
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			ID3D11ShaderResourceView *saved_tex = nullptr;
 			ID3D11VertexShader *saved_vertex = nullptr;
@@ -726,7 +728,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			if (saved_rs_state)
 				saved_rs_state->Release();
 		}
-		else if (G->gDirectMode == 1)
+		else if (G->gDirectMode == DirectMode::NvidiaDX11)
 		{
 			ID3D11ShaderResourceView *saved_tex = nullptr;
 			ID3D11VertexShader *saved_vertex = nullptr;
@@ -734,13 +736,24 @@ void HackerSwapChainDirectMode::FrameActions()
 			UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 			D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
 			D3D11_PRIMITIVE_TOPOLOGY saved_topology;
+
+			ID3D11RasterizerState* saved_rs_state = nullptr;
+			ID3D11BlendState* pSavedBS;
+			float savedBlendFactor[4];
+			UINT savedSampleMask;
+
 			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
 
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
+
 			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 
 			D3D11_VIEWPORT viewport;
 			viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
@@ -755,15 +768,15 @@ void HackerSwapChainDirectMode::FrameActions()
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mSamplePS, nullptr, 0);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 
-			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
+			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
 			if (nvret != NVAPI_OK)
 				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
-			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
+			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
 			if (nvret != NVAPI_OK)
-				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
+				LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
@@ -781,6 +794,14 @@ void HackerSwapChainDirectMode::FrameActions()
 				saved_pixel->Release();
 			if (saved_tex)
 				saved_tex->Release();
+
+			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
+			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
+
+			if (pSavedBS)
+				pSavedBS->Release();
+			if (saved_rs_state)
+				saved_rs_state->Release();
 		}
 
 		// SpatialLabs 3D Mode using SDK is x64 only.
@@ -884,7 +905,7 @@ void HackerSwapChainDirectMode::FrameActions()
 				mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 				D3D11_VIEWPORT viewport;
 				viewport.Height = mActualBBHeight;
@@ -895,7 +916,7 @@ void HackerSwapChainDirectMode::FrameActions()
 #ifdef _WIN64
 				if (G->gDirectMode == SpatialLabs) 
 				{
-					G->upscaling_hooks_armed = false;
+				//	G->upscaling_hooks_armed = false;
 					if (!mInitStereoWeaver)
 					{
 						SpatialLabs3D::WeavingInfo info;
@@ -937,7 +958,6 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					SpatialLabs3D::Render();
-					G->upscaling_hooks_armed = true;
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 					//pSpatialLabsRTV->Release();
@@ -994,7 +1014,8 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerDeviceDM->afrSpecific = false;
 			}
 		}
-		
+
+		G->upscaling_hooks_armed = true;
 }
 void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
 {
@@ -1302,7 +1323,6 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -1396,9 +1416,17 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		//#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		G->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		G->upscaling_hooks_armed = true;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (!FAILED(hr))
 		{
 			UINT actualWidth = Width;
@@ -1436,8 +1464,15 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		//#ifdef _WIN64
 		//		SR::RemoveResources();
 		//#endif
-
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (!FAILED(hr)) {
 			UINT actualWidth = Width;
 			UINT actualHeight = Height;
@@ -1456,11 +1491,20 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	}
+	HRESULT hr;
 	if (G->SCREEN_UPSCALING > 0)
-		return HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
+		hr = HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
 	else 
-		return HackerSwapChain::ResizeTarget(pNewTargetParameters);
-	
+		hr =  HackerSwapChain::ResizeTarget(pNewTargetParameters);
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	}
+	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
 {
@@ -1531,7 +1575,6 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -1893,6 +1936,8 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
+
 	depth_info_params params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
@@ -2006,6 +2051,11 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(11, 3, savedBuffers);
+
+	ID3D11RasterizerState* savedRSState = nullptr;
+	if (mHackerContextDM->mHackerRasterizerState)
+		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
@@ -2137,7 +2187,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 		G->mResolutionInfo.height = Height;
 		LogInfo("  Got resolution from swap chain: %ix%i\n",
 			G->mResolutionInfo.width, G->mResolutionInfo.height);
-		mHackerDeviceDM->ProcessTextures();
+		mHackerDeviceDM->ProcessResources();
 	}
 	else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	{
@@ -2156,7 +2206,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 					G->mResolutionInfo.height = Height;
 					LogInfo("  Got resolution from swap chain: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					mHackerDeviceDM->ProcessTextures();
+					mHackerDeviceDM->ProcessResources();
 				}
 			}
 			else
@@ -2175,7 +2225,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = iter->first.x;
 						LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						mHackerDeviceDM->ProcessTextures();
+						mHackerDeviceDM->ProcessResources();
 					}
 
 					found = true;
@@ -2189,7 +2239,7 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 						G->mResolutionInfo.height = Height;
 						LogInfo("  Got resolution from swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						mHackerDeviceDM->ProcessTextures();
+						mHackerDeviceDM->ProcessResources();
 					}
 				}
 			}
@@ -2242,6 +2292,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 
 	auto_convergence_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
@@ -2403,6 +2454,11 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(10, 3, savedBuffers);
+
+	ID3D11RasterizerState* savedRSState = nullptr;
+	if (mHackerContextDM->mHackerRasterizerState)
+		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
@@ -2822,7 +2878,9 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_enabled = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	G->upscaling_hooks_enabled = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3120,7 +3178,9 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+	G->upscaling_hooks_enabled = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	G->upscaling_hooks_enabled = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3510,6 +3570,8 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 
 	BOOL fullscreen_state = FALSE;
 	IDXGIOutput *target = nullptr;
+
+	G->upscaling_hooks_armed = false;
 	mOrigSwapChain1->GetFullscreenState(&fullscreen_state, &target);
 
 	if (target)
@@ -3517,6 +3579,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 
 	// dont call setfullscreenstate again to avoid starting mode switching and flooding winproc with unnecessary messages
 	// can disable fullscreen mode somehow
+	bool fullscreen = Fullscreen;
 	if (fullscreen_state && Fullscreen)
 	{
 		hr = S_OK;
@@ -3526,14 +3589,31 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 		if (G->SCREEN_UPSCALING == 2)
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
+			fullscreen = true;
 		}
 		else
 		{
 			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
 		}
 	}
-
+	if (!FAILED(hr))
+	{
+		G->cursor_clip_hooks_armed = false;
+		if (fullscreen)
+			ClipCursor();
+		else
+			real_ClipCursor(nullptr);
+	}
+	G->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
+{
+	G->upscaling_hooks_armed = false;
+	HRESULT hr = HackerSwapChain::GetFullscreenState(pFullscreen, ppTarget);
+	G->upscaling_hooks_armed = true;
 	return hr;
 }
 
@@ -3606,11 +3686,11 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//	G->mResolutionInfo.height = Height;
 	//	LogInfo("Got resolution from swap chain: %ix%i\n",
 	//		G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//	//mHackerDeviceDM->ProcessTextures();
+	//	//mHackerDeviceDM->ProcessResources();
 	//}
 	//else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	//{
-	//	/*mHackerDeviceDM->mPossiblyStereoTextures.clear();
+	//	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
 	//	G->mResolutionInfo.swap_chain_seen_non_native = true;
 	//	G->mResolutionInfo.width = Width;
 	//	G->mResolutionInfo.height = Height;
@@ -3631,7 +3711,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//				G->mResolutionInfo.height = Height;
 	//				LogInfo("  Got resolution from swap chain: %ix%i\n",
 	//					G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//mHackerDeviceDM->ProcessTextures();
+	//				//mHackerDeviceDM->ProcessResources();
 	//			}
 	//		}
 	//		else
@@ -3644,7 +3724,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
 	//		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
 	//			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//		mHackerDeviceDM->ProcessTextures();*/
+	//		mHackerDeviceDM->ProcessResources();*/
 	//		bool found = false;
 	//		//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	//		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
@@ -3656,7 +3736,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//					G->mResolutionInfo.height = iter->first.x;
 	//					LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
 	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//	mHackerDeviceDM->ProcessTextures();
+	//				//	mHackerDeviceDM->ProcessResources();
 	//				}
 
 	//				found = true;
@@ -3670,7 +3750,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//					G->mResolutionInfo.height = Height;
 	//					LogInfo("  Got resolution from swap chain: %ix%i\n",
 	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//					//mHackerDeviceDM->ProcessTextures();
+	//					//mHackerDeviceDM->ProcessResources();
 	//				}
 	//			}
 	//		}
@@ -3680,7 +3760,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	//		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	////else if (G->mResolutionInfo.from == GetResolutionFrom::LARGEST_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
 	////{
-	////	/*mHackerDeviceDM->mPossiblyStereoTextures.clear();
+	////	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
 	////	G->mResolutionInfo.swap_chain_seen_non_native = true;
 	////	G->mResolutionInfo.width = Width;
 	////	G->mResolutionInfo.height = Height;
@@ -3731,7 +3811,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	////			G->mResolutionInfo.height = Height;
 	////			LogInfo("  Got resolution from swap chain: %ix%i\n",
 	////				G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////			mHackerDeviceDM->ProcessTextures();
+	////			mHackerDeviceDM->ProcessResources();
 	////		}
 	////		else
 	////			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
@@ -3743,7 +3823,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	////		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
 	////		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
 	////			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////		mHackerDeviceDM->ProcessTextures();
+	////		mHackerDeviceDM->ProcessResources();
 	////	}
 	////	else
 	////		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
@@ -4326,7 +4406,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	else
 		mHackerDeviceDM->migotoResourceCount++;
 
-	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr, SurfaceCreateMode::Auto);
+	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
 	{
 		//IDirect3DSurface9 *back_buffer = nullptr;
@@ -4561,7 +4641,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	DWORD d3d9Flags = 0;
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -4590,7 +4672,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -4983,7 +5064,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	DWORD d3d9Flags = 0;
 	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
+	G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+	G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -5013,7 +5096,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(PresentFlags, [this, SyncInterval, PresentFlags]()->HRESULT {

@@ -289,7 +289,7 @@ HRESULT HackerDevice::CreateStereoParamResources()
 		//float test;
 		//nvret = NvAPI_Stereo_GetEyeSeparation(mStereoHandle, &test);
 
-		if (G->gDirectMode == 1)
+		/*if (G->gDirectMode == DirectMode::NvidiaDX11)
 		{
 			nvret = NvAPI_Stereo_Activate(mStereoHandle);
 			if (nvret != NVAPI_OK)
@@ -300,7 +300,7 @@ HRESULT HackerDevice::CreateStereoParamResources()
 			}
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
+		}*/
 
 		LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 	
@@ -460,7 +460,7 @@ HRESULT HackerDevice::SetGlobalNVSurfaceCreationMode()
 	HRESULT hr;
 
 	// Override custom settings.
-	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && (G->gForceStereo != 2 || G->gDirectMode == 1))
+	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && G->gForceStereo != 2)
 	{
 		NvAPIOverride();
 		LogInfo("  setting custom surface creation mode.\n");
@@ -1518,7 +1518,7 @@ out_delete:
 	delete replaceShader;
 	return hr;
 }
-template<class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader), HRESULT(HackerDevice::* ProcessShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), HRESULT(HackerDevice::* ReplaceShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, ID3D11ShaderWrapper** ppShaderWrapper)>
+template<class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader), HRESULT(HackerDevice::* ProcessShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), HRESULT(HackerDevice::* ReplaceShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, ID3D11ShaderWrapper** ppShaderWrapper)>
 HRESULT __stdcall HackerDevice::CreateShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, wchar_t* shaderType)
 {
 	HRESULT hr;
@@ -1580,7 +1580,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 	__out_opt ID3D11Shader** ppShader)
 	, HRESULT(HackerDevice::* ProcessShader)(
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+		ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper)>
 	HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixes(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage* pClassLinkage, wchar_t* shaderType, ID3D11ShaderWrapper** ppShaderWrapper)
@@ -1600,7 +1600,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 	if (i != G->mShaderOverrideMap.end())
 		pShaderOverride = &i->second;
 
-	hr = (this->*ProcessShader)(hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, &bytecodeOut, &bytecodeSizeOut,  &infoText, ppShaderWrapper);
+	hr = (this->*ProcessShader)(hash, pShaderBytecode, BytecodeLength, pClassLinkage, &pShaderOverride, &bytecodeOut, &bytecodeSizeOut,  &infoText, ppShaderWrapper);
 	if (FAILED(hr)) {
 		LogDebug("Failed to process shader \n");
 		return hr;
@@ -1643,7 +1643,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 // ShaderFixes, either at shader creation time, or dynamically by the
 // mReloadedShaders map - user replaced shaders should always take priority
 // over automatically replaced shaders.
-bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride *pShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, ShaderRegexCache *pCacheRes)
+bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, ShaderRegexCache *pCacheRes)
 {
 	string asm_text;
 	bool patch_regex = false;
@@ -1651,7 +1651,7 @@ bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCod
 	wstring tagline(L"//");
 	vector<char> asm_vector;
 	EnterCriticalSectionPretty(&G->mCriticalSection);
-	*pCacheRes = load_shader_regex_cache(hash, pShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH);
+	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH);
 	switch (*pCacheRes) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shaderType, hash);
@@ -1673,7 +1673,7 @@ bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCod
 		*shader_model = "bin";
 		try {
 			bool all_dm = false;
-			patch_regex = apply_shader_regex_groups(&asm_text, shaderType, shader_model, hash, pShaderOverride, &tagline, G->SHADER_CACHE_PATH, &all_dm);
+			patch_regex = apply_shader_regex_groups(&asm_text, shaderType, shader_model, hash, ppShaderOverride, &tagline, G->SHADER_CACHE_PATH, &all_dm);
 		}
 		catch (...) {
 			LogInfo("    *** Exception while patching shader\n");
@@ -1725,7 +1725,7 @@ out_drop:
 	LeaveCriticalSection(&G->mCriticalSection);
 	return false;
 }
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerVertexShader ** ppShaderWrapper)
 {
 	HRESULT hr;
@@ -1735,7 +1735,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1766,7 +1766,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -1794,7 +1794,7 @@ template <class ID3D11Shader,
 		LogDebug(" failed to create shader regex patched shader - %i \n", hr);
 	return hr;
 }
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerPixelShader ** ppShaderWrapper)
 {
 	HRESULT hr;
@@ -1803,7 +1803,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const
 	std::string model;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
 	{
 		LogDebug(" Process pixel shader, regex \n");
 		hr = patchedShaderRegex<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"ps", &pRealShader, regexRes);
@@ -1818,7 +1818,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1);
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1);
 	return hr;
 }
 template<class ID3D11Shader, class HackerShader,
@@ -1828,7 +1828,7 @@ template<class ID3D11Shader, class HackerShader,
 		__in_opt ID3D11ClassLinkage* pClassLinkage,
 		__out_opt ID3D11Shader** ppShader)
 >
-static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevice, const wchar_t* shaderType, UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ShaderByteCode* pBytecodeOut,
+static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevice, const wchar_t* shaderType, UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
 	SIZE_T* pBytecodeSizeOut, std::wstring *pInfoText, HackerShader** ppShaderWrapper)
 {
 	HRESULT hr;
@@ -1838,7 +1838,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!G->hunting && !shader_regex_groups.empty() && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1868,11 +1868,11 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 }
 
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerGeometryShader ** ppShaderWrapper)
 {
 	HRESULT hr;
@@ -1882,7 +1882,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1913,23 +1913,23 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 }
 
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerHullShader ** ppShaderWrapper)
 {
-	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
+	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, ppShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
 }
 
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerDomainShader ** ppShaderWrapper)
 {
-	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, L"ds", hash, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
+	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, L"ds", hash, pShaderBytecode, BytecodeLength, pClassLinkage, ppShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
 }
 
-HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ShaderByteCode *pBytecodeOut,
+HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerComputeShader ** ppShaderWrapper)
 {
 	ID3D11ComputeShader *pRealShader = nullptr;
@@ -1938,7 +1938,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, con
 	std::vector<byte> patchedBytecode;
 	HRESULT hr;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		hr = patchedShaderRegex<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", &pRealShader, regexCacheRes);
 		if (FAILED(hr))
@@ -1951,7 +1951,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, con
 		if (FAILED(hr))
 			return hr;
 	}
-	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, pInfoText);
+	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText);
 	return hr;
 }
 
@@ -3221,7 +3221,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 		bool shaderFix = false;
 		std::vector<byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
-		if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
+		if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, &pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
 		{
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
@@ -3898,14 +3898,16 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 //{
 //	return mStereoResourceView;
 //}
-bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType)
+bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, -1, G->dm_max_transform));
+	else if (contains2DUAV)
+		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 
 	return false;
 }
-bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber)
+bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber, bool contains2DUAV)
 {
 	if (vPosReg >= 0)
 	{
@@ -3919,11 +3921,23 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>
 				LogDebug("Failed to patch bytecode of shader regex patch \n");
 			else
 				return true;
+		else if (contains2DUAV)
+			if (!(PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(),pBytecodeOut, pBytecodeSize)))
+				LogDebug("Failed to patch bytecode of shader regex patch \n");
+			else
+				return true;
 		return false;
 	}
 	else if (!all_dm)
 	{
 		if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform)))
+			LogDebug("Failed to patch bytecode of shader regex patch \n");
+		else
+			return true;
+	}
+	else if (contains2DUAV)
+	{
+		if (!(PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize)))
 			LogDebug("Failed to patch bytecode of shader regex patch \n");
 		else
 			return true;

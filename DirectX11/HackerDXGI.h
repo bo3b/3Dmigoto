@@ -266,6 +266,12 @@ public:
 		/* [annotation][in] */
 		_In_opt_  IDXGIOutput *pTarget);
 
+	STDMETHOD(GetFullscreenState)(THIS_
+		/* [annotation][out] */
+		_Out_opt_  BOOL* pFullscreen,
+		/* [annotation][out] */
+		_Out_opt_  IDXGIOutput** ppTarget);
+
 	STDMETHOD(GetDesc)(THIS_
 		/* [annotation][out] */
 		_Out_  DXGI_SWAP_CHAIN_DESC *pDesc);
@@ -280,7 +286,6 @@ public:
 	STDMETHOD(ResizeTarget)(THIS_
 		/* [annotation][in] */
 		_In_  const DXGI_MODE_DESC *pNewTargetParameters);
-
 };
 class HackerSwapChainDirectMode : public HackerUpscalingSwapChain
 {

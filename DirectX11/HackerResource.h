@@ -3,6 +3,34 @@
 #include "HookedResource.h"
 //DEFINE_GUID(IID_HackerTexture,
 //	0x2b14cd85, 0xc04e, 0x4235, 0x86, 0x17, 0x58, 0x98, 0x88, 0x66, 0xa0, 0xb6);
+static bool stereo_rendertarget(UINT Width, UINT Height)
+{
+	if (Height >= (UINT)G->mResolutionInfo.height && Width >= (UINT)G->mResolutionInfo.width && (G->gSurfaceSquareCreateMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO || Height != Width) && (Height * 4) != Width && (Width * 4) != Height)
+		return true;
+	return false;
+}
+static bool possibly_stereo_resource(unsigned width, unsigned height)
+{
+	// Exclude very small resolutions:
+	if (width < 640 || height < 480)
+		return false;
+
+	// Assume square textures are not a resolution, like 3D Vision:
+	if (G->gSurfaceSquareCreateMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO && width == height)
+		return false;
+
+	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+	// shadow maps on ultra that are mistaken for the resolution. I don't
+	// think that 4 is ever a valid aspect radio, so exclude it:
+	if (width == height * 4)
+		return false;
+
+	//GTA V seems to do something simlar, but with a height 4x the width
+	if (height == width * 4)
+		return false;
+
+	return true;
+}
 static int GetNumMipLevels(int width, int height)
 {
 	int numLevels = 1;
@@ -94,12 +122,12 @@ public:
 	CRITICAL_SECTION mDSVsCS;
 	CRITICAL_SECTION mSRVsCS;
 
-	HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool dm_game_3dvision_fix_stereo_sig = false);
+	HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool stereoAllowed, bool dm_game_3dvision_fix_stereo_sig = false);
 	
 	bool is_stereo();
 	void deferred_stereoize_create_views();
 
-	//bool stereoAllowed;
+	bool stereoAllowed;
 	bool deferredViews();
 
 	virtual void deferred_stereoize() = 0;

@@ -160,7 +160,7 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DrawCallInf
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
 		if (!pUAV->second->first->is_stereo())
 		{
-			if (call_info->stereo_inputs && pUAV->second->first->mHackerResource && (pUAV->first->second & UAVAccess::Write))
+			if (call_info->stereo_inputs && pUAV->second->first->mHackerResource && pUAV->second->first->mHackerResource->stereoAllowed && (pUAV->first->second & UAVAccess::Write))
 				pUAV->second->first->deferred_stereoize();
 		}
 		LogDebug("SwitchUAVsBeforeDispatchDuplicate - %i \n", i);
@@ -355,8 +355,17 @@ void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, H
 {
 	if (pHackerResSrc && pHackerResSrc->is_stereo())
 	{
-		if (pHackerResDst)
+		if (!pHackerResDst || !pHackerResDst->stereoAllowed)
 		{
+			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+				mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+			else
+			{
+				for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++)
+					mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+			}
+		}
+		else {
 			if (!pHackerResDst->is_stereo())
 				pHackerResDst->deferred_stereoize();
 			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
@@ -375,24 +384,14 @@ void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, H
 			}
 			else
 			{
-				if (pHackerResDst->m_rt_stereo_mode != RenderTargetStereoMode::Duplication)
-					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-				else
+				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
 				{
 					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
 						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
 						mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, mip, 0, 0, 0, pOrigResourceSrc, mip + pHackerResSrc->mip_levels, nullptr);
 					}
-				}
-			}
-		}
-		else {
-			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-				mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-			else
-			{
-				for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++)
-					mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}else
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
 			}
 		}
 	}
@@ -415,13 +414,13 @@ void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, H
 			}
 			else
 			{
-				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Array)
+				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+				else
 				{
 					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++)
 						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
 				}
-				else
-					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
 			}
 		}
 		else
@@ -694,7 +693,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 {
 	if (call_info->stereo_inputs)
 	{
-		if (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->mHackerResource && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
+		if (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
 			LogDebug("  deferred stereoize dsv - %p \n", mHackerContext->mSetDepthStencilView);
 			mHackerContext->mSetDepthStencilView->deferred_stereoize();
 			if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
@@ -705,7 +704,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 			LogDebug("  deferred stereoize rtvs \n");
 			for (UINT i = 0; i < mHackerContext->num_rtvs; i++) {
 				HackerRenderTargetView* render_target = mHackerContext->render_targets[i];
-				if (render_target && render_target->mHackerResource && !render_target->mHackerResource->is_stereo())
+				if (render_target && render_target->mHackerResource && render_target->mHackerResource->stereoAllowed && !render_target->mHackerResource->is_stereo())
 				{
 					mHackerContext->mono_rtvs_bound--;
 					LogDebug("  deferred stereoize rtv - %p \n", render_target);
@@ -726,7 +725,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 			LogDebug("  deferred stereoize uavs \n");
 			for (UINT i = 0; i < mHackerContext->num_uavs; i++) {
 				HackerUnorderedAccessView* uav = mHackerContext->unordered_access_views[i];
-				if (uav && uav->mHackerResource && !uav->mHackerResource->is_stereo() && mHackerContext->mMonoUAVWrite[i]) {
+				if (uav && uav->mHackerResource && uav->mHackerResource->stereoAllowed && !uav->mHackerResource->is_stereo() && mHackerContext->mMonoUAVWrite[i]) {
 					LogDebug("  deferred stereoize uav - %p \n", uav);
 					uav->deferred_stereoize();
 					mHackerContext->mono_uavs_bound--;
@@ -1471,12 +1470,14 @@ void HackerContextDirectModeProxy::ShadersBeforeDraw(DrawCallInfoDM * call_info)
 }
 void HackerContextDirectModeProxy::VertexShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
-	if (mHackerContext->mSetVertexShader->mVPosReg >= 0) {
-		call_info->transformShader = mHackerContext->mSetVertexShader;
-		mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, call_info);
-	}
-	else if (mHackerContext->mSetVertexShader->mShaderFix)
-		mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, call_info);
+	//if (mHackerContext->mSetVertexShader->mVPosReg >= 0) {
+	//	call_info->transformShader = mHackerContext->mSetVertexShader;
+	//	mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, call_info);
+	//}
+	//else if (mHackerContext->mSetVertexShader->mShaderFix)
+	//	mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, call_info);
+
+	RasterizerShaderAfterRenderTargets<HackerVertexShader>(mHackerContext, call_info, mHackerContext->mSetVertexShader);
 }
 void HackerContextDirectModeProxy::PixelShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
@@ -1493,20 +1494,26 @@ void HackerContextDirectModeProxy::DomainShaderAfterRenderTargets(DrawCallInfoDM
 }
 void HackerContextDirectModeProxy::GeometryShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
-	RasterizerShaderAfterRenderTargets<HackerGeometryShader>(mHackerContext, call_info, mHackerContext->mSetGeometryShader);
+	//RasterizerShaderAfterRenderTargets<HackerGeometryShader>(mHackerContext, call_info, mHackerContext->mSetGeometryShader);
+	if (mHackerContext->mSetGeometryShader->mVPosReg >= 0) {
+		call_info->transformShader = mHackerContext->mSetGeometryShader;
+		mHackerContext->mSetGeometryShader->BindBuffers(mHackerContext, call_info);
+	}
+	else if (mHackerContext->mSetGeometryShader->mShaderFix)
+		mHackerContext->mSetGeometryShader->BindBuffers(mHackerContext, call_info);
 }
 void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* call_info)
 {
-	if (mHackerContext->mSetVertexShader != nullptr)
-		VertexShaderAfterRenderTargets(call_info);
 	if (mHackerContext->mSetPixelShader != nullptr)
 		PixelShaderAfterRenderTargets(call_info);
-	if (mHackerContext->mSetHullShader != nullptr)
-		HullShaderAfterRenderTargets(call_info);
-	if (mHackerContext->mSetDomainShader != nullptr)
-		DomainShaderAfterRenderTargets(call_info);
 	if (mHackerContext->mSetGeometryShader != nullptr)
 		GeometryShaderAfterRenderTargets(call_info);
+	if (mHackerContext->mSetDomainShader != nullptr)
+		DomainShaderAfterRenderTargets(call_info);
+	if (mHackerContext->mSetHullShader != nullptr)
+		HullShaderAfterRenderTargets(call_info);
+	if (mHackerContext->mSetVertexShader != nullptr)
+		VertexShaderAfterRenderTargets(call_info);
 }
 void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DrawCallInfoDM* call_info)
 {
@@ -2131,22 +2138,11 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSSetShader(THIS_
 				mHackerContext->mSetGeometryShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
 		}
-		if (mHackerContext->mSetGeometryShader->mVPosReg >= 0)
-		{
-			mHackerContext->mNumClassInstancesGS = NumClassInstances;
-			for (UINT i = 0; i < NumClassInstances; i++)
-				mHackerContext->mSetGeometryClassInstances[i] = ppClassInstances[i];
-		}
-		else
-		{
-			mHackerContext->mSetRealShaderGS = mHackerContext->mSetGeometryShader->mOrigShader;
-			mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);
-		}
+		mHackerContext->mSetRealShaderGS = mHackerContext->mSetGeometryShader->mOrigShader;
 	}
-	else {
+	else
 		mHackerContext->mSetRealShaderGS = nullptr;
-		mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);
-	}
+	mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::IASetPrimitiveTopology(THIS_
@@ -2411,7 +2407,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CopySubresourceRegion(THIS_
 					mOrigContext1->CopySubresourceRegion(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox);
 			}	
 		}
-		else if (src_is_stereo)
+		else if (src_is_stereo && pHackerResDst->stereoAllowed)
 		{
 			pHackerResDst->deferred_stereoize();
 			if (pHackerResDst->rightResource)
@@ -2573,7 +2569,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CopyStructureCount(THIS_
 		LogDebug("  CopyStructureCount hacker buffer \n");
 		HackerBuffer* pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerResDst->wrappedRealResource);
 		pDstBuffer = pHackerBuffer->mOrigBuffer;
-		if (pHackerBuffer->is_stereo() || pHackerSrcView->is_stereo())
+		if (pHackerBuffer->is_stereo() || (pHackerSrcView->is_stereo() && pHackerBuffer->stereoAllowed))
 		{
 			LogDebug("  Duplicate CopyStructureCount \n");
 
@@ -2742,7 +2738,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ResolveSubresource(THIS_
 			else
 				mOrigContext1->ResolveSubresource(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), pRightResourceSrc, src_right_subresource, Format);
 		}
-		else if (src_is_stereo)
+		else if (src_is_stereo && pHackerResDst->stereoAllowed)
 		{
 			pHackerResDst->deferred_stereoize();
 			if (pHackerResDst->rightResource)
@@ -3095,7 +3091,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader);
+	GetRasterShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader, &mHackerContext->mSetVertexClassInstances, mHackerContext->mNumClassInstancesVS);
+	//GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::PSGetConstantBuffers(THIS_
@@ -3161,7 +3158,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader, &mHackerContext->mSetGeometryClassInstances, mHackerContext->mNumClassInstancesGS);
+	GetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader);
+	//GetRasterShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSGetShader>(ppGeometryShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetGeometryShader, &mHackerContext->mSetGeometryClassInstances, mHackerContext->mNumClassInstancesGS);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::IAGetPrimitiveTopology(THIS_
@@ -3802,13 +3800,25 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSSetShader(THIS_
 				mHackerContext->defer_BindStereoVertex = false;
 				mHackerContext->mSetVertexShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
+			mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+			mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		}else if (mHackerContext->mSetVertexShader->mVPosReg >= 0)
+		{
+			mHackerContext->mNumClassInstancesVS = NumClassInstances;
+			for (UINT i = 0; i < NumClassInstances; i++)
+				mHackerContext->mSetVertexClassInstances[i] = ppClassInstances[i];
 		}
-		mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+		else
+		{
+			mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+			mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		}
+		//mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
 	}
-	else
+	else {
 		mHackerContext->mSetRealShaderVS = nullptr;
-	
-	mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+	}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::PSSetShaderResources(THIS_
@@ -4083,7 +4093,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 	else if (mHackerContext->stereo_rt_bound){
 		if (mHackerContext->mSetDepthStencilView)
 		{
-			if (mHackerContext->mSetDepthStencilView->mHackerResource)
+			if (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)
 			{
 				if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo())
 					mHackerContext->mSetDepthStencilView->deferred_stereoize();
@@ -4387,7 +4397,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 		{
 			if (mHackerContext->mSetDepthStencilView)
 			{
-				if (mHackerContext->mSetDepthStencilView->mHackerResource)
+				if (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)
 				{
 					if (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo())
 						mHackerContext->mSetDepthStencilView->deferred_stereoize();
@@ -4561,7 +4571,7 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::CopySubresourceRegion1(
 			else
 				mOrigContext1->CopySubresourceRegion1(pOrigResourceDst, (DstSubresource + (pHackerResDst->array_size * pHackerResDst->mip_levels)), DstX, DstY, DstZ, pRightResourceSrc, src_right_subresource, pSrcBox, CopyFlags);
 		}
-		else if (src_is_stereo)
+		else if (src_is_stereo && pHackerResDst->stereoAllowed)
 		{
 			pHackerResDst->deferred_stereoize();
 			if (pHackerResDst->rightResource)

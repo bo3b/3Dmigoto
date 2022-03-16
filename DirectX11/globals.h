@@ -22,6 +22,7 @@
 #include "nvprofile.h"
 #include "nvstusb.h"
 #include "SimpleMath.h"
+#include "cursor.h"
 //#include "HackerShader.h"
 class HackerShader;
 extern HINSTANCE migoto_handle;
@@ -447,6 +448,7 @@ struct Globals
 	bool gWipeUserConfig;
 	bool gLogInput;
 	bool dump_all_profiles;
+	bool debugger_break_on_d3d_error;
 	DWORD ticks_at_launch;
 
 	wchar_t SHADER_PATH_DM[MAX_PATH];
@@ -576,6 +578,7 @@ struct Globals
 	//geo-11 additions
 	bool force_disable_cursor_hooking;
 	bool disable_cursor_pos_hooking_if_hidden;
+	bool cursor_clip_hooks_armed;
 	bool upscale_software_cursor;
 	
 	bool check_foreground_window;
@@ -670,6 +673,7 @@ struct Globals
 	int DX10VSCBNumber;
 	int DX10DSCBNumber;
 	int dm_max_transform;
+	bool dm_texture3d_creation_heuristics;
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
@@ -788,6 +792,7 @@ struct Globals
 		cursor_upscaling_bypass(true),
 		force_disable_cursor_hooking(false),
 		disable_cursor_pos_hooking_if_hidden(true),
+		cursor_clip_hooks_armed(false),
 		upscale_software_cursor(false),
 		check_foreground_window(false),
 
@@ -838,7 +843,8 @@ struct Globals
 		gWipeUserConfig(false),
 		user_config_dirty(0),
 		gLogInput(false),
-		dump_all_profiles(false),//,
+		dump_all_profiles(false),
+		debugger_break_on_d3d_error(true),
 		//nvusb_ctx(nullptr)
 		dm_stereo_enabled(true),
 		dm_seperation(15.0f),
@@ -876,6 +882,7 @@ struct Globals
 			, DX10VSCBNumber(12)
 			, DX10DSCBNumber(12)
 			, dm_max_transform(100)
+			, dm_texture3d_creation_heuristics(true)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)
@@ -903,6 +910,10 @@ struct Globals
 			FILTER_REFRESH[i] = 0;
 
 		ticks_at_launch = GetTickCount();
+	}
+	~Globals() {
+		if (upscaling_hooks_enabled)
+			real_ClipCursor(nullptr);
 	}
 };
 

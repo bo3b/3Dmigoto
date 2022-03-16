@@ -10,20 +10,6 @@
 //	Duplication
 //};
 #include "HackerResource.h"
-static bool stereo_rendertarget(const D3D11_TEXTURE2D_DESC *pDesc)
-{
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width)// && pDesc->Height != pDesc->Width)
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)
-	//if (!(pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS) && (((pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL)) && pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width))
-	//if (((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && ((((G->mResolutionInfo.width / G->mResolutionInfo.height) == (pDesc->Width / pDesc->Height)) && (G->mResolutionInfo.width / pDesc->Width <= 4)) || (pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)))
-	//if ((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) && pDesc->Height == (UINT)G->mResolutionInfo.height && pDesc->Width == (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width)
-	//if ((((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && (!(pDesc->BindFlags & D3D11_BIND_SHADER_RESOURCE) || ((pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width) && pDesc->Height != pDesc->Width))))
-	//if ((((pDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)) && (!(pDesc->BindFlags & D3D11_BIND_SHADER_RESOURCE) || pDesc->Height != pDesc->Width)))
-	if (pDesc->Height >= (UINT)G->mResolutionInfo.height && pDesc->Width >= (UINT)G->mResolutionInfo.width && pDesc->Height != pDesc->Width && (pDesc->Height * 4) != pDesc->Width && (pDesc->Width * 4) != pDesc->Height)
-		return true;
-	return false;
-}
-
 class HackerTexture2D : public ID3D11Texture2D, public HackerResource
 {
 private:
@@ -72,7 +58,7 @@ public:
 	//ID3D11Texture2D* get(Eye eye);
 	//ID3D11Texture2D* left_eye();
 	//ID3D11Texture2D* right_eye();
-	HackerTexture2D(ID3D11Texture2D *pOrigTexture2D, HackerDeviceDirectMode*pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, bool possibleGameResolution = false, bool dm_game_3dvision_fix_stereo_sig = false);// , bool stereoRecreate);// , bool unknown_game_res_possibly_stereo);// , bool is_stereo);// , bool shader_resource);// , const D3D11_TEXTURE2D_DESC * pDesc = nullptr, const D3D11_SUBRESOURCE_DATA *pInitialData = nullptr);
+	HackerTexture2D(ID3D11Texture2D *pOrigTexture2D, HackerDeviceDirectMode*pHackerDevice, const D3D11_TEXTURE2D_DESC * pOrigDesc, const D3D11_TEXTURE2D_DESC * pNewDesc, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, ID3D11Texture2D *pRightTexture2D, bool stereoAllowed = true, bool possibleGameResolution = false, bool dm_game_3dvision_fix_stereo_sig = false);// , bool stereoRecreate);// , bool unknown_game_res_possibly_stereo);// , bool is_stereo);// , bool shader_resource);// , const D3D11_TEXTURE2D_DESC * pDesc = nullptr, const D3D11_SUBRESOURCE_DATA *pInitialData = nullptr);
 
 	//bool is_stereo();
 
@@ -133,6 +119,7 @@ public:
 
 	void deferred_stereoize() override;
 	//HRESULT CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVLeft, ID3D11UnorderedAccessView** ppsUAVRight) override;
+	HRESULT CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight) override;
 	HRESULT CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11RenderTargetView** ppRTV, ID3D11RenderTargetView** ppRTVLeft, ID3D11RenderTargetView** ppRTVRight) override;
 	HRESULT CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11DepthStencilView** ppDSV, ID3D11DepthStencilView** ppDSVLeft, ID3D11DepthStencilView** ppDSVRight) override;
 	void CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc) override;

@@ -327,16 +327,18 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-	if (G->SCREEN_UPSCALING > 0)
+	if (G->SCREEN_UPSCALING > 0) {
 		// For the upscaling case, fullscreen has to be set after swap chain is created
 		pDesc->Windowed = true;
+		pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	}
 	else if (G->SCREEN_FULLSCREEN > 0)
 	{
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
@@ -363,9 +365,11 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
 		LogInfo("     Refresh rate = %f\n",
 			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
-		if (G->SCREEN_UPSCALING > 0)
+		if (G->SCREEN_UPSCALING > 0) {
 			// For the upscaling case, fullscreen has to be set after swap chain is created
 			pFullscreenDesc->Windowed = true;
+			pFullscreenDesc->Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		}
 		else if(G->SCREEN_FULLSCREEN > 0)
 		{
 			pFullscreenDesc->Windowed = false;
@@ -388,8 +392,8 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 		}
 	}
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
+	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
@@ -409,6 +413,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 		if (G->SCREEN_UPSCALING > 0)
 		{
+			pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
 			if (G->SCREEN_WIDTH > 0)
 			{
 				pDesc->Width = G->SCREEN_WIDTH;
@@ -480,6 +485,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //}
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice)
 {
+	G->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
@@ -537,6 +543,7 @@ static void override_factory2_swap_chain(
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice)
 {
+	G->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
@@ -617,6 +624,18 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		//G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		//G->upscaling_hooks_armed = true;
+	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
@@ -658,7 +677,9 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
@@ -695,6 +716,18 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		//G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		//G->upscaling_hooks_armed = true;
+	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
@@ -715,7 +748,9 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain_d3d9(
@@ -777,7 +812,9 @@ void wrap_swap_chain_d3d9(
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppHackerSwapChain = swapchainWrap;
-
+	if (!overrideSwapChainDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
 }
 //static void wrap_factory2_swap_chain(
@@ -894,7 +931,9 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppHackerSwapChain = hackerSwapChain;
-
+	if (origFullscreenDesc && !origFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -902,6 +941,7 @@ static void wrap_factory2_swap_chain(
 	_Out_ IDXGISwapChain1 **ppSwapChain,
 	DXGI_SWAP_CHAIN_DESC1 *overrideSwapChainDesc,
 	DXGI_SWAP_CHAIN_DESC1 *origSwapChainDesc,
+	DXGI_SWAP_CHAIN_FULLSCREEN_DESC* overrideFullscreenDesc,
 	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *origFullscreenDesc)
 {
 	HackerContext *hackerContext = NULL;
@@ -923,6 +963,18 @@ static void wrap_factory2_swap_chain(
 	{
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
+	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		//G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		//G->upscaling_hooks_armed = true;
 	}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
@@ -964,7 +1016,9 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-
+	if (overrideFullscreenDesc && !overrideFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -972,6 +1026,7 @@ static void wrap_factory2_swap_chain(
 	_Out_ IDXGISwapChain1** ppSwapChain,
 	DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc,
 	DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc,
+	DXGI_SWAP_CHAIN_FULLSCREEN_DESC* overrideFullscreenDesc,
 	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* origFullscreenDesc)
 {
 	HackerContextDirectMode* hackerContext = NULL;
@@ -994,6 +1049,18 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
 	}
+	else {
+		DXGI_MODE_DESC desc;
+		desc.Format = DXGI_FORMAT_UNKNOWN;
+		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+		desc.Height = G->SCREEN_HEIGHT;
+		desc.Width = G->SCREEN_WIDTH;
+		//G->upscaling_hooks_armed = false;
+		origSwapChain->ResizeTarget(&desc);
+		//G->upscaling_hooks_armed = true;
+	}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
@@ -1013,7 +1080,9 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-
+	if (overrideFullscreenDesc && !overrideFullscreenDesc->Windowed)
+		ClipCursor();
+	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_DESC1* pDescCopy, DXGI_SWAP_CHAIN_DESC1* pOrigDescCopy,
@@ -1180,7 +1249,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HRESULT hr;
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1256,6 +1325,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			wndClass.lpszMenuName = NULL;
 			wndClass.lpszClassName = className;
 			wndClass.hIconSm = 0;
+			wndClass.hIconSm = 0;
 			HRESULT rhr = RegisterClassEx(&wndClass);
 			window = CreateWindow(className, L"3Dmigoto hidden", WS_OVERLAPPEDWINDOW, 0, 0, pDesc->Width,
 				pDesc->Height, GetDesktopWindow(), NULL, GetModuleHandle(0), NULL);
@@ -1263,17 +1333,24 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		}
 		else
 		{
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
-
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);
 				goto out_release;
 			}
 
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
 		}
 	}
 	else {
@@ -1287,7 +1364,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			goto out_release;
 		}
 
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
 	}
 
 	
@@ -1363,7 +1440,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 1) {
+		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
 				goto out_release;
 		}
@@ -1379,19 +1456,27 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 		}
 	}
 	else {
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 out_release:
@@ -1457,7 +1542,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 1) {
+		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
 				goto out_release;
 		}
@@ -1473,19 +1558,27 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 				goto out_release;
 			}
 			//wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc);
-			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+			wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 		}
 	}
 	else {
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to mono stereo creation mode for direct mode.\n");
+		}
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
 			goto out_release;
 		}
-		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr);
+		wrap_factory2_swap_chain(hackerDevice, ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, nullptr, nullptr);
 	}
 	LogInfo("->return result %#x\n", hr);
 
@@ -1636,7 +1729,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	HRESULT hr;
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode == 0)
+		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1697,9 +1790,17 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			*ppSwapChain = pHackerSwapChain;
 		}
 		else {
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);
