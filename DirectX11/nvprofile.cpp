@@ -1216,18 +1216,78 @@ void log_nv_driver_version()
 		log_nv_error(status);
 	}
 }
+static void copy_dependency(wchar_t* migoto_long_path, wchar_t* dependency, wchar_t* dependency_temp_path)
+{
+	wchar_t tmp[MAX_PATH];
 
+	wcscpy_s(tmp, MAX_PATH, migoto_long_path);
+	wcsrchr(tmp, L'\\')[1] = 0;
+	wcscat_s(tmp, MAX_PATH, dependency);
+
+	LogInfo("Copying %S to %S\n", tmp, dependency_temp_path);
+	if (!CopyFile(tmp, dependency_temp_path, false)) {
+		LogInfo("*** Copy error: %u ***\n", GetLastError());
+		// Not going to abort in this case - there is a possibility the
+		// DLL may be in a standard location and this might still work.
+		// If not, we'll get an error dialog and error tones and the
+		// user can run the game as admin once to work around it.
+	}
+}
 static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 		wchar_t *migoto_short_path,
-		wchar_t *d3dcompiler_temp_path)
+		wchar_t *d3dcompiler_temp_path,
+	wchar_t *DimencoWeaving_temp_path,
+wchar_t *glog_temp_path,
+wchar_t *opencv_world343_temp_path,
+wchar_t *SimulatedRealityCore_temp_path,
+wchar_t *SimulatedRealityDirectX_temp_path,
+wchar_t *SimulatedRealityDisplays_temp_path,
+wchar_t *SimulatedRealityFaceTrackers_temp_path)
 {
 	wchar_t tmp[MAX_PATH];
 
 	if (!GetTempPath(MAX_PATH, d3dcompiler_temp_path))
 		return -1;
 
+	//if (!GetTempPath(MAX_PATH, DimencoWeaving_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, glog_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, opencv_world343_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, SimulatedRealityCore_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, SimulatedRealityDirectX_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, SimulatedRealityDisplays_temp_path))
+	//	return -1;
+	//if (!GetTempPath(MAX_PATH, SimulatedRealityFaceTrackers_temp_path))
+	//	return -1;
+
 	if (!GetTempFileName(d3dcompiler_temp_path, L"3DM", 0, migoto_short_path))
 		return -1;
+
+	/*if (!GetTempFileName(DimencoWeaving_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(glog_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(opencv_world343_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(SimulatedRealityCore_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(SimulatedRealityDirectX_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(SimulatedRealityDisplays_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;
+	if (!GetTempFileName(SimulatedRealityFaceTrackers_temp_path, L"3DM", 0, migoto_short_path))
+		return -1;*/
+	wcscpy_s(DimencoWeaving_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(glog_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(opencv_world343_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(SimulatedRealityCore_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(SimulatedRealityDirectX_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(SimulatedRealityDisplays_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(SimulatedRealityFaceTrackers_temp_path, MAX_PATH, d3dcompiler_temp_path);
 
 	LogInfo("Copying %S to %S\n", migoto_long_path, migoto_short_path);
 	if (!CopyFile(migoto_long_path, migoto_short_path, false)) {
@@ -1241,18 +1301,37 @@ static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 	// once we ship our own helper, as we can keep it's dependencies to a
 	// minimum:
 	wcscat_s(d3dcompiler_temp_path, MAX_PATH, L"d3dcompiler_47.dll");
-	wcscpy_s(tmp, MAX_PATH, migoto_long_path);
-	wcsrchr(tmp, L'\\')[1] = 0;
-	wcscat_s(tmp, MAX_PATH, L"d3dcompiler_47.dll");
 
-	LogInfo("Copying %S to %S\n", tmp, d3dcompiler_temp_path);
-	if (!CopyFile(tmp, d3dcompiler_temp_path, false)) {
-		LogInfo("*** Copy error: %u ***\n", GetLastError());
-		// Not going to abort in this case - there is a possibility the
-		// DLL may be in a standard location and this might still work.
-		// If not, we'll get an error dialog and error tones and the
-		// user can run the game as admin once to work around it.
-	}
+	wcscat_s(DimencoWeaving_temp_path, MAX_PATH, L"DimencoWeaving.dll");
+	wcscat_s(glog_temp_path, MAX_PATH, L"glog.dll");
+	wcscat_s(opencv_world343_temp_path, MAX_PATH, L"opencv_world343.dll");
+	wcscat_s(SimulatedRealityCore_temp_path, MAX_PATH, L"SimulatedRealityCore.dll");
+	wcscat_s(SimulatedRealityDirectX_temp_path, MAX_PATH, L"SimulatedRealityDirectX.dll");
+	wcscat_s(SimulatedRealityDisplays_temp_path, MAX_PATH, L"SimulatedRealityDisplays.dll");
+	wcscat_s(SimulatedRealityFaceTrackers_temp_path, MAX_PATH, L"SimulatedRealityFaceTrackers.dll");
+
+	copy_dependency(migoto_long_path, L"d3dcompiler_47.dll", d3dcompiler_temp_path);
+
+	copy_dependency(migoto_long_path, L"DimencoWeaving.dll", DimencoWeaving_temp_path);
+	copy_dependency(migoto_long_path, L"glog.dll", glog_temp_path);
+	copy_dependency(migoto_long_path, L"opencv_world343.dll", opencv_world343_temp_path);
+	copy_dependency(migoto_long_path, L"SimulatedRealityCore.dll", SimulatedRealityCore_temp_path);
+	copy_dependency(migoto_long_path, L"SimulatedRealityDirectX.dll", SimulatedRealityDirectX_temp_path);
+	copy_dependency(migoto_long_path, L"SimulatedRealityDisplays.dll", SimulatedRealityDisplays_temp_path);
+	copy_dependency(migoto_long_path, L"SimulatedRealityFaceTrackers.dll", SimulatedRealityFaceTrackers_temp_path);
+
+	//wcscpy_s(tmp, MAX_PATH, migoto_long_path);
+	//wcsrchr(tmp, L'\\')[1] = 0;
+	//wcscat_s(tmp, MAX_PATH, L"d3dcompiler_47.dll");
+
+	//LogInfo("Copying %S to %S\n", tmp, d3dcompiler_temp_path);
+	//if (!CopyFile(tmp, d3dcompiler_temp_path, false)) {
+	//	LogInfo("*** Copy error: %u ***\n", GetLastError());
+	//	// Not going to abort in this case - there is a possibility the
+	//	// DLL may be in a standard location and this might still work.
+	//	// If not, we'll get an error dialog and error tones and the
+	//	// user can run the game as admin once to work around it.
+	//}
 
 
 	return 0;
@@ -1316,6 +1395,15 @@ static void spawn_privileged_profile_helper_task()
 	DWORD rc;
 	bool do_rm = false;
 
+	//definitely need to hanlde this differently at some point, but for now, copying all spatial labs dependencies too
+	wchar_t DimencoWeaving_temp_path[MAX_PATH];
+	wchar_t glog_temp_path[MAX_PATH];
+	wchar_t opencv_world343_temp_path[MAX_PATH];
+	wchar_t SimulatedRealityCore_temp_path[MAX_PATH];
+	wchar_t SimulatedRealityDirectX_temp_path[MAX_PATH];
+	wchar_t SimulatedRealityDisplays_temp_path[MAX_PATH];
+	wchar_t SimulatedRealityFaceTrackers_temp_path[MAX_PATH];
+
 	if (!GetSystemDirectory(rundll_path, MAX_PATH))
 		goto err;
 	wcscat(rundll_path, L"\\rundll32.exe");
@@ -1342,7 +1430,7 @@ static void spawn_privileged_profile_helper_task()
 	// copy the dll to a temporary location to increase the chance of
 	// success.
 	if (wcschr(migoto_short_path, L' ') || wcschr(migoto_short_path, L',')) {
-		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path))
+		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path, DimencoWeaving_temp_path, glog_temp_path, opencv_world343_temp_path, SimulatedRealityCore_temp_path, SimulatedRealityDirectX_temp_path, SimulatedRealityDisplays_temp_path, SimulatedRealityFaceTrackers_temp_path))
 			goto err;
 		do_rm = true;
 
@@ -1408,6 +1496,14 @@ static void spawn_privileged_profile_helper_task()
 	if (do_rm) {
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
+
+		DeleteFile(DimencoWeaving_temp_path);
+		DeleteFile(glog_temp_path);
+		DeleteFile(opencv_world343_temp_path);
+		DeleteFile(SimulatedRealityCore_temp_path);
+		DeleteFile(SimulatedRealityDirectX_temp_path);
+		DeleteFile(SimulatedRealityDisplays_temp_path);
+		DeleteFile(SimulatedRealityFaceTrackers_temp_path);
 	}
 
 	CoUninitialize();
@@ -1423,6 +1519,14 @@ err:
 	if (do_rm) {
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
+
+		DeleteFile(DimencoWeaving_temp_path);
+		DeleteFile(glog_temp_path);
+		DeleteFile(opencv_world343_temp_path);
+		DeleteFile(SimulatedRealityCore_temp_path);
+		DeleteFile(SimulatedRealityDirectX_temp_path);
+		DeleteFile(SimulatedRealityDisplays_temp_path);
+		DeleteFile(SimulatedRealityFaceTrackers_temp_path);
 	}
 }
 
