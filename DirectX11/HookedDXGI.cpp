@@ -633,8 +633,16 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
 		//G->upscaling_hooks_armed = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		origSwapChain->ResizeTarget(&desc);
 		//G->upscaling_hooks_armed = true;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 	}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -725,7 +733,15 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
 		//G->upscaling_hooks_armed = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		origSwapChain->ResizeTarget(&desc);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		//G->upscaling_hooks_armed = true;
 	}
 	// Original swapchain has been successfully created. Now we want to
@@ -973,7 +989,15 @@ static void wrap_factory2_swap_chain(
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
 		//G->upscaling_hooks_armed = false;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		origSwapChain->ResizeTarget(&desc);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 		//G->upscaling_hooks_armed = true;
 	}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
@@ -1057,9 +1081,17 @@ static void wrap_factory2_swap_chain(
 		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
 		desc.Height = G->SCREEN_HEIGHT;
 		desc.Width = G->SCREEN_WIDTH;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		//G->upscaling_hooks_armed = false;
 		origSwapChain->ResizeTarget(&desc);
 		//G->upscaling_hooks_armed = true;
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 	}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
