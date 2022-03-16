@@ -2200,6 +2200,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3
 	if (FAILED(hr = mD3D9VertexBuffer->Unlock()))
 		return hr;
 	NvAPI_Status nvret;
+	NvAPIOverride();
 	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mD3D9Device, &mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
@@ -2208,6 +2209,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3
 		//return nvret;
 	}
 	mParamTextureManager.mStereoHandle = mStereoHandle;
+	NvAPIOverride();
 	nvret = NvAPI_Stereo_Activate(mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
@@ -2215,6 +2217,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3
 		LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
 		//return nvret;
 	}
+	NvAPIOverride();
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 		LogInfo("    failed to force mono creation mode for direct mode.\n");
 
@@ -2241,6 +2244,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 	// Todo: This call will fail if stereo is disabled. Proper notification?
 	if (G->gDirectMode == DirectMode::NvidiaDX11)
 	{
+		NvAPIOverride();
 		nvret = NvAPI_Stereo_CreateHandleFromIUnknown(GetPassThroughOrigDevice1(), &mStereoHandle);
 		if (nvret != NVAPI_OK)
 		{
@@ -2249,16 +2253,17 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			return nvret;
 		}
 		mParamTextureManager.mStereoHandle = mStereoHandle;
-
-			nvret = NvAPI_Stereo_Activate(mStereoHandle);
-			if (nvret != NVAPI_OK)
-			{
-				mStereoHandle = 0;
-				LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
-				return nvret;
-			}
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		NvAPIOverride();
+		nvret = NvAPI_Stereo_Activate(mStereoHandle);
+		if (nvret != NVAPI_OK)
+		{
+			mStereoHandle = 0;
+			LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
+			return nvret;
+		}
+		NvAPIOverride();
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+			LogInfo("    failed to force mono creation mode for direct mode.\n");
 
 		LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 	}

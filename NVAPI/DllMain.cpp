@@ -748,7 +748,9 @@ static NvAPI_Status __cdecl NvAPI_Stereo_CreateHandleFromIUnknown(
 	IUnknown *pDevice, StereoHandle *pStereoHandle)
 {
 	LogDebug("NvAPI_Stereo_CreateHandleFromIUnknown \n");
-	if (DMGame3DVisionFix)
+	if (gDirectXOverride)
+		gDirectXOverride = false;
+	else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	//nvapi_QueryInterfaceType old_NvAPI_QueryInterface = (nvapi_QueryInterfaceType)GetProcAddress(nvDLL_old, "nvapi_QueryInterface");
 	//tNvAPI_Stereo_CreateHandleFromIUnknown old_NvAPI_Stereo_CreateHandleFromIUnknown = (tNvAPI_Stereo_CreateHandleFromIUnknown)(*old_NvAPI_QueryInterface)(0xAC7E37F4);
@@ -786,7 +788,9 @@ static NvAPI_Status __cdecl NvAPI_Stereo_DestroyHandle(StereoHandle stereoHandle
 static NvAPI_Status __cdecl NvAPI_Stereo_Activate(StereoHandle stereoHandle)
 {
 	LogDebug("NvAPI_Stereo_Activate \n");
-	if (DMGame3DVisionFix)
+	if (gDirectXOverride)
+		gDirectXOverride = false;
+	else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_Activate)(stereoHandle);
 	if (ret == NVAPI_OK && TrackStereoActive)
@@ -919,7 +923,9 @@ static NvAPI_Status __cdecl NvAPI_Stereo_ReverseStereoBlitControl(StereoHandle h
 static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle,
 	NV_STEREO_ACTIVE_EYE StereoEye)
 {
-	if (DMGame3DVisionFix)
+	if (gDirectXOverride)
+		gDirectXOverride = false;
+	else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetActiveEye)(hStereoHandle, StereoEye);
 	LogCall("%s - Stereo_SetActiveEye called with StereoEye = %d. Result = %d\n", LogTime().c_str(),
@@ -982,17 +988,16 @@ static NvAPI_Status __cdecl NvAPI_Stereo_GetEyeSeparation(StereoHandle hStereoHa
 static NvAPI_Status __cdecl NvAPI_Stereo_SetSurfaceCreationMode(__in StereoHandle hStereoHandle,
 	__in NVAPI_STEREO_SURFACECREATEMODE creationMode)
 {
-	if (DMGame3DVisionFix)
+	if (gDirectXOverride)
+	{
+		LogCall("%s - Stereo_SetSurfaceCreationMode called from DirectX wrapper: ignoring user overrides.\n", LogTime().c_str());
+		gDirectXOverride = false;
+	}else if (DMGame3DVisionFix)
 	{
 		LogCall("Stereo_SetSurfaceCreationMode called with CreationMode = %d\n",
 			creationMode);
 		SetSurfaceCreationMode = creationMode;
 		return NVAPI_OK;
-	}
-	if (gDirectXOverride)
-	{
-		LogCall("%s - Stereo_SetSurfaceCreationMode called from DirectX wrapper: ignoring user overrides.\n", LogTime().c_str());
-		gDirectXOverride = false;
 	}
 	else if (gSurfaceCreateMode >= 0)
 	{

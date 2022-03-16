@@ -771,12 +771,14 @@ void HackerSwapChainDirectMode::FrameActions()
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mSamplePS, nullptr, 0);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 
+			NvAPIOverride();
 			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
 			if (nvret != NVAPI_OK)
 				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
+			NvAPIOverride();
 			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
 			if (nvret != NVAPI_OK)
 				LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
@@ -1420,6 +1422,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
@@ -1427,6 +1430,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		G->upscaling_hooks_armed = true;
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
 		}
@@ -1468,11 +1472,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		//		SR::RemoveResources();
 		//#endif
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
 		}
@@ -1495,6 +1501,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
 	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		NvAPIOverride();
 		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	}
@@ -1504,6 +1511,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const D
 	else 
 		hr =  HackerSwapChain::ResizeTarget(pNewTargetParameters);
 	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		NvAPIOverride();
 		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 			LogInfo("    failed to force mono creation mode for direct mode.\n");
 	}
