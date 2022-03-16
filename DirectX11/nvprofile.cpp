@@ -1249,38 +1249,9 @@ wchar_t *SimulatedRealityFaceTrackers_temp_path)
 	if (!GetTempPath(MAX_PATH, d3dcompiler_temp_path))
 		return -1;
 
-	//if (!GetTempPath(MAX_PATH, DimencoWeaving_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, glog_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, opencv_world343_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, SimulatedRealityCore_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, SimulatedRealityDirectX_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, SimulatedRealityDisplays_temp_path))
-	//	return -1;
-	//if (!GetTempPath(MAX_PATH, SimulatedRealityFaceTrackers_temp_path))
-	//	return -1;
-
 	if (!GetTempFileName(d3dcompiler_temp_path, L"3DM", 0, migoto_short_path))
 		return -1;
 
-	/*if (!GetTempFileName(DimencoWeaving_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(glog_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(opencv_world343_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(SimulatedRealityCore_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(SimulatedRealityDirectX_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(SimulatedRealityDisplays_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;
-	if (!GetTempFileName(SimulatedRealityFaceTrackers_temp_path, L"3DM", 0, migoto_short_path))
-		return -1;*/
 	wcscpy_s(DimencoWeaving_temp_path, MAX_PATH, d3dcompiler_temp_path);
 	wcscpy_s(glog_temp_path, MAX_PATH, d3dcompiler_temp_path);
 	wcscpy_s(opencv_world343_temp_path, MAX_PATH, d3dcompiler_temp_path);
@@ -1772,8 +1743,6 @@ void CALLBACK Install3DMigotoDriverProfileW(HWND hwnd, HINSTANCE hinst, LPWSTR l
 	*(migoto_dir++) = '\0';
 	exe_path = lpszCmdLine;
 
-	LoadProfileManagerConfig(migoto_dir);
-
 	// Preload OUR nvapi before we call init because we need some of our calls.
 #if(_WIN64)
 #define NVAPI_DLL L"nvapi64.dll"
@@ -1791,6 +1760,8 @@ void CALLBACK Install3DMigotoDriverProfileW(HWND hwnd, HINSTANCE hinst, LPWSTR l
 		log_nv_error(status);
 		return;
 	}
+
+	LoadProfileManagerConfig(migoto_dir);
 
 	log_nv_driver_version();
 
