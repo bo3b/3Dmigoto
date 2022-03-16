@@ -1362,10 +1362,22 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(BOOL Fullscreen, IDXGIOutput * pTarget)
 {
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		NvAPIOverride();
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	}
+	HRESULT hr;
 	if (G->SCREEN_UPSCALING)
-		return HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
+		hr = HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
 	else {
-		return HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
+		hr = HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
+	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		NvAPIOverride();
+		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	}
+	return hr;
 		//if (!FAILED(hr) && G->gDirectMode > 1)
 		//{
 		//	RECT window_rect;

@@ -671,10 +671,20 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 		{
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				NvAPIOverride();
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				NvAPIOverride();
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 		}
 	}
 	
@@ -754,10 +764,20 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
 	if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 	{
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 	}
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -1029,10 +1049,20 @@ static void wrap_factory2_swap_chain(
 
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				NvAPIOverride();
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+					LogInfo("    failed to force stereo creation mode for direct mode.\n");
+			}
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+				NvAPIOverride();
+				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+					LogInfo("    failed to force mono creation mode for direct mode.\n");
+			}
 		}
 	}
 	
@@ -1106,10 +1136,20 @@ static void wrap_factory2_swap_chain(
 	
 	if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 	{
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+				LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		}
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			NvAPIOverride();
+			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		}
 	}
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
