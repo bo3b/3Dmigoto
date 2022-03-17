@@ -3584,22 +3584,22 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 					{
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 						break;
 					default:
@@ -4069,22 +4069,22 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 					{
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + p->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + p->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 						i = p->ins_extended;
 						break;
 					default:
@@ -4689,22 +4689,22 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 					{
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					default:
@@ -5406,22 +5406,22 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 					{
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					default:
@@ -6774,22 +6774,22 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					{
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) &= ~0x000007C0;
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
 						//upscale to array
-						*(pShaderBytecodeOut->data() + it->ins_index + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 						i = it->ins_extended;
 						break;
 					default:
@@ -9109,22 +9109,22 @@ static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode* pShaderBytecodeOut, ui
 						{
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 							//clear resource dimension
-							*(pShaderBytecodeOut->data() + it->ins_index) &= ~0x000007C0;
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) &= ~0x000007C0;
 							//upscale to array
-							*(pShaderBytecodeOut->data() + it->ins_index) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
 							i = it->ins_extended;
 							break;
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 							//clear resource dimension
-							*(pShaderBytecodeOut->data() + it->ins_index) &= ~0x000007C0;
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) &= ~0x000007C0;
 							//upscale to array
-							*(pShaderBytecodeOut->data() + it->ins_index) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
 							i = it->ins_extended;
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 							//clear resource dimension
-							*(pShaderBytecodeOut->data() + it->ins_index) &= ~0x000007C0;
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) &= ~0x000007C0;
 							//upscale to array
-							*(pShaderBytecodeOut->data() + it->ins_index) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+							*(pShaderBytecodeOut->data() + it->ins_index + i + 1) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
 							i = it->ins_extended;
 							break;
 						default:
