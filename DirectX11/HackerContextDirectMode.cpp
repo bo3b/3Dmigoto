@@ -795,7 +795,8 @@ STDMETHODIMP_(void) HackerContextDirectMode::GetDevice(THIS_
 	/* [annotation] */
 	__out  ID3D11Device **ppDevice)
 {
-	HackerContext::GetDevice(ppDevice);
+	//HackerContext::GetDevice(ppDevice);
+	mContextProxy->GetDevice(ppDevice);
 }
 
 STDMETHODIMP HackerContextDirectMode::GetPrivateData(THIS_
