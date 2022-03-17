@@ -451,16 +451,16 @@ void HackerDeviceDirectMode::ResolveResource(ID3D11ComputeShader *pResolveShader
 	ID3D11ShaderResourceView *saved_input = nullptr;
 	ID3D11UnorderedAccessView *saved_output = nullptr;
 	//UINT UAVInitialCounts = -1;
-	mOrigContext1->CSGetShader(&saved_cs, instances, &num_instances);
-	mOrigContext1->CSGetShaderResources(127, 1, &saved_input);
-	mOrigContext1->CSGetUnorderedAccessViews(7, 1, &saved_output);
-	mOrigContext1->CSSetShader(pResolveShader, NULL, 0);
-	mOrigContext1->CSSetShaderResources(127, 1, &pMSAAResourceView);
-	mOrigContext1->CSSetUnorderedAccessViews(7, 1, &pResolvedResourceView, nullptr);
-	mOrigContext1->Dispatch((UINT)ceil((float)depth_buffer->orig_desc.Width / 16.0f), (UINT)ceil((float)depth_buffer->orig_desc.Height / 16.0f), 1);
-	mOrigContext1->CSSetShader(saved_cs, instances, num_instances);
-	mOrigContext1->CSSetShaderResources(127, 1, &saved_input);
-	mOrigContext1->CSSetUnorderedAccessViews(7, 1, &saved_output, nullptr);
+	GetPassThroughOrigContext1()->CSGetShader(&saved_cs, instances, &num_instances);
+	GetPassThroughOrigContext1()->CSGetShaderResources(127, 1, &saved_input);
+	GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_output);
+	GetPassThroughOrigContext1()->CSSetShader(pResolveShader, NULL, 0);
+	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &pMSAAResourceView);
+	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pResolvedResourceView, nullptr);
+	GetPassThroughOrigContext1()->Dispatch((UINT)ceil((float)depth_buffer->orig_desc.Width / 16.0f), (UINT)ceil((float)depth_buffer->orig_desc.Height / 16.0f), 1);
+	GetPassThroughOrigContext1()->CSSetShader(saved_cs, instances, num_instances);
+	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &saved_input);
+	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_output, nullptr);
 	if (saved_input)
 		saved_input->Release();
 	if (saved_output)

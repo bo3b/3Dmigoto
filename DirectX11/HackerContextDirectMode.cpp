@@ -745,7 +745,7 @@ HRESULT STDMETHODCALLTYPE HackerContextDirectMode::QueryInterface(
 	{
 		mActualOrigContext1->AddRef();
 		*ppvObject = this;
-		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, mOrigContext1);
+		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, mActualOrigContext1);
 		return S_OK;
 	}
 	else if (riid == __uuidof(ID3D11DeviceContext1) || riid == __uuidof(ID3D11DeviceContext2) || riid == __uuidof(ID3D11DeviceContext3) || riid == __uuidof(ID3D11DeviceContext4))
@@ -768,7 +768,7 @@ HRESULT STDMETHODCALLTYPE HackerContextDirectMode::QueryInterface(
 		return S_OK;
 	}
 
-	HRESULT hr = mOrigContext1->QueryInterface(riid, ppvObject);
+	HRESULT hr = mActualOrigContext1->QueryInterface(riid, ppvObject);
 	if (FAILED(hr))
 	{
 		LogDebug("  failed result = %x for %p\n", hr, ppvObject);
