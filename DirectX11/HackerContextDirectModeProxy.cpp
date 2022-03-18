@@ -3347,7 +3347,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMGetRenderTargetsAndUnordered
 				}
 			}
 		}
-		UINT _num_uavs = D3D11_PS_CS_UAV_REGISTER_COUNT;
+		UINT _num_uavs = mHackerContext->UAVSlotCount;
 		if (NumUAVs > 0)
 			_num_uavs = NumUAVs;
 		if (ppUnorderedAccessViews)

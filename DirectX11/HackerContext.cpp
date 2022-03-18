@@ -31,7 +31,8 @@
 
 #include "HackerContextDirectMode.h"
 #include "HackerDXGI.h"
-HackerContext::HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1)
+HackerContext::HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount)
+	: UAVSlotCount(UAVSlotCount)
 {
 	mOrigDevice1 = pDevice1;
 //	mActualOrigDevice1 = pDevice1;

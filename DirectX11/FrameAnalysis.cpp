@@ -25,7 +25,7 @@
 
 static unordered_map<ID3D11CommandList*, FrameAnalysisDeferredBuffersPtr> frame_analysis_deferred_buffer_lists;
 static unordered_map<ID3D11CommandList*, FrameAnalysisDeferredTex2DPtr> frame_analysis_deferred_tex2d_lists;
-HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1)//, ID3D11DeviceContext1 *pRightEyeContext1)
+HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount)//, ID3D11DeviceContext1 *pRightEyeContext1)
 {
 	//if (G->gForceStereo == 2)
 	//{
@@ -59,13 +59,13 @@ HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext
 	// frame analysis:
 	if (G->hunting || gLogDebug) {
 		LogInfo("  Creating FrameAnalysisContext\n");
-		return new FrameAnalysisContext<HackerContext>(pDevice1, pContext1);
+		return new FrameAnalysisContext<HackerContext>(pDevice1, pContext1, UAVSlotCount);
 	}
 
 	LogInfo("  Creating HackerContext - frame analysis log will not be available\n");
-	return new HackerContext(pDevice1, pContext1);
+	return new HackerContext(pDevice1, pContext1, UAVSlotCount);
 }
-HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1)//, ID3D11DeviceContext1 *pRightEyeContext1)
+HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount)//, ID3D11DeviceContext1 *pRightEyeContext1)
 {
 	//if (G->gForceStereo == 2)
 	//{
@@ -99,15 +99,15 @@ HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11D
 	// frame analysis:
 	if (G->hunting || gLogDebug) {
 		LogInfo("  Creating FrameAnalysisContext\n");
-		return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1);
+		return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1, UAVSlotCount);
 	}
 
 	LogInfo("  Creating HackerContextDirectMode - frame analysis log will not be available\n");
-	return new HackerContextDirectMode(pDevice1, pContext1);
+	return new HackerContextDirectMode(pDevice1, pContext1, UAVSlotCount);
 }
 template<class Context>
-FrameAnalysisContext<Context>::FrameAnalysisContext<Context>(ID3D11Device1 *pDevice, ID3D11DeviceContext1 *pContext) :
-	Context(pDevice, pContext)
+FrameAnalysisContext<Context>::FrameAnalysisContext<Context>(ID3D11Device1 *pDevice, ID3D11DeviceContext1 *pContext, UINT UAVSlotCount) :
+	Context(pDevice, pContext, UAVSlotCount)
 {
 	analyse_options = FrameAnalysisOptions::INVALID;
 	oneshot_analyse_options = FrameAnalysisOptions::INVALID;
@@ -2740,18 +2740,18 @@ template<class Context>void FrameAnalysisContext<Context>::DumpDepthStencilTarge
 template<class Context>void FrameAnalysisContext<Context>::DumpUAVs(bool compute)
 {
 	UINT i;
-	ID3D11UnorderedAccessView *uavs[D3D11_PS_CS_UAV_REGISTER_COUNT];
+	vector<ID3D11UnorderedAccessView*> uavs = vector<ID3D11UnorderedAccessView*>(UAVSlotCount, nullptr);
 	ID3D11Resource *resource;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC view_desc;
 	wchar_t filename[MAX_PATH];
 	HRESULT hr;
 
 	if (compute)
-		GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(0, D3D11_PS_CS_UAV_REGISTER_COUNT, uavs);
+		GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(0, UAVSlotCount, uavs.data());
 	else
-		GetPassThroughOrigContext1()->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, 0, D3D11_PS_CS_UAV_REGISTER_COUNT, uavs);
+		GetPassThroughOrigContext1()->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, 0, UAVSlotCount, uavs.data());
 
-	for (i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT && G->analyse_frame; ++i) {
+	for (i = 0; i < UAVSlotCount && G->analyse_frame; ++i) {
 		if (!uavs[i])
 			continue;
 

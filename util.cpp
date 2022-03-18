@@ -444,20 +444,21 @@ void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
 	// Set NumUAVs to the max to retrieve them all now, and so that later
 	// when rebinding them we will unbind any others that the command list
 	// bound in the meantime
-	state->NumUAVs = D3D11_PS_CS_UAV_REGISTER_COUNT - state->UAVStartSlot;
+	state->NumUAVs = state->UAVSlotCount - state->UAVStartSlot;
 
 	// Finally get all the UAVs. Since we already retrieved the RTVs and
 	// DSV we can skip getting them:
-	context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, state->UAVStartSlot, state->NumUAVs, state->uavs);
+	context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, state->UAVStartSlot, state->NumUAVs, state->uavs.data());
 }
 
 void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
 {
-	static const UINT uav_counts[D3D11_PS_CS_UAV_REGISTER_COUNT] = {(UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1};
+	//static const UINT uav_counts[D3D11_PS_CS_UAV_REGISTER_COUNT] = {(UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1};
+	static const vector<UINT> uav_counts = vector<UINT>(state->UAVSlotCount, -1);
 	UINT i;
 
 	context->OMSetRenderTargetsAndUnorderedAccessViews(state->NumRTVs, state->rtvs, state->dsv,
-			state->UAVStartSlot, state->NumUAVs, state->uavs, uav_counts);
+			state->UAVStartSlot, state->NumUAVs, state->uavs.data(), uav_counts.data());
 
 	for (i = 0; i < state->NumRTVs; i++) {
 		if (state->rtvs[i])

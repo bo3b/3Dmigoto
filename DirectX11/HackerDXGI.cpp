@@ -607,7 +607,7 @@ void HackerSwapChainDirectMode::FrameActions()
 {
 	G->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
-		OMState state;
+	OMState state = OMState(mHackerContextDM->UAVSlotCount);
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
 		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
@@ -1302,7 +1302,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state;
+			OMState state = OMState(mHackerContextDM->UAVSlotCount);
 			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 			Autoconvergence();
 			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
@@ -1577,7 +1577,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state;
+			OMState state = OMState(mHackerContextDM->UAVSlotCount);
 			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 			Autoconvergence();
 			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
@@ -4675,7 +4675,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state;
+			OMState state = OMState(mHackerContextDM->UAVSlotCount);
 			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 			Autoconvergence();
 			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
@@ -5098,7 +5098,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state;
+			OMState state = OMState(mHackerContextDM->UAVSlotCount);
 			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 			Autoconvergence();
 			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);

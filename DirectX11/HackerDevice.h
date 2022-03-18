@@ -165,6 +165,7 @@ private:
 	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);
 
 public:
+	UINT UAVSlotCount;
 	std::atomic<UINT> mCreateShaderCount;
 	std::atomic<bool> mShaderOverrideReload;
 	bool CreatingShadersComplete();
@@ -205,7 +206,7 @@ public:
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
 
-	HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
+	HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 
 	HRESULT CreateIniParamResources();
 	void Create3DMigotoResourcesCommon();

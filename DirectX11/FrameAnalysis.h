@@ -11,8 +11,8 @@ DEFINE_GUID(IID_FrameAnalysisContext,
 // {4EAF92BD-5552-44C7-804C-4CE1014C1B17}
 DEFINE_GUID(InputLayoutDescGuid,
 0x4eaf92bd, 0x5552, 0x44c7, 0x80, 0x4c, 0x4c, 0xe1, 0x1, 0x4c, 0x1b, 0x17);
-HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1);
-HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1);
+HackerContext* HackerContextFactory(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount);
+HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount);
 struct FrameAnalysisDeferredDumpBufferArgs {
 	FrameAnalysisOptions analyse_options;
 
@@ -219,7 +219,7 @@ private:
 	bool oneshot_valid;
 public:
 
-	FrameAnalysisContext(ID3D11Device1 *pDevice, ID3D11DeviceContext1 *pContext);
+	FrameAnalysisContext(ID3D11Device1 *pDevice, ID3D11DeviceContext1 *pContext, UINT UAVSlotCount);
 	~FrameAnalysisContext();
 
 	// public to allow CommandList access

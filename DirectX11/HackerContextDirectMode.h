@@ -152,7 +152,7 @@ private:
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye);
 
 public:
-	HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
+	HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 	HackerContextDirectModeProxy* mContextProxy;
 	void SetHackerDevice(HackerDeviceDirectMode* pDevice);
 	HackerDeviceDirectMode* GetHackerDevice();

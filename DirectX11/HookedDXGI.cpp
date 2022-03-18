@@ -100,10 +100,10 @@ static HackerDevice* prepare_devices_for_dx12_warning(IUnknown *unknown_device)
 	LogInfo(" ID3D11Device: %p\n", d3d11_device);
 	LogInfo(" ID3D11DeviceContext: %p\n", d3d11_context);
 
-	if (G->gForceStereo == 2)
+	/*if (G->gForceStereo == 2)
 	{
-		HackerDeviceDirectMode *dev_wrap_dm = new HackerDeviceDirectMode((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
-		HackerContextDirectMode *context_wrap_dm = HackerContextFactoryDM((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+		HackerDeviceDirectMode *dev_wrap_dm = new HackerDeviceDirectMode((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context, D3D11_1_UAV_SLOT_COUNT);
+		HackerContextDirectMode *context_wrap_dm = HackerContextFactoryDM((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context, D3D11_1_UAV_SLOT_COUNT);
 
 		LogInfo(" HackerDevice: %p\n", dev_wrap_dm);
 		LogInfo(" HackerContext: %p\n", context_wrap_dm);
@@ -116,9 +116,9 @@ static HackerDevice* prepare_devices_for_dx12_warning(IUnknown *unknown_device)
 		dev_wrap = dev_wrap_dm;
 		context_wrap = context_wrap_dm;
 	}
-	else {
-		dev_wrap = new HackerDevice((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
-		context_wrap = HackerContextFactory((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context);
+	else {*/
+		dev_wrap = new HackerDevice((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context, D3D11_1_UAV_SLOT_COUNT);
+		context_wrap = HackerContextFactory((ID3D11Device1*)d3d11_device, (ID3D11DeviceContext1*)d3d11_context, D3D11_1_UAV_SLOT_COUNT);
 
 		LogInfo(" HackerDevice: %p\n", dev_wrap);
 		LogInfo(" HackerContext: %p\n", context_wrap);
@@ -127,7 +127,7 @@ static HackerDevice* prepare_devices_for_dx12_warning(IUnknown *unknown_device)
 		context_wrap->SetHackerDevice(dev_wrap);
 		dev_wrap->Create3DMigotoResources();
 		context_wrap->Bind3DMigotoResources();
-	}
+	//}
 	// We're going to intentionally leak the D3D11 objects, because we have
 	// nothing to manage the reference to them and keep them alive - the
 	// Hacker wrappers don't, because they expect the game to.
@@ -519,7 +519,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 
-	if (G->gForceStereo == 2) {
+	if (G->gForceStereo == 2 && pDevice->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0) {
 		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
 			if (pDevice)
 			{
@@ -571,7 +571,7 @@ static void override_factory2_swap_chain(
 	{
 		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		*pOverrideDesc = *pDesc;
-		if (G->gForceStereo == 2) {
+		if (G->gForceStereo == 2 && pDevice->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0) {
 			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
 				if (pDevice)
 				{
@@ -1327,7 +1327,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1());
 	HRESULT hr;
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
@@ -1520,7 +1520,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
 
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
@@ -1624,7 +1624,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());*/
 
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
@@ -1813,7 +1813,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1());
 	HRESULT hr;
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{

@@ -604,8 +604,8 @@ bail_close_handle:
 	CloseHandle(f);
 	return false;
 }
-HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) :
-	HackerDevice(pDevice1, pContext1),
+HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount) :
+	HackerDevice(pDevice1, pContext1, UAVSlotCount),
 	depth_buffer(nullptr),
 	nearest_w(G->dm_convergence),
 	matrix_copied_buffer(nullptr),
@@ -6759,7 +6759,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateDeferredContext(THIS_
 		HRESULT res = (*ppDeferredContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
 		if (FAILED(res))
 			origContext1 = static_cast<ID3D11DeviceContext1*>(*ppDeferredContext);
-		HackerContextDirectMode* hackerContext = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), origContext1);;
+		HackerContextDirectMode* hackerContext = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), origContext1, UAVSlotCount);
 		hackerContext->SetHackerDevice(this);
 		hackerContext->Bind3DMigotoResources();
 
@@ -6812,7 +6812,7 @@ STDMETHODIMP_(void) HackerDeviceDirectMode::GetImmediateContext(THIS_
 		HRESULT res = (*ppImmediateContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
 		if (FAILED(res))
 			origContext1 = static_cast<ID3D11DeviceContext1*>(*ppImmediateContext);
-		mHackerContextDM = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), origContext1);
+		mHackerContextDM = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), origContext1, UAVSlotCount);
 		mHackerContextDM->SetHackerDevice(this);
 		mHackerContextDM->Bind3DMigotoResources();
 		if (!G->constants_run)
@@ -6856,7 +6856,7 @@ STDMETHODIMP_(void) HackerDeviceDirectMode::GetImmediateContext1(
 
 		analyse_iunknown(*ppImmediateContext);
 
-		mHackerContextDM = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), *ppImmediateContext);
+		mHackerContextDM = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), *ppImmediateContext, UAVSlotCount);
 		mHackerContextDM->SetHackerDevice(this);
 		LogInfo("  mHackerContext %p created to wrap %p\n", mHackerContextDM, *ppImmediateContext);
 	}
@@ -6887,7 +6887,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateDeferredContext1(
 	if (ppDeferredContext)
 	{
 		analyse_iunknown(*ppDeferredContext);
-		HackerContextDirectMode* hackerContext = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), *ppDeferredContext);
+		HackerContextDirectMode* hackerContext = HackerContextFactoryDM(GetPossiblyHookedOrigDevice1(), *ppDeferredContext, UAVSlotCount);
 		hackerContext->SetHackerDevice(this);
 		hackerContext->Bind3DMigotoResources();
 

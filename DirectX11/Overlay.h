@@ -103,7 +103,9 @@ private:
 	// These are all state that we save away before drawing the overlay and
 	// restore again afterwards. Basically everything that DirectTK
 	// SimpleSprite may clobber:
-	struct {
+	struct _state {
+		_state(UINT UAVSlotCount)
+			: om_state(OMState(UAVSlotCount)) {};
 		ID3D11BlendState *pBlendState;
 		FLOAT BlendFactor[4];
 		UINT SampleMask;

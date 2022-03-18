@@ -2735,7 +2735,7 @@ void RunCustomShaderCommand::_RunCustomShaderCommand(CommandListState<HackerDevi
 	UINT saved_sample_mask;
 	UINT saved_stencil_ref;
 	bool saved_post;
-	struct OMState om_state;
+	struct OMState om_state = OMState(state->mHackerContext->UAVSlotCount);
 	UINT i;
 	D3D11_PRIMITIVE_TOPOLOGY saved_topology;
 	UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
@@ -6659,7 +6659,7 @@ bool ResourceCopyTarget::ParseTarget(const wchar_t *target,
 	ret = swscanf_s(target, L"%lcs-u%u%n", &shader_type, 1, &slot, &len);
 	// XXX: On Win8 D3D11_1_UAV_SLOT_COUNT (64) is the limit instead. Use
 	// the lower amount for now to enforce compatibility.
-	if (ret == 2 && len == length && slot < D3D11_PS_CS_UAV_REGISTER_COUNT) {
+	if (ret == 2 && len == length && slot < D3D11_1_UAV_SLOT_COUNT) {
 		// These views are only valid for pixel and compute shaders:
 		if (shader_type == L'p' || shader_type == L'c') {
 			type = ResourceCopyTargetType::UNORDERED_ACCESS_VIEW;

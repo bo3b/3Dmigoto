@@ -850,7 +850,7 @@ static bool ForceDX11(D3D_FEATURE_LEVEL *featureLevels)
 
 	return false;
 }
-static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D11DeviceContext **ppImmediateContext)
+static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D11DeviceContext **ppImmediateContext, UINT UAVSlotCount)
 {
 	// Optional parameters means these might be null.
 	ID3D11Device *retDevice = ppDevice ? *ppDevice : nullptr;
@@ -885,7 +885,7 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 	HackerContext* contextWrap = nullptr;
 		if (origDevice1 != nullptr)
 		{
-			deviceWrap = new HackerDevice(origDevice1, origContext1);
+			deviceWrap = new HackerDevice(origDevice1, origContext1, UAVSlotCount);
 
 			if (G->enable_hooks & EnableHooks::DEVICE)
 				deviceWrap->HookDevice();
@@ -906,7 +906,7 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 
 		if (origContext1 != nullptr)
 		{
-			contextWrap = HackerContextFactory(origDevice1, origContext1);
+			contextWrap = HackerContextFactory(origDevice1, origContext1, UAVSlotCount);
 
 			if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
 				contextWrap->HookContext();
@@ -942,7 +942,7 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 
 	return deviceWrap;
 }
-static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** ppDevice, ID3D11DeviceContext** ppImmediateContext)
+static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** ppDevice, ID3D11DeviceContext** ppImmediateContext, UINT UAVSlotCount)
 {
 	// Optional parameters means these might be null.
 	ID3D11Device* retDevice = ppDevice ? *ppDevice : nullptr;
@@ -975,10 +975,9 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 	HackerDeviceDirectMode* deviceWrap = nullptr;
 	// Create a wrapped version of the original context to return to the game.
 	HackerContextDirectMode* contextWrap = nullptr;
-
 		if (origDevice1 != nullptr)
 		{
-			deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1);
+			deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1, UAVSlotCount);
 			if (G->enable_hooks & EnableHooks::DEVICE)
 				deviceWrap->HookDevice();
 			else
@@ -997,7 +996,7 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 		}
 		if (origContext1 != nullptr)
 		{
-			contextWrap = HackerContextFactoryDM(origDevice1, origContext1);
+			contextWrap = HackerContextFactoryDM(origDevice1, origContext1, UAVSlotCount);
 			if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
 				contextWrap->HookContext();
 			else
@@ -1157,10 +1156,10 @@ HRESULT WINAPI D3D11CreateDevice(
 #endif
 	//retDevice->AddRef();
 //	test = retDevice->Release();
-	if (G->gForceStereo == 2)
-		wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext);
+	if (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
+		wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 	else
-		wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
+		wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 
 	//(*ppDevice)->AddRef();
 	//test = (*ppDevice)->Release();
@@ -1282,14 +1281,14 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #if _DEBUG_LAYER
 	ShowDebugInfo(retDevice);
 #endif
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
 	{
-		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext);
+		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
 	}
 	else
 	{
-		HackerDevice* deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext);
+		HackerDevice* deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
 	}
 

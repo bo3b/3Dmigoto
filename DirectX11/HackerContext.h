@@ -258,7 +258,7 @@ private:
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
 public:
-	HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
+	HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 	void SetHackerDevice(HackerDevice* pDevice);
 	HackerDevice* GetHackerDevice();
 	template<class Device, class Context>
@@ -272,6 +272,7 @@ public:
 	//ID3D11Device1* GetActualPassThroughOrigDevice1();
 	void HookContext();
 	void Bind3DMigotoResources();
+	UINT UAVSlotCount;
 
 	HackerVertexShader* mSetVertexShader;
 	HackerPixelShader* mSetPixelShader;

@@ -989,7 +989,7 @@ void OverlayDM::DrawOverlay(void)
 void Overlay::SaveState()
 {
 	memset(&state, 0, sizeof(state));
-
+	state.om_state = OMState(mHackerContext->UAVSlotCount);
 	save_om_state(mOrigContext, &state.om_state);
 	state.RSNumViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 	mOrigContext->RSGetViewports(&state.RSNumViewPorts, state.pViewPorts);
@@ -1226,7 +1226,7 @@ void Overlay::DrawFPS(float * y)
 	DrawOutlinedString(mFontFPS.get(), FPSText.c_str(), Vector2(0, *y), DirectX::Colors::LimeGreen);
 }
 Overlay::Overlay(HackerDevice* pDevice, HackerContext* pContext, IDXGISwapChain* pSwapChain, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
-	:BaseOverlay(pDevice, pSwapChain)
+	:BaseOverlay(pDevice, pSwapChain), state(_state(pContext->UAVSlotCount))
 {
 	LogInfo(", HackerContext: %p\n", pContext);
 	mHackerContext = pContext;

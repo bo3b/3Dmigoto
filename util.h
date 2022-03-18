@@ -1331,11 +1331,14 @@ struct OMState {
 	vector<IDirect3DSurface9*> rtvs;
 	IDirect3DSurface9 *dsv;
 #elif MIGOTO_DX == 11
+	UINT UAVSlotCount;
 	ID3D11RenderTargetView *rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
 	ID3D11DepthStencilView *dsv;
 	UINT UAVStartSlot;
 	UINT NumUAVs;
-	ID3D11UnorderedAccessView *uavs[D3D11_PS_CS_UAV_REGISTER_COUNT];
+	vector<ID3D11UnorderedAccessView*> uavs; 
+	OMState(UINT UAVSlotCount) : uavs(vector<ID3D11UnorderedAccessView*>(UAVSlotCount, nullptr)), UAVSlotCount(UAVSlotCount) {};
+	//ID3D11UnorderedAccessView *uavs[D3D11_1_UAV_SLOT_COUNT];
 #endif // MIGOTO_DX
 };
 
