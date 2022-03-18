@@ -9945,6 +9945,8 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 				declarations = true;
 				switch (eOpcode)
 				{
+				case OPCODE_DCL_RESOURCE_STRUCTURED:
+				case OPCODE_DCL_RESOURCE_RAW:
 				case OPCODE_DCL_RESOURCE:
 					/*switch (DecodeResourceDimension(*pui32CurrentToken))
 					{
@@ -9956,7 +9958,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY:
 						*/
 						//slot = *(pui32CurrentToken + (ui32TokenLength - 2));
-						_boundTextures.emplace(*(pui32CurrentToken + (ui32TokenLength - 2)));
+						_boundTextures.emplace(*(pui32CurrentToken + 2));
 						break;
 						//if (std::find(pBoundTextures->begin(), pBoundTextures->end(), slot) == pBoundTextures->end())
 							//pBoundTextures->emplace_back(slot);
@@ -10012,9 +10014,38 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 					}
 					
 					break;
+				case OPCODE_IMM_ATOMIC_ALLOC:
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_CONSUME:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					if (pUAVs)
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands[1].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW)
+							_uavs[insOperands[1].operand_reg] |= UAVAccess::Write;
+						insOperands.clear();
+					}
+					break;
 				case OPCODE_STORE_UAV_TYPED:
 				case OPCODE_STORE_STRUCTURED:
 				case OPCODE_STORE_RAW:
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 					if (pUAVs)
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
