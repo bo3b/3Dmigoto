@@ -4829,7 +4829,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 	{
 		toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 		toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-		toInsert.emplace_back(tempIndex + 3);
+		toInsert.emplace_back(tempIndex);
 		toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 		toInsert.emplace_back(0);
 		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
