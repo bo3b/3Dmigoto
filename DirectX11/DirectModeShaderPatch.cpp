@@ -3364,15 +3364,40 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 					break;
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					defaultRasterizerOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand);
 					operands.clear();
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					defaultRasterizerOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand);
+					operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
 					defaultRasterizerOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand);
 					operands.clear();
 					break;
@@ -3860,15 +3885,40 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 					break;
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					defaultGSShaderOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand, &insSinceLastEmit);
 					operands.clear();
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					defaultGSShaderOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand, &insSinceLastEmit);
+					operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
 					defaultGSShaderOpCode(pui32CurrentToken, ui32TokenLength, positionIndex, pTempDecl, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, &scissorOperand, &insSinceLastEmit);
 					operands.clear();
 					break;
@@ -4601,7 +4651,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 					break;
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
 						//ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
@@ -4609,14 +4659,41 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 					}else
 						operands.clear();
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
-						//ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
 						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
 					}else
+						operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
 						operands.clear();
 					break;
 				default:
@@ -5235,15 +5312,40 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 					break;
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					operands.clear();
 					defaultRasterizerReplacementOpCode(_stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					operands.clear();
+					defaultRasterizerReplacementOpCode(_stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
 					operands.clear();
 					defaultRasterizerReplacementOpCode(_stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
 					break;
@@ -6601,15 +6703,40 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					break;
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					operands.clear();
 					defaultGeometryReplacementOpCode(&insSinceLastEmit, _stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					operands.clear();
+					defaultGeometryReplacementOpCode(&insSinceLastEmit, _stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
 					operands.clear();
 					defaultGeometryReplacementOpCode(&insSinceLastEmit, _stereoTransform, eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands, positionIndex, pTempDecl, pShaderBytecodeOut, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_raw_sep, &stereo_param_temp_regs_eye, &eye, &rawSep, &to_patch, ldOffset);
 					break;
@@ -9075,14 +9202,38 @@ static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode* pShaderBytecodeOut, ui
 				{
 				case OPCODE_LD_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
 					operands.clear();
 					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
 				case OPCODE_STORE_UAV_TYPED:
 					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
-					if (operands.size() == 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
 					operands.clear();
 					break;
 				}
