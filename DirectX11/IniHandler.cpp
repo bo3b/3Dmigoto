@@ -4230,6 +4230,7 @@ void LoadConfigFile()
 
 	G->dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
 	G->debugger_break_on_d3d_error = GetIniBool(L"Logging", L"debugger_break_on_d3d_error", true, NULL);
+	G->debugger_prevent_threading_optimizations = GetIniBool(L"Logging", L"debugger_prevent_threading_optimizations", true, NULL);
 
 	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
 		enable_lock_dependency_checks();

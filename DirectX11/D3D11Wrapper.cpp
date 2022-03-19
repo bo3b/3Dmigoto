@@ -728,7 +728,8 @@ int WINAPI D3DKMTQueryResourceInfo(int a)
 static UINT EnableDebugFlags(UINT flags)
 {
 	flags |= D3D11_CREATE_DEVICE_DEBUG;
-	flags |= D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
+	if (G->debugger_prevent_threading_optimizations)
+		flags |= D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
 	LogInfo("  D3D11CreateDevice _DEBUG_LAYER flags set: %#x\n", flags);
 
 	return flags;

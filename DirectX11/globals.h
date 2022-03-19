@@ -449,6 +449,7 @@ struct Globals
 	bool gLogInput;
 	bool dump_all_profiles;
 	bool debugger_break_on_d3d_error;
+	bool debugger_prevent_threading_optimizations;
 	DWORD ticks_at_launch;
 
 	wchar_t SHADER_PATH_DM[MAX_PATH];
@@ -845,6 +846,7 @@ struct Globals
 		gLogInput(false),
 		dump_all_profiles(false),
 		debugger_break_on_d3d_error(true),
+			debugger_prevent_threading_optimizations(true),
 		//nvusb_ctx(nullptr)
 		dm_stereo_enabled(true),
 		dm_seperation(15.0f),
