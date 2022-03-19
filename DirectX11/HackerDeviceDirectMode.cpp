@@ -4028,7 +4028,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 		{
 			if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, pBytecodeOut, pBytecodeSizeOut))
 			{
-				hr = GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+				hr = GetPassThroughOrigDevice1()->CreatePixelShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 				if (FAILED(hr)) {
 					LogDebug("Failed to create 2D UAV patched pixel shader \n");
 					return hr;
