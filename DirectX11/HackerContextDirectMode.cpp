@@ -1156,12 +1156,32 @@ STDMETHODIMP_(void) HackerContextDirectMode::DispatchIndirect(THIS_
 	DispatchContextDM context{&pBufferForArgs, AlignedByteOffsetForArgs, dispatch_eye};
 
 	if (BeforeDispatch(&context)) {
-		mActualOrigContext1->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+		ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+		HackerResource* pHackerRes = nullptr;
+		if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+			if (pHackerRes->rightResource) {
+				if (dispatch_eye == Eye::Left)
+				{
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				}
+				else {
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				}
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = pCurrentBuffer;
+			}
+		}
+		mActualOrigContext1->DispatchIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 		if (context.call_info_dm.duplicate)
 		{
 			LogDebug("duplicate dispatch \n");
 			mContextProxy->SwitchResourcesAfterDispatch(&context.call_info_dm);
-			mActualOrigContext1->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+			mActualOrigContext1->DispatchIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 		}
 	}
 	else
