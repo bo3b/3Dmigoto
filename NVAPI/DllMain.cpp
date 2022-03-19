@@ -298,7 +298,9 @@ static void LoadConfigFile()
 		NoStereoDisable = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) > 0;
 	else
 		NoStereoDisable = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) == 1;
-	ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
+
+	if (GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) != 2)
+		ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
 	DMGame3DVisionFix = GetPrivateProfileInt(L"Stereo", L"dm_game_3dvision_fix", 0, iniFileDM) == 1;
 	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", GetPrivateProfileInt(L"Device", L"direct_mode", 0, iniFileDM) < 2 ? 0 : 1, iniFileDM) == 1;
 	

@@ -2044,6 +2044,37 @@ static void ParseDriverProfile()
 
 		parse_ini_profile_line(lhs, rhs);
 	}
+	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::NvidiaDX11)
+	{
+		ProfileSettings::iterator i;
+		i = profile_settings.find(0x70ccb5f0);
+		if (i != profile_settings.end())
+		{
+			if (i->second.u32CurrentValue & 0x00000400) {
+				i->second.u32CurrentValue &= ~0x00000400;
+				LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode ->(0x%08x)\n", i->second.u32CurrentValue);
+			}
+		}
+		else {
+			NvAPI_Status status = NVAPI_OK;
+			NvDRSSessionHandle session = 0;
+			NvDRSProfileHandle profile = nullptr;
+			NVDRS_SETTING driver_setting = { 0 };
+			if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
+			{
+				driver_setting.version = NVDRS_SETTING_VER;
+				profile = get_cur_nv_profile(session);
+			}
+			status = NvAPI_DRS_GetSetting(session, profile, 0x70ccb5f0, &driver_setting);
+			if (status == NVAPI_OK) {
+				driver_setting.u32CurrentValue &= ~0x00000400;
+				profile_settings[0x70ccb5f0] = driver_setting;
+				LogInfo(" Inserting 0x70ccb5f0 for Direct Mode ->(0x%08x)\n", driver_setting.u32CurrentValue);
+			}
+			if (session)
+				NvAPI_DRS_DestroySession(session);
+		}
+	}
 }
 
 static void ParseConstantsSection()
@@ -4734,6 +4765,7 @@ void LoadConfigFile()
 void LoadProfileManagerConfig(const wchar_t *config_dir)
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
+	wchar_t iniFileDM[MAX_PATH];
 
 	G->gInitialized = true;
 
@@ -4767,6 +4799,20 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
 		LogInfo("    unbuffered return: %d\n", unbuffered);
 	}
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	if (G->gForceStereo == 2)
+	{
+		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+		wcsrchr(iniFileDM, L'\\')[1] = 0;
+		wcscat(iniFileDM, INI_FILENAME_DM);
+		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+		if (f) {
+			wstring dmNameSpace = L"DirectMode";
+			ParseIniStream(&f, &dmNameSpace);
+		}
+		G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
+	}
+	
 
 	LogInfo("[Profile]\n");
 	ParseDriverProfile();
