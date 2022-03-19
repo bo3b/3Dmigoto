@@ -483,7 +483,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //		return false;
 //	}
 //}
-void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice)
+void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm)
 {
 	G->upscaling_hooks_armed = false;
 	RECT rect;
@@ -518,8 +518,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
-
-	if (G->gForceStereo == 2 && pDevice->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0) {
+	if (dm) {
 		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
 			if (pDevice)
 			{
@@ -541,7 +540,7 @@ static void override_factory2_swap_chain(
 		_In_ const DXGI_SWAP_CHAIN_DESC1 *pDesc,
 		_In_ DXGI_SWAP_CHAIN_DESC1 * pOverrideDesc,
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
-		ID3D11Device *pDevice)
+		ID3D11Device *pDevice, bool dm)
 {
 	G->upscaling_hooks_armed = false;
 	RECT rect;
@@ -571,7 +570,7 @@ static void override_factory2_swap_chain(
 	{
 		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		*pOverrideDesc = *pDesc;
-		if (G->gForceStereo == 2 && pDevice->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0) {
+		if (dm) {
 			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
 				if (pDevice)
 				{
@@ -1325,9 +1324,12 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1());
+	ID3D11Device* pDev = nullptr;
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+
+	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 	HRESULT hr;
-	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
+	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
@@ -1518,9 +1520,12 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
+	ID3D11Device* pDev = nullptr;
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
 
-	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
+
+	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
@@ -1615,7 +1620,10 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());
+	ID3D11Device* pDev = nullptr;
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
 	// FIXME: Need the hWnd for mouse support
@@ -1624,7 +1632,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	override_factory2_swap_chain(&pDesc, &descCopy, NULL, hackerDevice->GetPossiblyHookedOrigDevice1());*/
 
-	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
+	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
@@ -1810,10 +1818,12 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 	//pDevice->AddRef();
 	//test = pDevice->Release();
+	ID3D11Device* pDev = nullptr;
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
 
-	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1());
+	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 	HRESULT hr;
-	if (G->gForceStereo == 2 && hackerDevice->GetPassThroughOrigDevice1()->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)
+	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX9)
 		{
