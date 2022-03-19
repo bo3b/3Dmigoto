@@ -3702,14 +3702,14 @@ bool HackerContextDirectMode::findPatchSetDeferredAutoScissorShaders(HackerRaste
 				D3DCreateBlob(patchedPSShaderSize, &autoScissorBytecode);
 				memcpy(autoScissorBytecode->GetBufferPointer(), patchedPSShader.data(), autoScissorBytecode->GetBufferSize());
 
+				wchar_t origPSfileName[MAX_PATH];
+				swprintf_s(origPSfileName, MAX_PATH, L"%016llx-%ls_%016llx_OrigAutoScissor.txt", mSetPixelShader->mHash, L"ps", pShaderFeedingRasterizer->m_auto_scissor_output_signature_hash);
+				mHackerDeviceDM->DMWritePatchFailure(mSetPixelShader->byteCode, origPSfileName);
+
 				wchar_t fileName[MAX_PATH];
 				swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_%016llx_%016llx_AutoScissor.txt", mSetPixelShader->mHash, L"ps", pShaderFeedingRasterizer->mHash, pShaderFeedingRasterizer->m_auto_scissor_output_signature_hash);
 				mHackerDeviceDM->DMWritePatchFailure(autoScissorBytecode, fileName);
 
-
-				wchar_t origPSfileName[MAX_PATH];
-				swprintf_s(origPSfileName, MAX_PATH, L"%016llx-%ls_%016llx_OrigAutoScissor.txt", mSetPixelShader->mHash, L"ps", pShaderFeedingRasterizer->m_auto_scissor_output_signature_hash);
-				mHackerDeviceDM->DMWritePatchFailure(mSetPixelShader->byteCode, origPSfileName);
 				return false;
 			}
 		}

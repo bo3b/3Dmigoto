@@ -227,8 +227,31 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 			if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, &bytecodeOut, &bytecodeSizeOut))
 			{
 				hr = (pDeviceProxy->GetPassThroughOrigDevice1()->*OrigCreateShader)(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pNonTransformShader);
-				if (FAILED(hr))
+				if (FAILED(hr)) {
 					LogInfo("    error creating 2D UAV patched shader.\n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, shaderType);
+					pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+					ID3DBlob* pBlobUAVArray;
+					D3DCreateBlob(bytecodeOutSize, &pBlobUAVArray);
+					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+					wchar_t _fileName[MAX_PATH];
+					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, shaderType);
+					pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
+				}
+			}
+			else {
+				LogInfo("    error creating 2D UAV patched shader.\n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, shaderType);
+				pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 			}
 		}
 		if (FAILED(hr))
@@ -312,9 +335,30 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 			{
 				hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pNonTransformShader);
 				if (FAILED(hr)) {
-					LogInfo("    error creating uav upscaled shader.\n");
-					return hr;
+					LogInfo("    error creating 2D UAV patched shader.\n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"vs");
+					mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+					ID3DBlob* pBlobUAVArray;
+					D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
+					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+					wchar_t _fileName[MAX_PATH];
+					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, L"vs");
+					mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
 				}
+			}
+			else {
+				LogInfo("    error creating 2D UAV patched shader.\n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"vs");
+				mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 			}
 		}
 		if (FAILED(hr))
@@ -386,8 +430,37 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShader
 		if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, &bytecodeOut, &bytecodeSizeOut))
 		{
 			hr = mOrigDevice1->CreatePixelShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
-			if (!FAILED(hr) && fileName)
-				mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"ps");
+			if (fileName)
+			{
+				if (FAILED(hr))
+				{
+					LogInfo("    error creating 2D UAV patched shader.\n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"ps");
+					mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+					ID3DBlob* pBlobUAVArray;
+					D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
+					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+					wchar_t _fileName[MAX_PATH];
+					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, L"ps");
+					mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
+				}
+				else
+					mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"ps");
+			}
+		}
+		else if (fileName){
+			LogInfo("    error creating 2D UAV patched shader.\n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"ps");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 		}
 	}
 	if (FAILED(hr))
@@ -441,8 +514,38 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerGeometryShader(const void* pSha
 			if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, &bytecodeOut, &bytecodeSizeOut))
 			{
 				hr = mOrigDevice1->CreateGeometryShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
-				if (!FAILED(hr) && fileName)
-					mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"gs");
+				if (fileName)
+				{
+					if (FAILED(hr))
+					{
+						LogInfo("    error creating 2D UAV patched shader.\n");
+						ID3DBlob* pBlobOrig;
+						D3DCreateBlob(BytecodeLength, &pBlobOrig);
+						memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+						wchar_t origFileName[MAX_PATH];
+						swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"gs");
+						mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+						ID3DBlob* pBlobUAVArray;
+						D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
+						memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+						wchar_t _fileName[MAX_PATH];
+						swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, L"gs");
+						mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
+					}
+					else
+						mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"gs");
+				}
+			}
+			else if (fileName)
+			{
+				LogInfo("    error creating 2D UAV patched shader.\n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"gs");
+				mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 			}
 		}
 	}
@@ -483,8 +586,37 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 		if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, &bytecodeOut, &bytecodeSizeOut))
 		{
 			hr = mOrigDevice1->CreateComputeShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
-			if (!FAILED(hr) && fileName)
-				mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"cs");
+			if (fileName)
+			{
+				if (FAILED(hr))
+				{
+					LogInfo("    error creating 2D UAV patched shader.\n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"cs");
+					mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+					ID3DBlob* pBlobUAVArray;
+					D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
+					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+					wchar_t _fileName[MAX_PATH];
+					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, L"cs");
+					mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
+				}else
+					mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"cs");
+			}
+		}
+		else if (fileName)
+		{
+			LogInfo("    error creating 2D UAV patched shader.\n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"cs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 		}
 	}
 	if (FAILED(hr))
