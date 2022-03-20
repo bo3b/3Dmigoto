@@ -14,7 +14,8 @@ extern CNktHookLib cHookMgr;
 // changing.
 
 enum class EnableHooks {
-	INVALID                     = 0,
+	INVALID                     = -1,
+	NONE						= 0,
 	DEFERRED_CONTEXTS           = 0x00000001,
 	IMMEDIATE_CONTEXT           = 0x00000002,
 	CONTEXT                     = 0x00000003,
@@ -29,6 +30,8 @@ enum class EnableHooks {
 };
 SENSIBLE_ENUM(EnableHooks);
 static EnumName_t<wchar_t *, EnableHooks> EnableHooksNames[] = {
+		{ L"none", EnableHooks::NONE },
+
 	{ L"deferred_contexts", EnableHooks::DEFERRED_CONTEXTS },
 	{ L"immediate_context", EnableHooks::IMMEDIATE_CONTEXT },
 	{ L"context", EnableHooks::IMMEDIATE_CONTEXT },
