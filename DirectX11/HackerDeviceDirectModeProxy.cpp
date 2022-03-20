@@ -237,7 +237,7 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 					pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 
 					ID3DBlob* pBlobUAVArray;
-					D3DCreateBlob(bytecodeOutSize, &pBlobUAVArray);
+					D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
 					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
 					wchar_t _fileName[MAX_PATH];
 					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, shaderType);

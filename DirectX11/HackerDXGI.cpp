@@ -1370,7 +1370,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 	HRESULT hr;
 	if (G->SCREEN_UPSCALING)
 		hr = HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
-	else {
+	else
 		hr = HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
 	if (G->gDirectMode == DirectMode::NvidiaDX11) {
 		NvAPIOverride();
@@ -1378,32 +1378,6 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 			LogInfo("    failed to force mono creation mode for direct mode.\n");
 	}
 	return hr;
-		//if (!FAILED(hr) && G->gDirectMode > 1)
-		//{
-		//	RECT window_rect;
-		//	GetClientRect(G->hWnd, &window_rect);
-		//	UINT window_width = (window_rect.right - window_rect.left);
-		//	UINT window_height = (window_rect.bottom - window_rect.top);
-
-		//	D3D11_TEXTURE2D_DESC bbd;
-		//	mHackerDeviceDM->mRealBackBuffer->GetDesc(&bbd);
-		//	//mHackerDeviceDM->mRealBackBuffer->Release();
-		//	if (!(bbd.Width == window_width && bbd.Height == window_height))
-		//	{
-		//		ReleaseFakeBackBufferResources();
-		//		ReleaseRealBackBufferResources();
-		//		ReleaseScaledResources();
-		//		mOrigSwapChain1->ResizeBuffers(0, window_width, window_height, bbd.Format, 0);
-		//		CreateFakeBackBufferResources(0, window_width, window_height);
-		//		CreateRealBackBufferResources();
-		//		bbd.Width = window_width;
-		//		bbd.Height = window_height / 2;
-		//		bbd.BindFlags = D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_SHADER_RESOURCE;
-		//		CreateScaledResources(&bbd);
-		//	}
-		//}
-		//return hr;
-	}
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CHAIN_DESC * pDesc)
 {
@@ -1424,13 +1398,6 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	LogDebug("HackerSwapChainDirectMode::ResizeBuffers(%s@%p) BufferCount - %i, Width - %i, Height - %i, Format - %i, Flags - %i \n", type_name(this), this, BufferCount, Width, Height, NewFormat, SwapChainFlags);
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
-		//#ifdef _WIN64
-		//		SR::RemoveResources();
-		//#endif
-		//#ifdef _WIN64
-		//		if (G->gDirectMode == SpatialLabs)
-		//			SpatialLabs3D::StopSRWeaver();
-		//#endif
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
@@ -1460,29 +1427,12 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			}
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 			CreateRealBackBufferResources();
-			//#ifdef _WIN64
-			//			if (G->gDirectMode == SpatialLabs)
-			//			{
-			//				SpatialLabs3D::WeavingInfo info;
-			//				info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
-			//				info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
-			//				info._render_width = G->SCREEN_WIDTH;
-			//				info._render_height = G->SCREEN_HEIGHT;
-			//
-			//				LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-			//
-			//				SpatialLabs3D::StartSRWeaver(info);
-			//			}
-			//#endif
 		}
 		return hr;
 	}
 	else {
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
-		//#ifdef _WIN64
-		//		SR::RemoveResources();
-		//#endif
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))

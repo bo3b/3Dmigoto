@@ -4381,14 +4381,14 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 								memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 								wchar_t origFileName[MAX_PATH];
 								swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-								DMWritePatchFailure(pBlobOrig, origFileName);
+								pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 
 								ID3DBlob* pBlobUAVArray;
 								D3DCreateBlob(*pBytecodeSizeOut, &pBlobUAVArray);
 								memcpy(pBlobUAVArray->GetBufferPointer(), pBytecodeOut->data(), pBlobUAVArray->GetBufferSize());
 								wchar_t fileName[MAX_PATH];
 								swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_UAVArray.txt", hash, shaderType);
-								DMWritePatchFailure(pBlobUAVArray, fileName);
+								pDevice->DMWritePatchFailure(pBlobUAVArray, fileName);
 							}
 						}
 						else {
@@ -4398,7 +4398,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 							memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 							wchar_t origFileName[MAX_PATH];
 							swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-							DMWritePatchFailure(pBlobOrig, origFileName);
+							pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 						}
 					}
 					if (FAILED(hr))
@@ -4451,14 +4451,14 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 								memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 								wchar_t origFileName[MAX_PATH];
 								swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-								DMWritePatchFailure(pBlobOrig, origFileName);
+								pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 
 								ID3DBlob* pBlobUAVArray;
 								D3DCreateBlob(*pBytecodeSizeOut, &pBlobUAVArray);
 								memcpy(pBlobUAVArray->GetBufferPointer(), pBytecodeOut->data(), pBlobUAVArray->GetBufferSize());
 								wchar_t fileName[MAX_PATH];
 								swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_UAVArray.txt", hash, shaderType);
-								DMWritePatchFailure(pBlobUAVArray, fileName);
+								pDevice->DMWritePatchFailure(pBlobUAVArray, fileName);
 							}
 						}
 						else {
@@ -4468,7 +4468,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 							memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 							wchar_t origFileName[MAX_PATH];
 							swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-							DMWritePatchFailure(pBlobOrig, origFileName);
+							pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 						}
 					}
 					if (FAILED(hr))
@@ -4503,14 +4503,14 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 						memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 						wchar_t origFileName[MAX_PATH];
 						swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-						DMWritePatchFailure(pBlobOrig, origFileName);
+						pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 
 						ID3DBlob* pBlobUAVArray;
 						D3DCreateBlob(*pBytecodeSizeOut, &pBlobUAVArray);
 						memcpy(pBlobUAVArray->GetBufferPointer(), pBytecodeOut->data(), pBlobUAVArray->GetBufferSize());
 						wchar_t fileName[MAX_PATH];
 						swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_UAVArray.txt", hash, shaderType);
-						DMWritePatchFailure(pBlobUAVArray, fileName);
+						pDevice->DMWritePatchFailure(pBlobUAVArray, fileName);
 					}
 				}
 				else {
@@ -4520,7 +4520,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 					wchar_t origFileName[MAX_PATH];
 					swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, shaderType);
-					DMWritePatchFailure(pBlobOrig, origFileName);
+					pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 				}
 			}
 			if (FAILED(hr))
