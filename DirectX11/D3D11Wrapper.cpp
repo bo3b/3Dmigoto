@@ -1157,7 +1157,7 @@ HRESULT WINAPI D3D11CreateDevice(
 #endif
 	//retDevice->AddRef();
 //	test = retDevice->Release();
-	if (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && (*ppDevice)->GetFeatureLevel() < 0xc000)
+	if (G->gForceStereo == 2)
 		wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 	else
 		wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
@@ -1254,8 +1254,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #if _DEBUG_LAYER
 	Flags = EnableDebugFlags(Flags);
 #endif
-	bool dm = (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && (*ppDevice)->GetFeatureLevel() < 0xc000);
-	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
+	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, G->gForceStereo == 2);
 
 	get_tls()->hooking_quirk_protection = true;
 	HRESULT ret = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
@@ -1282,7 +1281,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #if _DEBUG_LAYER
 	ShowDebugInfo(retDevice);
 #endif
-	if (dm)
+	if (G->gForceStereo == 2)
 	{
 		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
