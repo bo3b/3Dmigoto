@@ -2589,15 +2589,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ClearUnorderedAccessViewUint(T
 	__in  const UINT Values[4])
 {
 	ID3D11UnorderedAccessView *pOrigView = pUnorderedAccessView;
-		HackerUnorderedAccessView *pHackerUnorderedAccessView = reinterpret_cast<HackerUnorderedAccessView*>(pUnorderedAccessView);
+	HackerUnorderedAccessView *pHackerUnorderedAccessView = reinterpret_cast<HackerUnorderedAccessView*>(pUnorderedAccessView);
+	if (pHackerUnorderedAccessView)
+	{
 		pOrigView = pHackerUnorderedAccessView->mOrigUnorderedAccessView;
-		/*if (pHackerUnorderedAccessView->mHackerTexture2D)
-		{
-			pHackerUnorderedAccessView->mono_bound = 0;
-			pHackerUnorderedAccessView->mHackerTexture2D->dirty = false;
-		}*/
 		if (pHackerUnorderedAccessView->mRightUnorderedAccessView)
 			mOrigContext1->ClearUnorderedAccessViewUint(pHackerUnorderedAccessView->mRightUnorderedAccessView, Values);
+	}
 	mOrigContext1->ClearUnorderedAccessViewUint(pOrigView, Values);
 }
 
@@ -2608,15 +2606,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ClearUnorderedAccessViewFloat(
 	__in  const FLOAT Values[4])
 {
 	ID3D11UnorderedAccessView *pOrigView = pUnorderedAccessView;
-		HackerUnorderedAccessView *pHackerUnorderedAccessView = reinterpret_cast<HackerUnorderedAccessView*>(pUnorderedAccessView);
+	HackerUnorderedAccessView *pHackerUnorderedAccessView = reinterpret_cast<HackerUnorderedAccessView*>(pUnorderedAccessView);
+	if (pHackerUnorderedAccessView)
+	{
 		pOrigView = pHackerUnorderedAccessView->mOrigUnorderedAccessView;
-		/*if (pHackerUnorderedAccessView->mHackerTexture2D)
-		{
-			pHackerUnorderedAccessView->mono_bound = 0;
-			pHackerUnorderedAccessView->mHackerTexture2D->dirty = false;
-		}*/
 		if (pHackerUnorderedAccessView->mRightUnorderedAccessView)
 			mOrigContext1->ClearUnorderedAccessViewFloat(pHackerUnorderedAccessView->mRightUnorderedAccessView, Values);
+	}
 	mOrigContext1->ClearUnorderedAccessViewFloat(pOrigView, Values);
 }
 
@@ -2630,8 +2626,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ClearDepthStencilView(THIS_
 	/* [annotation] */
 	__in  UINT8 Stencil)
 {
+	ID3D11DepthStencilView* pOrigDepthStencilView = pDepthStencilView;
 	HackerDepthStencilView *pDepthStencilWrapper = reinterpret_cast<HackerDepthStencilView*>(pDepthStencilView);
-	ID3D11DepthStencilView *pOrigDepthStencilView = NULL;
 	if (pDepthStencilWrapper)
 	{
 		pOrigDepthStencilView = pDepthStencilWrapper->mOrigDepthStencilView;
@@ -4505,10 +4501,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::ClearRenderTargetView(THIS_
 {
 	ID3D11RenderTargetView *pOrigRenderTargetView = pRenderTargetView;
 	HackerRenderTargetView *pHackerRenderTargetView = reinterpret_cast<HackerRenderTargetView*>(pRenderTargetView);
-	pOrigRenderTargetView = pHackerRenderTargetView->mOrigRenderTargetView;
-	if (pHackerRenderTargetView->mRightRenderTargetView)
-		mOrigContext1->ClearRenderTargetView(pHackerRenderTargetView->mRightRenderTargetView, ColorRGBA);
-	mOrigContext1->ClearRenderTargetView(pOrigRenderTargetView, ColorRGBA);
+	if (pHackerRenderTargetView)
+	{
+		pOrigRenderTargetView = pHackerRenderTargetView->mOrigRenderTargetView;
+		if (pHackerRenderTargetView->mRightRenderTargetView)
+			mOrigContext1->ClearRenderTargetView(pHackerRenderTargetView->mRightRenderTargetView, ColorRGBA);
+		mOrigContext1->ClearRenderTargetView(pOrigRenderTargetView, ColorRGBA);
+	}
 }
 
 
