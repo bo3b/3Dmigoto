@@ -706,11 +706,29 @@ void HackerTexture2D::deferred_stereoize()
 	//}
 	
 }
-HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight)
+HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc)
 {
 	HRESULT hr;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
 	const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
+	if (pDesc)
+		*pOrigDesc = *pDesc;
+	else
+	{
+		if (orig_desc.ArraySize == 1)
+		{
+			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+			pOrigDesc->Format = orig_desc.Format;
+			pOrigDesc->Texture2D.MipSlice = 0;
+		}
+		else {
+			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+			pOrigDesc->Format = orig_desc.Format;
+			pOrigDesc->Texture2DArray.MipSlice = 0;
+			pOrigDesc->Texture2DArray.ArraySize = orig_desc.ArraySize;
+			pOrigDesc->Texture1DArray.FirstArraySlice = 0;
+		}
+	}
 	if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
 		newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
 		newDesc.Format = pDesc ? pDesc->Format : orig_desc.Format;

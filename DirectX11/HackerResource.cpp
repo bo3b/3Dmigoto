@@ -148,13 +148,14 @@ bool HackerResource::deferredViews()
 	return (m_rt_stereo_mode == RenderTargetStereoMode::Duplication && !is_stereo());
 }
 
-HRESULT HackerResource::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight)
+HRESULT HackerResource::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc)
 {
 	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(origResource, pDesc, ppUAV);
 	if (FAILED(hr)) {
 		LogDebug(" failed to create uav %i \n", hr);
 		return hr;
 	}
+	(*ppUAV)->GetDesc(pOrigDesc);
 	if (is_stereo()) {
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(rightResource, pDesc, ppUAVRight);
 		if (FAILED(hr))

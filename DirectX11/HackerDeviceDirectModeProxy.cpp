@@ -790,16 +790,18 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
 	//ID3D11UnorderedAccessView *pLeftUAVView = nullptr;
 	ID3D11UnorderedAccessView *pRightUAVView = nullptr;
 	ID3D11UnorderedAccessView *pUAVView = nullptr;
+	D3D11_UNORDERED_ACCESS_VIEW_DESC orig_desc;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView);
+		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView, &orig_desc);
 	else {
 		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pDesc, &pUAVView);
 		if (FAILED(hr))
 			LogDebug(" failed to create orig uav %i \n", hr);
+		pUAVView->GetDesc(&orig_desc);
 	}
 	if (pUAVView)
 	{	
-		*ppUAView = new HackerUnorderedAccessView(pUAVView, mHackerDevice, pHackerRes, pRightUAVView);
+		*ppUAView = new HackerUnorderedAccessView(pUAVView, mHackerDevice, pHackerRes, pRightUAVView, &orig_desc);
 		LogDebug("HackerDeviceDirectModeProxy::CreateUnorderedAccessView = %p \n", *ppUAView);
 	}
 	return hr;

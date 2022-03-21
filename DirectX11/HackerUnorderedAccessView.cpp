@@ -241,8 +241,8 @@ void HackerUnorderedAccessView::deferredStereoizeCreate()
 	rightView = mRightUnorderedAccessView;
 }
 
-HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView)
-	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView)
+HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc)
+	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView), orig_desc(*pOrigDesc)
 {
 	if (pHackerResource) {
 		pHackerResource->origResource->AddRef();
@@ -414,14 +414,16 @@ void STDMETHODCALLTYPE HackerUnorderedAccessView::GetDesc(THIS_
 	_Out_  D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc)
 {
 	LogDebug("HackerUnorderedAccessView::GetDesc(%p) \n", this);
-	mOrigUnorderedAccessView->GetDesc(pDesc);
-	if (pDesc && mHackerResource && mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array)
-	//{
-		//if (pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2DMSARRAY)
-		//	pDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DMS;
-		//else
-			pDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-	//}
+
+	*pDesc = orig_desc;
+	//mOrigUnorderedAccessView->GetDesc(pDesc);
+	//if (pDesc && mHackerResource && mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array)
+	////{
+	//	//if (pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2DMSARRAY)
+	//	//	pDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DMS;
+	//	//else
+	//		pDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+	////}
 }
 
 //ID3D11View* HackerUnorderedAccessView::rightView()

@@ -12,6 +12,8 @@ public:
 	void Delete();
 	void deferred_stereoize();
 
+	D3D11_UNORDERED_ACCESS_VIEW_DESC orig_desc;
+
 	//D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;
 	ID3D11UnorderedAccessView* get(Eye eye, UAVAccess access);
 
@@ -33,7 +35,7 @@ public:
 	//ID3D11UnorderedAccessView* right_eye();
 	//ID3D11UnorderedAccessView* orig();
 
-	HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView);
+	HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView, D3D11_UNORDERED_ACCESS_VIEW_DESC *pOrigDesc);
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
 		/* [in] */ REFIID riid,
