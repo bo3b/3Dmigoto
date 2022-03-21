@@ -1406,8 +1406,8 @@ STDMETHODIMP_(void) HackerContextDirectMode::ClearDepthStencilView(THIS_
 	/* [annotation] */
 	__in  UINT8 Stencil)
 {
+	ID3D11DepthStencilView* pOrigDepthStencilView = pDepthStencilView;
 	HackerDepthStencilView *pDepthStencilWrapper = reinterpret_cast<HackerDepthStencilView*>(pDepthStencilView);
-	ID3D11DepthStencilView *pOrigDepthStencilView = NULL;
 	if (pDepthStencilWrapper)
 	{
 		pOrigDepthStencilView = pDepthStencilWrapper->mOrigDepthStencilView;
@@ -2669,11 +2669,31 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawIndexedInstancedIndirect(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip) {
-		mActualOrigContext1->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+		ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+		HackerResource* pHackerRes = nullptr;
+		if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+			if (pHackerRes->rightResource) {
+				if (draw_eye == Eye::Left)
+				{
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				}
+				else {
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				}
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = pCurrentBuffer;
+			}
+		}
+		mActualOrigContext1->DrawIndexedInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 		if (c.call_info_dm.duplicate)
 		{
 			mContextProxy->SwitchResources(&c.call_info_dm);
-			mActualOrigContext1->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+			mActualOrigContext1->DrawIndexedInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 		}
 	}
 	AfterDrawDM(c);
@@ -2689,11 +2709,31 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawInstancedIndirect(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip) {
-		mActualOrigContext1->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+		ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+		HackerResource* pHackerRes = nullptr;
+		if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+			if (pHackerRes->rightResource) {
+				if (draw_eye == Eye::Left)
+				{
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				}
+				else {
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				}
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = pCurrentBuffer;
+			}
+		}
+		mActualOrigContext1->DrawInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 		if (c.call_info_dm.duplicate)
 		{
 			mContextProxy->SwitchResources(&c.call_info_dm);
-			mActualOrigContext1->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+			mActualOrigContext1->DrawInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 		}
 	}
 	AfterDrawDM(c);

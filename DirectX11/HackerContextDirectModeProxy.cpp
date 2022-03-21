@@ -2304,12 +2304,32 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 {
 	DrawCallInfoDM data{ mHackerContext->dispatch_eye };
 	BeforeDispatch(&data);
-	mOrigContext1->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+	HackerResource* pHackerRes = nullptr;
+	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+		if (pHackerRes->rightResource) {
+			if (mHackerContext->dispatch_eye == Eye::Left)
+			{
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			}
+		}
+		else {
+			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pOtherBuffer = pCurrentBuffer;
+		}
+	}
+	mOrigContext1->DispatchIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (data.duplicate)
 	{
 		LogDebug("duplicate dispatch \n");
 		SwitchResourcesAfterDispatch(&data);
-		mOrigContext1->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		mOrigContext1->DispatchIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 	}
 }
 
@@ -4467,12 +4487,31 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 {
 	DrawCallInfoDM c{ mHackerContext->draw_eye };
 	BeforeDraw(c);
-
-	mOrigContext1->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+	HackerResource* pHackerRes = nullptr;
+	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+		if (pHackerRes->rightResource) {
+			if (mHackerContext->draw_eye == Eye::Left)
+			{
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			}
+		}
+		else {
+			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pOtherBuffer = pCurrentBuffer;
+		}
+	}
+	mOrigContext1->DrawIndexedInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.duplicate)
 	{
 		SwitchResources(&c);
-		mOrigContext1->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		mOrigContext1->DrawIndexedInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 	}
 }
 
@@ -4484,12 +4523,31 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 {
 	DrawCallInfoDM c{ mHackerContext->draw_eye };
 	BeforeDraw(c);
-
-	mOrigContext1->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+	HackerResource* pHackerRes = nullptr;
+	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+		if (pHackerRes->rightResource) {
+			if (mHackerContext->draw_eye == Eye::Left)
+			{
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+			}
+			else {
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			}
+		}
+		else {
+			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pOtherBuffer = pCurrentBuffer;
+		}
+	}
+	mOrigContext1->DrawInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.duplicate)
 	{
 		SwitchResources(&c);
-		mOrigContext1->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		mOrigContext1->DrawInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 	}
 }
 
