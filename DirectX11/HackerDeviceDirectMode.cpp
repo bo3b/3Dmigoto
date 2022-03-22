@@ -4442,6 +4442,12 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 				}
 				else {
 					LogDebug(" failed to patch shader \n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigShader.txt", hash, shaderType);
+					pDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 					if (contains2DUAV)
 					{
 						if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, pBytecodeOut, pBytecodeSizeOut))
