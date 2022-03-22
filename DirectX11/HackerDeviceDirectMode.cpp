@@ -5945,8 +5945,11 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 			}
 			else if (newMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)// && (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))))
 				*ppBuffer = new HackerBuffer(pBuffer, this, pNewDesc, nullptr);
-			else
+			else {
 				*ppBuffer = pBuffer;
+				//only need the resource release tracker for non-wrapped resources, removed from mResources on wrapper delete otherwise.
+				new ResourceReleaseTracker(*ppBuffer);
+			}
 		}
 		else {
 			*ppBuffer = pBuffer;

@@ -2588,7 +2588,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CopyStructureCount(THIS_
 	{
 		LogDebug("  CopyStructureCount hacker buffer \n");
 		HackerBuffer* pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerResDst->wrappedRealResource);
-		pDstBuffer = pHackerBuffer->mOrigBuffer;
+		pRealDstBuffer = pHackerBuffer->mOrigBuffer;
 		if (pHackerBuffer->is_stereo() || (pHackerSrcView->is_stereo() && pHackerBuffer->stereoAllowed))
 		{
 			LogDebug("  Duplicate CopyStructureCount \n");
