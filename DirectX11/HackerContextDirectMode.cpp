@@ -3512,7 +3512,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	shader->mShaderFix = true;
 	shader->mBoundTextures.clear();
 	shader->mUAVs.clear();
-	DMShaderReflection(bytecode, bytecode_size, &shader->mBoundTextures, &shader->mUAVs, &shader->mContains2DUAV);
+	DMShaderReflection(bytecode, bytecode_size, &shader->mBoundTextures, &shader->mUAVs, &shader->mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 
 	//	shader->mScissorRectShaderPermitted = false;
 
