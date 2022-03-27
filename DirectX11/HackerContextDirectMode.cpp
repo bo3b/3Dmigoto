@@ -213,7 +213,8 @@ void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data, boo
 		RasterizerShaderAfterRenderTargets<HackerDomainShader>(this, &data->call_info_dm, mSetDomainShader);
 
 	if (mSetHullShader != nullptr)
-		RasterizerShaderAfterRenderTargets<HackerHullShader>(this, &data->call_info_dm, mSetHullShader);
+		mContextProxy->HullShaderAfterRenderTargets(&data->call_info_dm);
+		//RasterizerShaderAfterRenderTargets<HackerHullShader>(this, &data->call_info_dm, mSetHullShader);
 
 	if (mSetVertexShader != nullptr)
 	{
@@ -458,6 +459,16 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 	}
 	if (mSetHullShader != nullptr)
 	{
+		if (autoScissor)
+		{
+			mSetHullShader->DeferredSetAutoScissorShader(this);
+			mSetHullShader->BindBuffers(this, &data->call_info_dm);
+		}
+		else if (mSetHullShader->mShaderFix)
+			mSetHullShader->BindBuffers(this, &data->call_info_dm);
+	}
+	/*if (mSetHullShader != nullptr)
+	{
 		if (autoScissor) {
 			mSetHullShader->BindBuffers(this, &data->call_info_dm);
 			if (!data->call_info_dm.transformShader && mSetHullShader->mVPosReg >= 0) {
@@ -492,7 +503,7 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 			else
 				mSetHullShader->DeferredSetNonFixedShader(this);
 		}
-	}
+	}*/
 	if (mSetVertexShader != nullptr)
 	{
 		if (autoScissor) {
@@ -1604,19 +1615,19 @@ STDMETHODIMP_(void) HackerContextDirectMode::HSSetShader(THIS_
 				defer_BindStereoHull = false;
 				mSetHullShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
 			}
-			mSetRealShaderHS = pRealShader;
-			mActualOrigContext1->HSSetShader(mSetRealShaderHS, ppClassInstances, NumClassInstances);
+			//mSetRealShaderHS = pRealShader;
+			//mActualOrigContext1->HSSetShader(mSetRealShaderHS, ppClassInstances, NumClassInstances);
 		}
-		else if (mSetHullShader->mVPosReg >= 0)
+		/*else if (mSetHullShader->mVPosReg >= 0)
 		{
 			mNumClassInstancesHS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
 				mSetHullClassInstances[i] = ppClassInstances[i];
 		}
-		else {
+		else {*/
 			mSetRealShaderHS = pRealShader;
 			mActualOrigContext1->HSSetShader(mSetRealShaderHS, ppClassInstances, NumClassInstances);
-		}
+		//}
 	}
 	else {
 		mSetRealShaderHS = pRealShader;
@@ -2211,7 +2222,12 @@ STDMETHODIMP_(void) HackerContextDirectMode::HSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mSetHullShader, &mSetHullClassInstances, mNumClassInstancesHS);
+	if (mSetHullShader && mSetHullShader->mScissorRectShaderPermitted)
+		GetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mSetHullShader, &mSetHullClassInstances, mNumClassInstancesHS);
+	else
+		GetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mSetHullShader);
+
+	//GetRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mSetHullShader, &mSetHullClassInstances, mNumClassInstancesHS);
 }
 
 STDMETHODIMP_(void) HackerContextDirectMode::HSGetSamplers(THIS_

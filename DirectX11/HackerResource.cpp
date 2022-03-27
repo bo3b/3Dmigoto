@@ -37,26 +37,6 @@ void HackerResource::Delete()
 	EnterCriticalSectionPretty(&G->mResourcesLock);
 	G->mResources.erase(wrappedRealResource);
 	LeaveCriticalSection(&G->mResourcesLock);
-	/*EnterCriticalSectionPretty(&mRTVsCS);
-	for (UINT i = 0; i < mRTVs.size(); i++)
-		mRTVs[i]->deferredViews = false;
-	mRTVs.clear();
-	LeaveCriticalSection(&mRTVsCS);
-	EnterCriticalSectionPretty(&mDSVsCS);
-	for (UINT i = 0; i < mDSVs.size(); i++)
-		mDSVs[i]->deferredViews = false;
-	mDSVs.clear();
-	LeaveCriticalSection(&mDSVsCS);
-	EnterCriticalSectionPretty(&mSRVsCS);
-	for (UINT i = 0; i < mSRVs.size(); i++)
-		mSRVs[i]->deferredViews = false;
-	mSRVs.clear();
-	LeaveCriticalSection(&mSRVsCS);
-	EnterCriticalSectionPretty(&mUAVsCS);
-	for (UINT i = 0; i < mUAVs.size(); i++)
-		mUAVs[i]->deferredViews = false;
-	mUAVs.clear();
-	LeaveCriticalSection(&mUAVsCS);*/
 }
 
 HackerResource* HackerResource::hackerResource()
@@ -64,10 +44,10 @@ HackerResource* HackerResource::hackerResource()
 	return this;
 }
 
-HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mip_levels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool stereoAllowed, bool dm_game_3dvision_fix_stereo_sig)
+HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTargetStereoMode rt_stereo_mode, bool is_stereo, UINT mipLevels, UINT array_size, UINT height, UINT width, ID3D11Resource* pOrigResource, ID3D11Resource* pRightResource, bool stereoAllowed, bool dm_game_3dvision_fix_stereo_sig)
 	: //mOrigResource(pOrigResource), 
 	mHackerDevice(pHackerDevice), m_rt_stereo_mode(rt_stereo_mode), m_is_stereo(is_stereo)//, mRightResource(pRightResource)
-	, mip_levels(mip_levels), array_size(array_size), height(height), width(width)
+	, mip_levels(mipLevels), array_size(array_size), height(height), width(width)
 	//, stereoAllowed(stereoAllowed)
 	, possibleDepthBuffer(false)
 	, origResource(pOrigResource)

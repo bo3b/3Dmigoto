@@ -2045,36 +2045,7 @@ static void ParseDriverProfile()
 		parse_ini_profile_line(lhs, rhs);
 	}
 	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::NvidiaDX11)
-	{
-		ProfileSettings::iterator i;
-		i = profile_settings.find(0x70ccb5f0);
-		if (i != profile_settings.end())
-		{
-			if (i->second.u32CurrentValue & 0x00000400) {
-				i->second.u32CurrentValue &= ~0x00000400;
-				LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode ->(0x%08x)\n", i->second.u32CurrentValue);
-			}
-		}
-		else {
-			NvAPI_Status status = NVAPI_OK;
-			NvDRSSessionHandle session = 0;
-			NvDRSProfileHandle profile = nullptr;
-			NVDRS_SETTING driver_setting = { 0 };
-			if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
-			{
-				driver_setting.version = NVDRS_SETTING_VER;
-				profile = get_cur_nv_profile(session);
-			}
-			status = NvAPI_DRS_GetSetting(session, profile, 0x70ccb5f0, &driver_setting);
-			if (status == NVAPI_OK) {
-				driver_setting.u32CurrentValue &= ~0x00000400;
-				profile_settings[0x70ccb5f0] = driver_setting;
-				LogInfo(" Inserting 0x70ccb5f0 for Direct Mode ->(0x%08x)\n", driver_setting.u32CurrentValue);
-			}
-			if (session)
-				NvAPI_DRS_DestroySession(session);
-		}
-	}
+		direct_mode_profile_flags();
 }
 
 static void ParseConstantsSection()
@@ -4363,8 +4334,8 @@ void LoadConfigFile()
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
 	G->gCreateStereoProfile = GetIniBool(L"Stereo", L"create_profile", false, NULL);
-	G->gSurfaceCreateMode = GetIniInt(L"Stereo", L"surface_createmode", -1, NULL);
-	G->gSurfaceSquareCreateMode = GetIniInt(L"Stereo", L"surface_square_createmode", -1, NULL);
+	G->gSurfaceCreateMode = (SurfaceStereoMode)GetIniInt(L"Stereo", L"surface_createmode", -1, NULL);
+	G->gSurfaceSquareCreateMode = (SquareSurfaceStereoMode)GetIniInt(L"Stereo", L"surface_square_createmode", -1, NULL);
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 
 	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);

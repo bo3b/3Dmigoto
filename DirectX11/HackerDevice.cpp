@@ -461,7 +461,7 @@ HRESULT HackerDevice::SetGlobalNVSurfaceCreationMode()
 	HRESULT hr;
 
 	// Override custom settings.
-	if (mStereoHandle && G->gSurfaceCreateMode >= 0 && G->gForceStereo != 2)
+	if (mStereoHandle && G->gSurfaceCreateMode >= SurfaceStereoMode::Auto && G->gForceStereo != 2)
 	{
 		NvAPIOverride();
 		LogInfo("  setting custom surface creation mode.\n");
@@ -1373,7 +1373,16 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const vo
 HRESULT HackerDevice::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11HullShader * pOrigShader, HackerHullShader ** ppShaderWrapper)
 {
 	LogDebug(" create hull shader \n");
-	return ReplaceShaderFromShaderFixesTemplate<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"hs", pShaderOverride, pOrigShader, ppShaderWrapper);
+	ID3D11HullShader* pRealShader = nullptr;
+	HRESULT hr = GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+	if (FAILED(hr)) {
+		LogInfo("    error replacing shader.\n");
+		return hr;
+	}
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr);
+
+	return hr;
+	//return ReplaceShaderFromShaderFixesTemplate<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"hs", pShaderOverride, pOrigShader, ppShaderWrapper);
 }
 
 HRESULT HackerDevice::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11ComputeShader * pOrigShader, HackerComputeShader ** ppShaderWrapper)
@@ -1435,6 +1444,9 @@ void HackerDevice::Delete()
 		LogInfo("  releasing G->mPinkingShader, result = %d\n", result);
 	}
 	DeleteCriticalSection(&mHackerShadersCS);
+
+	if (mStereoHandle)
+		NvAPI_Stereo_DestroyHandle(mStereoHandle);
 }
 // This function handles shaders replaced from ShaderFixes at load time with or
 // without hunting.
@@ -1921,7 +1933,30 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
 	SIZE_T *pBytecodeSizeOut, std::wstring* pInfoText, HackerHullShader ** ppShaderWrapper)
 {
-	return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, ppShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
+	HRESULT hr;
+	ID3D11HullShader* pRealShader = nullptr;
+	bool shaderFix = false;
+	std::string model;
+	std::vector<byte> patchedBytecode;
+	ShaderRegexCache regexRes;
+	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"hs", &model, pInfoText, &patchedBytecode, &regexRes))
+	{
+		LogDebug(" Process hull shader, regex \n");
+		hr = patchedShaderRegex<ID3D11HullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"hs", &pRealShader, regexRes);
+		if (FAILED(hr))
+			return hr;
+		shaderFix = true;
+	}
+	else {
+		hr = mOrigDevice1->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+		if (FAILED(hr)) {
+			LogDebug("Failed to create original hull shader \n");
+			return hr;
+		}
+	}
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr);
+	return hr;
+	//return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, ppShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
 }
 
 HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
@@ -2473,11 +2508,16 @@ bool is_square_surface(DescType *desc) {
 }
 bool is_square_surface(D3D11_TEXTURE2D_DESC *desc)
 {
-	return (desc && G->gSurfaceSquareCreateMode >= 0
+	return (desc && G->gSurfaceSquareCreateMode >= SquareSurfaceStereoMode::Auto
 			&& desc->Width == desc->Height
 			&& (desc->Usage & D3D11_USAGE_IMMUTABLE) == 0);
 }
-
+bool is_square_surface(D3D11_TEXTURE3D_DESC* desc)
+{
+	return (desc && G->gSurfaceSquareCreateMode >= SquareSurfaceStereoMode::Auto
+		&& desc->Width == desc->Height
+		&& (desc->Usage & D3D11_USAGE_IMMUTABLE) == 0);
+}
 // Template specialisations to override resource descriptions.
 // TODO: Refactor this to use common code with CustomResource.
 // TODO: Add overrides for BindFlags since they can affect the stereo mode.
@@ -3902,7 +3942,7 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
 {
 	if (!all_dm)
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1));
 	else if (contains2DUAV)
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 
@@ -3913,12 +3953,12 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>
 	if (vPosReg >= 0)
 	{
 		if (!all_dm)
-			if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, true, CBNumber, G->dm_max_transform, contains2DUAV)))
+			if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, true, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg)))
 				LogDebug("Failed to patch bytecode of shader regex patch \n");
 			else
 				return true;
 		else if (!containsRTArrayIndex)
-			if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, maxReg, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV)))
+			if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, maxReg, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg)))
 				LogDebug("Failed to patch bytecode of shader regex patch \n");
 			else
 				return true;
@@ -3931,7 +3971,7 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>
 	}
 	else if (!all_dm)
 	{
-		if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV)))
+		if (!(PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV, -1)))
 			LogDebug("Failed to patch bytecode of shader regex patch \n");
 		else
 			return true;

@@ -34,6 +34,7 @@ struct ShaderOverride;
 template <typename DescType>
 bool is_square_surface(DescType* desc);
 bool is_square_surface(D3D11_TEXTURE2D_DESC* desc);
+bool is_square_surface(D3D11_TEXTURE3D_DESC* desc);
 bool check_texture_override_iteration(TextureOverride* textureOverride);
 void override_resource_desc(D3D11_BUFFER_DESC* desc, TextureOverride* textureOverride);
 void override_resource_desc(D3D11_TEXTURE1D_DESC* desc, TextureOverride* textureOverride);

@@ -11,3 +11,6 @@ void log_nv_driver_version();
 void log_check_and_update_nv_profiles();
 int parse_ini_profile_line(std::wstring *lhs, std::wstring *rhs);
 NvDRSProfileHandle get_cur_nv_profile(NvDRSSessionHandle session);
+
+void update_globals_from_profile_flags();
+void direct_mode_profile_flags();

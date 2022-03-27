@@ -440,7 +440,34 @@ enum class AsyncQueryType
 	PREDICATE,
 	COUNTER,
 };
-
+const int SMALL_WIDTH = 640;
+const int SMALL_HEIGHT = 480;
+enum class SurfaceStereoMode
+{
+	Undefined = -1,
+	Auto = 0,
+	AllResourcesStereo = 1,
+	AllResourcesMono = 2,
+	RenderTargetsGreaterThanRes = 3,
+	Tex2D3DGreaterThanRes = 4,
+	RenderTargetsNonSmall = 5,
+	Tex2D3DNonSmall = 6,
+	AllRenderTargets = 7,
+	AllTex2D3D = 8
+};
+enum class SquareSurfaceStereoMode
+{
+	Undefined = -1,
+	Auto = 0,
+	AllSquaresStereo = 1,
+	AllSquaresMono = 2,
+	DeferredOnly = 3,
+	RenderTargetsGreaterThanRes = 4,
+	GreaterThanRes = 5,
+	RenderTargetsNonSmall = 6,
+	NonSmall = 7,
+	RenderTargets = 8
+};
 struct Globals
 {
 	bool gInitialized;
@@ -498,8 +525,8 @@ struct Globals
 	int gForceStereo;
 	DirectMode gDirectMode;
 	bool gCreateStereoProfile;
-	int gSurfaceCreateMode;
-	int gSurfaceSquareCreateMode;
+	SurfaceStereoMode gSurfaceCreateMode;
+	SquareSurfaceStereoMode gSurfaceSquareCreateMode;
 	bool gForceNoNvAPI;
 	
 	bool auto_detect_depth_buffer;
@@ -817,8 +844,8 @@ struct Globals
 		gForceStereo(0),
 		gDirectMode(DirectMode::TNB),
 		gCreateStereoProfile(false),
-		gSurfaceCreateMode(-1),
-		gSurfaceSquareCreateMode(-1),
+		gSurfaceCreateMode(SurfaceStereoMode::Undefined),
+		gSurfaceSquareCreateMode(SquareSurfaceStereoMode::Undefined),
 		gForceNoNvAPI(false),
 		ZBufferHashToInject(0),
 		SCISSOR_DISABLE(0),

@@ -178,7 +178,7 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 	if (patch)
 	{
 		DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, -1, G->DMPerContextReg, false, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg))
 		{
 			hr = (pDeviceProxy->GetPassThroughOrigDevice1()->*OrigCreateShader)(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pNonTransformShader);
 			if (FAILED(hr)) {
@@ -188,9 +188,18 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 			else if (fileName)
 				pDeviceProxy->mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, shaderType);
 		}
+		else {
+			LogDebug(" failed to patch proxy shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, shaderType);
+			pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+		}
 		if (vPosReg >= 0)
 		{
-			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, CBNumber, G->dm_max_transform, contains2DUAV))
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg))
 			{
 				hr = (pDeviceProxy->GetPassThroughOrigDevice1()->*OrigCreateShader)(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pPatchedShader);
 				if (FAILED(hr)) {
@@ -201,6 +210,15 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 					pDeviceProxy->mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, shaderType);
 					pDeviceProxy->mHackerDevice->migotoResourceCount++;
 				}
+			}
+			else {
+				LogDebug(" failed to patch proxy shader \n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, shaderType);
+				pDeviceProxy->mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 			}
 			if (FAILED(hr))
 				hr = (pDeviceProxy->GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pNonTransformShader);
@@ -285,7 +303,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 	if (patch)
 	{
 		DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", -1, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", -1, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
 		{
 			hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pNonTransformShader);
 			if (FAILED(hr)) {
@@ -295,9 +313,18 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 			else if (fileName)
 				mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"vs");
 		}
+		else {
+			LogDebug(" failed to patch proxy vertex shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"vs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+		}
 		if (vPosReg >= 0)
 		{
-			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D))
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
 			{
 				hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pPatchedShader);
 				if (FAILED(hr)) {
@@ -308,6 +335,15 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 					mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"vs");
 					mHackerDevice->migotoResourceCount++;
 				}
+			}
+			else {
+				LogDebug(" failed to patch proxy vertex shader \n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"vs");
+				mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 			}
 			if (FAILED(hr))
 				hr = mOrigDevice1->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pNonTransformShader);
@@ -420,8 +456,18 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerPixelShader(const void* pShader
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 	if (patch)
 	{
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"ps", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"ps", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1))
 			hr = mOrigDevice1->CreatePixelShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		else
+		{
+			LogDebug(" failed to patch proxy pixel shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"ps");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+		}
 		if (!FAILED(hr) && fileName)
 			mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"ps");
 	}
@@ -480,7 +526,83 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerDomainShader(const void* pShade
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, bool patch, const wchar_t* fileName)
 {
-	return CreateHackerRasterShader<ID3D11HullShader, HackerHullShaderProxy, &ID3D11Device::CreateHullShader>(this, L"hs", pShaderBytecode, BytecodeLength, pClassLinkage, ppShader, -1, patch, fileName);
+	HRESULT hr = E_FAIL;
+	std::vector<UINT> boundResources;
+	std::vector<std::pair<UINT, UAVAccess>> uavs;
+	bool contains2DUAV = false;
+
+	ShaderByteCode bytecodeOut;
+	SIZE_T bytecodeSizeOut;
+
+	ID3D11HullShader* pRealShader = nullptr;
+	LogDebug(" create hull shader, size - %i \n", BytecodeLength);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+	if (patch)
+	{
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"hs", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1))
+			hr = mOrigDevice1->CreateHullShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+		else
+		{
+			LogDebug(" failed to patch proxy hull shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"hs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+		}
+		if (!FAILED(hr) && fileName)
+			mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"hs");
+	}
+	else if (contains2DUAV)
+	{
+		if (PatchD3D11ShaderDirectModeUAV(pShaderBytecode, BytecodeLength, &bytecodeOut, &bytecodeSizeOut))
+		{
+			hr = mOrigDevice1->CreateHullShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
+			if (fileName)
+			{
+				if (FAILED(hr))
+				{
+					LogInfo("    error creating 2D UAV patched shader.\n");
+					ID3DBlob* pBlobOrig;
+					D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					wchar_t origFileName[MAX_PATH];
+					swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"hs");
+					mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+
+					ID3DBlob* pBlobUAVArray;
+					D3DCreateBlob(bytecodeSizeOut, &pBlobUAVArray);
+					memcpy(pBlobUAVArray->GetBufferPointer(), bytecodeOut.data(), pBlobUAVArray->GetBufferSize());
+					wchar_t _fileName[MAX_PATH];
+					swprintf_s(_fileName, MAX_PATH, L"%ls-%ls_UAVArray.txt", fileName, L"hs");
+					mHackerDevice->DMWritePatchFailure(pBlobUAVArray, _fileName);
+				}
+				else
+					mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"hs");
+			}
+		}
+		else if (fileName) {
+			LogInfo("    error creating 2D UAV patched shader.\n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_OrigUAVArray.txt", fileName, L"hs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
+		}
+	}
+	if (FAILED(hr))
+		hr = mOrigDevice1->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
+
+	if (FAILED(hr)) {
+		LogInfo("    error creating hull shader.\n");
+		return hr;
+	}
+	*ppShader = new HackerHullShaderProxy(mHackerDevice, pRealShader, nullptr, 0, true, nullptr, nullptr, false, nullptr, nullptr, &boundResources, &uavs, contains2DUAV);
+
+	return hr;
+	//return CreateHackerRasterShader<ID3D11HullShader, HackerHullShaderProxy, &ID3D11Device::CreateHullShader>(this, L"hs", pShaderBytecode, BytecodeLength, pClassLinkage, ppShader, -1, patch, fileName);
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, bool patch, const wchar_t* fileName)
 {
@@ -499,11 +621,20 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerGeometryShader(const void* pSha
 	if (patch)
 	{
 		DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg))
 		{
 			hr = mOrigDevice1->CreateGeometryShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
 			if (!FAILED(hr) && fileName)
 				mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"gs");
+		}
+		else {
+			LogDebug(" failed to patch proxy geometry shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"gs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 		}
 	}
 	else {
@@ -573,11 +704,20 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 	if (patch)
 	{
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1))
 		{
 			hr = mOrigDevice1->CreateComputeShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
 			if (!FAILED(hr) && fileName)
 				mHackerDevice->writeToShaderFixes(fileName, &bytecodeOut, bytecodeSizeOut, L"cs");
+		}
+		else {
+			LogDebug(" failed to patch proxy compute shader \n");
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%ls-%ls_Orig.txt", fileName, L"cs");
+			mHackerDevice->DMWritePatchFailure(pBlobOrig, origFileName);
 		}
 			
 	}
@@ -1262,7 +1402,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateGeometryShaderWithStreamOutput(T
 	SIZE_T bytecodeSizeOut;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg))
 	{
 		ID3D11GeometryShader* pRealShader = nullptr;
 		LogDebug(" create geometry shader with stream output, size - %i \n", BytecodeLength);
@@ -1533,14 +1673,14 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateBuffer(const D3D11_BUFFER_DESC* 
 		hook_resource(pBuffer);
 		if (!(pDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && !(pDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER) && !(pDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
 		{
-			if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+			if (createMode == SurfaceCreateMode::Stereo) {
 				ID3D11Buffer* pRightBuffer = nullptr;
 				HRESULT hrRight = mOrigDevice1->CreateBuffer(pDesc, pInitialData, &pRightBuffer);
 				if (FAILED(hrRight))
 					LogDebug("Failed to create right buffer - %i \n", hrRight);
 				*ppBuffer = new HackerBuffer(pBuffer, mHackerDevice, pDesc, pRightBuffer);
 			}
-			else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+			else if (createMode != SurfaceCreateMode::Mono)
 				*ppBuffer = new HackerBuffer(pBuffer, mHackerDevice, pDesc, nullptr);
 			else
 				*ppBuffer = pBuffer;
@@ -1564,14 +1704,14 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture1D(THIS_
 	if (hr == S_OK && ppTexture1D && pTexture1D)
 	{
 		hook_resource(pTexture1D);
-		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
+		if (createMode == SurfaceCreateMode::Stereo) {
 			ID3D11Texture1D* pRightTex = nullptr;
 			HRESULT hrRight = mOrigDevice1->CreateTexture1D(pDesc, pInitialData, &pRightTex);
 			if (FAILED(hrRight))
 				LogDebug("Failed to create right texture1D - %i \n", hrRight);
 			*ppTexture1D = new HackerTexture1D(pTexture1D, mHackerDevice, pDesc, pRightTex);
 		}
-		else if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+		else if (createMode != SurfaceCreateMode::Mono)
 			*ppTexture1D = new HackerTexture1D(pTexture1D, mHackerDevice, pDesc, nullptr);
 		else
 			*ppTexture1D = pTexture1D;
@@ -1596,12 +1736,12 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 	HRESULT hr;
 	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
-	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	if ((G->dm_texture3d_creation_heuristics && _rendertarget) || createMode == SurfaceCreateMode::Stereo)
 	{
 		dm_desc = *pNewDesc;
-		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+		if (createMode == SurfaceCreateMode::Stereo)
 			_stereo = true;
-		else if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+		else if (createMode == SurfaceCreateMode::Mono)
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
@@ -1628,7 +1768,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 		//	*ppTexture3D = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, pRightTex);
 		//}
 		//else 
-		if (createMode != NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO) {
+		if (createMode != SurfaceCreateMode::Mono) {
 			HackerTexture3D *pWrappedTex = new HackerTexture3D(pTexture3D, mHackerDevice, pDesc, right_tex);
 			if (G->dm_texture3d_creation_heuristics && !_stereo && _rendertarget && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
 			{
@@ -1663,16 +1803,16 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
 	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
-	if (_rendertarget || createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	if (_rendertarget || createMode == SurfaceCreateMode::Stereo)
 	{
 		dm_desc = *pNewDesc;
-		if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+		if (createMode == SurfaceCreateMode::Stereo)
 			_stereo = true;
-		else if (createMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO)
+		else if (createMode == SurfaceCreateMode::Mono)
 			_stereo = false;
 		else if (G->mResolutionInfo.width != -1)
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
-		if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL)) && dm_desc.ArraySize == 1 && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height))
+		if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL)) && dm_desc.ArraySize == 1 && upscale_render_target_to_array(pNewDesc->Width, pNewDesc->Height))
 		{
 			_rt_stereo_mode = RenderTargetStereoMode::Array;
 			dm_desc.ArraySize *= 2;
@@ -1711,11 +1851,11 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	if (hr == S_OK && ppTexture2D)
 	{
 		hook_resource(pTexture2D);
-		if (createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || (pDesc->ArraySize == 1 && (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
+		if (createMode != SurfaceCreateMode::Mono || _rt_stereo_mode == RenderTargetStereoMode::Array || (pDesc->ArraySize == 1 && pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))
 		{
-			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO, false, false);
+			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode != SurfaceCreateMode::Mono, false, false);
 			*ppTexture2D = pWrappedTexture;
-			if (_rendertarget && !_stereo && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height)) {
+			if (_rendertarget && !_stereo && createMode != SurfaceCreateMode::Mono && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height)) {
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
 				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);

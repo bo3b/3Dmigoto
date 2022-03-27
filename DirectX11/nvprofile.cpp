@@ -48,6 +48,25 @@ struct NVStereoSetting {
 	wchar_t *name;
 };
 
+enum class StereoTextureEnable {
+	INVALID = 0,
+	COMMON_STEREO_TEXTURE_ENABLED = 0x00000001,
+	SMALL_STEREO_TEXTURE_ENABLED = 0x00000002,
+	SQUARE_STEREO_TEXTURE_ENABLED = 0x00000004,
+	DISABLE_BB_SEPARATION_IF_STEREO_TEX = 0x00000008,
+	DISABLE_BB_SEPARATION_COMPLETELY = 0x00000010,
+	COMMON_STEREO_PLANERT_ENABLED = 0x00000020,
+	ENABLE_SEPARATION_IF_ZBNULL = 0x00000080,
+	DISABLE_TEX_SEPARATION_IF_STEREO_TEX = 0x00000200,
+	ENABLE_SEPARATION_IF_MONORT = 0x00000400,
+	DISABLE_FULLSCREEN_A8R8G8B8_STEREO_TEXTURES = 0x00000800,
+	DISABLE_SMALL_SQUARE_STEREO_TEXTURES = 0x00001000,
+	ENABLE_ALL_STEREO_ZB_SIZES = 0x00002000,
+	ENABLE_NULLFORMAT_PRIMSIZE_RT = 0x00004000,
+	DISABLE_ALL_NULLFORMAT_RT = 0x00008000,
+	ENABLE_VSSTEREO_SHADERS_WITHOUT_CONST = 0x00040000
+};
+SENSIBLE_ENUM(StereoTextureEnable);
 static NVStereoSetting NVStereoSettingNames[] = {
 	// Same name we decided to use in nvidia profile inspector:
 	{0x701EB457, false, false, L"StereoProfile"},
@@ -939,6 +958,141 @@ NvDRSProfileHandle get_cur_nv_profile(NvDRSSessionHandle session)
 	}
 
 	return profile;
+}
+static NvU32 StereoTextureEnableKeys[3] = { 0x70EDB381 , 0x70E1518C, 0x70c0125e };
+void update_globals_from_profile_flags()
+{
+	NvAPI_Status status = NVAPI_OK;
+	NvDRSSessionHandle session = 0;
+	NvDRSProfileHandle profile = nullptr;
+	NVDRS_SETTING driver_setting = { 0 };
+	unsigned int dval = 0;
+	if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
+	{
+		driver_setting.version = NVDRS_SETTING_VER;
+		profile = get_cur_nv_profile(session);
+	}
+	ProfileSettings::iterator i;
+	i = profile_settings.find(0x70f8e408);
+	if (i != profile_settings.end()) {
+		LogDebug(" Setting DX10VSCBNumber from profile section, profile key - 0x70f8e408, profile value - 0x%08x \n", i->second.u32CurrentValue);
+		G->DX10VSCBNumber = i->second.u32CurrentValue;
+	}
+	else if (profile)
+	{
+		status = NvAPI_DRS_GetSetting(session, profile, 0x70f8e408, &driver_setting);
+		if (status == NVAPI_OK) {
+			dval = decode_internal_dword(0x70f8e408, driver_setting.u32CurrentValue);
+			LogDebug(" Setting DX10VSCBNumber from driver profile, profile key - 0x70f8e408, profile value - 0x%08x \n", dval);
+			G->DX10VSCBNumber = dval;
+		}
+	}
+	i = profile_settings.find(0x70092d4a);
+	if (i != profile_settings.end()) {
+		LogDebug(" Setting DX10DSCBNumber from profile section, profile key - 0x70092d4a, profile value - 0x%08x \n", i->second.u32CurrentValue);
+		G->DX10DSCBNumber = i->second.u32CurrentValue;
+	}
+	else if (profile)
+	{
+		status = NvAPI_DRS_GetSetting(session, profile, 0x70092d4a, &driver_setting);
+		if (status == NVAPI_OK) {
+			dval = decode_internal_dword(0x70092d4a, driver_setting.u32CurrentValue);
+			LogDebug(" Setting DX10DSCBNumber from driver profile, profile key - 0x70092d4a, profile value - 0x%08x \n", dval);
+			G->DX10DSCBNumber = dval;
+		}
+	}
+	if (G->gSurfaceSquareCreateMode < SquareSurfaceStereoMode::AllSquaresStereo || G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo)
+	{
+		for (int x = 0; x < 3; x++)
+		{
+			i = profile_settings.find(StereoTextureEnableKeys[x]);
+			if (i != profile_settings.end())
+			{
+				if (G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo && (i->second.u32CurrentValue & (NvU32)StereoTextureEnable::SMALL_STEREO_TEXTURE_ENABLED)) {
+					LogDebug(" Overriding gSurfaceCreateMode = AllTex2D3D (8) from profile section, profile key - 0x%08x, profile value - 0x%08x \n", StereoTextureEnableKeys[x], i->second.u32CurrentValue);
+					G->gSurfaceCreateMode = SurfaceStereoMode::AllTex2D3D;
+				}
+				
+				if (G->gSurfaceSquareCreateMode < SquareSurfaceStereoMode::AllSquaresStereo)
+				{
+					if (i->second.u32CurrentValue & (NvU32)StereoTextureEnable::SQUARE_STEREO_TEXTURE_ENABLED) {
+						if (i->second.u32CurrentValue & (NvU32)StereoTextureEnable::DISABLE_SMALL_SQUARE_STEREO_TEXTURES) {
+							LogDebug(" Overriding gSurfaceSquareCreateMode = GreaterThanRes (5) from profile section, profile key - 0x%08x, profile value - 0x%08x \n", StereoTextureEnableKeys[x], i->second.u32CurrentValue);
+							G->gSurfaceSquareCreateMode = SquareSurfaceStereoMode::GreaterThanRes;
+						}
+						else {
+							LogDebug(" Overriding gSurfaceSquareCreateMode = AllSquaresStereo (1) from profile section, profile key - 0x%08x, profile value - 0x%08x \n", StereoTextureEnableKeys[x], i->second.u32CurrentValue);
+							G->gSurfaceSquareCreateMode = SquareSurfaceStereoMode::AllSquaresStereo;
+						}
+					}
+				}	
+			}
+			else if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, StereoTextureEnableKeys[x], &driver_setting);
+				if (status == NVAPI_OK)
+				{
+					dval = decode_internal_dword(StereoTextureEnableKeys[x], driver_setting.u32CurrentValue);
+					if (G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo && (dval & (NvU32)StereoTextureEnable::SMALL_STEREO_TEXTURE_ENABLED)) {
+						LogDebug(" Overriding gSurfaceCreateMode = AllTex2D3D (8) from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, dval);
+						G->gSurfaceCreateMode = SurfaceStereoMode::AllTex2D3D;
+					}
+
+					if (G->gSurfaceSquareCreateMode < SquareSurfaceStereoMode::AllSquaresStereo)
+					{
+						if (dval & (NvU32)StereoTextureEnable::SQUARE_STEREO_TEXTURE_ENABLED) {
+							if (dval & (NvU32)StereoTextureEnable::DISABLE_SMALL_SQUARE_STEREO_TEXTURES) {
+								LogDebug(" Overriding gSurfaceSquareCreateMode = GreaterThanRes (5) from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, dval);
+								G->gSurfaceSquareCreateMode = SquareSurfaceStereoMode::GreaterThanRes;
+							}
+							else {
+
+								LogDebug(" Overriding gSurfaceSquareCreateMode = AllSquaresStereo (1) from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, dval);
+								G->gSurfaceSquareCreateMode = SquareSurfaceStereoMode::AllSquaresStereo;;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void direct_mode_profile_flags()
+{
+	ProfileSettings::iterator i;
+	i = profile_settings.find(0x70ccb5f0);
+	if (i != profile_settings.end())
+	{
+		if (i->second.u32CurrentValue & 0x00000400) {
+			DWORD cur = i->second.u32CurrentValue;
+			i->second.u32CurrentValue &= ~0x00000400;
+			LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode from profile section (0x%08x)->(0x%08x)\n", cur, i->second.u32CurrentValue);
+		}
+	}
+	else {
+		NvAPI_Status status = NVAPI_OK;
+		NvDRSSessionHandle session = 0;
+		NvDRSProfileHandle profile = nullptr;
+		NVDRS_SETTING driver_setting = { 0 };
+		if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
+		{
+			driver_setting.version = NVDRS_SETTING_VER;
+			profile = get_cur_nv_profile(session);
+			if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x70ccb5f0, &driver_setting);
+				if (status == NVAPI_OK) {
+					DWORD cur = driver_setting.u32CurrentValue;
+					driver_setting.u32CurrentValue &= ~0x00000400;
+					profile_settings[0x70ccb5f0] = driver_setting;
+					LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
+				}
+			}
+		}
+		if (session)
+			NvAPI_DRS_DestroySession(session);
+	}
 }
 
 // This function logs the contents of all profiles that may have an influence

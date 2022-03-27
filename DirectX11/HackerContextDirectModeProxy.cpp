@@ -353,78 +353,128 @@ void HackerContextDirectModeProxy::Bind3DMigotoResources()
 
 void HackerContextDirectModeProxy::CopyResource(HackerResource* pHackerResDst, HackerResource* pHackerResSrc, ID3D11Resource* pOrigResourceDst, ID3D11Resource* pOrigResourceSrc)
 {
+	if (pHackerResSrc && pHackerResSrc->is_stereo() && pHackerResDst && pHackerResDst->stereoAllowed && !pHackerResDst->is_stereo())
+		pHackerResDst->deferred_stereoize();
+	bool srcArray = false;
+	bool dstArray = false;
+	if (pHackerResSrc && pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Array)
+		srcArray = true;
+	if (pHackerResDst && pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Array)
+		dstArray = true;
+
 	if (pHackerResSrc && pHackerResSrc->is_stereo())
 	{
-		if (!pHackerResDst || !pHackerResDst->stereoAllowed)
+		if (pHackerResDst && pHackerResDst->is_stereo())
 		{
-			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-				mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-			else
+			if (srcArray)
 			{
-				for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++)
-					mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
-			}
-		}
-		else {
-			if (!pHackerResDst->is_stereo())
-				pHackerResDst->deferred_stereoize();
-			if (pHackerResSrc->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-			{
-				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+				if (dstArray)
 				{
 					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-					mOrigContext1->CopyResource(pHackerResDst->rightResource, pHackerResSrc->rightResource);
 				}
 				else {
-					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
-						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
-						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip + pHackerResSrc->mip_levels, 0, 0, 0, pHackerResSrc->rightResource, mip, nullptr);
-					}
-				}
-			}
-			else
-			{
-				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-				{
 					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
 						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
 						mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, mip, 0, 0, 0, pOrigResourceSrc, mip + pHackerResSrc->mip_levels, nullptr);
 					}
-				}else
-					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-			}
-		}
-	}
-	else {
-		if (pHackerResDst)
-		{
-			if (pHackerResDst->is_stereo())
-			{
-				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-				{
-					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-					mOrigContext1->CopyResource(pHackerResDst->rightResource, pOrigResourceSrc);
 				}
-				else {
+			}
+			else {
+				if (dstArray)
+				{
 					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++) {
 						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
-						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, (mip + (pHackerResDst->array_size * pHackerResDst->mip_levels)), 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip + pHackerResDst->mip_levels, 0, 0, 0, pHackerResSrc->rightResource, mip, nullptr);
 					}
 				}
-			}
-			else
-			{
-				if (pHackerResDst->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+				else {
 					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
-				else
+					mOrigContext1->CopyResource(pHackerResDst->rightResource, pHackerResSrc->rightResource);
+				}
+			}
+		}
+		else {
+			if (srcArray)
+			{
+				if (dstArray)
 				{
 					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++)
 						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
 				}
+				else {
+					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++)
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}
+			}
+			else {
+				if (dstArray)
+				{
+					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++)
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}
+				else {
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+				}
 			}
 		}
-		else
-			mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+	}
+	else {
+		if (pHackerResDst && pHackerResDst->is_stereo())
+		{
+			if (srcArray)
+			{
+				if (dstArray)
+				{
+					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++) {
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip + pHackerResDst->mip_levels, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+					}
+				}
+				else {
+					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++) {
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pHackerResDst->rightResource, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+					}
+				}
+			}
+			else {
+				if (dstArray)
+				{
+					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++) {
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip + pHackerResDst->mip_levels, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+					}
+				}
+				else {
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+					mOrigContext1->CopyResource(pHackerResDst->rightResource, pOrigResourceSrc);
+				}
+			}
+		}
+		else {
+			if (srcArray)
+			{
+				if (dstArray)
+				{
+					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++)
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}
+				else {
+					for (UINT mip = 0; mip < pHackerResSrc->mip_levels; mip++)
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}
+			}
+			else {
+				if (dstArray)
+				{
+					for (UINT mip = 0; mip < pHackerResDst->mip_levels; mip++)
+						mOrigContext1->CopySubresourceRegion(pOrigResourceDst, mip, 0, 0, 0, pOrigResourceSrc, mip, nullptr);
+				}
+				else {
+					mOrigContext1->CopyResource(pOrigResourceDst, pOrigResourceSrc);
+				}
+			}
+		}
 	}
 }
 
@@ -1432,7 +1482,15 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 }
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
-	RasterizerShaderBeforeDraw<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSSetShaderResources>(this, call_info, mHackerContext->mSetHullShader, &mHackerContext->hs_shader_resources, &mHackerContext->switch_after_draw_hs, &mHackerContext->NumBatchesHS);
+	if (mHackerContext->mSetHullShader->mBoundTextures.size() > 0)
+	{
+		call_info->resources_bound = true;
+		SwitchShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(call_info, mHackerContext->mSetHullShader, &mHackerContext->hs_shader_resources, &mHackerContext->switch_after_draw_hs, &mHackerContext->NumBatchesHS, mHackerContext->draw_eye);
+	}
+	else
+		mHackerContext->NumBatchesHS = 0;
+	ShaderUAVsBeforeDraw(call_info, mHackerContext->mSetHullShader);
+	//RasterizerShaderBeforeDraw<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSSetShaderResources>(this, call_info, mHackerContext->mSetHullShader, &mHackerContext->hs_shader_resources, &mHackerContext->switch_after_draw_hs, &mHackerContext->NumBatchesHS);
 }
 void HackerContextDirectModeProxy::DomainShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
@@ -1486,7 +1544,9 @@ void HackerContextDirectModeProxy::PixelShaderAfterRenderTargets(DrawCallInfoDM*
 }
 void HackerContextDirectModeProxy::HullShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
-	RasterizerShaderAfterRenderTargets<HackerHullShader>(mHackerContext, call_info, mHackerContext->mSetHullShader);
+	if (mHackerContext->mSetHullShader->mShaderFix)
+		mHackerContext->mSetHullShader->BindBuffers(mHackerContext, call_info);
+	//RasterizerShaderAfterRenderTargets<HackerHullShader>(mHackerContext, call_info, mHackerContext->mSetHullShader);
 }
 void HackerContextDirectModeProxy::DomainShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
@@ -2815,17 +2875,17 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::HSSetShader(THIS_
 				mHackerContext->mSetHullShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
 		}
-		if (mHackerContext->mSetHullShader->mVPosReg >= 0)
+		/*if (mHackerContext->mSetHullShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesHS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
 				mHackerContext->mSetHullClassInstances[i] = ppClassInstances[i];
 		}
-		else
-		{
+		else*/
+		//{
 			mHackerContext->mSetRealShaderHS = mHackerContext->mSetHullShader->mOrigShader;
 			mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
-		}
+		//}
 	}
 	else {
 		mHackerContext->mSetRealShaderHS = nullptr;
@@ -3477,7 +3537,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::HSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	GetRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetHullShader, &mHackerContext->mSetHullClassInstances, mHackerContext->mNumClassInstancesHS);
+	GetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetHullShader);
+	//GetRasterShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSGetShader>(ppHullShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetHullShader, &mHackerContext->mSetHullClassInstances, mHackerContext->mNumClassInstancesHS);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::HSGetSamplers(THIS_

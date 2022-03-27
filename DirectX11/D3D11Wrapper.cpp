@@ -104,78 +104,7 @@ static bool InitializeDLL()
 	log_nv_driver_version();
 	log_check_and_update_nv_profiles();
 	if (G->gForceStereo == 2)
-	{
-		NvAPI_Status status = NVAPI_OK;
-		NvDRSSessionHandle session = 0;
-		NvDRSProfileHandle profile = nullptr;
-		NVDRS_SETTING driver_setting = { 0 };
-		if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
-		{
-			driver_setting.version = NVDRS_SETTING_VER;
-			profile = get_cur_nv_profile(session);
-		}
-		ProfileSettings::iterator i;
-		i = profile_settings.find(0x70f8e408);
-		if (i != profile_settings.end())
-			G->DX10VSCBNumber = i->second.u32CurrentValue;
-		else if (profile)
-		{
-			status = NvAPI_DRS_GetSetting(session, profile, 0x70f8e408, &driver_setting);
-			if (status == NVAPI_OK)
-				G->DX10VSCBNumber = driver_setting.u32CurrentValue;
-		}
-		i = profile_settings.find(0x70092d4a);
-		if (i != profile_settings.end())
-			G->DX10DSCBNumber = i->second.u32CurrentValue;
-		else if (profile)
-		{
-			status = NvAPI_DRS_GetSetting(session, profile, 0x70092d4a, &driver_setting);
-			if (status == NVAPI_OK)
-				G->DX10DSCBNumber = driver_setting.u32CurrentValue;
-		}
-		if (G->gSurfaceSquareCreateMode == -1)
-		{
-			i = profile_settings.find(0x70EDB381);
-			if (i != profile_settings.end())
-			{
-				if (i->second.u32CurrentValue == 0x00000027)
-					G->gSurfaceSquareCreateMode = 2;
-			}
-			else if (profile)
-			{
-				status = NvAPI_DRS_GetSetting(session, profile, 0x70EDB381, &driver_setting);
-				if (status == NVAPI_OK)
-					if (driver_setting.u32CurrentValue == 0x00000027)
-						G->gSurfaceSquareCreateMode = 2;
-			}
-			i = profile_settings.find(0x70E1518C);
-			if (i != profile_settings.end())
-			{
-				if (i->second.u32CurrentValue == 0x00000027)
-					G->gSurfaceSquareCreateMode = 2;
-			}
-			else if (profile)
-			{
-				status = NvAPI_DRS_GetSetting(session, profile, 0x70E1518C, &driver_setting);
-				if (status == NVAPI_OK)
-					if (driver_setting.u32CurrentValue == 0x00000027)
-						G->gSurfaceSquareCreateMode = 2;
-			}
-			i = profile_settings.find(0x70C0125E);
-			if (i != profile_settings.end())
-			{
-				if (i->second.u32CurrentValue == 0x00000027)
-					G->gSurfaceSquareCreateMode = 2;
-			}
-			else if (profile)
-			{
-				status = NvAPI_DRS_GetSetting(session, profile, 0x70C0125E, &driver_setting);
-				if (status == NVAPI_OK)
-					if (driver_setting.u32CurrentValue == 0x00000027)
-						G->gSurfaceSquareCreateMode = 2;
-			}
-		}
-	}
+		update_globals_from_profile_flags();
 
 	// This sequence is to make the force_no_nvapi work.  When the game pCars
 	// starts it calls NvAPI_Initialize that we want to return an error for.
