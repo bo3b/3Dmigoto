@@ -191,7 +191,7 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 		}
 		else {
 			if (pShader->mShaderFix)
-				pShader->BindBuffers(context, call_info);
+				pShader->BindMonoBuffers(context, call_info);
 			else
 				pShader->DeferredSetNonFixedShader(context);
 
@@ -423,19 +423,24 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 	if (mSetDomainShader != nullptr)
 	{
 		if (autoScissor) {
-			mSetDomainShader->BindBuffers(this, &data->call_info_dm);
 			if (!data->call_info_dm.transformShader && mSetDomainShader->mVPosReg >= 0) {
+				mSetDomainShader->BindBuffers(this, &data->call_info_dm);
 				mSetDomainShader->DeferredSetTransformAutoScissorShader(this);
 				data->call_info_dm.transformShader = mSetDomainShader;
 			}
-			else
+			else {
+				mSetDomainShader->BindMonoBuffers(this, &data->call_info_dm);
 				mSetDomainShader->DeferredSetAutoScissorShader(this);
+			}
 		}
 		else if (mSetDomainShader->mShaderFix)
 		{
-			mSetDomainShader->BindBuffers(this, &data->call_info_dm);
-			if (!data->call_info_dm.transformShader && mSetDomainShader->mVPosReg >= 0)
+			if (!data->call_info_dm.transformShader && mSetDomainShader->mVPosReg >= 0) {
+				mSetDomainShader->BindBuffers(this, &data->call_info_dm);
 				data->call_info_dm.transformShader = mSetDomainShader;
+			}
+			else 
+				mSetDomainShader->BindMonoBuffers(this, &data->call_info_dm);
 		}
 		else if (mSetDomainShader->mScissorRectShaderPermitted)
 		{
@@ -507,19 +512,23 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsAutoScissor(DrawContextDM
 	if (mSetVertexShader != nullptr)
 	{
 		if (autoScissor) {
-			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
 			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0) {
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
 				mSetVertexShader->DeferredSetTransformAutoScissorShader(this);
 				data->call_info_dm.transformShader = mSetVertexShader;
 			}
-			else
+			else {
+				mSetVertexShader->BindMonoBuffers(this, &data->call_info_dm);
 				mSetVertexShader->DeferredSetAutoScissorShader(this);
+			}
 		}
 		else if (mSetVertexShader->mShaderFix)
 		{
-			mSetVertexShader->BindBuffers(this, &data->call_info_dm);
-			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0)
+			if (!data->call_info_dm.transformShader && mSetVertexShader->mVPosReg >= 0) {
+				mSetVertexShader->BindBuffers(this, &data->call_info_dm);
 				data->call_info_dm.transformShader = mSetVertexShader;
+			}else
+				mSetVertexShader->BindMonoBuffers(this, &data->call_info_dm);
 		}
 		else if (mSetVertexShader->mHudShader)
 		{
@@ -663,7 +672,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			if (data.call_info.skip)
 				goto out_profile;
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
-			data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
+			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargets(&data);
 			//CopyMatrix(game_res_viewport, partial_scissor, data);
 			goto out_profile;
@@ -676,7 +685,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		if (data.call_info.skip)
 			goto out_profile;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
-		data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
+		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargetsAutoScissor(&data, game_res_viewport,(scissorCount == (data.call_info_dm.rasterShaderCount + 1)));
 		//CopyMatrix(game_res_viewport, partial_scissor, data);
 	}
@@ -685,7 +694,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		if (data.call_info.skip)
 			goto out_profile;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
-		data.call_info_dm.eyeBufferPair = dmPerEyeBuffers(draw_eye);
+		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargets(&data, game_res_viewport);
 		//CopyMatrix(game_res_viewport, partial_scissor, data);
 	}
@@ -1110,7 +1119,7 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 	{
 		if (mSetComputeShader->mShaderFix)
 		{
-			data->call_info_dm.eyeBufferPair = dmPerEyeBuffers(dispatch_eye);
+			dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
 			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
 		}
 		if (mSetComputeShader->mShaderOverride) {
@@ -3993,20 +4002,24 @@ void HackerContextDirectMode::GetShader(ID3D11Shader** ppShader, ID3D11ClassInst
 		}
 	}
 }
-EyeBufferPair* HackerContextDirectMode::dmPerEyeBuffers(Eye eye)
+void HackerContextDirectMode::dmPerEyeBuffers(Eye eye, DrawCallInfoDM *call_info)
 {
 	if (eye == Eye::Left)
 	{
 		if (transform_applied)
-			return &GetHackerDevice()->left_right;
+			call_info->eyeBufferPair = &GetHackerDevice()->left_right;
 		else
-			return &GetHackerDevice()->mono_left_right;
+			call_info->eyeBufferPair = &GetHackerDevice()->mono_left_right;
+
+		call_info->monoEyeBufferPair = &GetHackerDevice()->mono_left_right;
 	}
 	else {
 		if (transform_applied)
-			return &GetHackerDevice()->right_left;
+			call_info->eyeBufferPair = &GetHackerDevice()->right_left;
 		else
-			return &GetHackerDevice()->mono_right_left;
+			call_info->eyeBufferPair = &GetHackerDevice()->mono_right_left;
+
+		call_info->monoEyeBufferPair = &GetHackerDevice()->mono_right_left;
 	}
 }
 // This function makes sure that the StereoParams and IniParams resources

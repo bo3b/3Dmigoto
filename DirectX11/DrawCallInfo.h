@@ -76,6 +76,7 @@ struct DrawCallInfoDM
 {
 	UINT rasterShaderCount;
 	UINT dmPerDrawBufferSwitchCount;
+	UINT dmPerDrawMonoBufferSwitchCount;
 	DrawCallInfoDM();
 	DrawCallInfoDM(Eye eye);
 	bool resources_bound;
@@ -87,4 +88,5 @@ struct DrawCallInfoDM
 	int force_transform;
 	HackerRasterizerShader* transformShader;
 	EyeBufferPair* eyeBufferPair;
+	EyeBufferPair* monoEyeBufferPair;
 };

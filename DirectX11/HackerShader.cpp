@@ -246,9 +246,28 @@ static void _BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call
 	else
 		*ppCurrentlyBound = call_info->eyeBufferPair->pCurrent;
 }
+template<void(__stdcall ID3D11DeviceContext::* OrigSetSRVs)(UINT StartSlot, UINT NumSRVs, ID3D11ShaderResourceView* const* ppSRVs)>
+static void _BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info, ID3D11ShaderResourceView** ppCurrentlyBound, HackerShader* pHackerShader)
+{
+	if (*ppCurrentlyBound == nullptr || *ppCurrentlyBound != call_info->monoEyeBufferPair->pCurrent)
+		(pContext->GetActualPassThroughOrigContext1()->*OrigSetSRVs)(G->StereoParamsReg, 1, &call_info->monoEyeBufferPair->pCurrent);
+
+	if (call_info->duplicate)
+	{
+		pContext->dmPerDrawMonoBufferSwitch[call_info->dmPerDrawMonoBufferSwitchCount] = OrigSetSRVs;
+		call_info->dmPerDrawMonoBufferSwitchCount++;
+		*ppCurrentlyBound = call_info->monoEyeBufferPair->pOtherEye;
+	}
+	else
+		*ppCurrentlyBound = call_info->monoEyeBufferPair->pCurrent;
+}
 void HackerVertexShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
 {
 	_BindBuffers<&ID3D11DeviceContext::VSSetShaderResources>(pContext, call_info, &pContext->vsBoundPerEyeBuffer, this);
+}
+void HackerVertexShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::VSSetShaderResources>(pContext, call_info, &pContext->vsBoundPerEyeBuffer, this);
 }
 //void HackerVertexShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{
@@ -651,6 +670,10 @@ void HackerPixelShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallI
 {
 	_BindBuffers<&ID3D11DeviceContext::PSSetShaderResources>(pContext, call_info, &pContext->psBoundPerEyeBuffer, this);
 }
+void HackerPixelShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::PSSetShaderResources>(pContext, call_info, &pContext->psBoundPerEyeBuffer, this);
+}
 void HackerPixelShader::DeferredSetAutoScissorShader(HackerContextDirectMode* pContext)
 {
 	if (pContext->mSetRealShaderPS != mAutoScissorShader) {
@@ -835,6 +858,10 @@ void HackerGeometryShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* 
 void HackerGeometryShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
 {
 	_BindBuffers<&ID3D11DeviceContext::GSSetShaderResources>(pContext, call_info, &pContext->gsBoundPerEyeBuffer, this);
+}
+void HackerGeometryShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::GSSetShaderResources>(pContext, call_info, &pContext->gsBoundPerEyeBuffer, this);
 }
 void HackerGeometryShader::DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext)
 {
@@ -1043,6 +1070,10 @@ void HackerHullShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pCon
 void HackerHullShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
 {
 	_BindBuffers<&ID3D11DeviceContext::HSSetShaderResources>(pContext, call_info, &pContext->hsBoundPerEyeBuffer, this);
+}
+void HackerHullShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::HSSetShaderResources>(pContext, call_info, &pContext->hsBoundPerEyeBuffer, this);
 }
 //void HackerHullShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{
@@ -1316,6 +1347,10 @@ void HackerDomainShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* pC
 void HackerDomainShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
 {
 	_BindBuffers<&ID3D11DeviceContext::DSSetShaderResources>(pContext, call_info, &pContext->dsBoundPerEyeBuffer, this);
+}
+void HackerDomainShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::DSSetShaderResources>(pContext, call_info, &pContext->dsBoundPerEyeBuffer, this);
 }
 //void HackerDomainShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{
@@ -1694,6 +1729,10 @@ void HackerComputeShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* p
 void HackerComputeShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
 {
 	_BindBuffers<&ID3D11DeviceContext::CSSetShaderResources>(pContext, call_info, &pContext->csBoundPerEyeBuffer, this);
+}
+void HackerComputeShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+{
+	_BindMonoBuffers<&ID3D11DeviceContext::CSSetShaderResources>(pContext, call_info, &pContext->csBoundPerEyeBuffer, this);
 }
 //void HackerComputeShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{

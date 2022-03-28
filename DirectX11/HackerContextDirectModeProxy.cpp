@@ -647,6 +647,8 @@ void HackerContextDirectModeProxy::SwitchResources(DrawCallInfoDM *call_info)
 				//SwitchDMStereoBufferRight();
 				for (UINT i = 0; i < call_info->dmPerDrawBufferSwitchCount; i++)
 					(mOrigContext1->*(mHackerContext->dmPerDrawBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pOtherEye);
+				for (UINT i = 0; i < call_info->dmPerDrawMonoBufferSwitchCount; i++)
+					(mOrigContext1->*(mHackerContext->dmPerDrawMonoBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->monoEyeBufferPair->pOtherEye);
 				if (((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
 					if (!mHackerContext->stereo_rt_bound && (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo()))
 						SwitchDMOutputMergerDepthStencilRight();
@@ -669,6 +671,8 @@ void HackerContextDirectModeProxy::SwitchResources(DrawCallInfoDM *call_info)
 			mHackerContext->draw_eye = Eye::Left;
 			for (UINT i = 0; i < call_info->dmPerDrawBufferSwitchCount; i++)
 				(mOrigContext1->*(mHackerContext->dmPerDrawBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pOtherEye);
+			for (UINT i = 0; i < call_info->dmPerDrawMonoBufferSwitchCount; i++)
+				(mOrigContext1->*(mHackerContext->dmPerDrawMonoBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->monoEyeBufferPair->pOtherEye);
 
 			if (((mHackerContext->mono_rtvs_bound || mHackerContext->stereo_rt_bound) && (call_info->mono_uav_outputs || mHackerContext->stereo_uav_bound)) && (!mHackerContext->render_target_arrays || mHackerContext->mono_rtvs_bound))
 				SwitchDMOutputMergerLeft();
@@ -1465,18 +1469,20 @@ static void RasterizerShaderBeforeDraw(HackerContextDirectModeProxy *context, Dr
 template<class HackerShader>
 static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context, DrawCallInfoDM* call_info, HackerShader* pShader)
 {
-	pShader->BindBuffers(context, call_info);
 	if (pShader->mVPosReg >= 0)
 	{
 		if (!call_info->transformShader) {
+			pShader->BindBuffers(context, call_info);
 			call_info->transformShader = pShader;
 			pShader->DeferredSetTransformShader(context);
 		}
 		else {
 			if (pShader->mNonFixedShader)
 				pShader->DeferredSetNonFixedShader(context);
-			else
+			else {
+				pShader->BindMonoBuffers(context, call_info);
 				pShader->DeferredSetTransformShader(context);
+			}
 		}
 	}
 }
@@ -1674,7 +1680,7 @@ void HackerContextDirectModeProxy::BeforeDraw(DrawCallInfoDM &data)
 		Profiling::start(&profiling_state);
 	ShadersBeforeDraw(&data);
 	RenderTargetsBeforeDraw(&data);
-	data.eyeBufferPair = mHackerContext->dmPerEyeBuffers(mHackerContext->draw_eye);
+	mHackerContext->dmPerEyeBuffers(mHackerContext->draw_eye, &data);
 	ShadersAfterRenderTargets(&data);
 out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)

@@ -169,7 +169,13 @@ public:
 		UINT         StartSlot,
 		UINT         NumSRVs,
 		ID3D11ShaderResourceView* const* ppSRVs);
-	EyeBufferPair* dmPerEyeBuffers(Eye eye);
+	void((__stdcall ID3D11DeviceContext::* dmPerDrawMonoBufferSwitch[5])) (THIS_
+		UINT         StartSlot,
+		UINT         NumSRVs,
+		ID3D11ShaderResourceView* const* ppSRVs);
+
+
+	void dmPerEyeBuffers(Eye eye, DrawCallInfoDM* call_info);
 
 	std::unordered_map<ID3D11CommandList*, CommandListStats> commandListStats;
 
