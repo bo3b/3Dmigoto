@@ -3347,7 +3347,7 @@ D3D11_UNORDERED_ACCESS_VIEW_DESC HackerDeviceDirectMode::uav_desc(const D3D11_UN
 	// have a copy for every shader seen. If we are performing any sort of deferred shader replacement, such as pipline
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
-	if (G->hunting || deferPatch || !shader_regex_groups.empty()) {
+	if (G->hunting || deferPatch || (!shader_regex_groups.empty() && G->config_reloadable)) {
 		ID3DBlob* blob;
 		if (bytecodeSizeOut)
 		{
