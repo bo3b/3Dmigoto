@@ -105,6 +105,7 @@ private:
 	void UpdateScissorBuffer(HackerRasterizerShader* pTransformShader);
 	bool findPatchSetDeferredAutoScissorShaders(HackerRasterizerShader* pShaderFeedingRasterizer);
 	bool BeforeDispatch(DispatchContextDM* data);
+	void ShadersBeforeDrawFixDisabled(DrawContextDM* data);
 	void ShadersBeforeDraw(DrawContextDM* data);
 	void ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport);
 	void ShadersAfterRenderTargets(DrawContextDM* data);

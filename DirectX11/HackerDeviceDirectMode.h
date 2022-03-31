@@ -135,26 +135,27 @@ private:
 	HackerSwapChainDirectMode *mHackerSwapChainDM;
 
 	void PossibleDepthBuffer(HackerTexture2D * pHackerTex);
-	template< void(HackerDeviceDirectMode::*Analysis)(
-		UINT64 hash, const void *pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int *pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex)>
-	bool convert_shader_fix_dm(UINT64 hash,
-		const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, string &shaderModel, FILETIME &ftWrite, wstring &headerLine, const char * &overrideShaderModel, ShaderByteCode &bytecodeOut, SIZE_T &bytecodeSizeOut, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int CBNumber );
-	void dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
-	void dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int *pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex);
+	template< void(HackerDeviceDirectMode::* Analysis)(
+		UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)>
+		bool convert_shader_fix_dm(UINT64 hash,
+			const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int CBNumber);
+	void dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
+	void dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
 	void dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
-	void dm_shader_replacement_analysis(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex);
+	void dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex);
 
 	template <class ID3D11Shader, class ID3D11ShaderWrapper,
-		HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-			__in const void *pShaderBytecode,
+		HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+			__in const void* pShaderBytecode,
 			__in SIZE_T BytecodeLength,
-			__in_opt ID3D11ClassLinkage *pClassLinkage,
-			__out_opt ID3D11Shader **ppShader),
-		void(HackerDeviceDirectMode::*Analysis)(
-			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex),
-		HRESULT(HackerDeviceDirectMode::*ReplaceShader)(
-			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11Shader *pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper **ppShaderWrapper)>
+			__in_opt ID3D11ClassLinkage* pClassLinkage,
+			__out_opt ID3D11Shader** ppShader),
+		void(HackerDeviceDirectMode::* Analysis)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex),
+		HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param>* pOutput_signature, std::size_t* pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9>* pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper** ppShaderWrapper), 
+		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 	HRESULT ReplaceShaderFromShaderFixes(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ID3D11ShaderWrapper **ppShaderWrapper, int CBNumber);
 	
@@ -204,20 +205,21 @@ private:
 		SIZE_T *pBytecodeSizeOut, bool *pDeferPatch, std::wstring* pInfoText, HackerComputeShader **ppShaderWrapper);
 	HRESULT CreateStereoParamResources();
 
-	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
-		__in const void *pShaderBytecode,
+	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+		__in const void* pShaderBytecode,
 		__in SIZE_T BytecodeLength,
-		__in_opt ID3D11ClassLinkage *pClassLinkage,
-		__out_opt ID3D11Shader **ppShader),
-		HRESULT(HackerDeviceDirectMode::*ProcessShader)(
-		UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride **ppShaderOverride, ShaderByteCode *pBytecodeOut,
-			SIZE_T *pBytecodeSizeOut, bool *pDeferPatch, std::wstring* pInfoText, ID3D11ShaderWrapper **ppShaderWrapper), 
-		void(HackerDeviceDirectMode::*Analysis)(
-			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, wchar_t *shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param> *pOutputSignature, std::size_t *pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9> *pGeometryShaders, int* pVPosReg, int *pMaxOutputReg, bool* pContainsRTArrayIndex),
-		HRESULT(HackerDeviceDirectMode::*ReplaceShader)(
-			UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11Shader *pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper **ppShaderWrapper)>
+		__in_opt ID3D11ClassLinkage* pClassLinkage,
+		__out_opt ID3D11Shader** ppShader),
+		HRESULT(HackerDeviceDirectMode::* ProcessShader)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
+			SIZE_T* pBytecodeSizeOut, bool* pDeferPatch, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper),
+		void(HackerDeviceDirectMode::* Analysis)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex),
+		HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param>* pOutput_signature, std::size_t* pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9>* pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper** ppShaderWrapper),
+		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 	STDMETHODIMP CreateShader(THIS_
 		/* [annotation] */
 		__in  const void *pShaderBytecode,
@@ -233,7 +235,28 @@ private:
 	HackerBuffer* mStereoParamsBuf;
 	HackerShaderResourceView* mStereoParamsSRV;
 
+	HRESULT CreateOriginalVertexShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppShader);
+	HRESULT CreateOriginalPixelShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader);
+	HRESULT CreateOriginalDomainShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader);
+	HRESULT CreateOriginalHullShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader);
+	HRESULT CreateOriginalGeometryShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader);
+	HRESULT CreateOriginalComputeShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader);
+
 public:
+
+	template <class ID3D11Shader,
+		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
+	>
+		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType,
+			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
+
 	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);
 	void ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resource* src_resource, CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state);
 	//ID3D11ShaderResourceView* stereoParamSRV() override;

@@ -1313,7 +1313,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void
 			LogInfo("    error replacing shader.\n");
 			return hr;
 		}
-		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
+		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
 
 	return hr;
 }
@@ -1347,7 +1347,7 @@ static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDevice *pHackerDevice,
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDevice, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDevice, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 
 }
@@ -1779,7 +1779,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -1881,7 +1881,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 }
 
@@ -2051,7 +2051,7 @@ template <class ID3D11Shader,
 			 __in_opt ID3D11ClassLinkage *pClassLinkage,
 			 __out_opt ID3D11Shader **ppShader)
 	 >
-ID3D11Shader* HackerDevice::KeepOriginalShader(UINT64 hash, ShaderOverride *pShaderOverride, wchar_t *shaderType,
+ID3D11Shader* HackerDevice::KeepOriginalShader(UINT64 hash, ShaderOverride *pShaderOverride, const wchar_t *shaderType,
 		const void *pShaderBytecode,
 		SIZE_T BytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage)

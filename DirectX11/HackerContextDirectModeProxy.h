@@ -129,16 +129,28 @@ public:
 	void BeforeDispatch(DrawCallInfoDM* data);
 
 	//void StateCleared();
-
-	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
-	void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
-		UINT* pNumClassInstances, HackerShader* pHackerShader);
+	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
+		ID3D11Shader** ppPixelShader,
+		ID3D11ClassInstance** ppClassInstances,
+		UINT* pNumClassInstances)>
+		void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+			UINT* pNumClassInstances, HackerShader* pHackerShader);
 	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
 	void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
 		UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
 	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
 	void GetRasterShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
 		UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
+
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
+	//void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+	//	UINT* pNumClassInstances, HackerShader* pHackerShader);
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
+	//void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+	//	UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
+	//void GetRasterShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+	//	UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
 
 	void RenderTargetsBeforeDraw(DrawCallInfoDM* call_info);
 	void ShaderUAVsBeforeDraw(DrawCallInfoDM* call_info, HackerShader* pShader);

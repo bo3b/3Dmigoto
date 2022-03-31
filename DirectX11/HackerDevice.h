@@ -65,20 +65,22 @@ protected:
 	ID3D11Device1* mOrigDevice1;
 	ID3D11Device1* mRealOrigDevice1;
 	ID3D11DeviceContext1* mOrigContext1;
-		template <class ID3D11Shader,
-		HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
-			__in const void* pShaderBytecode,
-			__in SIZE_T BytecodeLength,
-			__in_opt ID3D11ClassLinkage* pClassLinkage,
-			__out_opt ID3D11Shader** ppShader)
-		>
-		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, wchar_t* shaderType,
-			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
+
 private:
 	IUnknown *mUnknown;
 
 	HackerContext *mHackerContext;
 	HackerSwapChain *mHackerSwapChain;
+
+	template <class ID3D11Shader,
+		HRESULT(__stdcall ID3D11Device::* OrigCreateShader)(THIS_
+			__in const void* pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage* pClassLinkage,
+			__out_opt ID3D11Shader** ppShader)
+	>
+		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType,
+			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
 
 	template <class ID3D11Shader, class ID3D11ShaderWrapper,
 		HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
