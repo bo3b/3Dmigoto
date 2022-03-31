@@ -67,6 +67,12 @@ enum class StereoTextureEnable {
 	ENABLE_VSSTEREO_SHADERS_WITHOUT_CONST = 0x00040000
 };
 SENSIBLE_ENUM(StereoTextureEnable);
+
+enum class StereoFlagsDX10 {
+	INVALID = 0,
+	STEREO_COMPUTE_ENABLE = 0x00004000
+};
+SENSIBLE_ENUM(StereoFlagsDX10);
 static NVStereoSetting NVStereoSettingNames[] = {
 	// Same name we decided to use in nvidia profile inspector:
 	{0x701EB457, false, false, L"StereoProfile"},
@@ -999,6 +1005,39 @@ void update_globals_from_profile_flags()
 			dval = decode_internal_dword(0x70092d4a, driver_setting.u32CurrentValue);
 			LogDebug(" Setting DX10DSCBNumber from driver profile, profile key - 0x70092d4a, profile value - 0x%08x \n", dval);
 			G->DX10DSCBNumber = dval;
+		}
+	}
+	if (G->gStereoComputeEnable < 0)
+	{
+		//StereoFlagsDX10 
+		i = profile_settings.find(0x702442fc);
+		if (i != profile_settings.end())
+		{
+			if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) 
+			{
+				LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+				G->gStereoComputeEnable = 1;
+			}
+			else
+			{
+				LogDebug(" Overriding gStereoComputeEnable = 0 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+				G->gStereoComputeEnable = 0;
+			}
+		}
+		else if (profile)
+		{
+			status = NvAPI_DRS_GetSetting(session, profile, 0x702442fc, &driver_setting);
+			if (status == NVAPI_OK)
+			{
+				if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) {
+					LogDebug(" Overriding gStereoComputeEnable = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, driver_setting.u32CurrentValue);
+					G->gStereoComputeEnable = 1;
+				}
+				else {
+					LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, driver_setting.u32CurrentValue);
+					G->gStereoComputeEnable = 0;
+				}
+			}
 		}
 	}
 	if (G->gSurfaceSquareCreateMode < SquareSurfaceStereoMode::AllSquaresStereo || G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo)
