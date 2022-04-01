@@ -294,9 +294,9 @@ static HRESULT CreateHackerRasterShader(HackerDeviceDirectModeProxy *pDeviceProx
 				return hr;
 			}
 		}
-		*ppShader = new HackerShader(pDeviceProxy->mHackerDevice, pRealShader, vPosReg, -1, 0, false, &boundResources, &uavs, contains2DUAV);
 	}
-	
+
+	*ppShader = new HackerShader(pDeviceProxy->mHackerDevice, pRealShader, vPosReg, -1, 0, false, &boundResources, &uavs, contains2DUAV);
 	return hr;
 }
 HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ID3D11VertexShader **ppShader, bool patch, const wchar_t* fileName)
@@ -433,9 +433,8 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerVertexShader(const void* pShade
 			LogInfo("    error creating shader.\n");
 			return hr;
 		}
-		*ppShader = new HackerVertexShaderProxy(mHackerDevice, pRealShader, vPosReg, -1, 0, false, &boundResources, &uavs, containsUAV2D);
 	}
-
+	*ppShader = new HackerVertexShaderProxy(mHackerDevice, pRealShader, vPosReg, -1, 0, false, &boundResources, &uavs, containsUAV2D);
 	return hr;
 	//return CreateHackerRasterShader<ID3D11VertexShader, HackerVertexShaderProxy, &ID3D11Device::CreateVertexShader>(this, L"vs", pShaderBytecode, BytecodeLength, pClassLinkage, ppShader, G->DX10VSCBNumber, patch, fileName);
 
