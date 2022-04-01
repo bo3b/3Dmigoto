@@ -4840,20 +4840,14 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::DiscardResource(
 	/* [annotation] */
 	_In_  ID3D11Resource *pResource)
 {
-	//ID3D11Resource *pOrigResource = reinterpret_cast<HackerResource*>(pResource)->origResource;
 	ID3D11Resource *pOrigResource = pResource;
-		HackerResource *pHackerRes = nullptr;
-		//Profiling::State profiling_state_query_interface;
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-		//	Profiling::start(&profiling_state_query_interface);
-		HRESULT hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-		//	Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
-		if (!FAILED(hr) && pHackerRes) {
-			pOrigResource = pHackerRes->origResource;
-			if (pHackerRes->rightResource)
-				mOrigContext1->DiscardResource(pHackerRes->rightResource);
-		}
+	HackerResource *pHackerRes = nullptr;
+	HRESULT hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	if (!FAILED(hr) && pHackerRes) {
+		pOrigResource = pHackerRes->origResource;
+		if (pHackerRes->rightResource)
+			mOrigContext1->DiscardResource(pHackerRes->rightResource);
+	}
 	mOrigContext1->DiscardResource(pOrigResource);
 }
 
@@ -4861,25 +4855,15 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::DiscardView(
 	/* [annotation] */
 	_In_  ID3D11View *pResourceView)
 {
-/*	ID3D11View *pOrigResourceView = pResourceView;
-	if (G->gForceStereo == 2)
-		pOrigResourceView = reinterpret_cast<HackerView*>(pResourceView)->mOrigView;
-	mOrigContext1->DiscardView(pOrigResourceView);*/
 	ID3D11View *pOrigResourceView = pResourceView;
-		HackerView *pHackerView = nullptr;
-		//Profiling::State profiling_state_query_hackertex;
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::start(&profiling_state_query_hackertex);
-		HRESULT hr = pResourceView->QueryInterface(IID_HackerView, (void**)&pHackerView);
-		//if (Profiling::mode == Profiling::Mode::SUMMARY)
-			//Profiling::end(&profiling_state_query_hackertex, &Profiling::dm_query_hackertex_overhead);
-		if (!FAILED(hr) && pHackerView)
-		{
-			HackerView *pHackerView = reinterpret_cast<HackerView*>(pResourceView);
-			pOrigResourceView = pHackerView->origView;
-			if (pHackerView->rightView)
-				mOrigContext1->DiscardView(pHackerView->rightView);
-		}
+	HackerView *pHackerView = nullptr;
+	HRESULT hr = pResourceView->QueryInterface(IID_HackerView, (void**)&pHackerView);
+	if (!FAILED(hr) && pHackerView)
+	{
+		pOrigResourceView = pHackerView->origView;
+		if (pHackerView->rightView)
+			mOrigContext1->DiscardView(pHackerView->rightView);
+	}
 	mOrigContext1->DiscardView(pOrigResourceView);
 }
 
@@ -5116,21 +5100,16 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::ClearView(
 	_In_reads_opt_(NumRects)  const D3D11_RECT *pRect,
 	UINT NumRects)
 {
-	// TODO: Add a command list here, but we probably actualy want to call
-	// the existing RTV / DSV / UAV clear command lists instead for
-	// compatibility with engines that might use this if the feature level
-	// is high enough, and the others if it is not.
-	//mOrigContext1->ClearView(pView, Color, pRect, NumRects);
-	ID3D11View *pOrigView = pView;
-	if (pView)
+	ID3D11View* pOrigResourceView = pView;
+	HackerView* pHackerView = nullptr;
+	HRESULT hr = pView->QueryInterface(IID_HackerView, (void**)&pHackerView);
+	if (!FAILED(hr) && pHackerView)
 	{
-			HackerView *pHackerView = reinterpret_cast<HackerView*>(pView);
-			pOrigView = pHackerView->origView;
-
-			if (pHackerView->rightView)
-				mOrigContext1->ClearView(pHackerView->rightView, Color, pRect, NumRects);
+		pOrigResourceView = pHackerView->origView;
+		if (pHackerView->rightView)
+			mOrigContext1->ClearView(pHackerView->rightView, Color, pRect, NumRects);
 	}
-	mOrigContext1->ClearView(pOrigView, Color, pRect, NumRects);
+	mOrigContext1->ClearView(pOrigResourceView, Color, pRect, NumRects);
 }
 
 
@@ -5141,11 +5120,15 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::DiscardView1(
 	_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 	UINT NumRects)
 {
-	ID3D11View *pOrigResourceView = pResourceView;
-		HackerView *pHackerView = reinterpret_cast<HackerView*>(pResourceView);
+	ID3D11View* pOrigResourceView = pResourceView;
+	HackerView* pHackerView = nullptr;
+	HRESULT hr = pResourceView->QueryInterface(IID_HackerView, (void**)&pHackerView);
+	if (!FAILED(hr) && pHackerView)
+	{
 		pOrigResourceView = pHackerView->origView;
 		if (pHackerView->rightView)
 			mOrigContext1->DiscardView1(pHackerView->rightView, pRects, NumRects);
+	}
 	mOrigContext1->DiscardView1(pOrigResourceView, pRects, NumRects);
 }
 //void HackerContext::Bind3DMigotoResources()

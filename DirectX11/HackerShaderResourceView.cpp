@@ -167,7 +167,7 @@ HRESULT STDMETHODCALLTYPE HackerShaderResourceView::QueryInterface(
 	if (ppvObject && IsEqualIID(riid, IID_HackerView))
 	{
 		//migoto call
-		*ppvObject = this;
+		*ppvObject = hackerView();
 		return S_OK;
 	}
 	LogDebug("HackerShaderResourceView::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());

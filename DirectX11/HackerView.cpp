@@ -44,6 +44,11 @@
 //		mHackerTexture2D->Unbound();
 //}
 
+HackerView* HackerView::hackerView()
+{
+	return this;
+}
+
 HackerView::HackerView(HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11View* pOrigView, ID3D11View* pRightView)// bool is_shader_resource)
 	: //mOrigView(pView)
 	mHackerDevice(pHackerDevice), mHackerResource(pHackerResource)//, mRightView(pRightView)//mono_bound(0), mRightView(pRightView), mBoundCount(0)//, mZeroRef(false)//m_is_shader_resource(is_shader_resource), mono_bound(0), mRightView(nullptr)//m_is_stereo(pHackerTexture2D && pHackerTexture2D->is_stereo() ? true : false), m_is_shader_resource(is_shader_resource), mono_bound(0)

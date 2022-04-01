@@ -3117,46 +3117,49 @@ void STDMETHODCALLTYPE HackerContextDirectMode::ClearView(
 	ID3D11View *pOrigView = pView;
 	if (pView)
 	{
-		if (mHackerDeviceDM->preserve_depth_buffers && reinterpret_cast<HackerView*>(pView)->mHackerResource && mHackerDeviceDM->depth_buffer == reinterpret_cast<HackerView*>(pView)->mHackerResource)
+		HackerView* pHackerView = nullptr;
+		HRESULT hr = pView->QueryInterface(IID_HackerView, (void**)&pHackerView);
+		if (!FAILED(hr) && pHackerView)
 		{
-			LogDebug("  Clear db \n");
-			// Reset draw call stats for clears
-			auto current_stats = current_clear_stats;
-			current_clear_stats.vertices_count = 0;
-			current_clear_stats.drawcall_count = 0;
-			bool preserve_depth_buffer = false;
-			EnterCriticalSectionPretty(&mHackerDeviceDM->preserve_clear_cs);
-			if (start_clear_index == -1)
+			pOrigView = pHackerView->origView;
+			if (mHackerDeviceDM->preserve_depth_buffers && pHackerView->mHackerResource && mHackerDeviceDM->depth_buffer == pHackerView->mHackerResource)
 			{
-				start_clear_stats = current_stats;
-				start_clear_index = mHackerDeviceDM->clear_index;
-			}
-			if (mHackerDeviceDM->depth_clear_index_override == (std::numeric_limits<UINT>::max)())
-			{
-				if (mHackerDeviceDM->preserve_index == mHackerDeviceDM->clear_index)
-					preserve_depth_buffer = true;
-				if (current_stats.vertices_count > mHackerDeviceDM->best_clear_count)
+				LogDebug("  Clear db \n");
+				// Reset draw call stats for clears
+				auto current_stats = current_clear_stats;
+				current_clear_stats.vertices_count = 0;
+				current_clear_stats.drawcall_count = 0;
+				bool preserve_depth_buffer = false;
+				EnterCriticalSectionPretty(&mHackerDeviceDM->preserve_clear_cs);
+				if (start_clear_index == -1)
 				{
-					mHackerDeviceDM->best_clear_count = current_stats.vertices_count;
-					mHackerDeviceDM->next_preserve_index = mHackerDeviceDM->clear_index;
+					start_clear_stats = current_stats;
+					start_clear_index = mHackerDeviceDM->clear_index;
+				}
+				if (mHackerDeviceDM->depth_clear_index_override == (std::numeric_limits<UINT>::max)())
+				{
+					if (mHackerDeviceDM->preserve_index == mHackerDeviceDM->clear_index)
+						preserve_depth_buffer = true;
+					if (current_stats.vertices_count > mHackerDeviceDM->best_clear_count)
+					{
+						mHackerDeviceDM->best_clear_count = current_stats.vertices_count;
+						mHackerDeviceDM->next_preserve_index = mHackerDeviceDM->clear_index;
+					}
+				}
+				else if (mHackerDeviceDM->clear_index == mHackerDeviceDM->depth_clear_index_override)
+					preserve_depth_buffer = true;
+				++mHackerDeviceDM->clear_index;
+				LeaveCriticalSection(&mHackerDeviceDM->preserve_clear_cs);
+
+				if (preserve_depth_buffer)
+				{
+					LogDebug("  Clear preserved \n");
+					mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(this);
 				}
 			}
-			else if (mHackerDeviceDM->clear_index == mHackerDeviceDM->depth_clear_index_override)
-				preserve_depth_buffer = true;
-			++mHackerDeviceDM->clear_index;
-			LeaveCriticalSection(&mHackerDeviceDM->preserve_clear_cs);
-
-			if (preserve_depth_buffer)
-			{
-				LogDebug("  Clear preserved \n");
-				mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(this);
-			}
+			if (pHackerView->rightView)
+				mActualOrigContext1->ClearView(pHackerView->rightView, Color, pRect, NumRects);
 		}
-		HackerView *pHackerView = reinterpret_cast<HackerView*>(pView);
-		pOrigView = pHackerView->origView;
-
-		if (pHackerView->rightView)
-			mActualOrigContext1->ClearView(pHackerView->rightView, Color, pRect, NumRects);
 	}
 	mActualOrigContext1->ClearView(pOrigView, Color, pRect, NumRects);
 }

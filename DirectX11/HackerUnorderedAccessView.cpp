@@ -270,7 +270,7 @@ HRESULT STDMETHODCALLTYPE HackerUnorderedAccessView::QueryInterface(
 	if (ppvObject && IsEqualIID(riid, IID_HackerView))
 	{
 		//migoto call
-		*ppvObject = this;
+		*ppvObject = hackerView();
 		return S_OK;
 	}
 

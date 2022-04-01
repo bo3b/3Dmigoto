@@ -18,6 +18,7 @@ class HackerView// : public ID3D11View
 	//UINT mBoundCount;
 //
 protected:
+	HackerView* hackerView();
 	//bool mZeroRef;
 	//ULONG STDMETHODCALLTYPE AddRef(void);
 	//ULONG STDMETHODCALLTYPE Release(void);

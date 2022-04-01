@@ -635,7 +635,7 @@ HRESULT STDMETHODCALLTYPE HackerDepthStencilView::QueryInterface(
 	if (ppvObject && IsEqualIID(riid, IID_HackerView))
 	{
 		//migoto call
-		*ppvObject = this;
+		*ppvObject = hackerView();
 		return S_OK;
 	}
 	LogDebug("HackerDepthStencilView::QueryInterface(%p) called with IID: %s\n", this, NameFromIID(riid).c_str());
