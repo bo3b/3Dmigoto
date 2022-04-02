@@ -1343,7 +1343,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateShaderResourceView(THIS_
 		LogDebug(" failed to create srv %i", hr);
 	if (pSRVView)
 	{
-		*ppSRView = reinterpret_cast<ID3D11ShaderResourceView*>(new HackerShaderResourceView(pSRVView, mHackerDevice, pHackerRes, pRightSRVView, &right_desc));
+		*ppSRView = new HackerShaderResourceView(pSRVView, mHackerDevice, pHackerRes, pRightSRVView, &right_desc);
 		LogDebug("HackerDeviceDirectModeProxy::CreateShaderResourceView = %p \n", *ppSRView);
 	}
 	return hr;
