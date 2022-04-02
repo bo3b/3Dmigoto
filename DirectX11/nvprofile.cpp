@@ -70,7 +70,8 @@ SENSIBLE_ENUM(StereoTextureEnable);
 
 enum class StereoFlagsDX10 {
 	INVALID = 0,
-	STEREO_COMPUTE_ENABLE = 0x00004000
+	STEREO_COMPUTE_ENABLE = 0x00004000,
+	STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS = 0x00008000
 };
 SENSIBLE_ENUM(StereoFlagsDX10);
 static NVStereoSetting NVStereoSettingNames[] = {
@@ -1015,8 +1016,15 @@ void update_globals_from_profile_flags()
 		{
 			if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) 
 			{
-				LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-				G->gStereoComputeEnable = 1;
+				if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
+					LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+					G->gStereoComputeEnable = 1;
+				}
+				else {
+					LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+					G->gStereoComputeEnable = 2;
+				}
+				
 			}
 			else
 			{
@@ -1030,8 +1038,14 @@ void update_globals_from_profile_flags()
 			if (status == NVAPI_OK)
 			{
 				if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) {
-					LogDebug(" Overriding gStereoComputeEnable = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, driver_setting.u32CurrentValue);
-					G->gStereoComputeEnable = 1;
+					if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
+						LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+						G->gStereoComputeEnable = 1;
+					}
+					else {
+						LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+						G->gStereoComputeEnable = 2;
+					}
 				}
 				else {
 					LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, driver_setting.u32CurrentValue);

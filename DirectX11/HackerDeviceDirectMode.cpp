@@ -6508,8 +6508,20 @@ static const DescType* process_texture_override(uint32_t hash,
 	// specific, so now we do this first.
 	square_surface_create_mode(origDesc, newMode);
 
-	if ((G->gStereoComputeEnable == 0) && (origDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))
-		*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
+	if (origDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+	{
+		switch (G->gStereoComputeEnable)
+		{
+		case 0:
+			*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
+			break;
+		case 2:
+			*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO;
+			break;
+
+		}
+	}
+
 
 	if (G->dm_game_3dvision_fix) {
 		NVAPI_STEREO_SURFACECREATEMODE gameMode = (NVAPI_STEREO_SURFACECREATEMODE)-1;
