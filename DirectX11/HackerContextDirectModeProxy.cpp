@@ -27,6 +27,8 @@
 //#include "HookedRenderTargetView.h"
 #include "HackerContextDirectMode.h"
 #include "HackerDeviceDirectMode.h"
+#include "HackerTexture1D.h"
+#include "HackerTexture3D.h"
 HackerContextDirectModeProxy::HackerContextDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerContextDirectMode *pHackerContext) :
 	mHackerContext(pHackerContext)
 {
@@ -2095,13 +2097,14 @@ STDMETHODIMP HackerContextDirectModeProxy::Map(THIS_
 	{
 		LogDebug("  Map HackerTex \n");
 		pOrigResource = pHackerResource->origResource;
-		hr = mOrigContext1->Map(pOrigResource, Subresource, MapType, MapFlags, pMappedResource);
-		if (!FAILED(hr) && MapType != D3D11_MAP_READ)
+	//	hr = mOrigContext1->Map(pOrigResource, Subresource, MapType, MapFlags, pMappedResource);
+		if (MapType != D3D11_MAP_READ && pHackerResource->is_stereo())
 		{
-			if (pHackerResource->is_stereo())
-			{
+			//if (pHackerResource->is_stereo())
+			//{
 				LogDebug("  Map stereo \n");
-				UINT right_subresource = Subresource;
+				mHackerContext->mMapped_stereo_writes[pHackerResource].emplace(Subresource);
+				/*UINT right_subresource = Subresource;
 				ID3D11Resource *right_resource = pOrigResource;
 				if (pHackerResource->rightResource)
 					right_resource = pHackerResource->rightResource;
@@ -2109,12 +2112,11 @@ STDMETHODIMP HackerContextDirectModeProxy::Map(THIS_
 					right_subresource = (Subresource + (pHackerResource->array_size * pHackerResource->mip_levels));
 				D3D11_MAPPED_SUBRESOURCE right_mapped_resource;
 				hr = mOrigContext1->Map(right_resource, right_subresource, MapType, MapFlags, &right_mapped_resource);
-				mHackerContext->mMapped_stereo_resources.emplace(std::make_pair(pHackerResource, Subresource), mapped_stereo_resource{ right_mapped_resource,  pMappedResource->pData });
-			}
+				mHackerContext->mMapped_stereo_resources.emplace(std::make_pair(pHackerResource, Subresource), mapped_stereo_resource{ right_mapped_resource,  pMappedResource->pData });*/
+			//}
 		}	
-	}else
-		hr = mOrigContext1->Map(pOrigResource, Subresource, MapType, MapFlags, pMappedResource);
-	return hr;
+	}
+	return mOrigContext1->Map(pOrigResource, Subresource, MapType, MapFlags, pMappedResource);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::Unmap(THIS_
@@ -2132,29 +2134,65 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Unmap(THIS_
 		//Profiling::end(&profiling_state_query_interface, &Profiling::dm_query_hackertex_overhead);
 	if (!FAILED(hr) && pHackerRes) {
 		pOrigResource = pHackerRes->origResource;
+		mOrigContext1->Unmap(pOrigResource, Subresource);
 		if (pHackerRes->is_stereo())
 		{
-		//	LogDebug("is_stereo");
-			std::pair<HackerResource*, UINT> key = std::make_pair(pHackerRes, Subresource);
-			std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource>::iterator i = mHackerContext->mMapped_stereo_resources.find(key);
-			if (i != mHackerContext->mMapped_stereo_resources.end()) {
-				ID3D11Resource *right_resource = pOrigResource;
-				UINT right_subresource = Subresource;
+			std::unordered_map<HackerResource*, std::set<UINT>>::iterator i = mHackerContext->mMapped_stereo_writes.find(pHackerRes);
+			if (i != mHackerContext->mMapped_stereo_writes.end() && i->second.find(Subresource) != i->second.end()) {
 				if (pHackerRes->rightResource)
-					right_resource = pHackerRes->rightResource;
+					mOrigContext1->CopySubresourceRegion(pHackerRes->rightResource, Subresource, 0, 0, 0, pHackerRes->origResource, Subresource, nullptr);
 				else
-					right_subresource = (Subresource + (pHackerRes->array_size * pHackerRes->mip_levels));
-				UINT size = i->second.mapped_resource.RowPitch * max(1, (pHackerRes->height >> (right_subresource % pHackerRes->mip_levels)));
-				LogDebug("  unmap memcpy \n");
-				memcpy(i->second.mapped_resource.pData, i->second.pDataSrc, size);
-				LogDebug("  unmap memcpy complete \n");
-				mOrigContext1->Unmap(right_resource, right_subresource);
-				mHackerContext->mMapped_stereo_resources.erase(key);
+					mOrigContext1->CopySubresourceRegion(pHackerRes->origResource, Subresource + pHackerRes->mip_levels, 0, 0, 0, pHackerRes->origResource, Subresource, nullptr);
+			
+				i->second.erase(Subresource);
+				if (i->second.empty())
+					mHackerContext->mMapped_stereo_writes.erase(i);
 			}
+			//BYTE* dptr = nullptr;
+			//BYTE* sptr = nullptr;
+		//	LogDebug("is_stereo");
+			//std::pair<HackerResource*, UINT> key = std::make_pair(pHackerRes, Subresource);
+			//std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource>::iterator i = mHackerContext->mMapped_stereo_resources.find(key);
+			//if (i != mHackerContext->mMapped_stereo_resources.end()) {
+			//	ID3D11Resource *right_resource = pOrigResource;
+			//	UINT right_subresource = Subresource;
+			//	if (pHackerRes->rightResource)
+			//		right_resource = pHackerRes->rightResource;
+			//	else
+			//		right_subresource = (Subresource + (pHackerRes->array_size * pHackerRes->mip_levels));
+			//	UINT size;
+			//	D3D11_RESOURCE_DIMENSION dim;
+			//	pResource->GetType(&dim);
+			//	switch (dim)
+			//	{
+			//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_BUFFER:
+			//		size = pHackerRes->width;
+			//		break;
+			//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+			//		size = dxgi_format_size(reinterpret_cast<HackerTexture1D*>(pHackerRes->wrappedRealResource)->orig_desc.Format) * max(1, (reinterpret_cast<HackerTexture1D*>(pHackerRes->wrappedRealResource)->orig_desc.Width >> (right_subresource % pHackerRes->mip_levels)));
+			//		break;
+			//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+			//		dptr = reinterpret_cast<BYTE*>(i->second.mapped_resource.pData);
+			//		sptr = reinterpret_cast<BYTE*>(i->second.pDataSrc);
+			//		for (int x = 0; x < max(1, (pHackerRes->height >> (right_subresource % pHackerRes->mip_levels))); x++)
+			//		{
+			//			memcpy(dptr + i->second.mapped_resource.RowPitch * x, sptr + i->second.mapped_resource.RowPitch * x, i->second.mapped_resource.RowPitch);
+			//		}
+			//		//size = i->second.mapped_resource.RowPitch * c);
+			//		break;
+			//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+			//		size = i->second.mapped_resource.DepthPitch * max(1, (reinterpret_cast<HackerTexture3D*>(pHackerRes->wrappedRealResource)->orig_desc.Depth >> (right_subresource % pHackerRes->mip_levels)));
+			//		break;
+			//	}
+			//	LogDebug("  unmap memcpy \n");
+			//	memcpy(i->second.mapped_resource.pData, i->second.pDataSrc, size);
+			//	LogDebug("  unmap memcpy complete \n");
+			//	mOrigContext1->Unmap(right_resource, right_subresource);
+			//	mHackerContext->mMapped_stereo_resources.erase(key);
+			//}
 		}
-	}
-
-	mOrigContext1->Unmap(pOrigResource, Subresource);
+	}else
+		mOrigContext1->Unmap(pOrigResource, Subresource);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::PSSetConstantBuffers(THIS_

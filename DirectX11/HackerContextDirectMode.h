@@ -202,7 +202,8 @@ public:
 	bool transform_applied;
 
 	bool render_target_arrays;
-	std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource, hash_pair> mMapped_stereo_resources;
+	//std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource, hash_pair> mMapped_stereo_resources;
+	std::unordered_map<HackerResource*, std::set<UINT>> mMapped_stereo_writes;
 
 	draw_stats stats;
 	bool defer_BindPerContextBufferVS;

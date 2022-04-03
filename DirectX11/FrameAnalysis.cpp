@@ -100,14 +100,14 @@ HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11D
 	// frame analysis:
 	if (G->hunting || gLogDebug) {
 		LogInfo("  Creating FrameAnalysisContext\n");
-		if (G->gEnableStereoVertexBuffers)
+		if (G->gEnableStereoVertexBuffers == 1)
 			return new FrameAnalysisContext<HackerContextDirectModeBufferEx>(pDevice1, pContext1, UAVSlotCount);
 		else
 			return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1, UAVSlotCount);
 	}
 
 	LogInfo("  Creating HackerContextDirectMode - frame analysis log will not be available\n");
-	if (G->gEnableStereoVertexBuffers)
+	if (G->gEnableStereoVertexBuffers == 1)
 		return new HackerContextDirectModeBufferEx(pDevice1, pContext1, UAVSlotCount);
 	else
 		return new HackerContextDirectMode(pDevice1, pContext1, UAVSlotCount);
