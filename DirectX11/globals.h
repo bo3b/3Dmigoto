@@ -529,6 +529,7 @@ struct Globals
 	SquareSurfaceStereoMode gSurfaceSquareCreateMode;
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
+	bool gEnableStereoVertexBuffers;
 	
 	bool auto_detect_depth_buffer;
 	bool repeat_command_list_depth_buffer_stats;
@@ -851,6 +852,7 @@ struct Globals
 		ZBufferHashToInject(0),
 		SCISSOR_DISABLE(0),
 		gStereoComputeEnable(-1),
+		gEnableStereoVertexBuffers(true),
 
 
 		auto_detect_depth_buffer(false),

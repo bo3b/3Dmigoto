@@ -70,6 +70,7 @@ SENSIBLE_ENUM(StereoTextureEnable);
 
 enum class StereoFlagsDX10 {
 	INVALID = 0,
+	BOTH_EYES_REGARDLESS = 0x00001000,
 	STEREO_COMPUTE_ENABLE = 0x00004000,
 	STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS = 0x00008000
 };
@@ -1008,28 +1009,35 @@ void update_globals_from_profile_flags()
 			G->DX10DSCBNumber = dval;
 		}
 	}
-	if (G->gStereoComputeEnable < 0)
+	if (G->gStereoComputeEnable < 0 || G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo)
 	{
 		//StereoFlagsDX10 
 		i = profile_settings.find(0x702442fc);
 		if (i != profile_settings.end())
 		{
-			if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) 
-			{
-				if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
-					LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-					G->gStereoComputeEnable = 1;
-				}
-				else {
-					LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-					G->gStereoComputeEnable = 2;
-				}
-				
+			if (G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo && i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
+				LogDebug(" Overriding gSurfaceCreateMode = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+				G->gSurfaceCreateMode = SurfaceStereoMode::AllResourcesStereo;
 			}
-			else
+			if (G->gStereoComputeEnable < 0)
 			{
-				LogDebug(" Overriding gStereoComputeEnable = 0 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-				G->gStereoComputeEnable = 0;
+				if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE)
+				{
+					if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
+						LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+						G->gStereoComputeEnable = 2;
+					}
+					else {
+						LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+						G->gStereoComputeEnable = 1;
+					}
+
+				}
+				else
+				{
+					LogDebug(" Overriding gStereoComputeEnable = 0 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+					G->gStereoComputeEnable = 0;
+				}
 			}
 		}
 		else if (profile)
@@ -1037,19 +1045,29 @@ void update_globals_from_profile_flags()
 			status = NvAPI_DRS_GetSetting(session, profile, 0x702442fc, &driver_setting);
 			if (status == NVAPI_OK)
 			{
-				if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE) {
-					if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
-						LogDebug(" Overriding gStereoComputeEnable = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
-						G->gStereoComputeEnable = 1;
-					}
-					else {
-						LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
-						G->gStereoComputeEnable = 2;
-					}
+				if (G->gSurfaceCreateMode < SurfaceStereoMode::AllResourcesStereo && driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
+					LogDebug(" Overriding gSurfaceCreateMode = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+					G->gSurfaceCreateMode = SurfaceStereoMode::AllResourcesStereo;
 				}
-				else {
-					LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", driver_setting.settingId, driver_setting.u32CurrentValue);
-					G->gStereoComputeEnable = 0;
+				if (G->gStereoComputeEnable < 0)
+				{
+					if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE)
+					{
+						if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
+							LogDebug(" Overriding gStereoComputeEnable = 2 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+							G->gStereoComputeEnable = 2;
+						}
+						else {
+							LogDebug(" Overriding gStereoComputeEnable = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+							G->gStereoComputeEnable = 1;
+						}
+
+					}
+					else
+					{
+						LogDebug(" Overriding gStereoComputeEnable = 0 from driver prorfile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+						G->gStereoComputeEnable = 0;
+					}
 				}
 			}
 		}

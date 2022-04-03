@@ -17,6 +17,7 @@
 #include <shobjidl.h>
 #include <shlguid.h>
 #include "HackerShader.h"
+#include "HackerContextDirectModeBufferEx.h"
 // Flag introduced in Windows 10 Fall Creators Update
 // Someone was clearly on crack when they decided this flag was necessary
 #ifndef SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
@@ -99,11 +100,17 @@ HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11D
 	// frame analysis:
 	if (G->hunting || gLogDebug) {
 		LogInfo("  Creating FrameAnalysisContext\n");
-		return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1, UAVSlotCount);
+		if (G->gEnableStereoVertexBuffers)
+			return new FrameAnalysisContext<HackerContextDirectModeBufferEx>(pDevice1, pContext1, UAVSlotCount);
+		else
+			return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1, UAVSlotCount);
 	}
 
 	LogInfo("  Creating HackerContextDirectMode - frame analysis log will not be available\n");
-	return new HackerContextDirectMode(pDevice1, pContext1, UAVSlotCount);
+	if (G->gEnableStereoVertexBuffers)
+		return new HackerContextDirectModeBufferEx(pDevice1, pContext1, UAVSlotCount);
+	else
+		return new HackerContextDirectMode(pDevice1, pContext1, UAVSlotCount);
 }
 template<class Context>
 FrameAnalysisContext<Context>::FrameAnalysisContext<Context>(ID3D11Device1 *pDevice, ID3D11DeviceContext1 *pContext, UINT UAVSlotCount) :

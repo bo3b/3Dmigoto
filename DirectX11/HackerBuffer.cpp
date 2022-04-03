@@ -163,6 +163,7 @@ HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pH
 	, mRightBuffer(pRightBuffer)
 {
 	wrappedRealResource = this;
+	new HackerBufferReleaseTracker(this);
 }
 void HackerBuffer::deferred_stereoize()
 {
@@ -238,8 +239,8 @@ STDMETHODIMP_(ULONG) HackerBuffer::AddRef(THIS)
 STDMETHODIMP_(ULONG) HackerBuffer::Release(THIS)
 {
 	UINT ref = mOrigBuffer->Release();
-	if (ref == 0)
-		Delete();
+	//if (ref == 0)
+		//Delete();
 	return ref;
 }
 STDMETHODIMP_(void) HackerBuffer::GetDevice(THIS_
@@ -333,4 +334,44 @@ void HackerBuffer::GetDesc(D3D11_BUFFER_DESC* pDesc)
 {
 	LogDebug("HackerBuffer::GetDesc(%s@%p) \n", type_name(this), this);
 	*pDesc = orig_desc;
+}
+
+DEFINE_GUID(HackerBufferReleaseTrackerGuid,
+	0x6ac9a4ee, 0xb2ce, 0x11ec, 0xb9, 0x09, 0x02, 0x42, 0xac, 0x12, 0x00, 0x02);
+
+HackerBufferReleaseTracker::HackerBufferReleaseTracker(HackerBuffer* buffer) :
+	buffer(buffer)
+{
+	ref = 0;
+	HRESULT hr = buffer->mOrigBuffer->SetPrivateDataInterface(HackerBufferReleaseTrackerGuid, this);
+}
+
+HRESULT STDMETHODCALLTYPE HackerBufferReleaseTracker::QueryInterface(REFIID riid, _COM_Outptr_ void** ppvObject)
+{
+	LogInfo("ResourceReleaseTracker::QueryInterface(%p:%p) called with IID: %s\n", this, buffer, NameFromIID(riid).c_str());
+
+	// The only interface we support is IUnknown
+	if (ppvObject && IsEqualIID(riid, IID_IUnknown)) {
+		AddRef();
+		*ppvObject = this;
+		return S_OK;
+	}
+
+	return E_NOINTERFACE;
+}
+
+ULONG STDMETHODCALLTYPE HackerBufferReleaseTracker::AddRef(void)
+{
+	ULONG ret = ++ref;
+	return ret;
+}
+
+ULONG STDMETHODCALLTYPE HackerBufferReleaseTracker::Release(void)
+{
+	ULONG ret = --ref;
+	if (ret == 0) {
+		buffer->Delete();
+		delete this;
+	}
+	return ret;
 }

@@ -62,9 +62,8 @@
 #include "HackerResource.h"
 class HackerBuffer : public ID3D11Buffer, public HackerResource
 {
-private:
-	void Delete();
 public:
+	void Delete();
 	ID3D11Buffer* mOrigBuffer;
 	ID3D11Buffer* mRightBuffer;
 	D3D11_BUFFER_DESC orig_desc;
@@ -125,4 +124,17 @@ public:
 
 	//ID3D11Resource* wrappedRealResource() override;
 	//HackerResource* hackerResourceDerived() override;
+};
+
+class HackerBufferReleaseTracker : public IUnknown
+{
+	std::atomic_ulong ref;
+	HackerBuffer* buffer;
+
+public:
+	HackerBufferReleaseTracker(HackerBuffer* buffer);
+
+	HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, _COM_Outptr_ void** ppvObject);
+	ULONG STDMETHODCALLTYPE AddRef(void);
+	ULONG STDMETHODCALLTYPE Release(void);
 };

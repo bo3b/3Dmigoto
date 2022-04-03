@@ -4338,6 +4338,7 @@ void LoadConfigFile()
 	G->gSurfaceSquareCreateMode = (SquareSurfaceStereoMode)GetIniInt(L"Stereo", L"surface_square_createmode", -1, NULL);
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 	G->gStereoComputeEnable = GetIniInt(L"Stereo", L"stereo_compute_enable", -1, NULL);
+	G->gEnableStereoVertexBuffers = GetIniBool(L"Stereo", L"enable_stereo_vertex_buffers", true, NULL);
 
 	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);
 	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);

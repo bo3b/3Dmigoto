@@ -6515,8 +6515,8 @@ static const DescType* process_texture_override(uint32_t hash,
 		case 0:
 			*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
 			break;
-		case 2:
-			*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO;
+		case 1:
+			*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_AUTO;
 			break;
 
 		}
@@ -6606,7 +6606,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 	if (hr == S_OK && ppBuffer && pBuffer)
 	{
 		hook_resource(pBuffer);
-		if (!(pNewDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && !(pNewDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
+		if (!(pNewDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && (G->gEnableStereoVertexBuffers || !(pNewDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER)) && !(pNewDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
 		{
 			if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 				ID3D11Buffer* pRightBuffer = nullptr;

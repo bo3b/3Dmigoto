@@ -81,6 +81,8 @@
     <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.cpp">
       <Filter>SurfaceQueue</Filter>
     </ClCompile>
+    <ClCompile Include="HackerContextDirectModeBufferEx.cpp" />
+    <ClCompile Include="HackerContextDirectModeProxyBufferEx.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -177,6 +179,8 @@
     <ClInclude Include="..\D3D9ExDXGISharedSurf\SurfaceQueueImpl.h">
       <Filter>SurfaceQueue</Filter>
     </ClInclude>
+    <ClInclude Include="HackerContextDirectModeBufferEx.h" />
+    <ClInclude Include="HackerContextDirectModeProxyBufferEx.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
