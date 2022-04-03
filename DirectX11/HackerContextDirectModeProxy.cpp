@@ -2146,7 +2146,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Unmap(THIS_
 					right_subresource = (Subresource + (pHackerRes->array_size * pHackerRes->mip_levels));
 				UINT size = i->second.mapped_resource.RowPitch * max(1, (pHackerRes->height >> (right_subresource % pHackerRes->mip_levels)));
 				LogDebug("  unmap memcpy \n");
-				memcpy(&(((byte*)i->second.mapped_resource.pData)[size]), i->second.pDataSrc, size);
+				memcpy(i->second.mapped_resource.pData, i->second.pDataSrc, size);
 				LogDebug("  unmap memcpy complete \n");
 				mOrigContext1->Unmap(right_resource, right_subresource);
 				mHackerContext->mMapped_stereo_resources.erase(key);
