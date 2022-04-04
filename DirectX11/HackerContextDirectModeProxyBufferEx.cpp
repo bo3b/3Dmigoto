@@ -54,7 +54,7 @@ void __stdcall HackerContextDirectModeProxyBufferEx::ExecuteCommandList(ID3D11Co
 		// This is equivalent to calling ClearState() afterwards, so we
 		// need to rebind the 3DMigoto resources now. See also
 		// FinishCommandList's RestoreDeferredContextState:
-		mHackerContext->StateCleared();
+		mHackerContextDMEx->StateCleared();
 	}
 }
 
@@ -68,7 +68,7 @@ void __stdcall HackerContextDirectModeProxyBufferEx::IAGetVertexBuffers(UINT Sta
 void __stdcall HackerContextDirectModeProxyBufferEx::ClearState(void)
 {
 	mOrigContext1->ClearState();
-	mHackerContext->StateCleared();
+	mHackerContextDMEx->StateCleared();
 }
 
 HRESULT __stdcall HackerContextDirectModeProxyBufferEx::FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList)
@@ -78,7 +78,7 @@ HRESULT __stdcall HackerContextDirectModeProxyBufferEx::FinishCommandList(BOOL R
 		// This is equivalent to calling ClearState() afterwards, so we
 		// need to rebind the 3DMigoto resources now. See also
 		// ExecuteCommandList's RestoreContextState:
-		mHackerContext->StateCleared();
+		mHackerContextDMEx->StateCleared();
 	}
 	return ret;
 }
