@@ -112,10 +112,10 @@ void HackerRenderTargetView::Delete()
 	//return 0L;
 }
 
-void HackerRenderTargetView::deferred_stereoize()
+void HackerRenderTargetView::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize rtv = %p \n", this);
-	mHackerResource->deferred_stereoize();
+	mHackerResource->deferred_stereoize(pContext);
 }
 
 void HackerRenderTargetView::deferredStereoizeCreate()

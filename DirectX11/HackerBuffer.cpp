@@ -165,7 +165,7 @@ HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pH
 	wrappedRealResource = this;
 	new HackerBufferReleaseTracker(this);
 }
-void HackerBuffer::deferred_stereoize()
+void HackerBuffer::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize buffer = %p \n", this);
 	m_is_stereo = true;
@@ -177,6 +177,7 @@ void HackerBuffer::deferred_stereoize()
 		if (FAILED(hr))
 			LogDebug("failed to create right buffer - %i \n", hr);
 		else {
+			pContext->GetActualPassThroughOrigContext1()->CopyResource(mRightBuffer, mOrigBuffer);
 			mHackerDevice->migotoResourceCount++;
 			rightResource = mRightBuffer;
 		}

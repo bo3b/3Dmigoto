@@ -13,7 +13,7 @@ public:
 	//void Bound();
 	//void Unbound();
 	//void deferred_stereoize();
-	void deferred_stereoize();
+	void deferred_stereoize(HackerContextDirectMode* pContext);
 	void deferredStereoizeCreate();
 	//UINT mono_bound;
 //	UINT render_target_height;

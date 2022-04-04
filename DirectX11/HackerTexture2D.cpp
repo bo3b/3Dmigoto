@@ -674,7 +674,7 @@ HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceD
 //{
 //	return m_is_stereo;
 //}
-void HackerTexture2D::deferred_stereoize()
+void HackerTexture2D::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize texture2D = %p \n", this);
 	m_is_stereo = true;
@@ -692,13 +692,18 @@ void HackerTexture2D::deferred_stereoize()
 		//	dirty = false;
 		//}
 		else {
+			pContext->GetActualPassThroughOrigContext1()->CopyResource(mRightTexture2D, mOrigTexture2D);
 			mHackerDevice->migotoResourceCount++;
 			rightResource = mRightTexture2D;
 		}
 		//mRightResource = mRightTexture2D;
 		deferred_stereoize_create_views();
 	}
-	//else if (dirty)
+	else {
+		for (UINT mip = 0; mip < mip_levels; mip++)
+			pContext->GetActualPassThroughOrigContext1()->CopySubresourceRegion(mOrigTexture2D, mip +  mip_levels, 0, 0, 0, mOrigTexture2D, mip, nullptr);
+	}
+			//else if (dirty)
 	//{
 	//	for (UINT mip = 0; mip < mip_levels; mip++)
 	//		mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(mOrigTexture2D, (mip + (orig_desc.ArraySize * mip_levels)), 0, 0, 0, mOrigTexture2D, mip, nullptr);

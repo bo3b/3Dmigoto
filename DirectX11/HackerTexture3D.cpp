@@ -179,7 +179,7 @@ HackerTexture3D::HackerTexture3D(ID3D11Texture3D* pOrigTexture3D, HackerDeviceDi
 	else
 		mip_levels = GetNumMipLevels(pOrigDesc->Width, pOrigDesc->Height);*/
 }
-void HackerTexture3D::deferred_stereoize()
+void HackerTexture3D::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize texture3D = %p \n", this);
 	m_is_stereo = true;
@@ -191,6 +191,7 @@ void HackerTexture3D::deferred_stereoize()
 		if (FAILED(hr))
 			LogDebug("failed to create right srv - %i \n", hr);
 		else {
+			pContext->GetActualPassThroughOrigContext1()->CopyResource(mRightTexture3D, mOrigTexture3D);
 			mHackerDevice->migotoResourceCount++;
 			rightResource = mRightTexture3D;
 		}

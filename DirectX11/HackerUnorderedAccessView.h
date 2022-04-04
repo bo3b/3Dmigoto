@@ -10,7 +10,7 @@ class HackerUnorderedAccessView : public ID3D11UnorderedAccessView, public Hacke
 	//void Delete() override;
 public:
 	void Delete();
-	void deferred_stereoize();
+	void deferred_stereoize(HackerContextDirectMode *pContext);
 
 	D3D11_UNORDERED_ACCESS_VIEW_DESC orig_desc;
 

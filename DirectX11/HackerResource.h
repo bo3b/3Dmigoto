@@ -197,7 +197,7 @@ public:
 	bool stereoAllowed;
 	bool deferredViews();
 
-	virtual void deferred_stereoize() = 0;
+	virtual void deferred_stereoize(HackerContextDirectMode *pContext) = 0;
 	virtual HRESULT CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView **ppUAV, ID3D11UnorderedAccessView **ppUAVRight, D3D11_UNORDERED_ACCESS_VIEW_DESC *pOrigDesc);
 	virtual HRESULT CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC *pNewDesc, ID3D11RenderTargetView** ppRTV, ID3D11RenderTargetView** ppRTVLeft, ID3D11RenderTargetView** ppRTVRight);
 	virtual HRESULT CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11DepthStencilView** ppDSV, ID3D11DepthStencilView** ppDSVLeft, ID3D11DepthStencilView** ppDSVRight);

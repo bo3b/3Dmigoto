@@ -19,7 +19,7 @@ private:
 	void Delete();
 public:
 	HackerTexture2D* mHackerTexture2D;
-	void deferred_stereoize();
+	void deferred_stereoize(HackerContextDirectMode *pContext);
 	void deferredStereoizeCreate();
 	//CRITICAL_SECTION multiple_depth_funcs_cs;
 	////void deferred_stereoize();

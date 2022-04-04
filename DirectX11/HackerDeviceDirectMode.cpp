@@ -421,7 +421,7 @@ void HackerDeviceDirectMode::ProcessPossiblyStereoResources()
 	{
 		LogDebug("  mPossiblyStereoResources = %p \n", pRes);
 		if (pRes->height >= (UINT)G->mResolutionInfo.height && pRes->width >= (UINT)G->mResolutionInfo.width)
-			pRes->deferred_stereoize();
+			pRes->deferred_stereoize(mHackerContextDM);
 	}
 	mPossiblyStereoResources.clear();
 	LeaveCriticalSection(&mCSPossiblyStereoResources);

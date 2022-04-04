@@ -168,7 +168,7 @@ HackerTexture1D::HackerTexture1D(ID3D11Texture1D* pOrigTexture1D, HackerDeviceDi
 {
 	wrappedRealResource = this;
 }
-void HackerTexture1D::deferred_stereoize()
+void HackerTexture1D::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize texture1D = %p \n", this);
 	m_is_stereo = true;
@@ -180,6 +180,7 @@ void HackerTexture1D::deferred_stereoize()
 		if (FAILED(hr))
 			LogDebug("failed to create right srv - %i \n", hr);
 		else {
+			pContext->GetActualPassThroughOrigContext1()->CopyResource(mRightTexture1D, mOrigTexture1D);
 			mHackerDevice->migotoResourceCount++;
 			rightResource = mRightTexture1D;
 		}

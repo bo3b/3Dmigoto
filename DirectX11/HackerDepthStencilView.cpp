@@ -51,10 +51,10 @@ void HackerDepthStencilView::Delete()
 //}
 //return ulRef;
 }
-void HackerDepthStencilView::deferred_stereoize()
+void HackerDepthStencilView::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize dsv = %p \n", this);
-	mHackerResource->deferred_stereoize();
+	mHackerResource->deferred_stereoize(pContext);
 }
 void HackerDepthStencilView::deferredStereoizeCreate()
 {

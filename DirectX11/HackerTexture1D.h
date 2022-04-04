@@ -121,7 +121,7 @@ public:
 		/* [annotation] */
 		_Out_  D3D11_TEXTURE1D_DESC* pDesc);
 
-	void deferred_stereoize() override;
+	void deferred_stereoize(HackerContextDirectMode* pContext) override;
 
 	//ID3D11Resource* origResource() override;
 	//ID3D11Resource* rightResource() override;

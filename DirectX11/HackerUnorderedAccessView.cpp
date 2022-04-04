@@ -102,10 +102,10 @@ void HackerUnorderedAccessView::Delete()
 	delete this;
 }
 
-void HackerUnorderedAccessView::deferred_stereoize()
+void HackerUnorderedAccessView::deferred_stereoize(HackerContextDirectMode* pContext)
 {
 	LogDebug("deferred_stereoize uav = %p \n", this);
-	mHackerResource->deferred_stereoize();
+	mHackerResource->deferred_stereoize(pContext);
 }
 
 ID3D11UnorderedAccessView* HackerUnorderedAccessView::get(Eye eye, UAVAccess access)
