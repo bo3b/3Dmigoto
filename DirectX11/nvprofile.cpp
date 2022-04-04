@@ -1049,33 +1049,34 @@ void update_globals_from_profile_flags()
 			status = NvAPI_DRS_GetSetting(session, profile, 0x702442fc, &driver_setting);
 			if (status == NVAPI_OK)
 			{
-				if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE)
+				dval = decode_internal_dword(0x702442fc, driver_setting.u32CurrentValue);
+				if (dval & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_ENABLE)
 				{
-					if (driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
+					if (dval & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
 						if (G->gStereoComputeEnable < 0)
 						{
-							LogDebug(" Overriding gStereoComputeEnable = 3 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+							LogDebug(" Overriding gStereoComputeEnable = 3 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 							G->gStereoComputeEnable = 3;
 						}
 						if (G->gEnableStereoVertexBuffers < 0)
 						{
-							LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+							LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 							G->gEnableStereoVertexBuffers = 1;
 						}
 					}
-					else if (G->gStereoComputeEnable < 0 && driver_setting.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
-						LogDebug(" Overriding gStereoComputeEnable = 2 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+					else if (G->gStereoComputeEnable < 0 && dval & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
+						LogDebug(" Overriding gStereoComputeEnable = 2 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 						G->gStereoComputeEnable = 2;
 					}
 					else if (G->gStereoComputeEnable < 0) {
-						LogDebug(" Overriding gStereoComputeEnable = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+						LogDebug(" Overriding gStereoComputeEnable = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 						G->gStereoComputeEnable = 1;
 					}
 
 				}
 				else if (G->gStereoComputeEnable < 0)
 				{
-					LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, driver_setting.u32CurrentValue);
+					LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 					G->gStereoComputeEnable = 0;
 				}
 			}

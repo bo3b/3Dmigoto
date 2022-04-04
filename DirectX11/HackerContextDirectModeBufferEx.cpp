@@ -224,7 +224,7 @@ void __stdcall HackerContextDirectModeBufferEx::ExecuteCommandList(ID3D11Command
 {
 	if (G->deferred_contexts_enabled) {
 		
-		mActualOrigContext1->ExecuteCommandList(pCommandList, RestoreContextState);
+		_ExecuteCommandList(pCommandList, RestoreContextState);
 		if (!RestoreContextState) {
 			// This is equivalent to calling ClearState() afterwards, so we
 			// need to rebind the 3DMigoto resources now. See also
@@ -236,7 +236,7 @@ void __stdcall HackerContextDirectModeBufferEx::ExecuteCommandList(ID3D11Command
 
 HRESULT __stdcall HackerContextDirectModeBufferEx::FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList)
 {
-	HRESULT ret = mActualOrigContext1->FinishCommandList(RestoreDeferredContextState, ppCommandList);
+	HRESULT ret = _FinishCommandList(RestoreDeferredContextState, ppCommandList);
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
 		// need to rebind the 3DMigoto resources now. See also

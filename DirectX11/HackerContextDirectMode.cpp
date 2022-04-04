@@ -1566,65 +1566,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::ExecuteCommandList(THIS_
 	BOOL RestoreContextState)
 {
 	if (G->deferred_contexts_enabled) {
-		if (G->repeat_command_list_depth_buffer_stats)
-		{
-			HackerCommandList *pHackerCommandList = reinterpret_cast<HackerCommandList*>(pCommandList);
-			if (pHackerCommandList)
-			{
-				stats.drawcall_count += pHackerCommandList->stats.drawcall_count;
-				stats.vertices_count += pHackerCommandList->stats.vertices_count;
-
-				if (mHackerDeviceDM->preserve_depth_buffers)
-				{
-					UINT combined_vertices_count = current_clear_stats.vertices_count;
-					combined_vertices_count += pHackerCommandList->start_clear_stats.vertices_count;
-
-					EnterCriticalSectionPretty(&mHackerDeviceDM->preserve_clear_cs);
-					if (combined_vertices_count > mHackerDeviceDM->best_clear_count)
-					{
-						mHackerDeviceDM->best_clear_count = combined_vertices_count;
-						mHackerDeviceDM->next_preserve_index = pHackerCommandList->start_clear_index;
-					}
-					LeaveCriticalSection(&mHackerDeviceDM->preserve_clear_cs);
-					if (pHackerCommandList->start_clear_index == -1)
-					{
-						//no clears in command list, append end stats to current clear stats
-						current_clear_stats.drawcall_count += pHackerCommandList->end_clear_stats.drawcall_count;
-						current_clear_stats.vertices_count += pHackerCommandList->end_clear_stats.vertices_count;
-					}
-					else //depth buffer is cleared within command list, so current clear stats are equal to end clear stats of the command list
-						current_clear_stats = pHackerCommandList->end_clear_stats;
-				}
-				for (std::unordered_map<HackerTexture2D*, depth_source_info>::iterator it = pHackerCommandList->depth_info.begin(); it != pHackerCommandList->depth_info.end(); ++it)
-				{
-					depth_source_info *info;
-					if (mHackerDeviceDM->GetHackerContext() == this)
-						info = &it->first->depth_info;
-					else
-						info = &depth_info[it->first];
-					info->stats.drawcall_count += it->second.stats.drawcall_count;
-					info->stats.vertices_count += it->second.stats.vertices_count;
-
-					if (mHackerDeviceDM->depth_buffer == it->first)
-					{
-						if (info->last_depth_func != it->second.last_depth_func)
-							it->first->multiple_depth_funcs = true;
-						if (it->first->multiple_depth_funcs_next_frame)
-						{
-							info->multiple_depth_funcs[depth_func].drawcall_count += it->second.stats.drawcall_count;
-							info->multiple_depth_funcs[depth_func].vertices_count += it->second.stats.vertices_count;
-						}
-						it->first->depth_buffer_copied_by_game_this_frame = false;
-					}
-					info->last_depth_func = it->second.last_depth_func;
-				}
-				mActualOrigContext1->ExecuteCommandList(pHackerCommandList->mOrigCommandList, RestoreContextState);
-			}
-			else
-				mActualOrigContext1->ExecuteCommandList(pHackerCommandList->mOrigCommandList, RestoreContextState);
-		}
-		else
-			mActualOrigContext1->ExecuteCommandList(pCommandList, RestoreContextState);
+		_ExecuteCommandList(pCommandList, RestoreContextState);
 		if (!RestoreContextState) {
 			// This is equivalent to calling ClearState() afterwards, so we
 			// need to rebind the 3DMigoto resources now. See also
@@ -2432,23 +2374,7 @@ STDMETHODIMP HackerContextDirectMode::FinishCommandList(THIS_
 	/* [annotation] */
 	__out_opt  ID3D11CommandList **ppCommandList)
 {
-	HRESULT ret = mActualOrigContext1->FinishCommandList(RestoreDeferredContextState, ppCommandList);
-	if (ppCommandList && *ppCommandList)
-	{
-		if (G->repeat_command_list_depth_buffer_stats)
-		{
-			*ppCommandList = new HackerCommandList(mHackerDeviceDM, this, *ppCommandList, &stats, start_clear_index, &start_clear_stats, &current_clear_stats, &depth_info);
-			depth_info.clear();
-		}
-
-		stats.drawcall_count = 0;
-		stats.vertices_count = 0;
-		start_clear_index = -1;
-		start_clear_stats.drawcall_count = 0;
-		start_clear_stats.vertices_count = 0;
-		current_clear_stats.drawcall_count = 0;
-		current_clear_stats.vertices_count = 0;
-	}
+	HRESULT ret = _FinishCommandList(RestoreDeferredContextState, ppCommandList);
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
 		// need to rebind the 3DMigoto resources now. See also
@@ -3173,6 +3099,89 @@ void STDMETHODCALLTYPE HackerContextDirectMode::DiscardView1(
 	UINT NumRects)
 {
 	HackerContext::DiscardView1(pResourceView, pRects, NumRects);
+}
+void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState)
+{
+	if (G->repeat_command_list_depth_buffer_stats)
+	{
+		HackerCommandList* pHackerCommandList = reinterpret_cast<HackerCommandList*>(pCommandList);
+		if (pHackerCommandList)
+		{
+			stats.drawcall_count += pHackerCommandList->stats.drawcall_count;
+			stats.vertices_count += pHackerCommandList->stats.vertices_count;
+
+			if (mHackerDeviceDM->preserve_depth_buffers)
+			{
+				UINT combined_vertices_count = current_clear_stats.vertices_count;
+				combined_vertices_count += pHackerCommandList->start_clear_stats.vertices_count;
+
+				EnterCriticalSectionPretty(&mHackerDeviceDM->preserve_clear_cs);
+				if (combined_vertices_count > mHackerDeviceDM->best_clear_count)
+				{
+					mHackerDeviceDM->best_clear_count = combined_vertices_count;
+					mHackerDeviceDM->next_preserve_index = pHackerCommandList->start_clear_index;
+				}
+				LeaveCriticalSection(&mHackerDeviceDM->preserve_clear_cs);
+				if (pHackerCommandList->start_clear_index == -1)
+				{
+					//no clears in command list, append end stats to current clear stats
+					current_clear_stats.drawcall_count += pHackerCommandList->end_clear_stats.drawcall_count;
+					current_clear_stats.vertices_count += pHackerCommandList->end_clear_stats.vertices_count;
+				}
+				else //depth buffer is cleared within command list, so current clear stats are equal to end clear stats of the command list
+					current_clear_stats = pHackerCommandList->end_clear_stats;
+			}
+			for (std::unordered_map<HackerTexture2D*, depth_source_info>::iterator it = pHackerCommandList->depth_info.begin(); it != pHackerCommandList->depth_info.end(); ++it)
+			{
+				depth_source_info* info;
+				if (mHackerDeviceDM->GetHackerContext() == this)
+					info = &it->first->depth_info;
+				else
+					info = &depth_info[it->first];
+				info->stats.drawcall_count += it->second.stats.drawcall_count;
+				info->stats.vertices_count += it->second.stats.vertices_count;
+
+				if (mHackerDeviceDM->depth_buffer == it->first)
+				{
+					if (info->last_depth_func != it->second.last_depth_func)
+						it->first->multiple_depth_funcs = true;
+					if (it->first->multiple_depth_funcs_next_frame)
+					{
+						info->multiple_depth_funcs[depth_func].drawcall_count += it->second.stats.drawcall_count;
+						info->multiple_depth_funcs[depth_func].vertices_count += it->second.stats.vertices_count;
+					}
+					it->first->depth_buffer_copied_by_game_this_frame = false;
+				}
+				info->last_depth_func = it->second.last_depth_func;
+			}
+			mActualOrigContext1->ExecuteCommandList(pHackerCommandList->mOrigCommandList, RestoreContextState);
+		}
+		else
+			mActualOrigContext1->ExecuteCommandList(pHackerCommandList->mOrigCommandList, RestoreContextState);
+	}
+	else
+		mActualOrigContext1->ExecuteCommandList(pCommandList, RestoreContextState);
+}
+HRESULT HackerContextDirectMode::_FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList)
+{
+	HRESULT ret = mActualOrigContext1->FinishCommandList(RestoreDeferredContextState, ppCommandList);
+	if (ppCommandList && *ppCommandList)
+	{
+		if (G->repeat_command_list_depth_buffer_stats)
+		{
+			*ppCommandList = new HackerCommandList(mHackerDeviceDM, this, *ppCommandList, &stats, start_clear_index, &start_clear_stats, &current_clear_stats, &depth_info);
+			depth_info.clear();
+		}
+
+		stats.drawcall_count = 0;
+		stats.vertices_count = 0;
+		start_clear_index = -1;
+		start_clear_stats.drawcall_count = 0;
+		start_clear_stats.vertices_count = 0;
+		current_clear_stats.drawcall_count = 0;
+		current_clear_stats.vertices_count = 0;
+	}
+	return ret;
 }
 void HackerContextDirectMode::ReleaseBoundResources()
 {

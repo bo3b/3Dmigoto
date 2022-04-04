@@ -80,6 +80,9 @@ struct CommandListStats
 //  HackerContextDirectMode <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 class HackerContextDirectMode : public HackerContext
 {
+protected:
+	void _ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState);
+	HRESULT _FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList);
 private:
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
