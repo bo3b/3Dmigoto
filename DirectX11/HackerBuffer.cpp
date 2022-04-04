@@ -173,6 +173,8 @@ void HackerBuffer::deferred_stereoize(HackerContextDirectMode* pContext)
 	//{
 		D3D11_BUFFER_DESC desc;
 		mOrigBuffer->GetDesc(&desc);
+		desc.CPUAccessFlags = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
 		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateBuffer(&desc, nullptr, &mRightBuffer);
 		if (FAILED(hr))
 			LogDebug("failed to create right buffer - %i \n", hr);

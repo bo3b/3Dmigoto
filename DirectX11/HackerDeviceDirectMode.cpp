@@ -6612,7 +6612,10 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 		{
 			if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 				ID3D11Buffer* pRightBuffer = nullptr;
-				HRESULT hrRight = GetPassThroughOrigDevice1()->CreateBuffer(pNewDesc, pInitialData, &pRightBuffer);
+				D3D11_BUFFER_DESC rightDesc = *pNewDesc;
+				rightDesc.CPUAccessFlags = 0;
+				rightDesc.Usage = D3D11_USAGE_DEFAULT;
+				HRESULT hrRight = GetPassThroughOrigDevice1()->CreateBuffer(&rightDesc, pInitialData, &pRightBuffer);
 				if (FAILED(hrRight))
 					LogDebug("Failed to create right buffer - %i \n", hrRight);
 				*ppBuffer = new HackerBuffer(pBuffer, this, pNewDesc, pRightBuffer);
@@ -6689,7 +6692,10 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture1D(THIS_
 		hook_resource(pTexture1D);
 		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 			ID3D11Texture1D* pRightTex = nullptr;
-			HRESULT hrRight = GetPassThroughOrigDevice1()->CreateTexture1D(pNewDesc, pInitialData, &pRightTex);
+			D3D11_TEXTURE1D_DESC rightDesc = *pNewDesc;
+			rightDesc.CPUAccessFlags = 0;
+			rightDesc.Usage = D3D11_USAGE_DEFAULT;
+			HRESULT hrRight = GetPassThroughOrigDevice1()->CreateTexture1D(&rightDesc, pInitialData, &pRightTex);
 			if (FAILED(hrRight))
 				LogDebug("Failed to create right texture1D - %i \n", hrRight);
 			*ppTexture1D = new HackerTexture1D(pTexture1D, this, pNewDesc, pRightTex);
@@ -6864,7 +6870,10 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 		else {
 			if (_stereo)
 			{
-				hr = GetPassThroughOrigDevice1()->CreateTexture2D(&dm_desc, pInitialData, &right_tex);
+				D3D11_TEXTURE2D_DESC rightDesc = dm_desc;
+				rightDesc.CPUAccessFlags = 0;
+				rightDesc.Usage = D3D11_USAGE_DEFAULT;
+				hr = GetPassThroughOrigDevice1()->CreateTexture2D(&rightDesc, pInitialData, &right_tex);
 				if (FAILED(hr))
 					LogDebug("failed to reate right_tex - %i \n", hr);
 				else
@@ -6997,7 +7006,10 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 			_stereo = stereo_rendertarget(pNewDesc->Width, pNewDesc->Height);
 		if (_stereo)
 		{
-			hr = GetPassThroughOrigDevice1()->CreateTexture3D(&dm_desc, pInitialData, &right_tex);
+			D3D11_TEXTURE3D_DESC rightDesc = dm_desc;
+			rightDesc.CPUAccessFlags = 0;
+			rightDesc.Usage = D3D11_USAGE_DEFAULT;
+			hr = GetPassThroughOrigDevice1()->CreateTexture3D(&rightDesc, pInitialData, &right_tex);
 			if (FAILED(hr))
 				LogDebug("failed to reate right_tex - %i \n", hr);
 			else

@@ -176,6 +176,8 @@ void HackerTexture1D::deferred_stereoize(HackerContextDirectMode* pContext)
 	//{
 		D3D11_TEXTURE1D_DESC desc;
 		mOrigTexture1D->GetDesc(&desc);
+		desc.CPUAccessFlags = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
 		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture1D(&desc, nullptr, &mRightTexture1D);
 		if (FAILED(hr))
 			LogDebug("failed to create right srv - %i \n", hr);
