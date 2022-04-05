@@ -2407,7 +2407,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Dispatch(THIS_
 	/* [annotation] */
 	__in  UINT ThreadGroupCountZ)
 {
-	DrawCallInfoDM data{ mHackerContext->dispatch_eye };
+	DrawCallInfoDM data = DrawCallInfoDM( mHackerContext->dispatch_eye);
 	BeforeDispatch(&data);
 	mOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 	if (data.duplicate)
@@ -2424,7 +2424,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM data{ mHackerContext->dispatch_eye };
+	DrawCallInfoDM data = DrawCallInfoDM( mHackerContext->dispatch_eye );
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
@@ -4072,7 +4072,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexed(THIS_
 	/* [annotation] */
 	__in  INT BaseVertexLocation)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM( mHackerContext->draw_eye );
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
@@ -4089,7 +4089,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Draw(THIS_
 	/* [annotation] */
 	__in  UINT StartVertexLocation)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	BeforeDraw(c);
 
 	mOrigContext1->Draw(VertexCount, StartVertexLocation);
@@ -4123,7 +4123,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
@@ -4146,7 +4146,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
@@ -4655,7 +4655,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawAuto(THIS)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawAuto();
@@ -4672,7 +4672,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
@@ -4709,7 +4709,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM c{ mHackerContext->draw_eye };
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;

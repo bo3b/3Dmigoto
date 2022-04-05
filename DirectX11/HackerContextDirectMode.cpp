@@ -1133,12 +1133,12 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 			if (data->call_info.skip)
 				return false;
 		}
+		mContextProxy->BeforeDispatch(&data->call_info_dm);
 		if (mSetComputeShader->mShaderFix)
 		{
 			dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
 			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
 		}
-		mContextProxy->BeforeDispatch(&data->call_info_dm);
 	}
 	return true;
 }
@@ -1199,7 +1199,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::Dispatch(THIS_
 	/* [annotation] */
 	__in  UINT ThreadGroupCountZ)
 {
-	DispatchContextDM context{ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ, dispatch_eye };
+	DispatchContextDM context = DispatchContextDM(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ, dispatch_eye );
 	if (BeforeDispatch(&context))
 	{
 		mActualOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
@@ -1221,7 +1221,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DispatchContextDM context{&pBufferForArgs, AlignedByteOffsetForArgs, dispatch_eye};
+	DispatchContextDM context = DispatchContextDM(&pBufferForArgs, AlignedByteOffsetForArgs, dispatch_eye);
 
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
