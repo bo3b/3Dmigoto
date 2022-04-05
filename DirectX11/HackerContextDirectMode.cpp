@@ -1100,33 +1100,28 @@ STDMETHODIMP_(void) HackerContextDirectMode::SOSetTargets(THIS_
 
 bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 {
-	mContextProxy->BeforeDispatch(&data->call_info_dm);
 	if (G->hunting == HUNTING_MODE_ENABLED) {
 		if (G->DumpUsage)
 			RecordComputeShaderStats();
-
 		if (mCurrentComputeShader == G->mSelectedComputeShader) {
 			if (G->marking_mode == MarkingMode::SKIP)
 				return false;
 		}
-
-		if (!G->fix_enabled)
+		if (!G->fix_enabled) {
+			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
-
+		}
 		DeferredShaderReplacementBeforeDispatch();
 	}
 	else {
-		if (!G->fix_enabled)
+		if (!G->fix_enabled) {
+			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
+		}
 	}
 	// Override settings?
 	if (mSetComputeShader)
 	{
-		if (mSetComputeShader->mShaderFix)
-		{
-			dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
-			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
-		}
 		if (mSetComputeShader->mShaderOverride) {
 			//LogDebug("blah 5 \n");
 			data->post_commands = &mSetComputeShader->mShaderOverride->post_command_list;
@@ -1135,10 +1130,16 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 			// compute shaders. The main thing we care
 			// about is the command list, so just run that:
 			RunCommandList(mHackerDeviceDM, this, &mSetComputeShader->mShaderOverride->command_list, &data->call_info, false);
-			return !data->call_info.skip;
+			if (data->call_info.skip)
+				return false;
 		}
+		if (mSetComputeShader->mShaderFix)
+		{
+			dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
+			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
+		}
+		mContextProxy->BeforeDispatch(&data->call_info_dm);
 	}
-
 	return true;
 }
 
