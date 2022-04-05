@@ -694,7 +694,7 @@ void HackerContextDirectModeProxy::SwitchResourcesAfterDispatch(DrawCallInfoDM *
 	SwitchShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(&mHackerContext->switch_after_draw_cs, mHackerContext->NumBatchesCS);
 	//LogDebug("blah 10 \n");
 	SwitchUAVs();
-	if (mHackerContext->mSetComputeShader->mShaderFix)
+	if (mHackerContext->mSetComputeShader && mHackerContext->mSetComputeShader->mShaderFix)
 	{
 		for (UINT i = 0; i < call_info->dmPerDrawBufferSwitchCount; i++)
 			(mOrigContext1->*(mHackerContext->dmPerDrawBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pOtherEye);
