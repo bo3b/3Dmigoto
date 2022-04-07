@@ -2099,7 +2099,9 @@ STDMETHODIMP HackerContextDirectModeProxy::Map(THIS_
 			//if (pHackerResource->is_stereo())
 			//{
 				LogDebug("  Map stereo \n");
-				mHackerContext->mMapped_stereo_writes[pHackerResource].emplace(Subresource);
+				std::set<UINT>* pSet;
+				pSet = &mHackerContext->mMapped_stereo_writes[pHackerResource];
+				pSet->emplace(Subresource);
 				/*UINT right_subresource = Subresource;
 				ID3D11Resource *right_resource = pOrigResource;
 				if (pHackerResource->rightResource)
