@@ -985,7 +985,7 @@ void update_globals_from_profile_flags()
 	if (i != profile_settings.end()) {
 		LogDebug(" Setting DX10VSCBNumber from profile section, profile key - 0x70f8e408, profile value - 0x%08x \n", i->second.u32CurrentValue);
 		G->DX10VSCBNumber = i->second.u32CurrentValue;
-		if (G->StereoParamsCBReg < 0)
+		if (G->StereoParamsCBReg < 0 && G->DX10VSCBNumber < D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT)
 			G->StereoParamsCBReg = G->DX10VSCBNumber;
 	}
 	else if (profile)
@@ -995,7 +995,7 @@ void update_globals_from_profile_flags()
 			dval = decode_internal_dword(0x70f8e408, driver_setting.u32CurrentValue);
 			LogDebug(" Setting DX10VSCBNumber from driver profile, profile key - 0x70f8e408, profile value - 0x%08x \n", dval);
 			G->DX10VSCBNumber = dval;
-			if (G->StereoParamsCBReg < 0)
+			if (G->StereoParamsCBReg < 0 && G->DX10VSCBNumber < D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT)
 				G->StereoParamsCBReg = G->DX10VSCBNumber;
 		}
 	}
