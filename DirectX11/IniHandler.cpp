@@ -4923,6 +4923,7 @@ void _ReloadConfig(HackerDevice *device)
 	OverrideSave.Reset(device);
 
 	LoadConfigFile();
+	update_globals_from_profile_flags();
 	ReloadShaders(device);
 	optimise_command_lists(device);
 	
