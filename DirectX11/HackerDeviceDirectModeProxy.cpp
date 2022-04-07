@@ -754,7 +754,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 	if (patch)
 	{
-		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1))
+		if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"cs", -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, contains2DUAV, -1))
 		{
 			hr = mOrigDevice1->CreateComputeShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, &pRealShader);
 			if (!FAILED(hr) && fileName)

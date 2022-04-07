@@ -138,7 +138,7 @@ void HackerShaderResourceView::deferredStereoizeCreate()
 //}
 
 HackerShaderResourceView::HackerShaderResourceView(ID3D11ShaderResourceView *pShaderResourceView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11ShaderResourceView *pRightShaderResourceView, D3D11_SHADER_RESOURCE_VIEW_DESC *pRightDesc)//StereoTexture2D *pStereoTexture2D, const D3D11_SHADER_RESOURCE_VIEW_DESC *pDesc)
-	: HackerView(pHackerDevice, pHackerResource, pShaderResourceView, pRightShaderResourceView), mOrigShaderResourceView(pShaderResourceView), right_desc(*pRightDesc), mRightShaderResourceView(pRightShaderResourceView)//,// mEyeLastBoundAsInput(BoundEye::Unbound)
+	: HackerView(pHackerDevice, pHackerResource, pShaderResourceView, pRightShaderResourceView), mOrigShaderResourceView(pShaderResourceView), right_desc(pRightDesc ? *pRightDesc : D3D11_SHADER_RESOURCE_VIEW_DESC()), mRightShaderResourceView(pRightShaderResourceView)//,// mEyeLastBoundAsInput(BoundEye::Unbound)
 {
 	if (pHackerResource) {
 		pHackerResource->origResource->AddRef();

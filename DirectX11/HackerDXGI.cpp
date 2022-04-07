@@ -1572,6 +1572,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w))
 		{
+			mHackerDeviceDM->mono_cb_dirty = 1;
 			if (G->dm_game_3dvision_fix)
 			{
 				if (mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) {
@@ -1638,6 +1639,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if ((mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w))
 		{
+			mHackerDeviceDM->mono_cb_dirty = 2;
 			if (G->dm_game_3dvision_fix)
 			{
 				if (mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) {

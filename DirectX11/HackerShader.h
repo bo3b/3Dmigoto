@@ -675,12 +675,13 @@ public:
 		/* [annotation] */
 		_In_opt_  const IUnknown *pData) override;
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
-	void BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info);
-	void BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info);
-	//void SwitchPerEyeBuffer(HackerContext *pContext, ID3D11Buffer *pBuffer) override;
+	void BindBuffers(HackerContextDirectMode* pContext, DispatchCallInfoDM* call_info);
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+
+	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
 };
 
 

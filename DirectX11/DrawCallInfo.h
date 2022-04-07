@@ -6,6 +6,7 @@
 class HackerContext;
 class HackerRasterizerShader;
 struct EyeBufferPair;
+struct DispatchEyeBufferPair;
 enum Eye;
 // These values can now be exposed through draw_type and their values should
 // not be changed. Any additions should be added to the end of the list.
@@ -89,4 +90,16 @@ struct DrawCallInfoDM
 	HackerRasterizerShader* transformShader;
 	EyeBufferPair* eyeBufferPair;
 	EyeBufferPair* monoEyeBufferPair;
+};
+struct DispatchCallInfoDM
+{
+	DispatchCallInfoDM();
+	DispatchCallInfoDM(Eye eye);
+	bool resources_bound;
+	bool duplicate;
+	bool stereo_inputs;
+	bool stereo_uav_outputs;
+	UINT mono_uav_outputs;
+	Eye other_eye;
+	DispatchEyeBufferPair* eyeBufferPair;
 };

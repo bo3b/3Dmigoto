@@ -17,3 +17,19 @@ DrawCallInfoDM::DrawCallInfoDM(Eye eye)
 {
 
 }
+
+DispatchCallInfoDM::DispatchCallInfoDM() :
+	other_eye(Eye::Right), stereo_inputs(false), resources_bound(false), duplicate(false),
+	eyeBufferPair(nullptr)
+	, stereo_uav_outputs(false), mono_uav_outputs(0)
+{
+
+}
+DispatchCallInfoDM::DispatchCallInfoDM(Eye eye)
+	: other_eye(eye == Eye::Left ? Eye::Right : Eye::Left), stereo_inputs(false), resources_bound(false), duplicate(false)
+	, eyeBufferPair(nullptr)
+	, stereo_uav_outputs(false), mono_uav_outputs(0)
+
+{
+
+}

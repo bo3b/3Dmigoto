@@ -18,15 +18,15 @@ struct DrawContextDM : public DrawContext
 };
 struct DispatchContextDM : public DispatchContext
 {
-	DrawCallInfoDM call_info_dm;
+	DispatchCallInfoDM call_info_dm;
 	DispatchContextDM(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ, Eye eye) :
 		DispatchContext(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ),
-		call_info_dm(DrawCallInfoDM(eye))
+		call_info_dm(DispatchCallInfoDM(eye))
 	{}
 
 	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset, Eye eye) :
 		DispatchContext(indirect_buffer, args_offset),
-		call_info_dm(DrawCallInfoDM(eye))
+		call_info_dm(DispatchCallInfoDM(eye))
 	{}
 };
 // Self forward reference for the factory interface.
@@ -154,7 +154,7 @@ private:
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye);
-	bool computeShaderFixCreateParams;
+	//bool computeShaderFixCreateParams;
 public:
 	HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 	HackerContextDirectModeProxy* mContextProxy;
@@ -169,8 +169,6 @@ public:
 
 	void InitIniParams();
 
-	void SetDispatchBuffer();
-
 	void((__stdcall ID3D11DeviceContext::* dmPerDrawBufferSwitch[5])) (THIS_
 		UINT         StartSlot,
 		UINT         NumSRVs,
@@ -182,6 +180,7 @@ public:
 
 
 	void dmPerEyeBuffers(Eye eye, DrawCallInfoDM* call_info);
+	void dmPerEyeBuffersDispatch(Eye eye, DispatchCallInfoDM* call_info);
 
 	std::unordered_map<ID3D11CommandList*, CommandListStats> commandListStats;
 
@@ -260,7 +259,7 @@ public:
 	ID3D11ShaderResourceView* dsBoundPerEyeBuffer;
 	ID3D11ShaderResourceView* hsBoundPerEyeBuffer;
 	ID3D11ShaderResourceView* gsBoundPerEyeBuffer;
-	ID3D11ShaderResourceView* csBoundPerEyeBuffer;
+	ID3D11Buffer* csBoundPerEyeBuffer;
 
 	std::vector<ID3D11ClassInstance*> mSetVertexClassInstances;
 	std::vector<ID3D11ClassInstance*> mSetPixelClassInstances;

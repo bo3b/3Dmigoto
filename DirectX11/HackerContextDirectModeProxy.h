@@ -107,11 +107,11 @@ private:
 	void SwitchDMOutputMergerDepthStencilRight();
 	void ShadersBeforeDraw(DrawCallInfoDM* call_info);
 	
-	void StereoResourcesBeforeDispatch(DrawCallInfoDM* call_info);
-	void SwitchResourcesBeforeDispatch(DrawCallInfoDM* call_info);
+	void StereoResourcesBeforeDispatch(DispatchCallInfoDM* call_info);
+	void SwitchResourcesBeforeDispatch(DispatchCallInfoDM* call_info);
 	void StereoSRVsBeforeDispatch(std::vector<std::pair<UINT, std::pair<HackerShaderResourceView*, Eye>*>>* pStereoSRVs, UINT* pNumStereoSRVs, HackerShader* pShader, std::vector<std::pair<HackerShaderResourceView*, Eye>>* pshader_resources);
-	void SwitchUAVsBeforeDispatch(DrawCallInfoDM * call_info);
-	void SwitchUAVsBeforeDispatchDuplicate(DrawCallInfoDM* call_info);
+	void SwitchUAVsBeforeDispatch(DispatchCallInfoDM* call_info);
+	void SwitchUAVsBeforeDispatchDuplicate(DispatchCallInfoDM* call_info);
 	void SwitchShaderResources(DrawCallInfoDM * call_info);
 	template<void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView * const *ppShaderResourceViews)>
 	void SwitchShaderResources(std::vector<ID3D11ShaderResourceView*>* pStereoSRVs, std::vector<UINT> *pStereoSRVsStartSlots, std::vector<UINT> *pStereoSRVsNum);
@@ -126,7 +126,7 @@ public:
 	
 	HackerContextDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerContextDirectMode *pHackerContext);
 	HackerContextDirectMode *mHackerContext;
-	void BeforeDispatch(DrawCallInfoDM* data);
+	void BeforeDispatch(DispatchCallInfoDM* data);
 
 	//void StateCleared();
 	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
@@ -168,12 +168,12 @@ public:
 	void GeometryShaderAfterRenderTargets(DrawCallInfoDM* call_info);
 
 	void SwitchResources(DrawCallInfoDM *call_info);
-	void SwitchResourcesAfterDispatch(DrawCallInfoDM *call_info);
+	void SwitchResourcesAfterDispatch(DispatchCallInfoDM *call_info);
 
 	template<void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView * const *ppShaderResourceViews)>
 	void SwitchShaderResources(DrawCallInfoDM * call_info, HackerShader * pShader, std::vector<std::pair<HackerShaderResourceView*, Eye>>* pshader_resources, std::vector<SwitchSRVsBatch> *pswitch_after_draw, UINT *pNumBatches, Eye eye);
-	void SwitchSRVsBeforeDispatch(DrawCallInfoDM* call_info);
-	void SwitchSRVsBeforeDispatchDuplicate(DrawCallInfoDM* call_info);
+	void SwitchSRVsBeforeDispatch(DispatchCallInfoDM* call_info);
+	void SwitchSRVsBeforeDispatchDuplicate(DispatchCallInfoDM* call_info);
 	template <void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,

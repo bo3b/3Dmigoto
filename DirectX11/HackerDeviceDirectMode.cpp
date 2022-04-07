@@ -742,7 +742,10 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	activeEye(NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_MONO),
 	_depthFunc(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_LESS),
 		mStereoParamsBuf(nullptr),
-		mStereoParamsSRV(nullptr)
+		mStereoParamsSRV(nullptr),
+		mono_left_cb(nullptr),
+		mono_right_cb(nullptr), 
+		mono_cb_dirty(0)
 {
 	//mRealOrigDevice1 = pDevice1;
 	//GetPassThroughOrigContext1() = pContext1;
@@ -2583,7 +2586,14 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			NvAPIOverride();
 			NvAPI_Stereo_SetConvergence(mStereoHandle, G->dm_convergence);
 		}
-
+		D3D11_BUFFER_DESC bufDescCB;
+		bufDescCB.ByteWidth = 32;
+		bufDescCB.MiscFlags = 0;
+		bufDescCB.StructureByteStride = 0;
+		bufDescCB.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+		bufDescCB.Usage = D3D11_USAGE_DEFAULT;
+		bufDescCB.CPUAccessFlags = 0;
+		
 		D3D11_BUFFER_DESC bufDesc;
 		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
 		srvDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
@@ -2692,6 +2702,15 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		}
 		migotoResourceCount++;
 
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&bufDescCB, &InitData,
+			&mono_left_cb);
+		if (FAILED(hr))
+		{
+			LogInfo("    mono_left_cb call failed with result = %x.\n", hr);
+			return hr;
+		}
+		migotoResourceCount++;
+
 		hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(mono_left, &srvDesc, &monoLeftSRV);
 		if (FAILED(hr))
 		{
@@ -2712,6 +2731,16 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		}
 		migotoResourceCount++;
 
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&bufDescCB, &InitData,
+			&mono_right_cb);
+		if (FAILED(hr))
+		{
+			LogInfo("    mono_right_cb call failed with result = %x.\n", hr);
+			return hr;
+
+		}
+		migotoResourceCount++;
+
 		hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(mono_right, &srvDesc, &monoRightSRV);
 		if (FAILED(hr))
 		{
@@ -2725,6 +2754,9 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		right_left = EyeBufferPair{ rightSRV, leftSRV };
 		mono_left_right = EyeBufferPair{ monoLeftSRV, monoRightSRV };
 		mono_right_left = EyeBufferPair{ monoRightSRV, monoLeftSRV };
+
+		mono_left_right_cb = DispatchEyeBufferPair{ mono_left_cb, mono_right_cb };
+		mono_right_left_cb = DispatchEyeBufferPair{ mono_right_cb, mono_left_cb };
 
 		if ((G->dm_auto_convergence || G->dm_nearest_w) && G->dm_auto_convergence_uav_buffer_updates)
 		{
@@ -3033,7 +3065,8 @@ void HackerDeviceDirectMode::Create3DMigotoResources()
 
 	CreateStereoParamResources();
 	Create3DMigotoResourcesCommon();
-
+	mHackerIniResourceView = new HackerShaderResourceView(mIniResourceView, this, nullptr, nullptr, nullptr);
+	mIniResourceView = mHackerIniResourceView;
 	UnlockResourceCreationMode();
 
 	optimise_command_lists(this);
@@ -5342,9 +5375,61 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute(UINT64
 	if (!shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &all_dm, &regexCacheRes))
 	{
 		DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
-		hr = patchedShaderRegex<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, hash, pShaderBytecode, BytecodeLength, all_dm, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", &pRealShader, regexCacheRes, contains2DUAV);
+		//hr = patchedShaderRegex<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, hash, pShaderBytecode, BytecodeLength, all_dm, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", &pRealShader, regexCacheRes, contains2DUAV);
+		//if (FAILED(hr))
+			//return hr;
+
+		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
+		{
+			if (!PostShaderRegexDMPatchingCompute(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", contains2DUAV))
+			{
+				*pBytecodeSizeOut = patchedBytecode.size();
+				pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+				memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+			}
+			save_shader_regex_cache_bin(hash, L"cs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
+		}
+		else if (contains2DUAV) {
+			if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
+				save_shader_regex_cache_bin(hash, L"cs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
+			else
+			{
+				LogDebug(" failed to create 2D UAV patched compute shader \n");
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigUAVArray.txt", hash, L"cs");
+				DMWritePatchFailure(pBlobOrig, origFileName);
+
+				*pBytecodeSizeOut = patchedBytecode.size();
+				pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+				memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+			}
+		}
+		else {
+			*pBytecodeSizeOut = patchedBytecode.size();
+			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
+			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
+		}
+		HRESULT hr = GetPassThroughOrigDevice1()->CreateComputeShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 		if (FAILED(hr))
-			return hr;
+		{
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigShaderRegex.txt", hash, L"cs");
+			DMWritePatchFailure(pBlobOrig, origFileName);
+
+			LogDebug(" failed to create shader regex patched shader - %i \n", hr);
+			ID3DBlob* pBlob;
+			D3DCreateBlob(*pBytecodeSizeOut, &pBlob);
+			memcpy(pBlob->GetBufferPointer(), pBytecodeOut->data(), pBlob->GetBufferSize());
+			wchar_t fileName[MAX_PATH];
+			swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_ShaderRegex.txt", hash, L"cs");
+			DMWritePatchFailure(pBlob, fileName);
+		}
 
 		pOrigShader = KeepOriginalShader<ID3D11ComputeShader, &HackerDeviceDirectMode::CreateOriginalComputeShader>
 			(hash, *ppShaderOverride, L"cs", pShaderBytecode, BytecodeLength, pClassLinkage);
@@ -5487,6 +5572,20 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = mono_right->Release();
 			mono_right = 0;
 			LogInfo("  releasing stereo parameters mono_right, result = %d\n", result);
+		}
+		if (mono_left_cb)
+		{
+
+			long result = mono_left_cb->Release();
+			mono_left_cb = 0;
+			LogInfo("  releasing stereo parameters mono_left_cb, result = %d\n", result);
+		}
+		if (mono_right_cb)
+		{
+
+			long result = mono_right_cb->Release();
+			mono_right_cb = 0;
+			LogInfo("  releasing stereo parameters mono_right_cb, result = %d\n", result);
 		}
 		if (mResolveShaderMax)
 		{
@@ -7747,7 +7846,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateComputeShader(THIS_
 	LogInfo("HackerDeviceDirectMode::CreateComputeShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
 	return CreateShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute, &HackerDeviceDirectMode::dm_shader_replacement_analysis, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesCompute, &HackerDeviceDirectMode::CreateOriginalComputeShader>
-			(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, L"cs", -1);
+			(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, L"cs", G->StereoParamsCBReg);
 }
 
 STDMETHODIMP HackerDeviceDirectMode::CreateRasterizerState(THIS_

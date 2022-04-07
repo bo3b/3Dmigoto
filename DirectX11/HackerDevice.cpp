@@ -254,7 +254,8 @@ HackerDevice::HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pConte
 	migotoResourceCount(0),
 	mCreateShaderCount(0),
 	mShaderOverrideReload(false),
-	UAVSlotCount(UAVSlotCount)
+	UAVSlotCount(UAVSlotCount),
+	mHackerIniResourceView(nullptr)
 	
 {
 	mOrigDevice1 = pDevice1;
@@ -3983,5 +3984,15 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, vector<byte>
 		else
 			return true;
 	}
+	return false;
+}
+
+bool HackerDevice::PostShaderRegexDMPatchingCompute(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
+{
+	if (!all_dm)
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, contains2DUAV, -1));
+	else if (contains2DUAV)
+		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
+
 	return false;
 }

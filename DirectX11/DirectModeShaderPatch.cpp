@@ -4561,6 +4561,457 @@ uint32_t componentOfSource(Operand1* pSrc, uint32_t writingToComponentIndex)
 		return DecodeOperand4CompSel1(*(pSrc->operand));
 	}
 }
+bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t* p_extra_tokens, vector<uint32_t>* p_to_insert, int per_context_reg, bool containsTexture2DUAV, int CBReg)
+{
+	uint32_t* pTempDecl = nullptr;
+	bool stereo_param_decl = false;
+	std::vector<Operand1> operands;
+
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_sep;
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_conv;
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_raw_sep;
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_eye;
+	std::vector<uint32_t> eye;
+	std::vector<uint32_t> rawSep;
+	std::vector<patch> to_patch;
+
+	uint32_t ldOffset = 0;
+
+	uint32_t tempOffset = 0;
+	uint32_t tempIndex = 0;
+
+	uint32_t slot;
+	uint32_t insExtended = 0;
+	bool declarations = false;
+	int32_t startPos = -1;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
+	std::vector<uint32_t> uavRegs;
+	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
+	{
+		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
+		uint32_t ui32TokenLength;
+		if (eOpcode == OPCODE_CUSTOMDATA)
+		{
+			//skip past custom data
+			ui32TokenLength = pui32CurrentToken[1];
+		}
+		else {
+			ui32TokenLength = DecodeInstructionLength(*pui32CurrentToken);
+			if (is_declaration(eOpcode))
+			{
+				declarations = true;
+				switch (eOpcode)
+				{
+				case OPCODE_DCL_TEMPS:
+					pTempDecl = (pui32CurrentToken + 1);
+					tempIndex = *pTempDecl;
+					tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
+					break;
+				case OPCODE_DCL_RESOURCE:
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+					{
+						////replace stereo decl
+						*pui32CurrentToken = (OPCODE_DCL_CONSTANT_BUFFER + (4 << 24));
+						*(pui32CurrentToken + 1) = ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000);
+						*(pui32CurrentToken + 2) = CBReg;
+						*(pui32CurrentToken + 3) = 2;
+						stereo_param_decl = true;
+					}
+					break;
+				case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
+					switch (DecodeResourceDimension(*pui32CurrentToken))
+					{
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					default:
+						break;
+					}
+					break;
+				}
+			}
+			else if (declarations)
+			{
+				if (startPos == -1)
+					startPos = pui32CurrentToken - (*pShaderBytecodeOut).data();
+				switch (eOpcode)
+				{
+				case OPCODE_LD:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands[operands.size() - 1].operand_reg == stereo_reg)
+					{
+						to_patch.push_back(patch{ PatchType::LD, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
+						ldOffset = (pui32CurrentToken - pShaderBytecodeOut->data());
+						uint32_t reg = operands[0].operand_reg;
+						std::vector<uint32_t> dstMaskComponents;
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+							dstMaskComponents.push_back(0);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+							dstMaskComponents.push_back(1);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+							dstMaskComponents.push_back(2);
+						if (operands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+							dstMaskComponents.push_back(3);
+						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+						{
+							uint32_t srcCmp = componentOfSource(&operands[operands.size() - 1], dstMaskComponents[i]);
+							switch (srcCmp)
+							{
+							case 0:
+								stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 1:
+								stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 2:
+								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							case 3:
+								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
+								break;
+							}
+						}
+						operands.clear();
+					}
+					else if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				case OPCODE_LD_UAV_TYPED:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						//ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				case OPCODE_STORE_UAV_TYPED:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 2 && operands[0].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && operands[1].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					else
+						operands.clear();
+					break;
+				default:
+					if (stereo_param_temp_regs_sep.size() > 0 || stereo_param_temp_regs_conv.size() > 0 || stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_sep, &stereo_param_temp_regs_conv, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, ldOffset);
+					}
+					break;
+				}
+			}
+		}
+		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
+	}
+
+	uint64_t decl_index = ((pui32FirstToken + 2) - pShaderBytecodeOut->data());
+	LogDebug("Direct Mode Patching - decl_index - %zu \n", decl_index);
+	if (to_patch.size() > 0)
+	{
+		if (pTempDecl)
+		{
+			if (!stereo_param_decl)
+			{
+				*p_extra_tokens = 4;
+				pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + decl_index, *p_extra_tokens, 0);
+				(*pShaderBytecodeOut)[decl_index + 0] = OPCODE_DCL_CONSTANT_BUFFER + (4 << 24);
+				(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000);
+				(*pShaderBytecodeOut)[decl_index + 2] = CBReg;
+				(*pShaderBytecodeOut)[decl_index + 3] = 2;
+			}
+		}
+		else {
+			if (!stereo_param_decl)
+			{
+				*p_extra_tokens = 6;
+				pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + decl_index, *p_extra_tokens, 0);
+				(*pShaderBytecodeOut)[decl_index + 0] = OPCODE_DCL_CONSTANT_BUFFER + (4 << 24);
+				(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000);
+				(*pShaderBytecodeOut)[decl_index + 2] = CBReg;
+				(*pShaderBytecodeOut)[decl_index + 3] = 2;
+				(*pShaderBytecodeOut)[decl_index + 4] = OPCODE_DCL_TEMPS + (2 << 24);
+				(*pShaderBytecodeOut)[decl_index + 5] = 1;
+				tempOffset = decl_index + 5;
+			}
+			else
+			{
+				*p_extra_tokens = 2;
+				pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + decl_index, *p_extra_tokens, 0);
+				(*pShaderBytecodeOut)[decl_index + 0] = OPCODE_DCL_TEMPS + (2 << 24);
+				(*pShaderBytecodeOut)[decl_index + 1] = 1;
+				tempOffset = decl_index + 1;
+			}
+		}
+
+	}
+	tempOffset += *p_extra_tokens;
+	std::vector<uint32_t> toInsert;
+	int32_t prevInsIndex = -1;
+	int32_t prevInsOffset = -1;
+	vector<uint32_t>::iterator _it;
+	int32_t diff = 0;
+
+	if (containsTexture2DUAV)
+	{
+		toInsert.emplace_back(OPCODE_MOV + (5 << 24));
+		toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		toInsert.emplace_back(tempIndex);
+		toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		toInsert.emplace_back(0);
+		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
+	}
+	toInsert.clear();
+	for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
+		switch (it->type)
+		{
+		case PatchType::UAV:
+			for (uint32_t i = 0; i < it->ins_extended; i++)
+			{
+				if (DecodeExtendedOpcodeType(*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens)) == EXTENDED_OPCODE_RESOURCE_DIM)
+				{
+					switch (DecodeExtendedResourceDimension((*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens))))
+					{
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						i = it->ins_extended;
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						i = it->ins_extended;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + it->ins_index + i + 1 + *p_extra_tokens) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						i = it->ins_extended;
+						break;
+					default:
+						break;
+					}
+				}
+			}
+			toInsert.emplace_back(OPCODE_MOV + ((3 + it->operand.num_tokens) << 24));
+			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+			toInsert.emplace_back(tempIndex);
+			toInsert.insert(toInsert.end(), (*pShaderBytecodeOut).data() + it->op_index + *p_extra_tokens, (*pShaderBytecodeOut).data() + it->op_index + it->operand.num_tokens + *p_extra_tokens);
+
+			/*	toInsert.emplace_back(OPCODE_MOV + (5 << 24));
+				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+				toInsert.emplace_back(tempIndex);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0);*/
+
+			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + *p_extra_tokens + it->ins_index), toInsert.begin(), toInsert.end());
+			(*p_extra_tokens) += toInsert.size();
+			toInsert.clear();
+
+			diff = 0;
+			if (it->operand.num_tokens != 2)
+			{
+				diff = 2 - ((int32_t)it->operand.num_tokens);
+				if (diff > 0)
+					pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + it->op_index + it->operand.num_tokens + *p_extra_tokens, diff, 0);
+				else
+					pShaderBytecodeOut->erase(pShaderBytecodeOut->begin() + it->op_index + 2 + *p_extra_tokens, pShaderBytecodeOut->begin() + it->op_index + it->operand.num_tokens + *p_extra_tokens);
+
+				//clear ins length
+				*((*pShaderBytecodeOut).data() + it->ins_index + *p_extra_tokens) &= ~0x7f000000;
+				*((*pShaderBytecodeOut).data() + it->ins_index + *p_extra_tokens) |= (((it->ins_length + diff) << 24) & 0x7f000000);
+			}
+			*((*pShaderBytecodeOut).data() + it->op_index + *p_extra_tokens) = ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_Z << 6)) << 4) & 0x00000ff0));
+			*((*pShaderBytecodeOut).data() + it->op_index + 1 + *p_extra_tokens) = tempIndex;
+
+			(*p_extra_tokens) += diff;
+			break;
+		case PatchType::LD:
+			//if (it->ins_extended > 0)
+			//{
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index) + 1)) &= ~0x000007C0; // clear selection
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index) + 1)) |= ((1 << 6) & 0x000007C0);
+			//}
+			//_it = std::find(rawSep.begin(), rawSep.end(), it->ins_index);
+			//if (_it != rawSep.end())
+			//{
+			//	//rawSep = false;
+			//	//*(pShaderBytecodeOut->data() + tempOffset) += 1;
+			//	toInsert.emplace_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+			//	toInsert.emplace_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+			//	toInsert.emplace_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+			//	toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+			//	toInsert.emplace_back(it->ins_operands[0].operand_reg);
+			//	toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+			//	toInsert.emplace_back(1);
+			//	toInsert.emplace_back(0);
+			//	//toInsert.emplace_back(*(it->ins_operands[1].operand + 2 + *p_extra_tokens));
+			//	toInsert.emplace_back(0);
+			//	toInsert.emplace_back(0);
+			//	toInsert.emplace_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+			//	toInsert.emplace_back(stereo_reg);
+			//}
+			pShaderBytecodeOut->erase((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))), (pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index)) + it->ins_length));
+			*p_extra_tokens -= it->ins_length;
+			_it = std::find(eye.begin(), eye.end(), it->ins_index);
+			if (_it != eye.end())
+			{
+				//eye = false;
+				toInsert.emplace_back(OPCODE_MOVC + (10 << 24));
+				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+				toInsert.emplace_back(it->ins_operands[0].operand_reg);
+				toInsert.emplace_back(((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+				toInsert.emplace_back(CBReg);
+				toInsert.emplace_back(0);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0x3f800000);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0xbf800000);
+			}
+			if (toInsert.size() > 0)
+			{
+				pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index + it->ins_length))), toInsert.begin(), toInsert.end());
+				(*p_extra_tokens) += toInsert.size();
+				toInsert.clear();
+			}
+			break;
+		case PatchType::Separation:
+			if (it->ins_index == prevInsIndex)
+				*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			else
+				*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			prevInsIndex = it->ins_index;
+			prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
+			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 0);
+			*p_extra_tokens += 1;
+			break;
+		case PatchType::Convergence:
+			if (it->ins_index == prevInsIndex)
+				*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			else
+				*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			prevInsIndex = it->ins_index;
+			prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
+			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 0);
+			*p_extra_tokens += 1;
+			break;
+		case PatchType::RawSeparation:
+			if (it->ins_index == prevInsIndex)
+				*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			else
+				*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			prevInsIndex = it->ins_index;
+			prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030);
+
+			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
+			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 1);
+			*p_extra_tokens += 1;
+			break;
+		}
+	}
+	return true;
+}
 bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int per_context_reg, bool containsTexture2DUAV)
 {
 	uint32_t *pTempDecl = nullptr;
@@ -7609,7 +8060,8 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSi
 {
 	uint64_t insertPos = origPos + *pExtra_tokens;
 	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
-	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
+	if (p_to_insert->size() > 0)
+		pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + insertPos), p_to_insert->begin(), p_to_insert->end());
 	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
 	*pExtra_tokens += (uint32_t)p_to_insert->size();
 
@@ -7815,10 +8267,22 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 		}
 	}
 	else {
-		if (!_PatchShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &to_insert, per_context_reg, containsTexture2DUAV))
-			return false;
-		if (extra_tokens > 0)
-			InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
+		if (shaderType[0] == 'c')
+		{
+			if (!_PatchShaderReplacementCS(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &to_insert, per_context_reg, containsTexture2DUAV, CBNumber))
+				return false;
+		}
+		else {
+			if (!_PatchShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &to_insert, per_context_reg, containsTexture2DUAV))
+				return false;
+		}
+		
+		if (extra_tokens != 0 || to_insert.size() > 0)// {
+			//if (to_insert.size() > 0)
+				InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
+			//else
+				//*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
+		//}
 	}
 	//else {
 		//if (!PatchHullDomainShader(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &to_insert, &retPos))

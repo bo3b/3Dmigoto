@@ -143,7 +143,7 @@ HackerContextDirectModeProxy::HackerContextDirectModeProxy(ID3D11Device1 *pDevic
 //	//return false;
 //}
 
-void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DrawCallInfoDM * call_info)
+void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCallInfoDM* call_info)
 {
 	mHackerContext->switch_before_dispatch.startSlot = 0;
 	mHackerContext->switch_before_dispatch.numViews = 0;
@@ -215,7 +215,7 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DrawCallInf
 	if (mHackerContext->switch_before_dispatch.numViews)
 		mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
 }
-void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatch(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatch(DispatchCallInfoDM* call_info)
 {
 	//if (!call_info->stereo_uavs)
 		//return;
@@ -313,14 +313,15 @@ void HackerContextDirectModeProxy::Bind3DMigotoResources()
 	mOrigContext1->GSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
 	mOrigContext1->DSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
 	mOrigContext1->HSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
-	mOrigContext1->CSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
+	//mOrigContext1->CSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
+	mOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &mHackerContext->GetHackerDevice()->mono_left_cb);
 
 	mHackerContext->vsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->psBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->gsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->hsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->dsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
-	mHackerContext->csBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
+	mHackerContext->csBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->mono_left_cb;
 }
 
 // Returns the "real" DirectX object. Note that if hooking is enabled calls
@@ -688,18 +689,13 @@ void HackerContextDirectModeProxy::SwitchResources(DrawCallInfoDM *call_info)
 		}
 		SwitchShaderResources(call_info);
 }
-void HackerContextDirectModeProxy::SwitchResourcesAfterDispatch(DrawCallInfoDM * call_info)
+void HackerContextDirectModeProxy::SwitchResourcesAfterDispatch(DispatchCallInfoDM * call_info)
 {
-	//LogDebug("blah 9 \n");
 	SwitchShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(&mHackerContext->switch_after_draw_cs, mHackerContext->NumBatchesCS);
-	//LogDebug("blah 10 \n");
 	SwitchUAVs();
 	if (mHackerContext->mSetComputeShader && mHackerContext->mSetComputeShader->mShaderFix)
-	{
-		for (UINT i = 0; i < call_info->dmPerDrawBufferSwitchCount; i++)
-			(mOrigContext1->*(mHackerContext->dmPerDrawBufferSwitch[i]))(G->StereoParamsReg, 1, &call_info->eyeBufferPair->pOtherEye);
-	}
-	mHackerContext->dispatch_eye = call_info->other_eye;// mHackerContext->dispatch_eye == Eye::Left ? Eye::Right : Eye::Left;
+		mOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &call_info->eyeBufferPair->pOtherEye);
+	mHackerContext->dispatch_eye = call_info->other_eye;
 }
 void HackerContextDirectModeProxy::SwitchDMOutputMergerLeft()
 {
@@ -1006,7 +1002,7 @@ void HackerContextDirectModeProxy::SwitchShaderResources(DrawCallInfoDM * call_i
 	if (mHackerContext->switch_before_draw.numViews)
 		(mOrigContext1->*OrigSetShaderResources)(mHackerContext->switch_before_draw.startSlot, mHackerContext->switch_before_draw.numViews, mHackerContext->switch_before_draw.srvs.data());
 }
-void HackerContextDirectModeProxy::SwitchSRVsBeforeDispatch(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::SwitchSRVsBeforeDispatch(DispatchCallInfoDM* call_info)
 {
 	mHackerContext->switch_before_draw.startSlot = 0;
 	mHackerContext->switch_before_draw.numViews = 0;
@@ -1045,7 +1041,7 @@ void HackerContextDirectModeProxy::SwitchSRVsBeforeDispatch(DrawCallInfoDM* call
 	if (mHackerContext->switch_before_draw.numViews)
 		mOrigContext1->CSSetShaderResources(mHackerContext->switch_before_draw.startSlot, mHackerContext->switch_before_draw.numViews, mHackerContext->switch_before_draw.srvs.data());
 }
-void HackerContextDirectModeProxy::SwitchSRVsBeforeDispatchDuplicate(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::SwitchSRVsBeforeDispatchDuplicate(DispatchCallInfoDM* call_info)
 {
 	mHackerContext->switch_before_draw.startSlot = 0;
 	mHackerContext->switch_before_draw.numViews = 0;
@@ -1601,7 +1597,7 @@ void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* cal
 	if (mHackerContext->mSetVertexShader != nullptr)
 		VertexShaderAfterRenderTargets(call_info);
 }
-void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInfoDM* call_info)
 {
 	mHackerContext->mNumStereoSRVsCS = 0;
 	mHackerContext->mNumFilteredUAVsCS = 0;
@@ -1657,7 +1653,7 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DrawCallInfoDM*
 			call_info->duplicate = true;
 	}
 }
-void HackerContextDirectModeProxy::SwitchResourcesBeforeDispatch(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::SwitchResourcesBeforeDispatch(DispatchCallInfoDM* call_info)
 {
 	if (call_info->duplicate)
 	{
@@ -2387,7 +2383,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::SOSetTargets(THIS_
 	 mOrigContext1->SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
 }
 
-void HackerContextDirectModeProxy::BeforeDispatch(DrawCallInfoDM* data)
+void HackerContextDirectModeProxy::BeforeDispatch(DispatchCallInfoDM* data)
 {
 	StereoResourcesBeforeDispatch(data);
 	SwitchResourcesBeforeDispatch(data);
@@ -2407,7 +2403,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Dispatch(THIS_
 	/* [annotation] */
 	__in  UINT ThreadGroupCountZ)
 {
-	DrawCallInfoDM data = DrawCallInfoDM( mHackerContext->dispatch_eye);
+	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye);
 	BeforeDispatch(&data);
 	mOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 	if (data.duplicate)
@@ -2424,7 +2420,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM data = DrawCallInfoDM( mHackerContext->dispatch_eye );
+	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye );
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
@@ -3059,7 +3055,43 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &mHackerContext->cs_shader_resources, mHackerContext->csBoundPerEyeBuffer, mHackerContext->dispatch_eye);
+	if (!mHackerContext->GetHackerDevice())
+		return;
+	ID3D11ShaderResourceView* const* ppOrigShaderResourceViews = ppShaderResourceViews;
+	HackerShaderResourceView* const* ppHackerShaderResourceViews = reinterpret_cast<HackerShaderResourceView* const*>(ppShaderResourceViews);
+	if (NumViews > 0 && ppHackerShaderResourceViews)
+	{
+		for (UINT i = 0; i < NumViews; i++)
+		{
+			HackerShaderResourceView* newSRV = ppHackerShaderResourceViews[i];
+			std::pair<HackerShaderResourceView*, Eye>* existingSRV = &mHackerContext->cs_shader_resources[StartSlot + i];
+			if (newSRV)
+			{
+				newSRV->mOrigShaderResourceView->AddRef();
+				if (existingSRV->first)
+					existingSRV->first->Release();
+				LogDebug(" set shader resource %p \n", newSRV);
+				if (newSRV->is_stereo()) {
+					LogDebug(" is_stereo \n");
+					mHackerContext->shader_resource_views_to_set[i] = newSRV->get(mHackerContext->dispatch_eye);
+					existingSRV->second = mHackerContext->dispatch_eye;
+				}
+				else
+					mHackerContext->shader_resource_views_to_set[i] = newSRV->mOrigShaderResourceView;
+				existingSRV->first = newSRV;
+			}
+			else {
+				if (existingSRV->first)
+					existingSRV->first->Release();
+				LogDebug(" null srv \n");
+				mHackerContext->shader_resource_views_to_set[i] = nullptr;
+				existingSRV->first = nullptr;
+			}
+		}
+		ppOrigShaderResourceViews = mHackerContext->shader_resource_views_to_set.data();
+	}
+	mOrigContext1->CSSetShaderResources(StartSlot, NumViews, ppOrigShaderResourceViews);
+	//<&ID3D11DeviceContext::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews, &mHackerContext->cs_shader_resources, mHackerContext->csBoundPerEyeBuffer, mHackerContext->dispatch_eye);
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetUnorderedAccessViews(THIS_
@@ -3156,7 +3188,27 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
-	mOrigContext1->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	ID3D11Buffer** override_cbs = NULL;
+
+	if (mHackerContext->csBoundPerEyeBuffer && G->StereoParamsCBReg >= 0) {
+		if (NumBuffers > G->StereoParamsCBReg - StartSlot) {
+			LogDebug("  Game attempted to unbind StereoParams, pinning in slot %i\n", G->StereoParamsCBReg);
+			override_cbs = new ID3D11Buffer * [NumBuffers];
+			memcpy(override_cbs, ppConstantBuffers, sizeof(ID3D11Buffer*) * NumBuffers);
+			override_cbs[G->StereoParamsCBReg - StartSlot] = mHackerContext->csBoundPerEyeBuffer;
+			if (ppConstantBuffers[G->StereoParamsCBReg - StartSlot])
+				LogDebug("  Game was binding non null cb \n");
+		}
+	}
+
+	if (override_cbs) {
+		mOrigContext1->CSSetConstantBuffers(StartSlot, NumBuffers, override_cbs);
+		delete[] override_cbs;
+	}
+	else {
+		mOrigContext1->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	}
+	
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::VSGetConstantBuffers(THIS_
@@ -3861,10 +3913,10 @@ template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
 		*pBound = BoundBuffers::MonoLeftBound;
 	}*/
 	// Set constants from ini file if they exist
-	if (mHackerContext->GetHackerDevice()->mIniResourceView && G->IniParamsReg >= 0) {
+	if (mHackerContext->GetHackerDevice()->mHackerIniResourceView && G->IniParamsReg >= 0) {
 		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
 
-		(mOrigContext1->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerContext->GetHackerDevice()->mIniResourceView);
+		(mOrigContext1->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerContext->GetHackerDevice()->mHackerIniResourceView->mOrigShaderResourceView);
 	}
 }
 template<void(__stdcall ID3D11DeviceContext::* OrigSetSRVs)(UINT StartSlot, UINT NumSRVs, ID3D11ShaderResourceView* const* ppSRVs)>
@@ -5001,7 +5053,28 @@ void STDMETHODCALLTYPE HackerContextDirectModeProxy::CSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	//mOrigContext1->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	ID3D11Buffer** override_cbs = NULL;
+
+	if (mHackerContext->csBoundPerEyeBuffer && G->StereoParamsCBReg >= 0) {
+		if (NumBuffers > G->StereoParamsCBReg - StartSlot) {
+			LogDebug("  Game attempted to unbind StereoParams, pinning in slot %i\n", G->StereoParamsCBReg);
+			override_cbs = new ID3D11Buffer * [NumBuffers];
+			memcpy(override_cbs, ppConstantBuffers, sizeof(ID3D11Buffer*) * NumBuffers);
+			override_cbs[G->StereoParamsCBReg - StartSlot] = mHackerContext->csBoundPerEyeBuffer;
+			if (ppConstantBuffers[G->StereoParamsCBReg - StartSlot])
+				LogDebug("  Game was binding non null cb \n");
+		}
+	}
+
+	if (override_cbs) {
+		mOrigContext1->CSSetConstantBuffers1(StartSlot, NumBuffers, override_cbs, pFirstConstant, pNumConstants);
+		delete[] override_cbs;
+	}
+	else {
+		mOrigContext1->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	}
+
 }
 
 

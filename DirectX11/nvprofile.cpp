@@ -985,6 +985,8 @@ void update_globals_from_profile_flags()
 	if (i != profile_settings.end()) {
 		LogDebug(" Setting DX10VSCBNumber from profile section, profile key - 0x70f8e408, profile value - 0x%08x \n", i->second.u32CurrentValue);
 		G->DX10VSCBNumber = i->second.u32CurrentValue;
+		if (G->StereoParamsCBReg < 0)
+			G->StereoParamsCBReg = G->DX10VSCBNumber;
 	}
 	else if (profile)
 	{
@@ -993,8 +995,12 @@ void update_globals_from_profile_flags()
 			dval = decode_internal_dword(0x70f8e408, driver_setting.u32CurrentValue);
 			LogDebug(" Setting DX10VSCBNumber from driver profile, profile key - 0x70f8e408, profile value - 0x%08x \n", dval);
 			G->DX10VSCBNumber = dval;
+			if (G->StereoParamsCBReg < 0)
+				G->StereoParamsCBReg = G->DX10VSCBNumber;
 		}
 	}
+	if (G->StereoParamsCBReg < 0)
+		G->StereoParamsCBReg = 12;
 	i = profile_settings.find(0x70092d4a);
 	if (i != profile_settings.end()) {
 		LogDebug(" Setting DX10DSCBNumber from profile section, profile key - 0x70092d4a, profile value - 0x%08x \n", i->second.u32CurrentValue);

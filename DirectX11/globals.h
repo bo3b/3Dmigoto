@@ -530,7 +530,7 @@ struct Globals
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
 	int gEnableStereoVertexBuffers;
-	bool gComputeShaderFixCreateParams;
+	//bool gComputeShaderFixCreateParams;
 	
 	bool auto_detect_depth_buffer;
 	bool repeat_command_list_depth_buffer_stats;
@@ -583,6 +583,7 @@ struct Globals
 	int iniParamsReserved;
 	int StereoParamsReg;
 	int IniParamsReg;
+	int StereoParamsCBReg;
 
 	//int DMPerEyeReg;
 	//int DMEyeAgnosticReg;
@@ -854,7 +855,8 @@ struct Globals
 		SCISSOR_DISABLE(0),
 		gStereoComputeEnable(-1),
 		gEnableStereoVertexBuffers(-1),
-		gComputeShaderFixCreateParams(true),
+//		gComputeShaderFixCreateParams(true),
+		StereoParamsCBReg(-1),
 
 
 		auto_detect_depth_buffer(false),

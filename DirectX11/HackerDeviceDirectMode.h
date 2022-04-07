@@ -11,7 +11,6 @@
 class HackerSwapChainDirectMode;
 class HackerContextDirectMode;
 class HackerDepthStencilView;
-class HackerShaderResourceView;
 
 class HackerResource;
 class HackerBuffer;
@@ -117,6 +116,11 @@ struct EyeBufferPair
 {
 	ID3D11ShaderResourceView* pCurrent;
 	ID3D11ShaderResourceView* pOtherEye;
+};
+struct DispatchEyeBufferPair
+{
+	ID3D11Buffer* pCurrent;
+	ID3D11Buffer* pOtherEye;
 };
 DWORD D3D9PresentFlags(UINT D3D11Flags);
 D3DFORMAT D3D9BackBufferFormat(DXGI_FORMAT format);
@@ -249,7 +253,6 @@ private:
 		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader);
 
 public:
-
 	template <class ID3D11Shader,
 		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
@@ -272,6 +275,9 @@ public:
 	EyeBufferPair right_left;
 	EyeBufferPair mono_left_right;
 	EyeBufferPair mono_right_left;
+
+	DispatchEyeBufferPair mono_left_right_cb;
+	DispatchEyeBufferPair mono_right_left_cb;
 
 	bool sliEnabled;
 	NV_GET_CURRENT_SLI_STATE sliState;
@@ -429,6 +435,10 @@ public:
 	ID3D11Buffer* right;
 	ID3D11Buffer* left;
 	ID3D11Buffer* buffers_staging;
+
+	ID3D11Buffer* mono_right_cb;
+	ID3D11Buffer* mono_left_cb;
+	int mono_cb_dirty;
 
 	ID3D11ShaderResourceView* monoRightSRV;
 	ID3D11ShaderResourceView* monoLeftSRV;

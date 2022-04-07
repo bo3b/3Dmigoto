@@ -4,7 +4,7 @@
 #include "DirectModeShaderPatch.h"
 #include "HackerContextDirectMode.h"
 #include "HackerDXGI.h"
-
+#include "HackerShaderResourceView.h"
 template<class ID3D11Shader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 static void _ShaderReplacementRegEx(HackerShader *shader, HackerDevice* device)
 {
@@ -269,12 +269,20 @@ static void _BindStereoResourcesForShaderFix(HackerShader *pShader, ID3D11Device
 
 			(pContext->*OrigSetShaderResources)(G->StereoParamsReg, 1, &pShader->mHackerDevice->mStereoResourceView);
 		}
-	}
-	// Set constants from ini file if they exist
-	if (pShader->mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
-		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
+		// Set constants from ini file if they exist
+		if (pShader->mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+			LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
 
-		(pContext->*OrigSetShaderResources)(G->IniParamsReg, 1, &pShader->mHackerDevice->mIniResourceView);
+			(pContext->*OrigSetShaderResources)(G->IniParamsReg, 1, &pShader->mHackerDevice->mIniResourceView);
+		}
+	}
+	else {
+		// Set constants from ini file if they exist
+		if (pShader->mHackerDevice->mHackerIniResourceView && G->IniParamsReg >= 0) {
+			LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
+
+			(pContext->*OrigSetShaderResources)(G->IniParamsReg, 1, &pShader->mHackerDevice->mHackerIniResourceView->mOrigShaderResourceView);
+		}
 	}
 }
 void HackerShader::Delete()
@@ -2026,13 +2034,14 @@ void HackerComputeShader::BindStereoResourcesForShaderFix(ID3D11DeviceContext* p
 	_BindStereoResourcesForShaderFix<&ID3D11DeviceContext::CSSetShaderResources>(this, pContext);
 }
 
-void HackerComputeShader::BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
+void HackerComputeShader::BindBuffers(HackerContextDirectMode* pContext, DispatchCallInfoDM* call_info)
 {
-	_BindBuffers<&ID3D11DeviceContext::CSSetShaderResources>(pContext, call_info, &pContext->csBoundPerEyeBuffer, this);
-}
-void HackerComputeShader::BindMonoBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info)
-{
-	_BindMonoBuffers<&ID3D11DeviceContext::CSSetShaderResources>(pContext, call_info, &pContext->csBoundPerEyeBuffer, this);
+	if (pContext->csBoundPerEyeBuffer == nullptr || pContext->csBoundPerEyeBuffer != call_info->eyeBufferPair->pCurrent)
+		pContext->GetActualPassThroughOrigContext1()->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &call_info->eyeBufferPair->pCurrent);
+	if (call_info->duplicate)
+		pContext->csBoundPerEyeBuffer = call_info->eyeBufferPair->pOtherEye;
+	else
+		pContext->csBoundPerEyeBuffer = call_info->eyeBufferPair->pCurrent;
 }
 void HackerComputeShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 {
@@ -2041,6 +2050,19 @@ void HackerComputeShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 void HackerComputeShader::ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice)
 {
 	_ShaderReplacementRegEx<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, pDevice);
+}
+bool HackerComputeShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+{
+	return mHackerDevice->PostShaderRegexDMPatchingCompute(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContains2DUAV);
+}
+bool HackerComputeShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+{
+	if (!all_dm)
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, mContains2DUAV, -1));
+	else if (mContains2DUAV)
+		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
+
+	return false;
 }
 //void HackerComputeShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{
