@@ -5412,7 +5412,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute(UINT64
 			pBytecodeOut->resize(*pBytecodeSizeOut / 4);
 			memcpy(pBytecodeOut->data(), patchedBytecode.data(), *pBytecodeSizeOut);
 		}
-		HRESULT hr = GetPassThroughOrigDevice1()->CreateComputeShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
+		hr = GetPassThroughOrigDevice1()->CreateComputeShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 		if (FAILED(hr))
 		{
 			ID3DBlob* pBlobOrig;
