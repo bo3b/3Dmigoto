@@ -693,7 +693,7 @@ void HackerContextDirectModeProxy::SwitchResourcesAfterDispatch(DispatchCallInfo
 {
 	SwitchShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(&mHackerContext->switch_after_draw_cs, mHackerContext->NumBatchesCS);
 	SwitchUAVs();
-	if (mHackerContext->mSetComputeShader && mHackerContext->mSetComputeShader->mShaderFix)
+	if (call_info->eyeBufferPair)
 		mOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &call_info->eyeBufferPair->pOtherEye);
 	mHackerContext->dispatch_eye = call_info->other_eye;
 }
