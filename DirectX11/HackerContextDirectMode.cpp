@@ -111,6 +111,7 @@ HackerContextDirectMode::HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11
 	, mFilteredUAVsCS(std::vector<std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>>(UAVSlotCount, std::make_pair(nullptr, nullptr)))
 	, mNumFilteredUAVsCS(0)
 	, mMonoUAVWrite(std::vector<bool>(UAVSlotCount, false))
+	, computeShaderFixCreateParams(false)
 {
 	mContextProxy = new HackerContextDirectModeProxy(pDevice1, pContext1, this);
 	mOrigContext1 = mContextProxy;
@@ -1134,10 +1135,14 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 				return false;
 		}
 		mContextProxy->BeforeDispatch(&data->call_info_dm);
-		if (mSetComputeShader->mShaderFix)
-		{
-			dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
-			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
+		if (mSetComputeShader->mShaderFix) {
+			if (computeShaderFixCreateParams)
+				SetDispatchBuffer();
+			else
+			{
+				dmPerEyeBuffers(dispatch_eye, &data->call_info_dm);
+				mSetComputeShader->BindBuffers(this, &data->call_info_dm);
+			}
 		}
 	}
 	return true;
@@ -1207,6 +1212,16 @@ STDMETHODIMP_(void) HackerContextDirectMode::Dispatch(THIS_
 		{
 			LogDebug("duplicate dispatch \n");
 			mContextProxy->SwitchResourcesAfterDispatch(&context.call_info_dm);
+			if (mSetComputeShader->mShaderFix)
+			{
+				if (computeShaderFixCreateParams)
+					SetDispatchBuffer();
+				else
+				{
+					dmPerEyeBuffers(dispatch_eye, &context.call_info_dm);
+					mSetComputeShader->BindBuffers(this, &context.call_info_dm);
+				}
+			}
 			mActualOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 		}
 	}
@@ -1252,6 +1267,16 @@ STDMETHODIMP_(void) HackerContextDirectMode::DispatchIndirect(THIS_
 		{
 			LogDebug("duplicate dispatch \n");
 			mContextProxy->SwitchResourcesAfterDispatch(&context.call_info_dm);
+			if (mSetComputeShader->mShaderFix)
+			{
+				if (computeShaderFixCreateParams)
+					SetDispatchBuffer();
+				else
+				{
+					dmPerEyeBuffers(dispatch_eye, &context.call_info_dm);
+					mSetComputeShader->BindBuffers(this, &context.call_info_dm);
+				}
+			}
 			mActualOrigContext1->DispatchIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 		}
 	}
@@ -3776,6 +3801,76 @@ void HackerContextDirectMode::InitIniParams()
 {
 	InitIniParamsDM();
 }
+void HackerContextDirectMode::SetDispatchBuffer()
+{
+	//TO DO - temporary workaround for crash in God of War. Need to figure out why this is happening and find a more optimal solution.
+	D3D11_BUFFER_DESC bufDesc;
+	D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
+	srvDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+	bufDesc.ByteWidth = sizeof(stereoParams);
+	bufDesc.MiscFlags = 0;
+	bufDesc.StructureByteStride = 0;
+
+	bufDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	bufDesc.Usage = D3D11_USAGE_DEFAULT;
+	bufDesc.CPUAccessFlags = 0;
+
+	stereoParams right_mono_data;
+	right_mono_data.separation = G->dm_final_seperation;
+	right_mono_data.convergence = G->dm_convergence;
+	right_mono_data.eye = 1;
+	right_mono_data.transform = 0.0f;
+	right_mono_data.nearest_offset = 0.0f;
+	right_mono_data.nearest_w = G->dm_convergence;
+	right_mono_data.rawSeparation = G->dm_seperation * 0.01f;
+
+	// Fill in the subresource data.
+	D3D11_SUBRESOURCE_DATA InitData;
+	InitData.SysMemPitch = 0;
+	InitData.SysMemSlicePitch = 0;
+
+	srvDesc.ViewDimension = D3D11_SRV_DIMENSION::D3D11_SRV_DIMENSION_BUFFER;
+	srvDesc.Buffer.FirstElement = 0;
+	srvDesc.Buffer.NumElements = 1;
+
+	HRESULT hr;
+	stereoParams data;
+	if (dispatch_eye == Eye::Left)
+	{
+		data.separation = -G->dm_final_seperation;
+		data.convergence = G->dm_convergence;
+		data.eye = 0;
+		data.transform = 0.0f;
+		data.nearest_offset = 0.0f;
+		data.nearest_w = G->dm_convergence;
+		data.rawSeparation = -G->dm_seperation * 0.01f;
+	}
+	else {
+		data.separation = G->dm_final_seperation;
+		data.convergence = G->dm_convergence;
+		data.eye = 1;
+		data.transform = 0.0f;
+		data.nearest_offset = 0.0f;
+		data.nearest_w = G->dm_convergence;
+		data.rawSeparation = G->dm_seperation * 0.01f;
+	}
+	ID3D11Buffer* pBuf = nullptr;
+	InitData.pSysMem = &data;
+	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateBuffer(&bufDesc, &InitData,
+		&pBuf);
+	if (FAILED(hr))
+		LogInfo("    pBuf call failed with result = %x.\n", hr);
+
+	ID3D11ShaderResourceView* pSRV = nullptr;
+	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(pBuf, &srvDesc,
+		&pSRV);
+	if (FAILED(hr))
+		LogInfo("    pSRV call failed with result = %x.\n", hr);
+	mActualOrigContext1->CSSetShaderResources(G->StereoParamsReg, 1, &pSRV);
+
+	pBuf->Release();
+	pSRV->Release();
+}
 bool HackerContextDirectMode::findPatchSetDeferredAutoScissorShaders(HackerRasterizerShader* pShaderFeedingRasterizer)
 {
 	LogDebug("  findPatchSetDeferredAutoScissorShaders\n");
@@ -3893,6 +3988,8 @@ void HackerContextDirectMode::SetHackerDevice(HackerDeviceDirectMode* pDevice)
 	{
 		if (per_context_buf)
 			mHackerDeviceDM->migotoResourceCount++;
+		if (mHackerDeviceDM->GetHackerContext() == this && G->gComputeShaderFixCreateParams)
+			computeShaderFixCreateParams = true;
 	}
 //	mContextProxy->SetHackerDevice(pDevice);
 	mOrigDevice1 = pDevice->mDeviceProxy;

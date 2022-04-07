@@ -154,7 +154,7 @@ private:
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye);
-
+	bool computeShaderFixCreateParams;
 public:
 	HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 	HackerContextDirectModeProxy* mContextProxy;
@@ -168,6 +168,8 @@ public:
 	void StateCleared();
 
 	void InitIniParams();
+
+	void SetDispatchBuffer();
 
 	void((__stdcall ID3D11DeviceContext::* dmPerDrawBufferSwitch[5])) (THIS_
 		UINT         StartSlot,
