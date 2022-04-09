@@ -1294,9 +1294,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = false;
+	//G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
-	G->upscaling_hooks_armed = true;
+	//G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1519,9 +1519,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_armed = false;
+	//G->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
-	G->upscaling_hooks_armed = true;
+	//G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -4619,9 +4619,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	DWORD d3d9Flags = 0;
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	G->upscaling_hooks_armed = false;
+	//G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	G->upscaling_hooks_armed = true;
+	//G->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -5042,9 +5042,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	DWORD d3d9Flags = 0;
 	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	G->upscaling_hooks_armed = false;
+	//G->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	G->upscaling_hooks_armed = true;
+	//G->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
