@@ -4366,7 +4366,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 				}
 			}
 			else {
-				pOrigDepthStencilView = mHackerContext->mSetDepthStencilView->mOrigDepthStencilView;
+				pOrigDepthStencilView = mHackerContext->mSetDepthStencilView->mLeftWindow;
 				mHackerContext->render_target_arrays = false;
 			}			
 		}
@@ -4670,7 +4670,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 					}
 				}
 				else {
-					pOrigDepthStencilView = mHackerContext->mSetDepthStencilView->mOrigDepthStencilView;
+					pOrigDepthStencilView = mHackerContext->mSetDepthStencilView->mLeftWindow;
 					mHackerContext->render_target_arrays = false;
 				}
 			}
