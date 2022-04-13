@@ -47,7 +47,8 @@ static BOOL(WINAPI* trampoline_GetCursorPos)(_Out_ LPPOINT lpPoint)             
 static BOOL(WINAPI* trampoline_ScreenToClient)(_In_ HWND hWnd, LPPOINT lpPoint)    = ScreenToClient;
 static BOOL(WINAPI* trampoline_GetClientRect)(_In_ HWND hWnd, _Out_ LPRECT lpRect) = GetClientRect;
 
-
+static LONG_PTR(WINAPI* trampoline_SetWindowLongPtrA)(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong) = SetWindowLongPtrA;
+static LONG_PTR(WINAPI* trampoline_SetWindowLongPtrW)(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong) = SetWindowLongPtrW;
 // This routine creates an invisible cursor that we can set whenever we are
 // hiding the cursor. It is static, so will only be created the first time this
 // is called.
@@ -201,6 +202,60 @@ static BOOL WINAPI Hooked_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 	LogDebug("Hooked_GetClientRect, width - %i, height - %i \n", lpRect ? lpRect->right : -1, lpRect? lpRect->bottom : -1);
 	return rc;
 }
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+{
+	if (G->upscaling_hooks_armed && G->upscaling_hooks_enabled)
+	{
+		if (nIndex == GWL_STYLE)
+			return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
+		else if (nIndex == GWL_EXSTYLE)
+			return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
+	}
+	return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong);
+}
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+{
+	if (G->upscaling_hooks_armed && G->upscaling_hooks_enabled)
+	{
+		if (nIndex == GWL_STYLE)
+			return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
+		else if (nIndex == GWL_EXSTYLE)
+			return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
+	}
+	return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong);
+}
+WNDPROC fOrigWndProc;
+LRESULT fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
+{
+	WINDOWPOS* pPos = nullptr;
+	switch (umessage)
+	{
+	case WM_WINDOWPOSCHANGED:
+	case WM_WINDOWPOSCHANGING:
+		if (G->hWnd && hwnd == G->hWnd && G->SCREEN_UPSCALING != 0)
+		{
+			if (G->upscaling_hooks_armed && G->GAME_INTERNAL_WIDTH > 0)
+			{
+				pPos = (WINDOWPOS*)lparam;
+				pPos->cx = G->GAME_INTERNAL_WIDTH;
+				pPos->cy = G->GAME_INTERNAL_HEIGHT;
+				return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)pPos);
+			}
+			else
+				real_DefWindowProcW(hwnd, umessage, wparam, lparam);
+		}
+		break;
+	default:
+		return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
+		break;
+	}
+	
+}
+
+LRESULT __stdcall real_DefWindowProcW(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	return trampoline_DefWindowProcW(hWnd, Msg, wParam, lParam);
+}
 
 BOOL __stdcall real_GetClientRect(HWND hWnd, LPRECT lpRect)
 {
@@ -320,7 +375,17 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 		// Return false to allow children to set their class cursor:
 		return FALSE;
 	}
-
+	if ((Msg == WM_WINDOWPOSCHANGING || Msg == WM_WINDOWPOSCHANGED) && G->hWnd && hWnd == G->hWnd && G->SCREEN_UPSCALING != 0 && G->upscaling_hooks_armed && G->SCREEN_WIDTH > 0)
+	{
+		WINDOWPOS* pPos = (WINDOWPOS*)lParam;
+		if (pPos->cx != 0 && pPos->cy != 0) {
+			pPos->cx = G->SCREEN_WIDTH;
+			pPos->cy = G->SCREEN_HEIGHT;
+			pPos->x = 0;
+			pPos->y = 0;
+			return trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)pPos);
+		}
+	}
 	return trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
 }
 
@@ -465,6 +530,9 @@ void InstallMouseHooks(bool hide)
 
 	fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
 	
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
+
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
 		return;

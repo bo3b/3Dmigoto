@@ -339,16 +339,27 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	}
 	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
-	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
+	if (G->SCREEN_UPSCALING > 0)
 	{
+		//SetClassLongPtr(G->hWnd, GCL_STYLE, CS_HREDRAW | CS_VREDRAW);
+		LONG lStyle = GetWindowLong(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG lExStyle = GetWindowLong(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
-		//
-		// This hook is also very important in case of Upscaling
+
 		InstallSetWindowPosHook();
+		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 	}
+	else if (G->SCREEN_FULLSCREEN == 2)
+		InstallSetWindowPosHook();
 
 	ForceDisplayMode(pDesc);
 }
@@ -394,15 +405,27 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 	}
 	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
-	if (G->SCREEN_UPSCALING > 0 || G->SCREEN_FULLSCREEN == 2)
+	if (G->SCREEN_UPSCALING > 0)
 	{
+		//SetClassLongPtr(G->hWnd, GCL_STYLE, CS_HREDRAW | CS_VREDRAW);
+		LONG lStyle = GetWindowLong(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG lExStyle = GetWindowLong(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
+
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
 		InstallSetWindowPosHook();
-	}
+		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+	}else if (G->SCREEN_FULLSCREEN == 2)
+		InstallSetWindowPosHook();
 
 	if (pDesc)
 	{

@@ -1,7 +1,12 @@
 #pragma once
 
 #include <windows.h>
-
+extern WNDPROC fOrigWndProc;
+LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
+LRESULT WINAPI real_DefWindowProcW(_In_ HWND hWnd,
+    _In_ UINT Msg,
+    _In_ WPARAM wParam,
+    _In_ LPARAM lParam);
 BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_ClipCursor(const RECT* lpRect);
 // These functions will bypass our hooks *if* the option to do so has been enabled:
