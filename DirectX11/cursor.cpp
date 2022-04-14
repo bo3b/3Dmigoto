@@ -242,14 +242,11 @@ LRESULT fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 				return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)pPos);
 			}
 			else
-				real_DefWindowProcW(hwnd, umessage, wparam, lparam);
+				return real_DefWindowProcW(hwnd, umessage, wparam, lparam);
 		}
-		break;
-	default:
-		return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
-		break;
 	}
-	
+
+	return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
 }
 
 LRESULT __stdcall real_DefWindowProcW(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
