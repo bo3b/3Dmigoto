@@ -225,7 +225,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG
 	return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong);
 }
 WNDPROC fOrigWndProc;
-LRESULT fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
+LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 {
 	WINDOWPOS* pPos = nullptr;
 	switch (umessage)
