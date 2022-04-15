@@ -103,8 +103,8 @@ private:
 	void SwitchDMUAVsLeft();
 	void SwitchDMUAVsRight();
 
-	void SwitchDMDepthStencilRight();
-	void SwitchDMOutputMergerDepthStencilRight();
+	//void SwitchDMDepthStencilRight();
+	//void SwitchDMOutputMergerDepthStencilRight();
 	void ShadersBeforeDraw(DrawCallInfoDM* call_info);
 	
 	void StereoResourcesBeforeDispatch(DispatchCallInfoDM* call_info);
