@@ -1222,9 +1222,12 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
 	}
 
+	if (pSwapChainDesc != nullptr)
+	{
+	    LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", ret);
+	    *pSwapChainDesc = origSwapChainDesc;
+	}
 
-	LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", ret);
-	*pSwapChainDesc = origSwapChainDesc;
 	return ret;
 }
 
