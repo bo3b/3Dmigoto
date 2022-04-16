@@ -1625,7 +1625,9 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 		}
 		case OPERAND_INDEX_RELATIVE:
 		{
-			ParseOperand1(ins_eOpcode, operand + num_tokens, ins_offset, ins_length, pIns_operands);
+			int _ins_offset = ins_offset;
+			_ins_offset += num_tokens;
+			ParseOperand1(ins_eOpcode, ins_token, _ins_offset, ins_length, pIns_operands);
 			indexDimsRelative.push_back(&((*pIns_operands)[pIns_operands->size() - 1]));
 			num_tokens++;
 			break;
@@ -1637,7 +1639,9 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 			else
 				indexDimsImmediate.push_back(*(operand + num_tokens));
 			num_tokens++;
-			ParseOperand1(ins_eOpcode, operand + num_tokens, ins_offset, ins_length, pIns_operands);
+			int _ins_offset = ins_offset;
+			_ins_offset += num_tokens;
+			ParseOperand1(ins_eOpcode, ins_token, _ins_offset, ins_length, pIns_operands);
 			indexDimsRelative.push_back(&((*pIns_operands)[pIns_operands->size() - 1]));
 			num_tokens++;
 			break;
@@ -4522,25 +4526,81 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_sep = std::find(pSep->begin(), pSep->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
 					if (it_sep != pSep->end()) {
 						sep = src[x];
-						components[OPERAND_4_COMPONENT_X] = src[x];
+						switch (sep)
+						{
+						case 0:
+							components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_X;
+							break;
+						case 1:
+							components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_Y;
+							break;
+						case 2:
+							components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_Z;
+							break;
+						case 3:
+							components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_W;
+							break;
+						}
 						swizzle.emplace_back(OPERAND_4_COMPONENT_X);
 					}
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_conv = std::find(pConv->begin(), pConv->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
 					if (it_conv != pConv->end()) {
 						conv = src[x];
-						components[OPERAND_4_COMPONENT_Y] = src[x];
+						switch (conv)
+						{
+						case 0:
+							components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_X;
+							break;
+						case 1:
+							components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_Y;
+							break;
+						case 2:
+							components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_Z;
+							break;
+						case 3:
+							components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_W;
+							break;
+						}
 						swizzle.emplace_back(OPERAND_4_COMPONENT_Y);
 					}
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_eye = std::find(pEye->begin(), pEye->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
 					if (it_eye != pEye->end()) {
 						eye = src[x];
-						components[OPERAND_4_COMPONENT_Z] = src[x];
+						switch (eye)
+						{
+						case 0:
+							components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_X;
+							break;
+						case 1:
+							components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Y;
+							break;
+						case 2:
+							components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Z;
+							break;
+						case 3:
+							components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_W;
+							break;
+						}
 						pEyeLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, src[x])]);
 					}
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_raw_sep = std::find(pRawSep->begin(), pRawSep->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
 					if (it_raw_sep != pRawSep->end()) {
 						rawSep = src[x];
-						components[OPERAND_4_COMPONENT_W] = src[x];
+						switch (rawSep)
+						{
+						case 0:
+							components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_X;
+							break;
+						case 1:
+							components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Y;
+							break;
+						case 2:
+							components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Z;
+							break;
+						case 3:
+							components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_W;
+							break;
+						}
 					}
 				}
 			}
@@ -4907,19 +4967,75 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 							{
 							case 0:
 								stereo_param_temp_regs_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_X] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_X] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 1:
 								stereo_param_temp_regs_conv.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_Y] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_Y] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 2:
 								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_Z] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 3:
 								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_W] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							}
 						}
@@ -5404,11 +5520,39 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 							{
 							case 2:
 								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_Z] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 3:
 								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_W] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							}
 						}
@@ -6068,11 +6212,39 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 							{
 							case 2:
 								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_Z] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 3:
 								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_W] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							}
 						}
@@ -7449,11 +7621,39 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 							{
 							case 2:
 								stereo_param_temp_regs_eye.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_Z] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_Z] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							case 3:
 								stereo_param_temp_regs_raw_sep.emplace(std::make_pair(reg, dstMaskComponents[i]));
-								components[OPERAND_4_COMPONENT_W] = dstMaskComponents[i];
+								switch (dstMaskComponents[i])
+								{
+								case 0:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_X;
+									break;
+								case 1:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Y;
+									break;
+								case 2:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_Z;
+									break;
+								case 3:
+									components[OPERAND_4_COMPONENT_W] = OPERAND_4_COMPONENT_MASK_W;
+									break;
+								}
 								break;
 							}
 						}
