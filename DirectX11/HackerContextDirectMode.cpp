@@ -680,12 +680,23 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargets(&data);
-			//CopyMatrix(game_res_viewport, partial_scissor, data);
 			goto out_profile;
 		}
 		DeferredShaderReplacementBeforeDraw();
 	}
-	if (G->dm_auto_scissor_rect) {
+	else {
+		if (!G->fix_enabled) {
+			ShadersBeforeDrawFixDisabled(&data);
+			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
+			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
+			ShadersAfterRenderTargets(&data);
+			goto out_profile;
+		}
+		if (G->shader_regex_patch_mode == 0)
+			DeferredShaderReplacementBeforeDraw();
+	}
+	if (G->dm_auto_scissor_rect) 
+	{	
 		UINT scissorCount = 0;
 		ShadersBeforeDrawAutoScissor(&data, &scissorCount);
 		if (data.call_info.skip)
@@ -1119,6 +1130,8 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
 		}
+		if (G->shader_regex_patch_mode == 0)
+			DeferredShaderReplacementBeforeDispatch();
 	}
 	// Override settings?
 	if (mSetComputeShader)

@@ -1624,7 +1624,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 	// have a copy for every shader seen. If we are performing any sort of deferred shader replacement, such as pipline
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
-	if (G->hunting || (!shader_regex_groups.empty() && G->config_reloadable)) {
+	if (G->hunting || (!shader_regex_groups.empty() && (G->config_reloadable || G->shader_regex_patch_mode == 0))) {
 		ID3DBlob* blob;
 		if (bytecodeSizeOut)
 		{
@@ -1749,7 +1749,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1817,7 +1817,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const
 	std::string model;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
 	{
 		LogDebug(" Process pixel shader, regex \n");
 		hr = patchedShaderRegex<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"ps", &pRealShader, regexRes);
@@ -1852,7 +1852,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1896,7 +1896,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 	bool shaderFix = false;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 		{
@@ -1940,7 +1940,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const 
 	std::string model;
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"hs", &model, pInfoText, &patchedBytecode, &regexRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"hs", &model, pInfoText, &patchedBytecode, &regexRes))
 	{
 		LogDebug(" Process hull shader, regex \n");
 		hr = patchedShaderRegex<ID3D11HullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"hs", &pRealShader, regexRes);
@@ -1975,7 +1975,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, con
 	std::vector<byte> patchedBytecode;
 	HRESULT hr;
 	ShaderRegexCache regexCacheRes;
-	if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
+	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
 		hr = patchedShaderRegex<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"cs", &pRealShader, regexCacheRes);
 		if (FAILED(hr))
@@ -3263,7 +3263,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 		bool shaderFix = false;
 		std::vector<byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
-		if (!G->hunting && !shader_regex_groups.empty() && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, &pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
+		if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, &pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
 		{
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{

@@ -1024,6 +1024,13 @@ void HackerContext::BeforeDraw(DrawContext &data)
 
 		DeferredShaderReplacementBeforeDraw();
 	}
+	else
+	{
+		if (!G->fix_enabled)
+			goto out_profile;
+		if (G->shader_regex_patch_mode == 0)
+			DeferredShaderReplacementBeforeDraw();
+	}
 	if(mSetVertexShader){
 		if (mSetVertexShader->mShaderOverride) {
 			data.post_commands[0] = &mSetVertexShader->mShaderOverride->post_command_list;
@@ -1719,6 +1726,8 @@ bool HackerContext::BeforeDispatch(DispatchContext *context)
 	else {
 		if (!G->fix_enabled)
 			return true;
+		if (G->shader_regex_patch_mode == 0)
+			DeferredShaderReplacementBeforeDispatch();
 	}
 	// Override settings?
 	if (mSetComputeShader)
