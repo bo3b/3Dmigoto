@@ -84,20 +84,26 @@ protected:
 	void _ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState);
 	HRESULT _FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList);
 private:
+	void DeferredShaderReplacementSetVS(ID3D11VertexShader* patchedShader);
+	void DeferredShaderReplacementSetPS(ID3D11PixelShader* patchedShader);
+	void DeferredShaderReplacementSetHS(ID3D11HullShader* patchedShader);
+	void DeferredShaderReplacementSetDS(ID3D11DomainShader* patchedShader);
+	void DeferredShaderReplacementSetGS(ID3D11GeometryShader* patchedShader);
+	void DeferredShaderReplacementSetCS(ID3D11ComputeShader* patchedShader);
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
 	void DeferredShaderReplacementBeforeDraw();
 	void DeferredShaderReplacementBeforeDispatch();
 	HackerDeviceDirectMode* mHackerDeviceDM;
-	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
-		ID3D11Shader** ppPixelShader,
-		ID3D11ClassInstance** ppClassInstances,
-		UINT* pNumClassInstances)>
-		void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
-			UINT* pNumClassInstances, HackerShader* pHackerShader);
-	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
-	void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
-		UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
+	//	ID3D11Shader** ppPixelShader,
+	//	ID3D11ClassInstance** ppClassInstances,
+		//UINT* pNumClassInstances)>
+		//void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+		//	UINT* pNumClassInstances, HackerShader* pHackerShader);
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
+	//void GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+		//UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
 	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,
@@ -121,9 +127,9 @@ private:
 	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
 	//void GetShaderDM(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
 		//UINT* pNumClassInstances, HackerShader* pHackerShader);
-	template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
-	void GetRasterShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
-		UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
+	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
+	//void GetRasterShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
+	//	UINT* pNumClassInstances, HackerShader* pHackerShader, std::vector<ID3D11ClassInstance*>* pSetClassInstances, UINT NumInstances);
 	template <class ID3D11Shader, class HackerShader,
 		//void(__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 		//void(__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT),

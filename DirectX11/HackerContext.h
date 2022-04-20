@@ -124,17 +124,6 @@ protected:
 
 	void Delete();
 
-	// Allow FrameAnalysisContext access to these as an interim measure
-	// until it has been further decoupled from HackerContext. Be wary of
-	// relying on these - they will be zero in release mode with no
-	// ShaderOverrides / ShaderRegex:
-	UINT64 mCurrentVertexShader;
-	UINT64 mCurrentHullShader;
-	UINT64 mCurrentDomainShader;
-	UINT64 mCurrentGeometryShader;
-	UINT64 mCurrentPixelShader;
-	UINT64 mCurrentComputeShader;
-
 	void BeforeDrawHunting(DrawContext& data);
 	template<class Device, class Context>
 	void _ProcessShaderOverride(ShaderOverride* shaderOverride, bool isPixelShader, DrawContext* data);
@@ -162,22 +151,7 @@ protected:
 	void _AfterDispatch(DispatchContext* context);
 	void AfterDispatch(DispatchContext* context);
 	void AfterDispatchDM(DispatchContext* context);
-	// Templates to reduce duplicated code:
-	template <class ID3D11Shader, class ID3D11ShaderWrapper,
-		void(__stdcall ID3D11DeviceContext::* OrigSetShader)(THIS_
-			ID3D11Shader* pShader,
-			ID3D11ClassInstance* const* ppClassInstances,
-			UINT NumClassInstances)
-	>
-		ID3D11Shader* SetShader(THIS_
-			/* [annotation] */
-			__in_opt ID3D11ShaderWrapper* pShaderWrapper,
-			/* [annotation] */
-			__in_ecount_opt(NumClassInstances) ID3D11ClassInstance* const* ppClassInstances,
-			UINT NumClassInstances,
-			std::set<UINT64>* visitedShaders,
-			UINT64 selectedShader,
-			UINT64* currentShaderHash);
+	
 	template <class ID3D11Shader,
 		void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 		void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>
@@ -273,6 +247,34 @@ public:
 	void HookContext();
 	void Bind3DMigotoResources();
 	UINT UAVSlotCount;
+
+	// Templates to reduce duplicated code:
+	template <class ID3D11Shader, class ID3D11ShaderWrapper,
+		void(__stdcall ID3D11DeviceContext::* OrigSetShader)(THIS_
+			ID3D11Shader* pShader,
+			ID3D11ClassInstance* const* ppClassInstances,
+			UINT NumClassInstances)
+	>
+		ID3D11Shader* SetShader(THIS_
+			/* [annotation] */
+			__in_opt ID3D11ShaderWrapper* pShaderWrapper,
+			/* [annotation] */
+			__in_ecount_opt(NumClassInstances) ID3D11ClassInstance* const* ppClassInstances,
+			UINT NumClassInstances,
+			std::set<UINT64>* visitedShaders,
+			UINT64 selectedShader,
+			UINT64* currentShaderHash);
+
+	// Allow FrameAnalysisContext access to these as an interim measure
+	// until it has been further decoupled from HackerContext. Be wary of
+	// relying on these - they will be zero in release mode with no
+	// ShaderOverrides / ShaderRegex:
+	UINT64 mCurrentVertexShader;
+	UINT64 mCurrentHullShader;
+	UINT64 mCurrentDomainShader;
+	UINT64 mCurrentGeometryShader;
+	UINT64 mCurrentPixelShader;
+	UINT64 mCurrentComputeShader;
 
 	HackerVertexShader* mSetVertexShader;
 	HackerPixelShader* mSetPixelShader;

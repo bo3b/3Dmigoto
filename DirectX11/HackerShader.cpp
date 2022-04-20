@@ -107,7 +107,7 @@ static void _ShaderReplacementRegEx(HackerShader *shader, HackerDevice* device)
 		goto out_drop;
 	}
 	shader->mShaderFix = true;
-
+	shader->mNonFixedShader = shader->mOrigShader;
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
 	// elsewhere, but I think that is a bug. Need to untangle that first.
@@ -128,7 +128,7 @@ out_drop:
 	LeaveCriticalSection(&G->mCriticalSection);
 }
 template<class ID3D11Shader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
-static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode *device)
+static bool _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode *device)
 {
 	ID3D11Shader* patched_shader = NULL;
 	string asm_text;
@@ -164,6 +164,20 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 		LogInfo("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
 		bytecode = patched_bytecode.data();
 		bytecode_size = patched_bytecode.size();
+		shader->mContains2DUAV = false;
+		shader->mBoundTextures.clear();
+		shader->mUAVs.clear();
+		DMShaderReflection(patched_bytecode.data(), patched_bytecode.size(), &shader->mBoundTextures, &shader->mUAVs, &shader->mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+		if (shader->mContains2DUAV)
+		{
+			SIZE_T bytecodeSize;
+			if (shader->PostShaderRegexDMPatching(true, &patched_bytecode, &bytecodeOut, &bytecodeSize))
+			{
+				bytecode = bytecodeOut.data();
+				bytecode_size = bytecodeSize;
+				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+			}
+		}
 		break;
 	case ShaderRegexCache::NO_CACHE:
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
@@ -216,6 +230,10 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 				shader->mHash, shader->mShaderType.c_str(), tagline.c_str(), e.what());
 			goto out_drop;
 		}
+		shader->mContains2DUAV = false;
+		shader->mBoundTextures.clear();
+		shader->mUAVs.clear();
+		DMShaderReflection(patched_bytecode.data(), patched_bytecode.size(), &shader->mBoundTextures, &shader->mUAVs, &shader->mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 
 		bytecode = patched_bytecode.data();
 		bytecode_size = patched_bytecode.size();
@@ -234,7 +252,8 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 		LogInfo("    *** Creating replacement shader failed\n");
 		goto out_drop;
 	}
-	shader->mShaderFix = true;
+	//shader->mShaderFix = true;
+	shader->mNonFixedShader = shader->mOrigShader;
 
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
@@ -251,9 +270,11 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 	// shader. This was necessary to avoid a deadlock with the resource
 	// release tracker, but that now uses a different lock.
 	LeaveCriticalSection(&G->mCriticalSection);
+	return true;
 
 out_drop:
 	LeaveCriticalSection(&G->mCriticalSection);
+	return false;
 }
 template <void(__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 	UINT StartSlot,
@@ -583,6 +604,14 @@ void HackerVertexShader::DeferredSetTransformShader(HackerContextDirectMode* pCo
 	if (pContext->mSetRealShaderVS != mOrigShader) {
 		pContext->GetActualPassThroughOrigContext1()->VSSetShader(mOrigShader, pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
 		pContext->mSetRealShaderVS = mOrigShader;
+	}
+}
+
+void HackerVertexShader::DeferredSetReplacementShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderVS != reinterpret_cast<ID3D11VertexShader*>(replacement)) {
+		pContext->GetActualPassThroughOrigContext1()->VSSetShader(reinterpret_cast<ID3D11VertexShader*>(replacement), pContext->mSetVertexClassInstances.data(), pContext->mNumClassInstancesVS);
+		pContext->mSetRealShaderVS = reinterpret_cast<ID3D11VertexShader*>(replacement);
 	}
 }
 
@@ -957,13 +986,21 @@ void HackerPixelShader::DeferredSetOrigShader(HackerContextDirectMode* pContext)
 		pContext->mSetRealShaderPS = mOrigShader;
 	}
 }
+void HackerPixelShader::DeferredSetReplacementShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderPS != reinterpret_cast<ID3D11PixelShader*>(replacement)) {
+		pContext->GetActualPassThroughOrigContext1()->PSSetShader(reinterpret_cast<ID3D11PixelShader*>(replacement), pContext->mSetPixelClassInstances.data(), pContext->mNumClassInstancesPS);
+		pContext->mSetRealShaderPS = reinterpret_cast<ID3D11PixelShader*>(replacement);
+	}
+}
 void HackerPixelShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 {
 	_ShaderReplacementRegEx<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, pDevice);
 }
 void HackerPixelShader::ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice)
 {
-	_ShaderReplacementRegEx<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, pDevice);
+	if (_ShaderReplacementRegEx<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, pDevice))
+		mShaderFix = true;
 }
 void HackerPixelShader::ReleaseResources()
 {
@@ -1183,7 +1220,8 @@ void HackerGeometryShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 }
 void HackerGeometryShader::ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice)
 {
-	_ShaderReplacementRegEx<ID3D11GeometryShader, &ID3D11Device::CreateGeometryShader>(this, pDevice);
+	if (_ShaderReplacementRegEx<ID3D11GeometryShader, &ID3D11Device::CreateGeometryShader>(this, pDevice))
+		mShaderFix = true;
 }
 void HackerGeometryShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
 {
@@ -1389,7 +1427,8 @@ void HackerHullShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 }
 void HackerHullShader::ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice)
 {
-	_ShaderReplacementRegEx<ID3D11HullShader, &ID3D11Device::CreateHullShader>(this, pDevice);
+	if (_ShaderReplacementRegEx<ID3D11HullShader, &ID3D11Device::CreateHullShader>(this, pDevice))
+		mShaderFix = true;
 }
 //void HackerHullShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
 //{
@@ -1673,6 +1712,13 @@ void HackerDomainShader::DeferredSetNonTransformShader(HackerContextDirectMode* 
 	if (pContext->mSetRealShaderDS != mNonTransformShader) {
 		pContext->GetActualPassThroughOrigContext1()->DSSetShader(mNonTransformShader, pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
 		pContext->mSetRealShaderDS = mNonTransformShader;
+	}
+}
+void HackerDomainShader::DeferredSetReplacementShader(HackerContextDirectMode* pContext)
+{
+	if (pContext->mSetRealShaderDS != reinterpret_cast<ID3D11DomainShader*>(replacement)) {
+		pContext->GetActualPassThroughOrigContext1()->DSSetShader(reinterpret_cast<ID3D11DomainShader*>(replacement), pContext->mSetDomainClassInstances.data(), pContext->mNumClassInstancesDS);
+		pContext->mSetRealShaderDS = reinterpret_cast<ID3D11DomainShader*>(replacement);
 	}
 }
 void HackerDomainShader::ShaderReplacementRegEx(HackerDevice* pDevice)
@@ -2049,7 +2095,8 @@ void HackerComputeShader::ShaderReplacementRegEx(HackerDevice* pDevice)
 }
 void HackerComputeShader::ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice)
 {
-	_ShaderReplacementRegEx<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, pDevice);
+	if (_ShaderReplacementRegEx<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(this, pDevice))
+		mShaderFix = true;
 }
 bool HackerComputeShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {

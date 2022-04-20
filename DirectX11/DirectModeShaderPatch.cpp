@@ -11177,7 +11177,8 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
-							*pContainsTexture2DUAVs = true;
+							if (pContainsTexture2DUAVs)
+								*pContainsTexture2DUAVs = true;
 							break;
 						default:
 							break;
@@ -11486,9 +11487,9 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 		}
 		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
 	}
-	if (pBoundTextures)
+	if (pBoundTextures && _boundTextures.size() > 0)
 		pBoundTextures->insert(pBoundTextures->begin(), _boundTextures.begin(), _boundTextures.end());
-	if (pUAVs)
+	if (pUAVs && _uavs.size() > 0)
 		pUAVs->insert(pUAVs->begin(), _uavs.begin(), _uavs.end());
 	//if (pUAVsWrite)
 		//pUAVsWrite->insert(pUAVsWrite->begin(), _uavsWrite.begin(), _uavsWrite.end());

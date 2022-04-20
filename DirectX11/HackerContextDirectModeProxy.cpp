@@ -1474,18 +1474,18 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 		if (!call_info->transformShader) {
 			call_info->transformShader = pShader;
 			pShader->BindBuffers(context, call_info);
-			if (!pShader->mShaderFix)
+			if (!pShader->mShaderFix && !pShader->replacement)
 				pShader->DeferredSetTransformShader(context);
 		}
 		else {
-			if (pShader->mShaderFix)
+			if (pShader->mShaderFix || pShader->replacement)
 				pShader->BindMonoBuffers(context, call_info);
 			else
 				pShader->DeferredSetNonTransformShader(context);
 
 		}
 	}
-	else if (pShader->mShaderFix)
+	else if (pShader->mShaderFix || pShader->replacement)
 		pShader->BindBuffers(context, call_info);
 }
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
@@ -2235,7 +2235,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	HackerGeometryShader* pNewShader = reinterpret_cast<HackerGeometryShader*>(pShader);
+	/*HackerGeometryShader* pNewShader = reinterpret_cast<HackerGeometryShader*>(pShader);
 	if (pNewShader)
 		pNewShader->mOrigShader->AddRef();
 	if (mHackerContext->mSetGeometryShader)
@@ -2253,6 +2253,29 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::GSSetShader(THIS_
 	}
 	else
 		mHackerContext->mSetRealShaderGS = nullptr;
+	mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);*/
+	HackerGeometryShader* pNewShader = reinterpret_cast<HackerGeometryShader*>(pShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mHackerContext->mSetGeometryShader)
+		mHackerContext->mSetGeometryShader->Release();
+	mHackerContext->mSetGeometryShader = pNewShader;
+	ID3D11GeometryShader* pRealShader = mHackerContext->SetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSSetShader>
+		(mHackerContext->mSetGeometryShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedGeometryShaders,
+			G->mSelectedGeometryShader,
+			&mHackerContext->mCurrentGeometryShader);
+	if (mHackerContext->mSetGeometryShader)
+	{
+		if (mHackerContext->mSetGeometryShader->mShaderFix) {
+			if (mHackerContext->defer_BindStereoGeometry)
+			{
+				mHackerContext->defer_BindStereoGeometry = false;
+				mHackerContext->mSetGeometryShader->BindStereoResourcesForShaderFix(mOrigContext1);
+			}
+		}
+	}
+	mHackerContext->mSetRealShaderGS = pRealShader;
 	mOrigContext1->GSSetShader(mHackerContext->mSetRealShaderGS, ppClassInstances, NumClassInstances);
 }
 
@@ -2918,7 +2941,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::HSSetShader(THIS_
 	if (mHackerContext->mSetHullShader)
 		mHackerContext->mSetHullShader->Release();
 	mHackerContext->mSetHullShader = pNewShader;
-	if (mHackerContext->mSetHullShader) {
+	ID3D11HullShader* pRealShader = mHackerContext->SetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSSetShader>
+		(mHackerContext->mSetHullShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedHullShaders,
+			G->mSelectedHullShader,
+			&mHackerContext->mCurrentHullShader);
+	if (mHackerContext->mSetHullShader)
+	{
 		if (mHackerContext->mSetHullShader->mShaderFix) {
 			if (mHackerContext->defer_BindStereoHull)
 			{
@@ -2926,22 +2955,43 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::HSSetShader(THIS_
 				mHackerContext->mSetHullShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
 		}
-		/*if (mHackerContext->mSetHullShader->mVPosReg >= 0)
-		{
-			mHackerContext->mNumClassInstancesHS = NumClassInstances;
-			for (UINT i = 0; i < NumClassInstances; i++)
-				mHackerContext->mSetHullClassInstances[i] = ppClassInstances[i];
-		}
-		else*/
-		//{
-			mHackerContext->mSetRealShaderHS = mHackerContext->mSetHullShader->mOrigShader;
-			mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
-		//}
-	}
-	else {
-		mHackerContext->mSetRealShaderHS = nullptr;
+		mHackerContext->mSetRealShaderHS = pRealShader;
 		mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
 	}
+	else {
+		mHackerContext->mSetRealShaderHS = pRealShader;
+		mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
+	}
+	//HackerHullShader* pNewShader = reinterpret_cast<HackerHullShader*>(pHullShader);
+	//if (pNewShader)
+	//	pNewShader->mOrigShader->AddRef();
+	//if (mHackerContext->mSetHullShader)
+	//	mHackerContext->mSetHullShader->Release();
+	//mHackerContext->mSetHullShader = pNewShader;
+	//if (mHackerContext->mSetHullShader) {
+	//	if (mHackerContext->mSetHullShader->mShaderFix) {
+	//		if (mHackerContext->defer_BindStereoHull)
+	//		{
+	//			mHackerContext->defer_BindStereoHull = false;
+	//			mHackerContext->mSetHullShader->BindStereoResourcesForShaderFix(mOrigContext1);
+	//		}
+	//	}
+	//	/*if (mHackerContext->mSetHullShader->mVPosReg >= 0)
+	//	{
+	//		mHackerContext->mNumClassInstancesHS = NumClassInstances;
+	//		for (UINT i = 0; i < NumClassInstances; i++)
+	//			mHackerContext->mSetHullClassInstances[i] = ppClassInstances[i];
+	//	}
+	//	else*/
+	//	//{
+	//		mHackerContext->mSetRealShaderHS = mHackerContext->mSetHullShader->mOrigShader;
+	//		mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
+	//	//}
+	//}
+	//else {
+	//	mHackerContext->mSetRealShaderHS = nullptr;
+	//	mOrigContext1->HSSetShader(mHackerContext->mSetRealShaderHS, ppClassInstances, NumClassInstances);
+	//}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::HSSetSamplers(THIS_
@@ -2990,14 +3040,20 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DSSetShader(THIS_
 	if (mHackerContext->mSetDomainShader)
 		mHackerContext->mSetDomainShader->Release();
 	mHackerContext->mSetDomainShader = pNewShader;
-	if (mHackerContext->mSetDomainShader) {
+	ID3D11DomainShader* pRealShader = mHackerContext->SetShader<ID3D11DomainShader, HackerDomainShader, &ID3D11DeviceContext::DSSetShader>
+		(mHackerContext->mSetDomainShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedDomainShaders,
+			G->mSelectedDomainShader,
+			&mHackerContext->mCurrentDomainShader);
+	if (mHackerContext->mSetDomainShader)
+	{
 		if (mHackerContext->mSetDomainShader->mShaderFix) {
 			if (mHackerContext->defer_BindStereoDomain)
 			{
 				mHackerContext->defer_BindStereoDomain = false;
 				mHackerContext->mSetDomainShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-			mHackerContext->mSetRealShaderDS = mHackerContext->mSetDomainShader->mOrigShader;
+			mHackerContext->mSetRealShaderDS = pRealShader;
 			mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
 		}
 		else if (mHackerContext->mSetDomainShader->mVPosReg >= 0)
@@ -3006,16 +3062,47 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DSSetShader(THIS_
 			for (UINT i = 0; i < NumClassInstances; i++)
 				mHackerContext->mSetDomainClassInstances[i] = ppClassInstances[i];
 		}
-		else
-		{
-			mHackerContext->mSetRealShaderDS = mHackerContext->mSetDomainShader->mOrigShader;
+		else {
+			mHackerContext->mSetRealShaderDS = pRealShader;
 			mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
 		}
 	}
 	else {
-		mHackerContext->mSetRealShaderDS = nullptr;
+		mHackerContext->mSetRealShaderDS = pRealShader;
 		mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
 	}
+	//HackerDomainShader* pNewShader = reinterpret_cast<HackerDomainShader*>(pDomainShader);
+	//if (pNewShader)
+	//	pNewShader->mOrigShader->AddRef();
+	//if (mHackerContext->mSetDomainShader)
+	//	mHackerContext->mSetDomainShader->Release();
+	//mHackerContext->mSetDomainShader = pNewShader;
+	//if (mHackerContext->mSetDomainShader) {
+	//	if (mHackerContext->mSetDomainShader->mShaderFix) {
+	//		if (mHackerContext->defer_BindStereoDomain)
+	//		{
+	//			mHackerContext->defer_BindStereoDomain = false;
+	//			mHackerContext->mSetDomainShader->BindStereoResourcesForShaderFix(mOrigContext1);
+	//		}
+	//		mHackerContext->mSetRealShaderDS = mHackerContext->mSetDomainShader->mOrigShader;
+	//		mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
+	//	}
+	//	else if (mHackerContext->mSetDomainShader->mVPosReg >= 0)
+	//	{
+	//		mHackerContext->mNumClassInstancesDS = NumClassInstances;
+	//		for (UINT i = 0; i < NumClassInstances; i++)
+	//			mHackerContext->mSetDomainClassInstances[i] = ppClassInstances[i];
+	//	}
+	//	else
+	//	{
+	//		mHackerContext->mSetRealShaderDS = mHackerContext->mSetDomainShader->mOrigShader;
+	//		mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
+	//	}
+	//}
+	//else {
+	//	mHackerContext->mSetRealShaderDS = nullptr;
+	//	mOrigContext1->DSSetShader(mHackerContext->mSetRealShaderDS, ppClassInstances, NumClassInstances);
+	//}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::DSSetSamplers(THIS_
@@ -3141,7 +3228,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	HackerComputeShader* pNewShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
+	/*HackerComputeShader* pNewShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
 	if (pNewShader)
 		pNewShader->mOrigShader->AddRef();
 	if (mHackerContext->mSetComputeShader)
@@ -3158,8 +3245,22 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetShader(THIS_
 		mOrigContext1->CSSetShader(mHackerContext->mSetComputeShader->mOrigShader, ppClassInstances, NumClassInstances);
 	}
 	else
-		mOrigContext1->CSSetShader(pComputeShader, ppClassInstances, NumClassInstances);
-
+		mOrigContext1->CSSetShader(pComputeShader, ppClassInstances, NumClassInstances);*/
+	HackerComputeShader* pNewShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mHackerContext->mSetComputeShader)
+		mHackerContext->mSetComputeShader->Release();
+	mHackerContext->mSetComputeShader = pNewShader;
+	mOrigContext1->CSSetShader(mHackerContext->SetShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11DeviceContext::CSSetShader>
+		(mHackerContext->mSetComputeShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedComputeShaders,
+			G->mSelectedComputeShader,
+			&mHackerContext->mCurrentComputeShader), ppClassInstances, NumClassInstances);
+	if (mHackerContext->defer_BindStereoCompute && mHackerContext->mSetComputeShader && mHackerContext->mSetComputeShader->mShaderFix) {
+		mHackerContext->defer_BindStereoCompute = false;
+		mHackerContext->mSetComputeShader->BindStereoResourcesForShaderFix(mOrigContext1);
+	}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetSamplers(THIS_
@@ -4035,38 +4136,76 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	HackerVertexShader *pNewShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
+	HackerVertexShader* pNewShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
 	if (pNewShader)
 		pNewShader->mOrigShader->AddRef();
 	if (mHackerContext->mSetVertexShader)
 		mHackerContext->mSetVertexShader->Release();
 	mHackerContext->mSetVertexShader = pNewShader;
-	if (mHackerContext->mSetVertexShader) {
-		if (mHackerContext->mSetVertexShader->mShaderFix) {
+	ID3D11VertexShader* pRealShader = mHackerContext->SetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSSetShader>
+		(mHackerContext->mSetVertexShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedVertexShaders,
+			G->mSelectedVertexShader,
+			&mHackerContext->mCurrentVertexShader);
+	if (mHackerContext->mSetVertexShader)
+	{
+		if (mHackerContext->mSetVertexShader->mShaderFix)
+		{
 			if (mHackerContext->defer_BindStereoVertex)
 			{
 				mHackerContext->defer_BindStereoVertex = false;
 				mHackerContext->mSetVertexShader->BindStereoResourcesForShaderFix(mOrigContext1);
 			}
-			mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
-			mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
-		}else if (mHackerContext->mSetVertexShader->mVPosReg >= 0)
+			mHackerContext->mSetRealShaderVS = pRealShader;
+			mOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
+		}
+		else if (mHackerContext->mSetVertexShader->mHudShader || mHackerContext->mSetVertexShader->mAutoScissorShader || mHackerContext->mSetVertexShader->mVPosReg >= 0)
 		{
 			mHackerContext->mNumClassInstancesVS = NumClassInstances;
 			for (UINT i = 0; i < NumClassInstances; i++)
 				mHackerContext->mSetVertexClassInstances[i] = ppClassInstances[i];
 		}
-		else
-		{
-			mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
-			mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		else {
+			mHackerContext->mSetRealShaderVS = pRealShader;
+			mOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
 		}
-		//mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
 	}
 	else {
-		mHackerContext->mSetRealShaderVS = nullptr;
-		mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+		mHackerContext->mSetRealShaderVS = pRealShader;
+		mOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
 	}
+	//HackerVertexShader *pNewShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
+	//if (pNewShader)
+	//	pNewShader->mOrigShader->AddRef();
+	//if (mHackerContext->mSetVertexShader)
+	//	mHackerContext->mSetVertexShader->Release();
+	//mHackerContext->mSetVertexShader = pNewShader;
+	//if (mHackerContext->mSetVertexShader) {
+	//	if (mHackerContext->mSetVertexShader->mShaderFix) {
+	//		if (mHackerContext->defer_BindStereoVertex)
+	//		{
+	//			mHackerContext->defer_BindStereoVertex = false;
+	//			mHackerContext->mSetVertexShader->BindStereoResourcesForShaderFix(mOrigContext1);
+	//		}
+	//		mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+	//		mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+	//	}else if (mHackerContext->mSetVertexShader->mVPosReg >= 0)
+	//	{
+	//		mHackerContext->mNumClassInstancesVS = NumClassInstances;
+	//		for (UINT i = 0; i < NumClassInstances; i++)
+	//			mHackerContext->mSetVertexClassInstances[i] = ppClassInstances[i];
+	//	}
+	//	else
+	//	{
+	//		mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+	//		mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+	//	}
+	//	//mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+	//}
+	//else {
+	//	mHackerContext->mSetRealShaderVS = nullptr;
+	//	mOrigContext1->VSSetShader(mHackerContext->mSetRealShaderVS, ppClassInstances, NumClassInstances);
+	//}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::PSSetShaderResources(THIS_
@@ -4087,7 +4226,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::PSSetShader(THIS_
 	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
 	UINT NumClassInstances)
 {
-	HackerPixelShader* pNewShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
+	/*HackerPixelShader* pNewShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
 	if (pNewShader)
 		pNewShader->mOrigShader->AddRef();
 	if (mHackerContext->mSetPixelShader)
@@ -4106,7 +4245,50 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::PSSetShader(THIS_
 	else
 		mHackerContext->mSetRealShaderPS = nullptr;
 
-	mOrigContext1->PSSetShader(mHackerContext->mSetRealShaderPS, ppClassInstances, NumClassInstances);
+	mOrigContext1->PSSetShader(mHackerContext->mSetRealShaderPS, ppClassInstances, NumClassInstances);*/
+	HackerPixelShader* pNewShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
+	if (pNewShader)
+		pNewShader->mOrigShader->AddRef();
+	if (mHackerContext->mSetPixelShader)
+		mHackerContext->mSetPixelShader->Release();
+	mHackerContext->mSetPixelShader = pNewShader;
+	ID3D11PixelShader* pRealShader = mHackerContext->SetShader<ID3D11PixelShader, HackerPixelShader, &ID3D11DeviceContext::PSSetShader>
+		(mHackerContext->mSetPixelShader, ppClassInstances, NumClassInstances,
+			&G->mVisitedPixelShaders,
+			G->mSelectedPixelShader,
+			&mHackerContext->mCurrentPixelShader);
+	if (mHackerContext->mSetPixelShader)
+	{
+		if (mHackerContext->GetHackerDevice()->mZBufferResourceView)
+		{
+			LogDebug("  adding Z buffer to shader resources in slot 126.\n");
+
+			mOrigContext1->PSSetShaderResources(126, 1, &mHackerContext->GetHackerDevice()->mZBufferResourceView);
+		}
+		if (mHackerContext->mSetPixelShader->mShaderFix) {
+			if (mHackerContext->defer_BindStereoPixel)
+			{
+				mHackerContext->defer_BindStereoPixel = false;
+				mHackerContext->mSetPixelShader->BindStereoResourcesForShaderFix(mOrigContext1);
+			}
+			mHackerContext->mSetRealShaderPS = pRealShader;
+			mOrigContext1->PSSetShader(mHackerContext->mSetRealShaderPS, ppClassInstances, NumClassInstances);
+		}
+		else if (mHackerContext->mSetPixelShader->mScissorRectShaderPermitted)
+		{
+			mHackerContext->mNumClassInstancesPS = NumClassInstances;
+			for (UINT i = 0; i < NumClassInstances; i++)
+				mHackerContext->mSetPixelClassInstances[i] = ppClassInstances[i];
+		}
+		else {
+			mHackerContext->mSetRealShaderPS = pRealShader;
+			mOrigContext1->PSSetShader(mHackerContext->mSetRealShaderPS, ppClassInstances, NumClassInstances);
+		}
+	}
+	else {
+		mHackerContext->mSetRealShaderPS = pRealShader;
+		mOrigContext1->PSSetShader(mHackerContext->mSetRealShaderPS, ppClassInstances, NumClassInstances);
+	}
 }
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexed(THIS_

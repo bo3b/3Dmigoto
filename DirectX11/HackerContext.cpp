@@ -708,7 +708,6 @@ template <class ID3D11Shader, class HackerShader,
 ID3D11Shader* HackerContext::DeferredShaderReplacement(HackerShader *shader, bool *pDefer_BindStereo)
 {
 	ID3D11Shader *patchedShader = ShaderReplacementRegEx<ID3D11Shader, CreateShader>(shader);
-		(shader);
 	if (patchedShader)
 	{
 		if (*pDefer_BindStereo) {
@@ -798,10 +797,8 @@ void HackerContext::DeferredShaderReplacementBeforeDispatch()
 	if (!mSetComputeShader)
 		return;
 	ID3D11ComputeShader *patchedShader = ShaderReplacementRegEx<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader);
-	(mSetComputeShader);
 	if (patchedShader)
 	{
-		mSetComputeShader->mShaderFix = true;
 		if (defer_BindStereoCompute) {
 			defer_BindStereoCompute = false;
 			mSetComputeShader->BindStereoResourcesForShaderFix(mOrigContext1);
@@ -974,7 +971,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 		goto out_drop;
 	}
 	shader->mShaderFix = true;
-
+	shader->mNonFixedShader = shader->mOrigShader;
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
 	// elsewhere, but I think that is a bug. Need to untangle that first.
