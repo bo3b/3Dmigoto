@@ -1488,13 +1488,6 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 	else if (pShader->mShaderFix || pShader->replacement)
 		pShader->BindBuffers(context, call_info);
 }
-template<class HackerShader>
-static void RasterizerShaderAfterRenderTargetsFixDisabled(HackerContextDirectMode* context, DrawCallInfoDM* call_info, HackerShader* pShader)
-{
-	if (pShader->replacement)
-		pShader->DeferredSetTransformShader(context);
-	RasterizerShaderAfterRenderTargets<HackerShader>(context, call_info, pShader);
-}
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
 	if (mHackerContext->mSetHullShader->mBoundTextures.size() > 0)
@@ -1579,11 +1572,15 @@ void HackerContextDirectModeProxy::GeometryShaderAfterRenderTargets(DrawCallInfo
 }
 void HackerContextDirectModeProxy::VertexShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
 {
-	RasterizerShaderAfterRenderTargetsFixDisabled<HackerVertexShader>(mHackerContext, call_info, mHackerContext->mSetVertexShader);
+	if (mHackerContext->mSetVertexShader->replacement && (mHackerContext->mSetVertexShader->mHudShader || mHackerContext->mSetVertexShader->mAutoScissorShader || mHackerContext->mSetVertexShader->mVPosReg >= 0))
+		mHackerContext->mSetVertexShader->DeferredSetNonFixedShader(mHackerContext);
+	RasterizerShaderAfterRenderTargets<HackerVertexShader>(mHackerContext, call_info, mHackerContext->mSetVertexShader);
 }
 void HackerContextDirectModeProxy::DomainShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
 {
-	RasterizerShaderAfterRenderTargetsFixDisabled<HackerDomainShader>(mHackerContext, call_info, mHackerContext->mSetDomainShader);
+	if (mHackerContext->mSetDomainShader->replacement && mHackerContext->mSetDomainShader->mVPosReg >= 0)
+		mHackerContext->mSetDomainShader->DeferredSetNonFixedShader(mHackerContext);
+	RasterizerShaderAfterRenderTargets<HackerDomainShader>(mHackerContext, call_info, mHackerContext->mSetDomainShader);
 }
 void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* call_info)
 {

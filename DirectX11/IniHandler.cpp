@@ -4873,7 +4873,7 @@ static void ReloadShaders(HackerDevice* device)
 			pShader->mShaderOverride = &it->second;
 			pShader->shaderModel = pShader->mShaderOverride->model;
 		}
-		if (!shader_regex_groups.empty())
+		if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1)
 			pShader->ShaderReplacementRegEx(device);
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);

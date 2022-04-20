@@ -250,6 +250,7 @@ public:
 	void DeferredSetTransformAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetTransformShader(HackerContextDirectMode* pContext);
 	void DeferredSetReplacementShader(HackerContextDirectMode* pContext);
+	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
@@ -619,6 +620,7 @@ public:
 	void DeferredSetAutoScissorShader(HackerContextDirectMode* pContext);
 	void DeferredSetNonTransformShader(HackerContextDirectMode* pContext);
 	void DeferredSetReplacementShader(HackerContextDirectMode* pContext);
+	void DeferredSetNonFixedShader(HackerContextDirectMode* pContext);
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
