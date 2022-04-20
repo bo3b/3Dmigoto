@@ -204,23 +204,33 @@ static BOOL WINAPI Hooked_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 }
 static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
+	LogDebug("Hooked_SetWindowLongPtrA \n");
 	if (G->upscaling_hooks_armed && G->upscaling_hooks_enabled)
 	{
-		if (nIndex == GWL_STYLE)
+		if (nIndex == GWL_STYLE) {
+			LogDebug("GWL_STYLE \n");
 			return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
-		else if (nIndex == GWL_EXSTYLE)
+		}
+		else if (nIndex == GWL_EXSTYLE) {
+			LogDebug("GWL_EXSTYLE \n");
 			return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
+		}
 	}
 	return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong);
 }
 static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
+	LogDebug("Hooked_SetWindowLongPtrW \n");
 	if (G->upscaling_hooks_armed && G->upscaling_hooks_enabled)
 	{
-		if (nIndex == GWL_STYLE)
+		if (nIndex == GWL_STYLE) {
+			LogDebug("GWL_STYLE \n");
 			return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
-		else if (nIndex == GWL_EXSTYLE)
+		}
+		else if (nIndex == GWL_STYLE) {
+			LogDebug("GWL_EXSTYLE \n");
 			return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
+		}
 	}
 	return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong);
 }
