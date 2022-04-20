@@ -253,7 +253,8 @@ static bool _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 		goto out_drop;
 	}
 	//shader->mShaderFix = true;
-	shader->mNonFixedShader = shader->mOrigShader;
+	if (!shader->mNonFixedShader)
+		shader->mNonFixedShader = shader->mOrigShader;
 
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that

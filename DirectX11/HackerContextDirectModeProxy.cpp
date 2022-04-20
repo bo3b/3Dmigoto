@@ -1488,6 +1488,13 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 	else if (pShader->mShaderFix || pShader->replacement)
 		pShader->BindBuffers(context, call_info);
 }
+template<class HackerShader>
+static void RasterizerShaderAfterRenderTargetsFixDisabled(HackerContextDirectMode* context, DrawCallInfoDM* call_info, HackerShader* pShader)
+{
+	if (pShader->replacement)
+		pShader->DeferredSetTransformShader(context);
+	RasterizerShaderAfterRenderTargets<HackerShader>(context, call_info, pShader);
+}
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
 	if (mHackerContext->mSetHullShader->mBoundTextures.size() > 0)
@@ -1570,6 +1577,14 @@ void HackerContextDirectModeProxy::GeometryShaderAfterRenderTargets(DrawCallInfo
 	else if (mHackerContext->mSetGeometryShader->mShaderFix)
 		mHackerContext->mSetGeometryShader->BindBuffers(mHackerContext, call_info);
 }
+void HackerContextDirectModeProxy::VertexShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
+{
+	RasterizerShaderAfterRenderTargetsFixDisabled<HackerVertexShader>(mHackerContext, call_info, mHackerContext->mSetVertexShader);
+}
+void HackerContextDirectModeProxy::DomainShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
+{
+	RasterizerShaderAfterRenderTargetsFixDisabled<HackerDomainShader>(mHackerContext, call_info, mHackerContext->mSetDomainShader);
+}
 void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* call_info)
 {
 	if (mHackerContext->mSetPixelShader != nullptr)
@@ -1582,6 +1597,20 @@ void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* cal
 		HullShaderAfterRenderTargets(call_info);
 	if (mHackerContext->mSetVertexShader != nullptr)
 		VertexShaderAfterRenderTargets(call_info);
+}
+void HackerContextDirectModeProxy::ShadersAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
+{
+	if (mHackerContext->mSetDomainShader != nullptr)
+		DomainShaderAfterRenderTargetsFixDisabled(call_info);
+	if (mHackerContext->mSetVertexShader != nullptr)
+		VertexShaderAfterRenderTargetsFixDisabled(call_info);
+
+	if (mHackerContext->mSetPixelShader != nullptr)
+		PixelShaderAfterRenderTargets(call_info);
+	if (mHackerContext->mSetGeometryShader != nullptr)
+		GeometryShaderAfterRenderTargets(call_info);
+	if (mHackerContext->mSetHullShader != nullptr)
+		HullShaderAfterRenderTargets(call_info);
 }
 void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInfoDM* call_info)
 {

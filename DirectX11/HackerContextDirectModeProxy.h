@@ -123,6 +123,7 @@ private:
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>> *shader_resources, ID3D11ShaderResourceView *pCurrentlyBoundBuffer, Eye eye);
 public:
 	void ShadersAfterRenderTargets(DrawCallInfoDM* call_info);
+	void ShadersAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info);
 	
 	HackerContextDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerContextDirectMode *pHackerContext);
 	HackerContextDirectMode *mHackerContext;
@@ -166,6 +167,9 @@ public:
 	void HullShaderAfterRenderTargets(DrawCallInfoDM* call_info);
 	void DomainShaderAfterRenderTargets(DrawCallInfoDM* call_info);
 	void GeometryShaderAfterRenderTargets(DrawCallInfoDM* call_info);
+
+	void VertexShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info);
+	void DomainShaderAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info);
 
 	void SwitchResources(DrawCallInfoDM *call_info);
 	void SwitchResourcesAfterDispatch(DispatchCallInfoDM *call_info);

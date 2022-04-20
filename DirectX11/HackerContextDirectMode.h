@@ -118,6 +118,7 @@ private:
 	void ShadersBeforeDraw(DrawContextDM* data);
 	void ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport);
 	void ShadersAfterRenderTargets(DrawContextDM* data);
+	void ShadersAfterRenderTargetsFixDisabled(DrawContextDM* data);
 	void ShadersBeforeDrawAutoScissor(DrawContextDM* data, UINT *pAutoScissorCount);
 	void ShadersAfterRenderTargetsAutoScissor(DrawContextDM* data, bool game_res_viewport, bool autoScissor);
 	void BeforeDraw(DrawContextDM& data);

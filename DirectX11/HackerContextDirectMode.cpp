@@ -250,6 +250,10 @@ void HackerContextDirectMode::ShadersAfterRenderTargets(DrawContextDM* data)
 {
 	mContextProxy->ShadersAfterRenderTargets(&data->call_info_dm);
 }
+void HackerContextDirectMode::ShadersAfterRenderTargetsFixDisabled(DrawContextDM* data)
+{
+	mContextProxy->ShadersAfterRenderTargetsFixDisabled(&data->call_info_dm);
+}
 void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 {
 	mNumCurrentEyeSwitch = 0;
@@ -679,7 +683,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			ShadersBeforeDrawFixDisabled(&data);
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
-			ShadersAfterRenderTargets(&data);
+			ShadersAfterRenderTargetsFixDisabled(&data);
 			goto out_profile;
 		}
 		DeferredShaderReplacementBeforeDraw();
@@ -689,7 +693,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			ShadersBeforeDrawFixDisabled(&data);
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
-			ShadersAfterRenderTargets(&data);
+			ShadersAfterRenderTargetsFixDisabled(&data);
 			goto out_profile;
 		}
 		if (G->shader_regex_patch_mode == 0)
@@ -1126,7 +1130,7 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 		}
 		DeferredShaderReplacementBeforeDispatch();
 	}
-	else {
+	else { 
 		if (!G->fix_enabled) {
 			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
@@ -3680,7 +3684,8 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 		goto out_drop;
 	}
 	//shader->mShaderFix = true;
-	shader->mNonFixedShader = shader->mOrigShader;
+	if (!shader->mNonFixedShader)
+		shader->mNonFixedShader = shader->mOrigShader;
 	//	shader->mScissorRectShaderPermitted = false;
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
