@@ -704,6 +704,8 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mAutoConvergenceDownscaleHalfMax(nullptr),
 		mAutoConvergenceDownscaleHalfMaxUAV(nullptr),
 		mAutoConvergenceUAV(nullptr),
+	mUpdateSep(nullptr),
+		mUpdateConv(nullptr),
 		mAutoConvergenceUAVMinCS_32_16(nullptr),
 		mAutoConvergenceUAVMinCS_4_2(nullptr),
 		mAutoConvergenceUAVMaxCS_32_16(nullptr),
@@ -745,7 +747,10 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		mStereoParamsSRV(nullptr),
 		mono_left_cb(nullptr),
 		mono_right_cb(nullptr), 
-		mono_cb_dirty(0)
+		mono_cb_dirty(false), 
+		lastUpdatedBuf(nullptr),
+		update_conv_buf(nullptr),
+		update_sep_buf(nullptr)
 {
 	//mRealOrigDevice1 = pDevice1;
 	//GetPassThroughOrigContext1() = pContext1;
@@ -1466,6 +1471,40 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			}
 		}
 
+		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(121), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		HGLOBAL hMemoryUpdateConv = LoadResource(migoto_handle, hResource);
+		DWORD dwSizeUpdateConv = SizeofResource(migoto_handle, hResource);
+		LPVOID lpAddressUpdateConv = LockResource(hMemoryUpdateConv);
+		if (lpAddressUpdateConv && dwSizeUpdateConv)
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(lpAddressUpdateConv, dwSizeUpdateConv, NULL, &mUpdateConv);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mUpdateConv shader\n");
+				LogDebug(" Failed to create direct mode mUpdateConv shader\n");
+			}
+			else {
+				migotoResourceCount++;
+			}
+		}
+
+		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(122), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		HGLOBAL hMemoryUpdateSep = LoadResource(migoto_handle, hResource);
+		DWORD dwSizeUpdateSep = SizeofResource(migoto_handle, hResource);
+		LPVOID lpAddressUpdateSep = LockResource(hMemoryUpdateSep);
+		if (lpAddressUpdateSep && dwSizeUpdateSep)
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(lpAddressUpdateSep, dwSizeUpdateSep, NULL, &mUpdateSep);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mUpdateSep shader\n");
+				LogDebug(" Failed to create direct mode mUpdateSep shader\n");
+			}
+			else {
+				migotoResourceCount++;
+			}
+		}
+
 		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(116), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
 		HGLOBAL hMemoryAutoConvergenceUAVMin_32_16 = LoadResource(migoto_handle, hResource);
 		DWORD dwSizeAutoConvergenceUAVMin_32_16 = SizeofResource(migoto_handle, hResource);
@@ -2061,6 +2100,21 @@ HRESULT HackerDeviceDirectMode::CreateOriginalComputeShader(UINT64 hash, const v
 		LogInfo("    error creating compute shader.\n");
 	return hr;
 }
+void HackerDeviceDirectMode::UpdateCBParams()
+{
+	mono_cb_dirty = false;
+	D3D11_BOX src;
+	src.top = 0;
+	src.bottom = 1;
+	src.front = 0;
+	src.back = 1;
+	src.left = sizeof(stereoParams) * 2;
+	src.right = sizeof(stereoParams) * 3;
+	mOrigContext1->CopySubresourceRegion(mono_left_cb, 0, 0, 0, 0, lastUpdatedBuf, 0, &src);
+	src.left = src.right;
+	src.right = sizeof(stereoParams) * 4;
+	mOrigContext1->CopySubresourceRegion(mono_right_cb, 0, 0, 0, 0, lastUpdatedBuf, 0, &src);
+}
 //bool HackerDeviceDirectMode::PossibleGameResDepthStencilCreated(UINT Height, UINT Width)
 //{
 //	bool ret = false;
@@ -2605,45 +2659,41 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			bufDesc.Usage = D3D11_USAGE_DEFAULT;
 			bufDesc.CPUAccessFlags = 0;
 
-		stereoParams left_data;
-		left_data.separation = -G->dm_final_seperation;
-		left_data.convergence = G->dm_convergence;
-		left_data.eye = 0;
-		left_data.transform = 1.0f;
-		left_data.nearest_offset = 0.0f;
-		left_data.nearest_w = G->dm_convergence;
-		left_data.rawSeparation = -G->dm_seperation * 0.01f;
+		leftData.separation = -G->dm_final_seperation;
+		leftData.convergence = G->dm_convergence;
+		leftData.eye = 0;
+		leftData.transform = 1.0f;
+		leftData.nearest_offset = 0.0f;
+		leftData.nearest_w = G->dm_convergence;
+		leftData.rawSeparation = -G->dm_seperation * 0.01f;
 
-		stereoParams right_data;
-		right_data.separation = G->dm_final_seperation;
-		right_data.convergence = G->dm_convergence;
-		right_data.eye = 1;
-		right_data.transform = 1.0f;
-		right_data.nearest_offset = 0.0f;
-		right_data.nearest_w = G->dm_convergence;
-		right_data.rawSeparation = G->dm_seperation * 0.01f;
+		rightData.separation = G->dm_final_seperation;
+		rightData.convergence = G->dm_convergence;
+		rightData.eye = 1;
+		rightData.transform = 1.0f;
+		rightData.nearest_offset = 0.0f;
+		rightData.nearest_w = G->dm_convergence;
+		rightData.rawSeparation = G->dm_seperation * 0.01f;
 
-		stereoParams left_mono_data;
-		left_mono_data.separation = -G->dm_final_seperation;
-		left_mono_data.convergence = G->dm_convergence;
-		left_mono_data.eye = 0;
-		left_mono_data.transform = 0.0f;
-		left_mono_data.nearest_offset = 0.0f;
-		left_mono_data.nearest_w = G->dm_convergence;
-		left_mono_data.rawSeparation = -G->dm_seperation * 0.01f;
+		leftMonoData.separation = -G->dm_final_seperation;
+		leftMonoData.convergence = G->dm_convergence;
+		leftMonoData.eye = 0;
+		leftMonoData.transform = 0.0f;
+		leftMonoData.nearest_offset = 0.0f;
+		leftMonoData.nearest_w = G->dm_convergence;
+		leftMonoData.rawSeparation = -G->dm_seperation * 0.01f;
 
-		stereoParams right_mono_data;
-		right_mono_data.separation = G->dm_final_seperation;
-		right_mono_data.convergence = G->dm_convergence;
-		right_mono_data.eye = 1;
-		right_mono_data.transform = 0.0f;
-		right_mono_data.nearest_offset = 0.0f;
-		right_mono_data.nearest_w = G->dm_convergence;
-		right_mono_data.rawSeparation = G->dm_seperation * 0.01f;
+		rightMonoData.separation = G->dm_final_seperation;
+		rightMonoData.convergence = G->dm_convergence;
+		rightMonoData.eye = 1;
+		rightMonoData.transform = 0.0f;
+		rightMonoData.nearest_offset = 0.0f;
+		rightMonoData.nearest_w = G->dm_convergence;
+		rightMonoData.rawSeparation = G->dm_seperation * 0.01f;
 		
 		// Fill in the subresource data.
 		D3D11_SUBRESOURCE_DATA InitData;
-		InitData.pSysMem = &left_data;
+		InitData.pSysMem = &leftData;
 		InitData.SysMemPitch = 0;
 		InitData.SysMemSlicePitch = 0;
 
@@ -2671,7 +2721,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		}
 		migotoResourceCount++;
 
-		InitData.pSysMem = &right_data;
+		InitData.pSysMem = &rightData;
 		hr = GetPassThroughOrigDevice1()->CreateBuffer(&bufDesc, &InitData,
 			&right);
 		if (FAILED(hr))
@@ -2692,7 +2742,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		mStereoParamsBuf = new HackerBuffer(left, this, &bufDesc, right);
 		mStereoParamsSRV = new HackerShaderResourceView(leftSRV, this, mStereoParamsBuf, rightSRV, &srvDesc);
 
-		InitData.pSysMem = &left_mono_data;
+		InitData.pSysMem = &leftMonoData;
 		hr = GetPassThroughOrigDevice1()->CreateBuffer(&bufDesc, &InitData,
 			&mono_left);
 		if (FAILED(hr))
@@ -2720,7 +2770,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		}
 		migotoResourceCount++;
 
-		InitData.pSysMem = &right_mono_data;
+		InitData.pSysMem = &rightMonoData;
 		hr = GetPassThroughOrigDevice1()->CreateBuffer(&bufDesc, &InitData,
 			&mono_right);
 		if (FAILED(hr))
@@ -2758,6 +2808,44 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		mono_left_right_cb = DispatchEyeBufferPair{ mono_left_cb, mono_right_cb };
 		mono_right_left_cb = DispatchEyeBufferPair{ mono_right_cb, mono_left_cb };
 
+		update_conv_data conv_data;
+		conv_data.convergence = G->dm_convergence;
+		conv_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+
+		D3D11_BUFFER_DESC update_buffer_desc;
+		update_buffer_desc.ByteWidth = 16;
+		update_buffer_desc.Usage = D3D11_USAGE_DYNAMIC;
+		update_buffer_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+		update_buffer_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+		update_buffer_desc.MiscFlags = 0;
+		update_buffer_desc.StructureByteStride = 0;
+
+		InitData.pSysMem = &conv_data;
+
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_buffer_desc, &InitData,
+			&update_conv_buf);
+		if (FAILED(hr))
+		{
+			LogInfo("    update_conv_buf call failed with result = %x.\n", hr);
+			return hr;
+		}
+		migotoResourceCount++;
+
+		update_sep_data sep_data;
+		sep_data.final_separation = G->dm_final_seperation;
+		sep_data.raw_separation = G->dm_seperation * 0.01f;
+		sep_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+		InitData.pSysMem = &sep_data;
+
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_buffer_desc, &InitData,
+			&update_sep_buf);
+		if (FAILED(hr))
+		{
+			LogInfo("    update_sep_buf call failed with result = %x.\n", hr);
+			return hr;
+		}
+		migotoResourceCount++;
+
 		if ((G->dm_auto_convergence || G->dm_nearest_w) && G->dm_auto_convergence_uav_buffer_updates)
 		{
 			D3D11_BUFFER_DESC auto_convergence_uav_params_desc;
@@ -2769,10 +2857,10 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			auto_convergence_uav_params_desc.StructureByteStride = sizeof(stereoParams);
 
 			stereoParams uavData[4];
-			uavData[0] = left_data;
-			uavData[1] = right_data;
-			uavData[2] = left_mono_data;
-			uavData[3] = right_mono_data;
+			uavData[0] = leftData;
+			uavData[1] = rightData;
+			uavData[2] = leftMonoData;
+			uavData[3] = rightMonoData;
 
 			InitData.pSysMem = &uavData;
 
@@ -2829,7 +2917,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				//auto_convergence_uav_staging auto_convergence_uav_staging_data;
 				//auto_convergence_uav_staging_data.convergence = G->dm_convergence;
 				//auto_convergence_uav_staging_data.nearest_w = G->dm_convergence;
-				InitData.pSysMem = &right_mono_data;
+				InitData.pSysMem = &rightMonoData;
 
 				D3D11_BUFFER_DESC auto_convergence_uav_staging_desc = {};
 				auto_convergence_uav_staging_desc.BindFlags = 0;
@@ -6043,6 +6131,18 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mAutoConvergenceUAV = 0;
 			LogInfo("  releasing mAutoConvergenceUAV, result = %d\n", result);
 		}
+		if (mUpdateSep)
+		{
+			long result = mUpdateSep->Release();
+			mUpdateSep = 0;
+			LogInfo("  releasing mUpdateSep, result = %d\n", result);
+		}
+		if (mUpdateConv)
+		{
+			long result = mUpdateConv->Release();
+			mUpdateConv = 0;
+			LogInfo("  releasing mUpdateConv, result = %d\n", result);
+		}
 		if (mAutoConvergenceUAVMinCS_32_16)
 		{
 			long result = mAutoConvergenceUAVMinCS_32_16->Release();
@@ -6139,6 +6239,20 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 
 		if (matrix_copied_buffer)
 			matrix_copied_buffer->Release();
+
+		if (update_conv_buf)
+		{
+			long result = update_conv_buf->Release();
+			update_conv_buf = 0;
+			LogInfo("  releasing update_conv_buf, result = %d\n", result);
+		}
+
+		if (update_sep_buf)
+		{
+			long result = update_sep_buf->Release();
+			update_sep_buf = 0;
+			LogInfo("  releasing update_sep_buf, result = %d\n", result);
+		}
 
 		//#if _DEBUG_LAYER
 		//	ShowDebugInfo(mOrigDevice1);

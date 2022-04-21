@@ -179,16 +179,32 @@ static bool FindInfoText(wchar_t *info, UINT64 selectedShader)
 // Create a string for display on the bottom edge of the screen, that contains the current
 // stereo info of separation and convergence. 
 // Desired format: "Sep:85  Conv:4.5"
+static void _CreateStereoInfoString(wchar_t* info)
+{
+	// Rather than draw graphic bars, this will just be numeric.  Because
+	// convergence is essentially an arbitrary number.
 
-static void CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
+	float separation, convergence;
+	bool stereo;
+
+	stereo = G->dm_stereo_enabled;
+	separation = G->dm_seperation;
+	convergence = G->dm_convergence;
+
+	if (stereo)
+		swprintf_s(info, maxstring, L"Sep:%.0f  Conv:%.2f", separation, convergence);
+	else
+		swprintf_s(info, maxstring, L"Stereo disabled");
+}
+static void _CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
 {
 	// Rather than draw graphic bars, this will just be numeric.  Because
 	// convergence is essentially an arbitrary number.
 
 	float separation, convergence;
 	NvU8 stereo;
-	if (G->gForceStereo != 2)
-	{
+	//if (G->gForceStereo != 2)
+//	{
 		stereo = !!stereoHandle;
 		if (stereo)
 		{
@@ -204,12 +220,12 @@ static void CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
 				}
 			}
 		}
-	}
-	else {
-		stereo = G->dm_stereo_enabled;
-		separation = G->dm_seperation;
-		convergence = G->dm_convergence;
-	}
+	//}
+	//else {
+//		stereo = G->dm_stereo_enabled;
+//		separation = G->dm_seperation;
+//		convergence = G->dm_convergence;
+//	}
 	if (stereo)
 		swprintf_s(info, maxstring, L"Sep:%.0f  Conv:%.2f", separation, convergence);
 	else
@@ -488,7 +504,7 @@ void OverlayD3D9::_Draw(void)
 		DrawShaderInfoLines<OverlayD3D9>(&y);
 
 		// Bottom of screen
-		CreateStereoInfoString(mHackerDeviceDM, osdString);
+		_CreateStereoInfoString(osdString);
 		wcstombs(c, osdString, MAX_PATH);
 		hr = mFont->GetTextExtent(c, &strSize);
 		if (FAILED(hr))
@@ -956,13 +972,17 @@ HRESULT OverlayDM::InitDrawState()
 }
 void OverlayDM::_DrawOverlay(void)
 {
-	Overlay::_DrawOverlay();
+	Overlay::__DrawOverlay<OverlayDM>();
 	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVRight, NULL);
-	Overlay::_DrawOverlay();
+	Overlay::__DrawOverlay<OverlayDM>();
 }
 void OverlayDM::DrawOverlay(void)
 {
 	BaseOverlay::DrawOverlay<OverlayDM>();
+}
+void OverlayDM::CreateStereoInfoString(wchar_t* info)
+{
+	_CreateStereoInfoString(info);
 }
 // Expected to be called at DXGI::Present() to be the last thing drawn.
 
@@ -1174,6 +1194,11 @@ void Overlay::DrawOverlay(void)
 	BaseOverlay::DrawOverlay<Overlay>();
 }
 
+void Overlay::CreateStereoInfoString(wchar_t* info)
+{
+	_CreateStereoInfoString(mHackerDevice->mStereoHandle, info);
+}
+
 // This is for a line of text as info about the currently selected shader.
 // The line is pulled out of the header of the HLSL text file, and can be
 // anything. Since there can be multiple shaders selected, VS and PS and HS for
@@ -1328,41 +1353,7 @@ Overlay::Overlay(HackerDevice* pDevice, HackerContext* pContext, IDXGISwapChain*
 }
 void Overlay::_DrawOverlay(void)
 {
-
-	mSpriteBatch->Begin();
-	{
-		wchar_t osdString[maxstring];
-		Vector2 strSize;
-		Vector2 textPosition;
-		float y = 10.0f;
-
-		if (G->show_fps_monitor)
-			DrawFPS(&y);
-
-		if (G->hunting == HUNTING_MODE_ENABLED) {
-			// Top of screen
-			CreateShaderCountString(osdString);
-			strSize = mFont->MeasureString(osdString);
-			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, y);
-			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
-			y += strSize.y;
-
-			DrawShaderInfoLines<Overlay>(&y);
-
-			// Bottom of screen
-			CreateStereoInfoString(mHackerDevice->mStereoHandle, osdString);
-			strSize = mFont->MeasureString(osdString);
-			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
-			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
-		}
-
-		if (has_notice)
-			DrawNotices<Overlay>(&y);
-
-		if (Profiling::mode != Profiling::Mode::NONE)
-			DrawProfiling(&y);
-	}
-	mSpriteBatch->End();
+	__DrawOverlay<Overlay>();
 }
 //void Overlay::DirectMode(void)
 //{

@@ -124,6 +124,7 @@ protected:
 
 	void Delete();
 
+	void RecordGraphicsShaderStats();
 	void BeforeDrawHunting(DrawContext& data);
 	template<class Device, class Context>
 	void _ProcessShaderOverride(ShaderOverride* shaderOverride, bool isPixelShader, DrawContext* data);
@@ -142,10 +143,12 @@ protected:
 	void RecordDepthStencil(ID3D11DepthStencilView *target);
 
 	void BeforeDraw(DrawContext &data);
-	template<class Device, class Context>
-	void _AfterDraw(DrawContext& data);
+	//template<class Device, class Context>
+	//void _AfterDraw(DrawContext& data);
+	ID3D11PixelShader* SwitchPSShader(ID3D11PixelShader* shader);
+	ID3D11VertexShader* SwitchVSShader(ID3D11VertexShader* shader);
 	void AfterDraw(DrawContext &data);
-	void AfterDrawDM(DrawContext& data);
+	//void AfterDrawDM(DrawContext& data);
 	bool BeforeDispatch(DispatchContext* context);
 	template<class Device, class Context>
 	void _AfterDispatch(DispatchContext* context);
@@ -210,9 +213,6 @@ private:
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource);
 	void TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource);
 	
-	ID3D11PixelShader* SwitchPSShader(ID3D11PixelShader* shader);
-	ID3D11VertexShader* SwitchVSShader(ID3D11VertexShader* shader);
-
 	template <void (__stdcall ID3D11DeviceContext::*GetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,
@@ -220,7 +220,6 @@ private:
 	void RecordShaderResourceUsage(std::map<UINT64, ShaderInfoData> &ShaderInfo, UINT64 currentShader);
 	void _RecordShaderResourceUsage(ShaderInfoData *shader_info,
 			ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]);
-	void RecordGraphicsShaderStats();
 	
 	void RecordPeerShaders(std::set<UINT64> *PeerShaders, UINT64 this_shader_hash);
 	

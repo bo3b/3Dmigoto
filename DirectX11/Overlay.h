@@ -156,6 +156,8 @@ public:
 	std::unique_ptr<DirectX::SpriteFont> mFontFPS;
 	~Overlay();
 
+	template<class _Overlay>
+	void __DrawOverlay(void);
 	void _DrawOverlay(void);
 	HRESULT InitDrawState();
 	void SaveState();
@@ -170,6 +172,7 @@ public:
 	void PostDrawOverlay();
 	void DrawOutlinedString(DirectX::SpriteFont* font, wchar_t const* text, DirectX::XMFLOAT2 const& position, DirectX::FXMVECTOR color);
 	void DrawOverlay(void);
+	void CreateStereoInfoString(wchar_t* info);
 };
 class OverlayDM : public Overlay
 {
@@ -181,6 +184,7 @@ public:
 	HRESULT InitDrawState();
 	void _DrawOverlay(void);
 	void DrawOverlay(void);
+	void CreateStereoInfoString(wchar_t* info);
 };
 class OverlayD3D9 : public OverlayDM
 {
@@ -214,3 +218,42 @@ public:
 	void _DrawOverlay(void);
 	void DrawOverlay(void);
 };
+
+template<class _Overlay>
+inline void Overlay::__DrawOverlay(void)
+{
+	mSpriteBatch->Begin();
+	{
+		wchar_t osdString[maxstring];
+		Vector2 strSize;
+		Vector2 textPosition;
+		float y = 10.0f;
+
+		if (G->show_fps_monitor)
+			DrawFPS(&y);
+
+		if (G->hunting == HUNTING_MODE_ENABLED) {
+			// Top of screen
+			CreateShaderCountString(osdString);
+			strSize = mFont->MeasureString(osdString);
+			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, y);
+			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
+			y += strSize.y;
+
+			DrawShaderInfoLines<Overlay>(&y);
+
+			// Bottom of screen
+			reinterpret_cast<_Overlay*>(this)->CreateStereoInfoString(osdString);
+			strSize = mFont->MeasureString(osdString);
+			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
+		}
+
+		if (has_notice)
+			DrawNotices<Overlay>(&y);
+
+		if (Profiling::mode != Profiling::Mode::NONE)
+			DrawProfiling(&y);
+	}
+	mSpriteBatch->End();
+}

@@ -61,12 +61,23 @@ void InputListener::UpEvent(HackerDevice *device)
 {
 }
 
+void InputListener::UpEvent(HackerDeviceDirectMode* device)
+{
+}
+
 // -----------------------------------------------------------------------------
 
-InputCallbacks::InputCallbacks(InputCallback down_cb, InputCallback up_cb,
+InputCallbacks::InputCallbacks(InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb,
 		void *private_data) :
 	down_cb(down_cb),
 	up_cb(up_cb),
+	private_data(private_data)
+{}
+
+InputCallbacks::InputCallbacks(InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb,
+	void* private_data) :
+	down_cb_dm(down_cb),
+	up_cb_dm(up_cb),
 	private_data(private_data)
 {}
 
@@ -81,7 +92,17 @@ void InputCallbacks::UpEvent(HackerDevice *device)
 	if (up_cb)
 		return up_cb(device, private_data);
 }
+void InputCallbacks::DownEvent(HackerDeviceDirectMode* device)
+{
+	if (down_cb_dm)
+		return down_cb_dm(device, private_data);
+}
 
+void InputCallbacks::UpEvent(HackerDeviceDirectMode* device)
+{
+	if (up_cb_dm)
+		return up_cb_dm(device, private_data);
+}
 
 // -----------------------------------------------------------------------------
 
@@ -97,6 +118,23 @@ InputAction::~InputAction()
 }
 
 bool InputAction::Dispatch(HackerDevice *device)
+{
+	bool state = button->CheckState();
+
+	if (state == last_state)
+		return false;
+
+	if (state)
+		listener->DownEvent(device);
+	else
+		listener->UpEvent(device);
+
+	last_state = state;
+
+	return true;
+}
+
+bool InputAction::Dispatch(HackerDeviceDirectMode* device)
 {
 	bool state = button->CheckState();
 
@@ -185,6 +223,31 @@ bool RepeatingInputAction::Dispatch(HackerDevice *device)
 	return false;
 }
 
+bool RepeatingInputAction::Dispatch(HackerDeviceDirectMode* device)
+{
+	int ms = (1000 / repeatRate);
+	if (GetTickCount64() < (lastTick + ms))
+		return false;
+
+	bool state = button->CheckState();
+
+	// Only allow auto-repeat for down events.
+	if (state || (state != last_state))
+	{
+		if (state)
+			listener->DownEvent(device);
+		else
+			listener->UpEvent(device);
+
+		lastTick = GetTickCount64();
+		last_state = state;
+
+		return true;
+	}
+
+	return false;
+}
+
 DelayedInputAction::DelayedInputAction(InputButton *button, shared_ptr<InputListener> listener, int delay_down, int delay_up) :
 	delay_down(delay_down),
 	delay_up(delay_up),
@@ -208,6 +271,31 @@ bool DelayedInputAction::Dispatch(HackerDevice *device)
 			listener->DownEvent(device);
 			return true;
 		} else if (!state && ((now - state_change_time) >= delay_up)) {
+			effective_state = state;
+			listener->UpEvent(device);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool DelayedInputAction::Dispatch(HackerDeviceDirectMode* device)
+{
+	ULONGLONG now = GetTickCount64();
+	bool state = button->CheckState();
+
+	if (state != last_state)
+		state_change_time = now;
+	last_state = state;
+
+	if (state != effective_state) {
+		if (state && ((now - state_change_time) >= delay_down)) {
+			effective_state = state;
+			listener->DownEvent(device);
+			return true;
+		}
+		else if (!state && ((now - state_change_time) >= delay_up)) {
 			effective_state = state;
 			listener->UpEvent(device);
 			return true;
@@ -469,7 +557,7 @@ void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 }
 
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
-		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
+		InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, int auto_repeat,
 		void *private_data)
 {
 	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
@@ -481,7 +569,19 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0);
 	return true;
 }
+bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
+	InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, int auto_repeat,
+	void* private_data)
+{
+	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
+	wchar_t keyName[MAX_PATH];
 
+	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
+		return false;
+
+	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0);
+	return true;
+}
 // Format a key binding from the ini file into a user friendly manner, intended
 // for cases where we might want to show a key binding on the overlay.
 // "no_modifiers VK_F10" -> "F10"
@@ -545,6 +645,39 @@ bool DispatchInputEvents(HackerDevice *device)
 {
 	std::vector<class InputAction *>::iterator i;
 	class InputAction *action;
+	bool input_processed = false;
+	static time_t last_time = 0;
+	time_t now = time(NULL);
+	int j;
+
+	if (!CheckForegroundWindow())
+		return false;
+
+	for (j = 0; j < 4; j++) {
+		// Stagger polling controllers that were not connected last
+		// frame over four seconds to minimise performance impact,
+		// which has been observed to be extremely significant.
+		if (!XInputState[j].connected && ((now == last_time) || (now % 4 != j)))
+			continue;
+
+		XInputState[j].connected =
+			(_XInputGetState(j, &XInputState[j].state) == ERROR_SUCCESS);
+	}
+
+	last_time = now;
+
+	for (i = actions.begin(); i != actions.end(); i++) {
+		action = *i;
+
+		input_processed |= action->Dispatch(device);
+	}
+
+	return input_processed;
+}
+bool DispatchInputEvents(HackerDeviceDirectMode* device)
+{
+	std::vector<class InputAction*>::iterator i;
+	class InputAction* action;
 	bool input_processed = false;
 	static time_t last_time = 0;
 	time_t now = time(NULL);

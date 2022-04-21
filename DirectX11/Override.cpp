@@ -529,7 +529,10 @@ void KeyOverrideCycleBack::DownEvent(HackerDevice *device)
 {
 	return cycle->BackEvent(device);
 }
-
+void KeyOverrideCycleBack::DownEvent(HackerDeviceDirectMode* device)
+{
+	return cycle->BackEvent(device);
+}
 // In order to change the iniParams, we need to map them back to system memory so that the CPU
 // can change the values, then remap them back to the GPU where they can be accessed by shader code.
 // This map/unmap code also requires that the texture be created with the D3D11_USAGE_DYNAMIC flag set.
@@ -580,7 +583,7 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 		pending_post_command_lists.emplace_back(&deactivate_command_list);
 	}
 }
-
+template<class HackerDevice>
 void Override::Deactivate(HackerDevice *device)
 {
 	if (!active) {
@@ -612,7 +615,7 @@ void Override::Toggle(HackerDevice *device)
 	}
 
 	if (active)
-		return Deactivate(device);
+		return Deactivate<HackerDevice>(device);
 	return Activate<HackerDevice, HackerContext>(device, true);
 }
 
@@ -640,7 +643,13 @@ void KeyOverride::DownEvent(HackerDeviceDirectMode* device)
 void KeyOverride::UpEvent(HackerDevice *device)
 {
 	if (type == KeyOverrideType::HOLD)
-		return Deactivate(device);
+		return Deactivate<HackerDevice>(device);
+}
+
+void KeyOverride::UpEvent(HackerDeviceDirectMode* device)
+{
+	if (type == KeyOverrideType::HOLD)
+		return Deactivate<HackerDeviceDirectMode>(device);
 }
 
 void PresetOverride::Trigger(CommandListCommand *triggered_from)
@@ -667,7 +676,7 @@ void PresetOverride::Update(HackerDevice *wrapper)
 	if (!active && triggered && !excluded)
 		Override::Activate<HackerDevice, HackerContext>(wrapper, true);
 	else if (active && (!triggered || excluded))
-		Override::Deactivate(wrapper);
+		Override::Deactivate<HackerDevice>(wrapper);
 
 	if (unique_triggers_required)
 		triggers_this_frame.clear();
@@ -742,6 +751,45 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 	}
 	LogInfo("\n");
 }
+void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
+	float target_separation, float target_convergence,
+	OverrideParams* targets,
+	OverrideVars* var_targets,
+	int time, TransitionType transition_type)
+{
+	ULONGLONG now = GetTickCount64();
+	NvAPI_Status err;
+	float current;
+	char buf[8];
+	OverrideParams::iterator i;
+	OverrideVars::iterator j;
+
+	LogInfoNoNL(" Override");
+	if (time) {
+		LogInfoNoNL(" transition: %ims", time);
+		LogInfoNoNL(" transition_type: %s",
+			lookup_enum_name<const char*, TransitionType>(TransitionTypeNames, transition_type));
+	}
+
+	if (target_separation != FLT_MAX) {
+		current = G->dm_seperation;
+		_ScheduleTransition(&separation, "separation", current, target_separation, now, time, transition_type);
+	}
+	if (target_convergence != FLT_MAX) {
+		current = G->dm_convergence;
+		_ScheduleTransition(&convergence, "convergence", current, target_convergence, now, time, transition_type);
+	}
+	for (i = targets->begin(); i != targets->end(); i++) {
+		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
+		_ScheduleTransition(&params[i->first], buf, G->iniParams[i->first.idx].*i->first.component,
+			i->second, now, time, transition_type);
+	}
+	for (j = var_targets->begin(); j != var_targets->end(); j++) {
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+			j->second, now, time, transition_type);
+	}
+	LogInfo("\n");
+}
 void OverrideTransition::UpdatePresets(HackerDevice *wrapper)
 {
 	PresetOverrideMap::iterator i;
@@ -787,7 +835,66 @@ static float _UpdateTransition(struct OverrideTransitionParam *transition, ULONG
 
 	return percent;
 }
+void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
+{
+	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
+	std::map<CommandListVariable*, OverrideTransitionParam>::iterator j;
+	ULONGLONG now = GetTickCount64();
+	NvAPI_Status err;
+	float val;
 
+	val = _UpdateTransition(&separation, now);
+	if (val != FLT_MAX) {
+		LogInfo(" Transitioning separation to %#.2f\n", val);
+		wrapper->GetHackerContext()->SetSeparation(val);
+	}
+
+	val = _UpdateTransition(&convergence, now);
+	if (val != FLT_MAX) {
+		LogInfo(" Transitioning convergence to %#.2f\n", val);
+		wrapper->GetHackerContext()->SetConvergence(val);
+	}
+
+	if (!params.empty()) {
+		LogDebugNoNL(" IniParams remapped to ");
+		for (i = params.begin(); i != params.end();) {
+			float val = _UpdateTransition(&i->second, now);
+			G->iniParams[i->first.idx].*i->first.component = val;
+			LogDebugNoNL("%c%.0i=%#.2g, ", i->first.chr(), i->first.idx, val);
+			if (i->second.time == -1)
+				i = params.erase(i);
+			else
+				i++;
+		}
+		LogDebug("\n");
+
+		UpdateIniParams(wrapper);
+	}
+
+	if (!vars.empty()) {
+		LogDebugNoNL(" Variables remapped to ");
+		for (j = vars.begin(); j != vars.end();) {
+			float val = _UpdateTransition(&j->second, now);
+			if (j->first->fval != val) {
+				j->first->fval = val;
+				if (j->first->flags & VariableFlags::PERSIST)
+					G->user_config_dirty |= 1;
+			}
+			LogDebugNoNL("%S=%#.2g, ", j->first->name.c_str(), val);
+			if (j->second.time == -1)
+				j = vars.erase(j);
+			else
+				j++;
+		}
+		LogDebug("\n");
+	}
+
+	// Run any post command lists from type=activate / cycle now so that
+	// they can see the first frame of the updated value:
+	for (auto i : pending_post_command_lists)
+		RunCommandList(wrapper, wrapper->GetHackerContext(), i, NULL, true);
+	pending_post_command_lists.clear();
+}
 void OverrideTransition::UpdateTransitions(HackerDevice *wrapper)
 {
 	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
@@ -925,7 +1032,42 @@ void OverrideGlobalSave::Reset(HackerDevice* wrapper)
 	// parameters after the reset:
 	CurrentTransition.Stop();
 }
+void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
+{
+	NvAPI_Status err;
+	float val;
 
+	params.clear();
+	vars.clear();
+
+	// Restore any saved separation & convergence settings to prevent a
+	// currently active preset from becoming the default on config reload.
+	//
+	// If there is no active preset, but there is a transition in progress,
+	// use it's target to avoid an intermediate value becoming the default.
+	//
+	// Don't worry about the ini params since the config reload will reset
+	// them anyway.
+	val = separation.Reset();
+	if (val == FLT_MAX && CurrentTransition.separation.time != -1)
+		val = CurrentTransition.separation.target;
+	if (val != FLT_MAX) {
+		LogInfo(" Restoring separation to %#.2f\n", val);
+		wrapper->GetHackerContext()->SetSeparation(val);
+	}
+
+	val = convergence.Reset();
+	if (val == FLT_MAX && CurrentTransition.convergence.time != -1)
+		val = CurrentTransition.convergence.target;
+	if (val != FLT_MAX) {
+		LogInfo(" Restoring convergence to %#.2f\n", val);
+		wrapper->GetHackerContext()->SetConvergence(val);
+	}
+
+	// Make sure any current transition won't continue to change the
+	// parameters after the reset:
+	CurrentTransition.Stop();
+}
 void OverrideGlobalSaveParam::Save(float val)
 {
 	if (!refcount)
@@ -939,7 +1081,57 @@ void OverrideGlobalSaveParam::Save(float val)
 // transition is used instead of the current value. This prevents an
 // intermediate transition value from being saved and restored later (e.g. if
 // rapidly pressing RMB with a release_transition set).
+void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
+{
+	OverrideParams::iterator i;
+	OverrideVars::iterator j;
+	NvAPI_Status err;
+	float val;
 
+	if (preset->mOverrideSeparation != FLT_MAX) {
+		if (CurrentTransition.separation.time != -1) {
+			val = CurrentTransition.separation.target;
+		}
+		else
+			val = G->dm_seperation;
+
+		preset->mUserSeparation = val;
+		separation.Save(val);
+	}
+
+	if (preset->mOverrideConvergence != FLT_MAX) {
+		if (CurrentTransition.convergence.time != -1) {
+			val = CurrentTransition.convergence.target;
+		}
+		else
+			val = G->dm_convergence;
+
+		preset->mUserConvergence = val;
+		convergence.Save(val);
+	}
+
+	for (i = preset->mOverrideParams.begin(); i != preset->mOverrideParams.end(); i++) {
+		std::map<OverrideParam, OverrideTransitionParam>::iterator transition = CurrentTransition.params.find(i->first);
+		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
+			val = transition->second.target;
+		else
+			val = G->iniParams[i->first.idx].*i->first.component;
+
+		preset->mSavedParams[i->first] = val;
+		params[i->first].Save(val);
+	}
+
+	for (j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); j++) {
+		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
+			val = transition->second.target;
+		else
+			val = j->first->fval;
+
+		preset->mSavedVars[j->first] = val;
+		vars[j->first].Save(val);
+	}
+}
 void OverrideGlobalSave::Save(HackerDevice *wrapper, Override *preset)
 {
 	OverrideParams::iterator i;

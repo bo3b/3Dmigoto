@@ -1,13 +1,13 @@
 #include "HackerCommandList.h"
 
-HackerCommandList::HackerCommandList(HackerDevice * pHackerDevice, HackerContext * pHackerContext, ID3D11CommandList * pCommandList, draw_stats *pStats, UINT start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info)// , std::vector<draw_stats> *pDepth_buffer_clears)
-	: mHackerDevice(pHackerDevice), mHackerContext(pHackerContext), mOrigCommandList(pCommandList), stats(*pStats), start_clear_index(start_clear_index), start_clear_stats(*pStart_clear_stats), end_clear_stats(*pEnd_clear_stats), depth_info(*pDepth_info)//, depth_buffer_clears(*pDepth_buffer_clears)
+HackerCommandList::HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUsed)
+	: mHackerDevice(pHackerDevice), mOrigCommandList(pCommandList), setSep(setSep), setConv(setConv), cbParamUsed(cbParamUsed)
 {
 }
 
 HRESULT STDMETHODCALLTYPE HackerCommandList::QueryInterface(
 	/* [in] */ REFIID riid,
-	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject)
 {
 	LogDebug("HackerCommandList::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
@@ -52,7 +52,7 @@ STDMETHODIMP_(ULONG) HackerCommandList::Release(THIS)
 }
 STDMETHODIMP_(void) HackerCommandList::GetDevice(THIS_
 	/* [annotation] */
-	__out  ID3D11Device **ppDevice)
+	__out  ID3D11Device** ppDevice)
 {
 	LogDebug("HackerCommandList::GetDevice(%s@%p) returns %p\n", type_name(this), this, mHackerDevice);
 
@@ -73,9 +73,9 @@ STDMETHODIMP HackerCommandList::GetPrivateData(THIS_
 	/* [annotation] */
 	__in  REFGUID guid,
 	/* [annotation] */
-	__inout  UINT *pDataSize,
+	__inout  UINT* pDataSize,
 	/* [annotation] */
-	__out_bcount_opt(*pDataSize)  void *pData)
+	__out_bcount_opt(*pDataSize)  void* pData)
 {
 	LogDebug("HackerCommandList::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
@@ -91,7 +91,7 @@ STDMETHODIMP HackerCommandList::SetPrivateData(THIS_
 	/* [annotation] */
 	__in  UINT DataSize,
 	/* [annotation] */
-	__in_bcount_opt(DataSize)  const void *pData)
+	__in_bcount_opt(DataSize)  const void* pData)
 {
 	LogInfo("HackerCommandList::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
@@ -106,7 +106,7 @@ STDMETHODIMP HackerCommandList::SetPrivateDataInterface(THIS_
 	/* [annotation] */
 	__in  REFGUID guid,
 	/* [annotation] */
-	__in_opt  const IUnknown *pData)
+	__in_opt  const IUnknown* pData)
 {
 	LogInfo("HackerCommandList::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
@@ -124,4 +124,8 @@ UINT STDMETHODCALLTYPE HackerCommandList::GetContextFlags(THIS_)
 	LogInfo("  returns result = %u\n", ret);
 
 	return ret;
+}
+HackerCommandListDepthStats::HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList * pCommandList, float setSep, float setConv, bool cbParamUsed, draw_stats *pStats, UINT start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info)// , std::vector<draw_stats> *pDepth_buffer_clears)
+	: HackerCommandList(pHackerDevice, pCommandList, setSep, setConv, cbParamUsed), stats(*pStats), start_clear_index(start_clear_index), start_clear_stats(*pStart_clear_stats), end_clear_stats(*pEnd_clear_stats), depth_info(*pDepth_info)//, depth_buffer_clears(*pDepth_buffer_clears)
+{
 }

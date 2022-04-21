@@ -125,6 +125,7 @@ public:
 	void ParseIniSection(LPCWSTR section) override;
 	template<class HackerDevice, class HackerContext>
 	void Activate(HackerDevice *device, bool override_has_deactivate_condition);
+	template<class HackerDevice>
 	void Deactivate(HackerDevice *device);
 	template<class HackerDevice, class HackerContext>
 	void Toggle(HackerDevice *device);
@@ -163,6 +164,7 @@ public:
 	void DownEvent(HackerDevice *device);
 	void DownEvent(HackerDeviceDirectMode* device);
 	void UpEvent(HackerDevice *device);
+	void UpEvent(HackerDeviceDirectMode* device);
 #pragma warning(suppress : 4250) // Suppress ParseIniSection inheritance via dominance warning
 };
 
@@ -197,6 +199,7 @@ public:
 	{}
 
 	void DownEvent(HackerDevice *device);
+	void DownEvent(HackerDeviceDirectMode* device);
 };
 
 class PresetOverride : public Override
@@ -255,9 +258,14 @@ public:
 			float target_separation, float target_convergence,
 			OverrideParams *targets, OverrideVars *vars,
 			int time, TransitionType transition_type);
+	void ScheduleTransition(HackerDeviceDirectMode* wrapper,
+		float target_separation, float target_convergence,
+		OverrideParams* targets, OverrideVars* vars,
+		int time, TransitionType transition_type);
 	void UpdatePresets(HackerDevice *wrapper);
 	void UpdatePresets(HackerDeviceDirectMode* wrapper);
 	void OverrideTransition::UpdateTransitions(HackerDevice *wrapper);
+	void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper);
 	void Stop();
 };
 
@@ -287,7 +295,9 @@ public:
 	OverrideGlobalSaveParam separation, convergence;
 
 	void Reset(HackerDevice* wrapper);
+	void Reset(HackerDeviceDirectMode* wrapper);
 	void Save(HackerDevice *wrapper, Override *preset);
+	void Save(HackerDeviceDirectMode* wrapper, Override* preset);
 	void Restore(Override *preset);
 };
 

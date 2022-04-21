@@ -1648,7 +1648,8 @@ float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<Hacker
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
 {
-	G->dm_seperation = val;
+	//G->dm_seperation = val;
+	state->mHackerContext->SetSeparation(val);
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>* state, float val)
 {
@@ -1669,8 +1670,9 @@ float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState<Hacke
 }
 void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
 {
-	if (G->dm_auto_convergence < 2)
-		G->dm_convergence = val;
+	//if (G->dm_auto_convergence < 2)
+		//G->dm_convergence = val;
+	state->mHackerContext->SetConvergence(val);
 }
 void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>*state, float val)
 {

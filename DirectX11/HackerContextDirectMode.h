@@ -81,9 +81,14 @@ struct CommandListStats
 class HackerContextDirectMode : public HackerContext
 {
 protected:
+	void BeforeDrawHunting(DrawContext& data);
+	void AfterDraw(DrawContext& data);
 	void _ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState);
 	HRESULT _FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList);
 private:
+	void UpdateConvergenceShader(float conv);
+	void UpdateSeparationShader(float sep);
+
 	void DeferredShaderReplacementSetVS(ID3D11VertexShader* patchedShader);
 	void DeferredShaderReplacementSetPS(ID3D11PixelShader* patchedShader);
 	void DeferredShaderReplacementSetHS(ID3D11HullShader* patchedShader);
@@ -175,6 +180,13 @@ public:
 	void StateCleared();
 
 	void InitIniParams();
+
+	float setSep;
+	float setConv;
+	bool cbParamUsed;
+
+	void SetConvergence(float conv);
+	void SetSeparation(float sep);
 
 	void((__stdcall ID3D11DeviceContext::* dmPerDrawBufferSwitch[5])) (THIS_
 		UINT         StartSlot,

@@ -62,6 +62,17 @@ struct auto_convergence_uav_cpu
 	UINT depth_buffer_func;
 	float time;
 };
+struct update_sep_data
+{
+	float final_separation;
+	float raw_separation;
+	float hud_depth_max_offset_in;
+};
+struct update_conv_data
+{
+	float convergence;
+	float hud_depth_max_offset_in;
+};
 struct nearest_w_uav_cpu
 {
 	float convergence;
@@ -253,6 +264,14 @@ private:
 		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader);
 
 public:
+
+	stereoParams leftData;
+	stereoParams rightData;
+	stereoParams leftMonoData;
+	stereoParams rightMonoData;
+
+	void UpdateCBParams();
+
 	template <class ID3D11Shader,
 		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
@@ -358,6 +377,9 @@ public:
 	ID3D11PixelShader* mAutoConvergenceDownscaleHalfMaxUAV;
 	ID3D11PixelShader* mAutoConvergenceUAV;
 
+	ID3D11ComputeShader* mUpdateSep;
+	ID3D11ComputeShader* mUpdateConv;
+
 	ID3D11ComputeShader* mAutoConvergenceUAVMinCS_32_16;
 	ID3D11ComputeShader* mAutoConvergenceUAVMaxCS_32_16;
 	ID3D11ComputeShader* mAutoConvergenceUAVMinCS_4_2;
@@ -438,7 +460,8 @@ public:
 
 	ID3D11Buffer* mono_right_cb;
 	ID3D11Buffer* mono_left_cb;
-	int mono_cb_dirty;
+	bool mono_cb_dirty;
+	ID3D11Buffer* lastUpdatedBuf;
 
 	ID3D11ShaderResourceView* monoRightSRV;
 	ID3D11ShaderResourceView* monoLeftSRV;
@@ -453,6 +476,9 @@ public:
 	ID3D11Buffer* auto_convergence_uav_gpu_buf;
 	ID3D11Buffer* auto_convergence_uav_staging_buf;
 	ID3D11Buffer* nearest_w_uav_staging_buf;
+
+	ID3D11Buffer* update_sep_buf;
+	ID3D11Buffer* update_conv_buf;
 
 	ID3D11UnorderedAccessView* auto_convergence_uav_gpu_uav;
 	ID3D11UnorderedAccessView* auto_convergence_uav;

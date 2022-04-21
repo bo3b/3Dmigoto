@@ -1572,7 +1572,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w))
 		{
-			mHackerDeviceDM->mono_cb_dirty = 1;
+			mHackerDeviceDM->mono_cb_dirty = true;
+			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
 			if (G->dm_game_3dvision_fix)
 			{
 				if (mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) {
@@ -1639,7 +1640,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if ((mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w))
 		{
-			mHackerDeviceDM->mono_cb_dirty = 2;
+			mHackerDeviceDM->mono_cb_dirty = true;
+			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
 			if (G->dm_game_3dvision_fix)
 			{
 				if (mHackerDeviceDM->mDMMappedSeperation != G->dm_seperation) {
@@ -1657,14 +1659,14 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->mDMMappedSeperation = G->dm_seperation;
 
 			float nearest = min((G->dm_final_seperation * (mHackerDeviceDM->nearest_w - G->dm_convergence) / mHackerDeviceDM->nearest_w), G->dm_hud_depth_max_offset_in);
-			stereoParams left;
-			left.separation = -G->dm_final_seperation;
-			left.convergence = G->dm_convergence;
-			left.eye = 0;
-			left.transform = 1.0f;
-			left.nearest_offset = -nearest;
-			left.nearest_w = mHackerDeviceDM->nearest_w;
-			left.rawSeparation = -G->dm_seperation * 0.01f;
+
+			mHackerDeviceDM->leftData.separation = -G->dm_final_seperation;
+			mHackerDeviceDM->leftData.convergence = G->dm_convergence;
+			//mHackerDeviceDM->leftData.eye = 0;
+			//mHackerDeviceDM->leftData.transform = 1.0f;
+			mHackerDeviceDM->leftData.nearest_offset = -nearest;
+			mHackerDeviceDM->leftData.nearest_w = mHackerDeviceDM->nearest_w;
+			mHackerDeviceDM->leftData.rawSeparation = -G->dm_seperation * 0.01f;
 			/*left._separation = G->dm_final_seperation;
 			left._convergence = G->dm_convergence;
 			left._eye = 1;
@@ -1672,14 +1674,13 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			left._nearest = nearest;
 			left._rawSeparation = G->dm_seperation * 0.01f;*/
 
-			stereoParams right;
-			right.separation = G->dm_final_seperation;
-			right.convergence = G->dm_convergence;
-			right.eye = 1;
-			right.transform = 1.0f;
-			right.nearest_offset = nearest;
-			right.nearest_w = mHackerDeviceDM->nearest_w;
-			right.rawSeparation = G->dm_seperation * 0.01f;
+			mHackerDeviceDM->rightData.separation = G->dm_final_seperation;
+			mHackerDeviceDM->rightData.convergence = G->dm_convergence;
+			//mHackerDeviceDM->rightData.eye = 1;
+			//mHackerDeviceDM->rightData.transform = 1.0f;
+			mHackerDeviceDM->rightData.nearest_offset = nearest;
+			mHackerDeviceDM->rightData.nearest_w = mHackerDeviceDM->nearest_w;
+			mHackerDeviceDM->rightData.rawSeparation = G->dm_seperation * 0.01f;
 			/*right._separation = -G->dm_final_seperation;
 			right._convergence = G->dm_convergence;
 			right._eye = 0;
@@ -1687,14 +1688,13 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			right._nearest = -nearest;
 			right._rawSeparation = -G->dm_seperation * 0.01f;*/
 
-			stereoParams left_mono;
-			left_mono.separation = -G->dm_final_seperation;
-			left_mono.convergence = G->dm_convergence;
-			left_mono.eye = 0;
-			left_mono.transform = 0.0f;
-			left_mono.nearest_offset = -nearest;
-			left_mono.nearest_w = mHackerDeviceDM->nearest_w;
-			left_mono.rawSeparation = -G->dm_seperation * 0.01f;
+			mHackerDeviceDM->leftMonoData.separation = -G->dm_final_seperation;
+			mHackerDeviceDM->leftMonoData.convergence = G->dm_convergence;
+			//mHackerDeviceDM->leftMonoData.eye = 0;
+			//mHackerDeviceDM->leftMonoData.transform = 0.0f;
+			mHackerDeviceDM->leftMonoData.nearest_offset = -nearest;
+			mHackerDeviceDM->leftMonoData.nearest_w = mHackerDeviceDM->nearest_w;
+			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_seperation * 0.01f;
 			/*left_mono._separation = G->dm_final_seperation;
 			left_mono._convergence = G->dm_convergence;
 			left_mono._eye = 1;
@@ -1702,14 +1702,13 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			left_mono._nearest = nearest;
 			left_mono._rawSeparation = G->dm_seperation * 0.01f;*/
 
-			stereoParams right_mono;
-			right_mono.separation = G->dm_final_seperation;
-			right_mono.convergence = G->dm_convergence;
-			right_mono.eye = 1;
-			right_mono.transform = 0.0f;
-			right_mono.nearest_offset = nearest;
-			right_mono.nearest_w = mHackerDeviceDM->nearest_w;
-			right_mono.rawSeparation = G->dm_seperation * 0.01f;
+			mHackerDeviceDM->rightMonoData.separation = G->dm_final_seperation;
+			mHackerDeviceDM->rightMonoData.convergence = G->dm_convergence;
+			//mHackerDeviceDM->rightMonoData.eye = 1;
+			//mHackerDeviceDM->rightMonoData.transform = 0.0f;
+			mHackerDeviceDM->rightMonoData.nearest_offset = nearest;
+			mHackerDeviceDM->rightMonoData.nearest_w = mHackerDeviceDM->nearest_w;
+			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_seperation * 0.01f;
 			/*right_mono._separation = -G->dm_final_seperation;
 			right_mono._convergence = G->dm_convergence;
 			right_mono._eye = 0;
@@ -1721,7 +1720,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			//mHackerDeviceDM->mDMMappedNearestObjectOffset = min((G->dm_final_seperation * (mHackerDeviceDM->nearest_w - G->dm_convergence) / mHackerDeviceDM->nearest_w), G->dm_hud_depth_max_offset_in);
 			//per_frame.nearest_object_offset = min((G->dm_final_seperation * (mHackerDeviceDM->nearest_w - G->dm_convergence) / mHackerDeviceDM->nearest_w), G->dm_hud_depth_max_offset_in);
 			//stereo.vp_width = mHackerDeviceDM->mMappedViewportWidth;
-			stereoParams stagingData[4] = {left, right, left_mono, right_mono};
+			stereoParams stagingData[4] = { mHackerDeviceDM->leftData, mHackerDeviceDM->rightData, mHackerDeviceDM->leftMonoData, mHackerDeviceDM->rightMonoData};
 			mHackerDeviceDM->GetPassThroughOrigContext1()->Map(mHackerDeviceDM->buffers_staging, 0, D3D11_MAP_WRITE, 0, &mapping);
 			memcpy(mapping.pData, &stagingData, (sizeof(stereoParams) * 4));
 			mHackerDeviceDM->GetPassThroughOrigContext1()->Unmap(mHackerDeviceDM->buffers_staging, 0);
@@ -1833,10 +1832,10 @@ void HackerSwapChain::RunFrameActions()
 	// present. If we ever needed to run the command list before this
 	// point, we should consider making an explicit "pre" command list for
 	// that purpose rather than breaking the existing behaviour.
-	bool newEvent = DispatchInputEvents(mHackerDevice);
+	bool newEvent = DispatchInputEvents(reinterpret_cast<HackerDevice*>(mHackerDevice));
 
 	CurrentTransition.UpdatePresets(reinterpret_cast<HackerDevice*>(mHackerDevice));
-	CurrentTransition.UpdateTransitions(mHackerDevice);
+	CurrentTransition.UpdateTransitions(reinterpret_cast<HackerDevice*>(mHackerDevice));
 
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag

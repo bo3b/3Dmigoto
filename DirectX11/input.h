@@ -24,6 +24,8 @@ class InputListener {
 public:
 	virtual void DownEvent(HackerDevice *device) = 0;
 	virtual void UpEvent(HackerDevice *device);
+	virtual void DownEvent(HackerDeviceDirectMode* device) = 0;
+	virtual void UpEvent(HackerDeviceDirectMode* device);
 };
 
 
@@ -32,8 +34,8 @@ public:
 // binding's handler does not need any instance specific information), a
 // callback function may be used with this type signature and registered via
 // RegisterIniKeyBinding:
-
-typedef void(*InputCallback)(HackerDevice *device, void *private_data);
+template<class HackerDevice>
+using InputCallback = void(*)(HackerDevice *device, void *private_data);
 
 // -----------------------------------------------------------------------------
 // InputCallbacks is a key descendant of InputListener, and is used primarily
@@ -43,15 +45,20 @@ typedef void(*InputCallback)(HackerDevice *device, void *private_data);
 
 class InputCallbacks : public InputListener {
 private:
-	InputCallback down_cb;
-	InputCallback up_cb;
+	InputCallback<HackerDevice> down_cb;
+	InputCallback<HackerDevice> up_cb;
+	InputCallback<HackerDeviceDirectMode> down_cb_dm;
+	InputCallback<HackerDeviceDirectMode> up_cb_dm;
 	void *private_data;
 
 public:
-	InputCallbacks(InputCallback down_cb, InputCallback up_cb, void *private_data);
+	InputCallbacks(InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, void *private_data);
+	InputCallbacks(InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, void* private_data);
 
 	void DownEvent(HackerDevice *device) override;
 	void UpEvent(HackerDevice *device) override;
+	void DownEvent(HackerDeviceDirectMode* device) override;
+	void UpEvent(HackerDeviceDirectMode* device) override;
 };
 
 
@@ -122,6 +129,7 @@ public:
 	virtual ~InputAction();
 
 	virtual bool Dispatch(HackerDevice *device);
+	virtual bool Dispatch(HackerDeviceDirectMode* device);
 };
 
 // -----------------------------------------------------------------------------
@@ -136,6 +144,7 @@ private:
 public:
 	RepeatingInputAction(InputButton *button, shared_ptr<InputListener> listener, int repeat);
 	bool Dispatch(HackerDevice *device) override;
+	bool Dispatch(HackerDeviceDirectMode* device) override;
 };
 
 // -----------------------------------------------------------------------------
@@ -149,6 +158,7 @@ private:
 public:
 	DelayedInputAction(InputButton *button, shared_ptr<InputListener> listener, int delayDown, int delayUp);
 	bool Dispatch(HackerDevice *device) override;
+	bool Dispatch(HackerDeviceDirectMode* device) override;
 };
 
 
@@ -162,8 +172,11 @@ void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
 		int up_delay);
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
-		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
+		InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, int auto_repeat,
 		void *private_data);
+bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
+	InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, int auto_repeat,
+	void* private_data);
 wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
 
 // Clears all current key bindings in preparation for reloading the config.
@@ -171,3 +184,4 @@ wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
 void ClearKeyBindings();
 
 bool DispatchInputEvents(HackerDevice *device);
+bool DispatchInputEvents(HackerDeviceDirectMode* device);

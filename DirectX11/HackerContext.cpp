@@ -1068,8 +1068,7 @@ out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::draw_overhead);
 }
-template <class Device, class Context>
-void HackerContext::_AfterDraw(DrawContext &data)
+void HackerContext::AfterDraw(DrawContext &data)
 {
 	int i;
 	Profiling::State profiling_state;
@@ -1081,7 +1080,7 @@ void HackerContext::_AfterDraw(DrawContext &data)
 
 	for (i = 0; i < 5; i++) {
 		if (data.post_commands[i]) {
-			RunCommandList(reinterpret_cast<Device*>(mHackerDevice), reinterpret_cast<Context*>(this), data.post_commands[i], &data.call_info, true);
+			RunCommandList(mHackerDevice, this, data.post_commands[i], &data.call_info, true);
 		}
 	}
 
@@ -1694,15 +1693,15 @@ STDMETHODIMP_(void) HackerContext::SOSetTargets(THIS_
 	 mOrigContext1->SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
 }
 
-void HackerContext::AfterDraw(DrawContext& data)
-{
-	_AfterDraw<HackerDevice, HackerContext>(data);
-}
+//void HackerContext::AfterDraw(DrawContext& data)
+//{
+//	_AfterDraw<HackerDevice, HackerContext>(data);
+//}
 
-void HackerContext::AfterDrawDM(DrawContext& data)
-{
-	_AfterDraw<HackerDeviceDirectMode, HackerContextDirectMode>(data);
-}
+//void HackerContext::AfterDrawDM(DrawContext& data)
+//{
+//	_AfterDraw<HackerDeviceDirectMode, HackerContextDirectMode>(data);
+//}
 
 bool HackerContext::BeforeDispatch(DispatchContext *context)
 {

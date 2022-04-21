@@ -56,6 +56,16 @@ IDR_COURIERSMALL        256                     "..\\couriersmall.spritefont"
 
 IDR_ARIAL               256                     "..\\arial.spritefont"
 
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// CSO
+//
+
+IDR_CSO10               CSO                     "dm_update_conv.cso"
+
+IDR_CSO11               CSO                     "dm_update_sep.cso"
+
 #endif    // English (United States) resources
 /////////////////////////////////////////////////////////////////////////////
 
