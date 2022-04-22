@@ -34,26 +34,23 @@ public:
 // binding's handler does not need any instance specific information), a
 // callback function may be used with this type signature and registered via
 // RegisterIniKeyBinding:
-template<class HackerDevice>
-using InputCallback = void(*)(HackerDevice *device, void *private_data);
+template<class Device>
+using InputCallback = void(*)(Device *device, void *private_data);
 
 // -----------------------------------------------------------------------------
 // InputCallbacks is a key descendant of InputListener, and is used primarily
 // for the shader hunting mechanism.  
 //
 // TODO: remove use of callbacks by making them InputAction subclasses.
-
+template<class Device>
 class InputCallbacks : public InputListener {
 private:
-	InputCallback<HackerDevice> down_cb;
-	InputCallback<HackerDevice> up_cb;
-	InputCallback<HackerDeviceDirectMode> down_cb_dm;
-	InputCallback<HackerDeviceDirectMode> up_cb_dm;
+	InputCallback<Device> down_cb;
+	InputCallback<Device> up_cb;
 	void *private_data;
 
 public:
-	InputCallbacks(InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, void *private_data);
-	InputCallbacks(InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, void* private_data);
+	InputCallbacks(InputCallback<Device> down_cb, InputCallback<Device> up_cb, void *private_data);
 
 	void DownEvent(HackerDevice *device) override;
 	void UpEvent(HackerDevice *device) override;

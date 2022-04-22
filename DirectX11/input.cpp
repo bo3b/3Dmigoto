@@ -66,44 +66,57 @@ void InputListener::UpEvent(HackerDeviceDirectMode* device)
 }
 
 // -----------------------------------------------------------------------------
-
-InputCallbacks::InputCallbacks(InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb,
+template<class Device>
+InputCallbacks<Device>::InputCallbacks<Device>(InputCallback<Device> down_cb, InputCallback<Device> up_cb,
 		void *private_data) :
 	down_cb(down_cb),
 	up_cb(up_cb),
 	private_data(private_data)
 {}
-
-InputCallbacks::InputCallbacks(InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb,
-	void* private_data) :
-	down_cb_dm(down_cb),
-	up_cb_dm(up_cb),
-	private_data(private_data)
-{}
-
-void InputCallbacks::DownEvent(HackerDevice *device)
+void InputCallbacks<HackerDevice>::DownEvent(HackerDevice *device)
 {
 	if (down_cb)
 		return down_cb(device, private_data);
 }
 
-void InputCallbacks::UpEvent(HackerDevice *device)
+void InputCallbacks<HackerDevice>::UpEvent(HackerDevice *device)
 {
 	if (up_cb)
 		return up_cb(device, private_data);
 }
-void InputCallbacks::DownEvent(HackerDeviceDirectMode* device)
+void InputCallbacks<HackerDevice>::DownEvent(HackerDeviceDirectMode* device)
 {
-	if (down_cb_dm)
-		return down_cb_dm(device, private_data);
+	if (down_cb)
+		return down_cb(device, private_data);
 }
 
-void InputCallbacks::UpEvent(HackerDeviceDirectMode* device)
+void InputCallbacks<HackerDevice>::UpEvent(HackerDeviceDirectMode* device)
 {
-	if (up_cb_dm)
-		return up_cb_dm(device, private_data);
+	if (up_cb)
+		return up_cb(device, private_data);
+}
+void InputCallbacks<HackerDeviceDirectMode>::DownEvent(HackerDevice* device)
+{
+	//if (down_cb)
+	//	return down_cb(device, private_data);
 }
 
+void InputCallbacks<HackerDeviceDirectMode>::UpEvent(HackerDevice* device)
+{
+	//if (up_cb)
+	//	return up_cb(device, private_data);
+}
+void InputCallbacks<HackerDeviceDirectMode>::DownEvent(HackerDeviceDirectMode* device)
+{
+	if (down_cb)
+		return down_cb(device, private_data);
+}
+
+void InputCallbacks<HackerDeviceDirectMode>::UpEvent(HackerDeviceDirectMode* device)
+{
+	if (up_cb)
+		return up_cb(device, private_data);
+}
 // -----------------------------------------------------------------------------
 
 InputAction::InputAction(InputButton *button, shared_ptr<InputListener> listener) :
@@ -560,7 +573,7 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 		InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, int auto_repeat,
 		void *private_data)
 {
-	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
+	shared_ptr<InputCallbacks<HackerDevice>> callbacks = make_shared<InputCallbacks<HackerDevice>>(down_cb, up_cb, private_data);
 	wchar_t keyName[MAX_PATH];
 
 	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
@@ -573,7 +586,7 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 	InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, int auto_repeat,
 	void* private_data)
 {
-	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
+	shared_ptr<InputCallbacks<HackerDeviceDirectMode>> callbacks = make_shared<InputCallbacks<HackerDeviceDirectMode>>(down_cb, up_cb, private_data);
 	wchar_t keyName[MAX_PATH];
 
 	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
