@@ -34,9 +34,12 @@ void HackerResource::Delete()
 		rightResource->Release();
 		mHackerDevice->migotoResourceCount--;
 	}
-	EnterCriticalSectionPretty(&G->mResourcesLock);
-	G->mResources.erase(wrappedRealResource);
-	LeaveCriticalSection(&G->mResourcesLock);
+	if (G->mResources.size() > 0)
+	{
+		EnterCriticalSectionPretty(&G->mResourcesLock);
+		G->mResources.erase(wrappedRealResource);
+		LeaveCriticalSection(&G->mResourcesLock);
+	}
 }
 
 HackerResource* HackerResource::hackerResource()
