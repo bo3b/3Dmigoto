@@ -469,8 +469,8 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 		{
 			CURSORINFO ci;
 			ci.cbSize = sizeof(CURSORINFO);
-			trampoline_GetCursorInfo(&ci);
-			if (ci.flags & CURSOR_SHOWING)
+			BOOL ret = trampoline_GetCursorInfo(&ci);
+			if (ret && ci.flags & CURSOR_SHOWING)
 			{
 				POINTS p = MAKEPOINTS(lparam);
 				p.x = p.x * (SHORT)G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH;
