@@ -4857,6 +4857,58 @@ static void MarkAllShadersDeferredUnprocessed()
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index
 }
+template<class HackerDevice, class HackerContext>
+static void _UpdateResources(HackerDevice* device, HackerContext* mHackerContext)
+{
+	// Execute the [Constants] command list in the immediate context to
+	// initialise iniParams and perform any other custom initialisation the
+	// user may have defined:
+	if (mHackerContext) {
+		if (G->iniParams.size() != G->iniParamsReserved) {
+			LogInfo("  Resizing IniParams from %Ii to %d\n", G->iniParams.size(), G->iniParamsReserved);
+			device->CreateIniParamResources();
+			reinterpret_cast<HackerContext*>(mHackerContext)->Bind3DMigotoResources();
+			//if (G->gForceStereo == 2)
+				//mHackerContext->Bind3DMigotoResourcesDM();
+		}
+
+		reinterpret_cast<HackerContext*>(mHackerContext)->InitIniParams();
+	}
+	else {
+		// We used to use GetImmediateContext here, which would ensure
+		// that the HackerContext had been created if it didn't exist
+		// for some reason, but that doesn't work in the case of
+		// hooking. I'm not positive we actually needed that (and if we
+		// did the [Present] command list would also be broken), so
+		// rather than continue to use it, issue a warning if the
+		// HackerContext doesn't exist.
+		LogOverlay(LOG_DIRE, "BUG: No HackerContext at ReloadConfig - please report this\n");
+	}
+}
+static void UpdateResources(HackerDevice* device, HackerContext* context)
+{
+	_UpdateResources(device, context);
+}
+static void UpdateResources(HackerDeviceDirectMode* device, HackerContextDirectMode* context)
+{
+	_UpdateResources(device, context);
+	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
+	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
+	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
+	auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
+	auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
+	auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
+	auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
+	auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
+	auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Map(device->auto_convergence_uav_gpu_update_buf, 0, D3D11_MAP::D3D11_MAP_WRITE, 0, &mapped);
+	memcpy(mapped.pData, &auto_convergence_uav_gpu_data, sizeof(auto_convergence_uav_gpu_update));
+	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Unmap(device->auto_convergence_uav_gpu_update_buf, 0);
+	device->GetHackerContext()->GetActualPassThroughOrigContext1()->CopySubresourceRegion(device->auto_convergence_uav_gpu_buf, 0, 0, 0, 0, device->auto_convergence_uav_gpu_update_buf, 0, nullptr);
+}
 template <class HackerDevice>
 static void ReloadShaders(HackerDevice* device)
 {
@@ -4932,29 +4984,7 @@ void _ReloadConfig(HackerDevice *device)
 
 	LeaveCriticalSection(&G->mCriticalSection);
 
-	// Execute the [Constants] command list in the immediate context to
-	// initialise iniParams and perform any other custom initialisation the
-	// user may have defined:
-	if (mHackerContext) {
-		if (G->iniParams.size() != G->iniParamsReserved) {
-			LogInfo("  Resizing IniParams from %Ii to %d\n", G->iniParams.size(), G->iniParamsReserved);
-			device->CreateIniParamResources();
-			reinterpret_cast<HackerContext*>(mHackerContext)->Bind3DMigotoResources();
-			//if (G->gForceStereo == 2)
-				//mHackerContext->Bind3DMigotoResourcesDM();
-		}
-
-		reinterpret_cast<HackerContext*>(mHackerContext)->InitIniParams();
-	} else {
-		// We used to use GetImmediateContext here, which would ensure
-		// that the HackerContext had been created if it didn't exist
-		// for some reason, but that doesn't work in the case of
-		// hooking. I'm not positive we actually needed that (and if we
-		// did the [Present] command list would also be broken), so
-		// rather than continue to use it, issue a warning if the
-		// HackerContext doesn't exist.
-		LogOverlay(LOG_DIRE, "BUG: No HackerContext at ReloadConfig - please report this\n");
-	}
+	UpdateResources(device, mHackerContext);
 
 	LogOverlayW(LOG_INFO, L"> " INI_FILENAME L" reloaded\n");
 }

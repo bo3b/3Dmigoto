@@ -705,21 +705,21 @@ cbuffer auto_convergence_uav_cpu : register(b10)
 };
 struct auto_convergence_uav_gpu
 {
-	float4 last_calculated_convergence;
-	float new_convergence;
-	float current_scale;
 	float max_convergence_soft;
 	float max_convergence_hard;
 	float min_convergence;
 	float popout_bias;
-	float user_popout_bias;
-	float user_convergence_delta;
 	float instant_convergence_threshold;
 	float anti_judder_threshold;
 	float slow_convergence_threshold_near;
 	float slow_convergence_threshold_far;
 	float slow_convergence_rate;
 	float hud_depth_max_offset_in;
+	float user_popout_bias;
+	float user_convergence_delta;
+	float4 last_calculated_convergence;
+	float new_convergence;
+	float current_scale;
 	float prev_time;
 	float judder_time;
 	bool judder;

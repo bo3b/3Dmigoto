@@ -751,7 +751,8 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		mono_cb_dirty(false), 
 		lastUpdatedBuf(nullptr),
 		update_conv_buf(nullptr),
-		update_sep_buf(nullptr)
+		update_sep_buf(nullptr),
+		auto_convergence_uav_gpu_update_buf(nullptr)
 {
 	//mRealOrigDevice1 = pDevice1;
 	//GetPassThroughOrigContext1() = pContext1;
@@ -2847,7 +2848,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		}
 		migotoResourceCount++;
 
-		if ((G->dm_auto_convergence || G->dm_nearest_w) && G->dm_auto_convergence_uav_buffer_updates)
+		if (G->config_reloadable || ((G->dm_auto_convergence || G->dm_nearest_w) && G->dm_auto_convergence_uav_buffer_updates))
 		{
 			D3D11_BUFFER_DESC auto_convergence_uav_params_desc;
 			auto_convergence_uav_params_desc.ByteWidth = sizeof(stereoParams) * 4;
@@ -2889,7 +2890,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				return hr;
 			}
 			migotoResourceCount++;
-			if (G->dm_auto_convergence)
+			if (G->config_reloadable || G->dm_auto_convergence)
 			{
 				auto_convergence_uav_cpu params;
 				params.depth_buffer_func = D3D11_COMPARISON_LESS;
@@ -2975,6 +2976,26 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				}
 				migotoResourceCount++;
 
+				if (G->config_reloadable)
+				{
+					D3D11_BUFFER_DESC auto_convergence_uav_gpu_params_update_desc = {};
+					auto_convergence_uav_gpu_params_update_desc.BindFlags = 0;
+					auto_convergence_uav_gpu_params_update_desc.ByteWidth = sizeof(auto_convergence_uav_gpu_update);
+					auto_convergence_uav_gpu_params_update_desc.MiscFlags = 0;
+					auto_convergence_uav_gpu_params_update_desc.StructureByteStride = 0;
+					auto_convergence_uav_gpu_params_update_desc.Usage = D3D11_USAGE_STAGING;
+					auto_convergence_uav_gpu_params_update_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+					hr = GetPassThroughOrigDevice1()->CreateBuffer(&auto_convergence_uav_gpu_params_update_desc, nullptr,
+						&auto_convergence_uav_gpu_update_buf);
+					if (FAILED(hr))
+					{
+						LogInfo("    auto_convergence_uav_gpu_buf_update call failed with result = %x.\n", hr);
+						return hr;
+					}
+					migotoResourceCount++;
+				}
+
 				D3D11_UNORDERED_ACCESS_VIEW_DESC uav_gpu_auto_conv_desc;
 				uav_gpu_auto_conv_desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
 				uav_gpu_auto_conv_desc.Format = DXGI_FORMAT_UNKNOWN;
@@ -2990,150 +3011,27 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 					return hr;
 				}
 				migotoResourceCount++;
+				if (G->config_reloadable) {
+					hr = CreateNearestWResources(InitData);
+					if (FAILED(hr))
+						return hr;
+				}
 			}
 			else {
-				nearest_w_uav_cpu params;
-				params.depth_buffer_func = D3D11_COMPARISON_LESS;
-				params.convergence = G->dm_convergence;
-				params.final_separation = G->dm_final_seperation;
-				params.raw_separation = G->dm_seperation * 0.01f;
-				D3D11_BUFFER_DESC nearest_w_params_desc;
-				nearest_w_params_desc.ByteWidth = 16;
-				nearest_w_params_desc.Usage = D3D11_USAGE_DYNAMIC;
-				nearest_w_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-				nearest_w_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-				nearest_w_params_desc.MiscFlags = 0;
-				nearest_w_params_desc.StructureByteStride = 0;
-
-				InitData.pSysMem = &params;
-
-				hr = GetPassThroughOrigDevice1()->CreateBuffer(&nearest_w_params_desc, &InitData,
-					&nearest_w_uav_buf);
+				hr = CreateNearestWResources(InitData);
 				if (FAILED(hr))
-				{
-					LogInfo("    nearest_w_uav_buf call failed with result = %x.\n", hr);
 					return hr;
-				}
-				migotoResourceCount++;
-
-				D3D11_BUFFER_DESC nearest_w_staging_desc = {};
-				nearest_w_staging_desc.BindFlags = 0;
-				nearest_w_staging_desc.ByteWidth = sizeof(float);
-				nearest_w_staging_desc.MiscFlags = 0;
-				nearest_w_staging_desc.StructureByteStride = sizeof(float);
-				nearest_w_staging_desc.Usage = D3D11_USAGE_STAGING;
-				nearest_w_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-
-				float nearest_w = G->dm_convergence;
-				InitData.pSysMem = &nearest_w;
-
-				hr = GetPassThroughOrigDevice1()->CreateBuffer(&nearest_w_staging_desc, &InitData,
-					&nearest_w_uav_staging_buf);
+			}
+			if (G->config_reloadable) {
+				hr = CreateDepthInfoResources(InitData);
 				if (FAILED(hr))
-				{
-					LogInfo("    nearest_w_uav_staging_buf call failed with result = %x.\n", hr);
 					return hr;
-				}
-				migotoResourceCount++;
 			}
-			
-		}else
-		{
-			D3D11_BUFFER_DESC depth_info_desc = {};
-			depth_info_desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-			depth_info_desc.ByteWidth = sizeof(depth_info_output);
-			depth_info_desc.MiscFlags = 0;
-			depth_info_desc.StructureByteStride = sizeof(depth_info_output);
-			depth_info_desc.Usage = D3D11_USAGE_DEFAULT;
-			depth_info_desc.CPUAccessFlags = 0;
-
-			depth_info_output depth_output;
-			depth_output.nearest_w = G->dm_convergence;
-			depth_output.scale = 1.0;
-
-			InitData.pSysMem = &depth_output;
-			hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_desc, &InitData,
-				&auto_convergence_buf);
+		}
+		else {
+			hr = CreateDepthInfoResources(InitData);
 			if (FAILED(hr))
-			{
-				LogInfo("    auto_convergence_buf call failed with result = %x.\n", hr);
 				return hr;
-			}
-			migotoResourceCount++;
-
-			D3D11_RENDER_TARGET_VIEW_DESC rtv_auto_conv_desc;
-			rtv_auto_conv_desc.ViewDimension = D3D11_RTV_DIMENSION_BUFFER;
-			rtv_auto_conv_desc.Format = DXGI_FORMAT_R32G32_FLOAT;
-			rtv_auto_conv_desc.Buffer.FirstElement = 0;
-			rtv_auto_conv_desc.Buffer.ElementOffset = 0;
-			rtv_auto_conv_desc.Buffer.NumElements = 1;
-			rtv_auto_conv_desc.Buffer.ElementWidth = 1;
-
-			hr = GetPassThroughOrigDevice1()->CreateRenderTargetView(auto_convergence_buf, &rtv_auto_conv_desc,
-				&auto_convergence_rtv);
-			if (FAILED(hr))
-			{
-				LogInfo("    auto_convergence_rtv call failed with result = %x.\n", hr);
-				return hr;
-			}
-			migotoResourceCount++;
-
-			depth_info_params params;
-			params.depth_buffer_func = D3D11_COMPARISON_LESS;
-			D3D11_BUFFER_DESC depth_info_params_desc;
-			depth_info_params_desc.ByteWidth = 16;
-			depth_info_params_desc.Usage = D3D11_USAGE_DYNAMIC;
-			depth_info_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-			depth_info_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-			depth_info_params_desc.MiscFlags = 0;
-			depth_info_params_desc.StructureByteStride = 0;
-
-			InitData.pSysMem = &params;
-
-			hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_params_desc, &InitData,
-				&depth_info_params_buf);
-			if (FAILED(hr))
-			{
-				LogInfo("    depth_info_params_buf call failed with result = %x.\n", hr);
-				return hr;
-			}
-			migotoResourceCount++;
-
-			D3D11_BUFFER_DESC depth_info_staging_desc = {};
-			depth_info_staging_desc.BindFlags = 0;
-			depth_info_staging_desc.ByteWidth = sizeof(depth_info_output);
-			depth_info_staging_desc.MiscFlags = 0;
-			depth_info_staging_desc.StructureByteStride = sizeof(depth_info_output);
-			depth_info_staging_desc.Usage = D3D11_USAGE_STAGING;
-			depth_info_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-
-			hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_staging_desc, &InitData,
-				&auto_convergence_staging_buf);
-			if (FAILED(hr))
-			{
-				LogInfo("    auto_convergence_staging_buf call failed with result = %x.\n", hr);
-				return hr;
-			}
-			migotoResourceCount++;
-
-
-			D3D11_BUFFER_DESC update_staging_desc = {};
-			update_staging_desc.BindFlags = 0;
-			update_staging_desc.ByteWidth = sizeof(stereoParams) * 4;
-			update_staging_desc.MiscFlags = 0;
-			update_staging_desc.StructureByteStride = 0;
-			update_staging_desc.Usage = D3D11_USAGE_STAGING;
-			update_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-
-			hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_staging_desc, nullptr,
-				&buffers_staging);
-			if (FAILED(hr))
-			{
-				LogInfo("    left_staging call failed with result = %x.\n", hr);
-				return hr;
-
-			}
-			migotoResourceCount++;
 		}
 		mStereoParams = mStereoParamsSRV;
 		mStereoParamsRes = mStereoParamsBuf;
@@ -3406,6 +3304,150 @@ template<void(HackerDeviceDirectMode::* Analysis)(
 		delete replaceShader;
 	}
 	return false;
+}
+HRESULT HackerDeviceDirectMode::CreateNearestWResources(D3D11_SUBRESOURCE_DATA InitData)
+{
+	nearest_w_uav_cpu params;
+	params.depth_buffer_func = D3D11_COMPARISON_LESS;
+	params.convergence = G->dm_convergence;
+	params.final_separation = G->dm_final_seperation;
+	params.raw_separation = G->dm_seperation * 0.01f;
+	D3D11_BUFFER_DESC nearest_w_params_desc;
+	nearest_w_params_desc.ByteWidth = 16;
+	nearest_w_params_desc.Usage = D3D11_USAGE_DYNAMIC;
+	nearest_w_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	nearest_w_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	nearest_w_params_desc.MiscFlags = 0;
+	nearest_w_params_desc.StructureByteStride = 0;
+
+	InitData.pSysMem = &params;
+
+	HRESULT hr = GetPassThroughOrigDevice1()->CreateBuffer(&nearest_w_params_desc, &InitData,
+		&nearest_w_uav_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    nearest_w_uav_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
+	D3D11_BUFFER_DESC nearest_w_staging_desc = {};
+	nearest_w_staging_desc.BindFlags = 0;
+	nearest_w_staging_desc.ByteWidth = sizeof(float);
+	nearest_w_staging_desc.MiscFlags = 0;
+	nearest_w_staging_desc.StructureByteStride = sizeof(float);
+	nearest_w_staging_desc.Usage = D3D11_USAGE_STAGING;
+	nearest_w_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+	float nearest_w = G->dm_convergence;
+	InitData.pSysMem = &nearest_w;
+
+	hr = GetPassThroughOrigDevice1()->CreateBuffer(&nearest_w_staging_desc, &InitData,
+		&nearest_w_uav_staging_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    nearest_w_uav_staging_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+}
+HRESULT HackerDeviceDirectMode::CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA InitData)
+{
+	D3D11_BUFFER_DESC depth_info_desc = {};
+	depth_info_desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+	depth_info_desc.ByteWidth = sizeof(depth_info_output);
+	depth_info_desc.MiscFlags = 0;
+	depth_info_desc.StructureByteStride = sizeof(depth_info_output);
+	depth_info_desc.Usage = D3D11_USAGE_DEFAULT;
+	depth_info_desc.CPUAccessFlags = 0;
+
+	depth_info_output depth_output;
+	depth_output.nearest_w = G->dm_convergence;
+	depth_output.scale = 1.0;
+
+	InitData.pSysMem = &depth_output;
+	HRESULT hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_desc, &InitData,
+		&auto_convergence_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    auto_convergence_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
+	D3D11_RENDER_TARGET_VIEW_DESC rtv_auto_conv_desc;
+	rtv_auto_conv_desc.ViewDimension = D3D11_RTV_DIMENSION_BUFFER;
+	rtv_auto_conv_desc.Format = DXGI_FORMAT_R32G32_FLOAT;
+	rtv_auto_conv_desc.Buffer.FirstElement = 0;
+	rtv_auto_conv_desc.Buffer.ElementOffset = 0;
+	rtv_auto_conv_desc.Buffer.NumElements = 1;
+	rtv_auto_conv_desc.Buffer.ElementWidth = 1;
+
+	hr = GetPassThroughOrigDevice1()->CreateRenderTargetView(auto_convergence_buf, &rtv_auto_conv_desc,
+		&auto_convergence_rtv);
+	if (FAILED(hr))
+	{
+		LogInfo("    auto_convergence_rtv call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
+	depth_info_params params;
+	params.depth_buffer_func = D3D11_COMPARISON_LESS;
+	D3D11_BUFFER_DESC depth_info_params_desc;
+	depth_info_params_desc.ByteWidth = 16;
+	depth_info_params_desc.Usage = D3D11_USAGE_DYNAMIC;
+	depth_info_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	depth_info_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	depth_info_params_desc.MiscFlags = 0;
+	depth_info_params_desc.StructureByteStride = 0;
+
+	InitData.pSysMem = &params;
+
+	hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_params_desc, &InitData,
+		&depth_info_params_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    depth_info_params_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
+	D3D11_BUFFER_DESC depth_info_staging_desc = {};
+	depth_info_staging_desc.BindFlags = 0;
+	depth_info_staging_desc.ByteWidth = sizeof(depth_info_output);
+	depth_info_staging_desc.MiscFlags = 0;
+	depth_info_staging_desc.StructureByteStride = sizeof(depth_info_output);
+	depth_info_staging_desc.Usage = D3D11_USAGE_STAGING;
+	depth_info_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+	hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_staging_desc, &InitData,
+		&auto_convergence_staging_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    auto_convergence_staging_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
+
+	D3D11_BUFFER_DESC update_staging_desc = {};
+	update_staging_desc.BindFlags = 0;
+	update_staging_desc.ByteWidth = sizeof(stereoParams) * 4;
+	update_staging_desc.MiscFlags = 0;
+	update_staging_desc.StructureByteStride = 0;
+	update_staging_desc.Usage = D3D11_USAGE_STAGING;
+	update_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+	hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_staging_desc, nullptr,
+		&buffers_staging);
+	if (FAILED(hr))
+	{
+		LogInfo("    left_staging call failed with result = %x.\n", hr);
+		return hr;
+
+	}
+	migotoResourceCount++;
 }
 void HackerDeviceDirectMode::PossibleDepthBuffer(HackerTexture2D* pHackerTex)
 {
@@ -6254,7 +6296,12 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			update_sep_buf = 0;
 			LogInfo("  releasing update_sep_buf, result = %d\n", result);
 		}
-
+		if (auto_convergence_uav_gpu_update_buf)
+		{
+			long result = auto_convergence_uav_gpu_update_buf->Release();
+			auto_convergence_uav_gpu_update_buf = 0;
+			LogInfo("  releasing auto_convergence_uav_gpu_update_buf, result = %d\n", result);
+		}
 		//#if _DEBUG_LAYER
 		//	ShowDebugInfo(mOrigDevice1);
 		//#endif

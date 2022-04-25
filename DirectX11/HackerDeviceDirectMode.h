@@ -82,24 +82,37 @@ struct nearest_w_uav_cpu
 };
 struct auto_convergence_uav_gpu
 {
-	DirectX::XMFLOAT4 last_calculated_convergence;
-	float new_convergence;
-	float current_scale;
 	float max_convergence_soft;
 	float max_convergence_hard;
 	float min_convergence;
 	float popout_bias;
-	float user_popout_bias;
-	float user_convergence_delta;
 	float instant_convergence_threshold;
 	float anti_judder_threshold;
 	float slow_convergence_threshold_near;
 	float slow_convergence_threshold_far;
 	float slow_convergence_rate;
 	float hud_depth_max_offset_in;
+	float user_popout_bias;
+	float user_convergence_delta;
+	DirectX::XMFLOAT4 last_calculated_convergence;
+	float new_convergence;
+	float current_scale;
 	float prev_time;
 	float judder_time;
 	bool judder;
+};
+struct auto_convergence_uav_gpu_update
+{
+	float max_convergence_soft;
+	float max_convergence_hard;
+	float min_convergence;
+	float popout_bias;
+	float instant_convergence_threshold;
+	float anti_judder_threshold;
+	float slow_convergence_threshold_near;
+	float slow_convergence_threshold_far;
+	float slow_convergence_rate;
+	float hud_depth_max_offset_in;
 };
 struct depth_info_output
 {
@@ -149,6 +162,8 @@ private:
 	//HackerContext *mHackerContext;
 	HackerSwapChainDirectMode *mHackerSwapChainDM;
 
+	HRESULT CreateNearestWResources(D3D11_SUBRESOURCE_DATA InitData);
+	HRESULT CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA InitData);
 	void PossibleDepthBuffer(HackerTexture2D * pHackerTex);
 	template< void(HackerDeviceDirectMode::* Analysis)(
 		UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)>
@@ -474,6 +489,7 @@ public:
 	ID3D11Buffer* auto_convergence_uav_buf;
 	ID3D11Buffer* auto_convergence_uav_cpu_buf;
 	ID3D11Buffer* auto_convergence_uav_gpu_buf;
+	ID3D11Buffer* auto_convergence_uav_gpu_update_buf;
 	ID3D11Buffer* auto_convergence_uav_staging_buf;
 	ID3D11Buffer* nearest_w_uav_staging_buf;
 
