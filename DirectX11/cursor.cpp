@@ -467,10 +467,16 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 		}
 		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !G->disable_cursor_pos_hooking_if_hidden && G->SCREEN_WIDTH > 0 && G->GAME_INTERNAL_WIDTH > 0)
 		{
-			POINTS p = MAKEPOINTS(lparam);
-			p.x = p.x * (SHORT)G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH;
-			p.y = p.y * (SHORT)G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT;
-			return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
+			CURSORINFO ci;
+			ci.cbSize = sizeof(CURSORINFO);
+			trampoline_GetCursorInfo(&ci);
+			if (ci.flags & CURSOR_SHOWING)
+			{
+				POINTS p = MAKEPOINTS(lparam);
+				p.x = p.x * (SHORT)G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH;
+				p.y = p.y * (SHORT)G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT;
+				return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
+			}
 		}
 	}
 	return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
