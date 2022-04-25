@@ -337,27 +337,25 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
-	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0)
 	{
-		//SetClassLongPtr(G->hWnd, GCL_STYLE, CS_HREDRAW | CS_VREDRAW);
-		LONG lStyle = GetWindowLong(G->hWnd, GWL_STYLE);
+		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG lExStyle = GetWindowLong(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING | SWP_NOSIZE);
-		//SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
+		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		G->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
 		InstallSetWindowPosHook();
-		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
-		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 	}
 	else if (G->SCREEN_FULLSCREEN == 2)
 		InstallSetWindowPosHook();
@@ -404,19 +402,19 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 		}
 	}
-	//if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-		//SetWindowPos(G->hWnd, nullptr, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, 0);
 	if (G->SCREEN_UPSCALING > 0)
 	{
-		//SetClassLongPtr(G->hWnd, GCL_STYLE, CS_HREDRAW | CS_VREDRAW);
-		LONG lStyle = GetWindowLong(G->hWnd, GWL_STYLE);
+		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG lExStyle = GetWindowLong(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		//MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, false);
-		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING | SWP_NOSIZE);
+		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		G->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
@@ -424,8 +422,6 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
 		InstallSetWindowPosHook();
-		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
-		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 	}else if (G->SCREEN_FULLSCREEN == 2)
 		InstallSetWindowPosHook();
 
@@ -511,6 +507,11 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm)
 {
 	G->upscaling_hooks_armed = false;
+	if (pDesc == nullptr)
+		return;
+
+	// Save window handle so we can translate mouse coordinates to the window:
+	G->hWnd = pDesc->OutputWindow;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
@@ -534,12 +535,6 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 			G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
 		}
 	}
-
-	if (pDesc == nullptr)
-		return;
-
-	// Save window handle so we can translate mouse coordinates to the window:
-	G->hWnd = pDesc->OutputWindow;
 
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
@@ -648,28 +643,28 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
-	else {
-		DXGI_MODE_DESC desc;
-		desc.Format = DXGI_FORMAT_UNKNOWN;
-		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
-		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
-		desc.Height = G->SCREEN_HEIGHT;
-		desc.Width = G->SCREEN_WIDTH;
-		//G->upscaling_hooks_armed = false;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
-		origSwapChain->ResizeTarget(&desc);
-		//G->upscaling_hooks_armed = true;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
-	}
+	//else {
+	//	DXGI_MODE_DESC desc;
+	//	desc.Format = DXGI_FORMAT_UNKNOWN;
+	//	desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	//	desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+	//	desc.Height = G->SCREEN_HEIGHT;
+	//	desc.Width = G->SCREEN_WIDTH;
+	//	//G->upscaling_hooks_armed = false;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	//	}
+	//	origSwapChain->ResizeTarget(&desc);
+	//	//G->upscaling_hooks_armed = true;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	//	}
+	//}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
@@ -760,28 +755,28 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
-	else {
-		DXGI_MODE_DESC desc;
-		desc.Format = DXGI_FORMAT_UNKNOWN;
-		desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
-		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
-		desc.Height = G->SCREEN_HEIGHT;
-		desc.Width = G->SCREEN_WIDTH;
-		//G->upscaling_hooks_armed = false;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
-		origSwapChain->ResizeTarget(&desc);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
-		//G->upscaling_hooks_armed = true;
-	}
+	//else {
+	//	DXGI_MODE_DESC desc;
+	//	desc.Format = DXGI_FORMAT_UNKNOWN;
+	//	desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
+	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	//	desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
+	//	desc.Height = G->SCREEN_HEIGHT;
+	//	desc.Width = G->SCREEN_WIDTH;
+	//	//G->upscaling_hooks_armed = false;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	//	}
+	//	origSwapChain->ResizeTarget(&desc);
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	//	}
+	//	//G->upscaling_hooks_armed = true;
+	//}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
@@ -1028,28 +1023,28 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
 	}
-	else {
-		DXGI_MODE_DESC desc;
-		desc.Format = DXGI_FORMAT_UNKNOWN;
-		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
-		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
-		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		desc.Height = G->SCREEN_HEIGHT;
-		desc.Width = G->SCREEN_WIDTH;
-		//G->upscaling_hooks_armed = false;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
-		origSwapChain->ResizeTarget(&desc);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
-		//G->upscaling_hooks_armed = true;
-	}
+	//else {
+	//	DXGI_MODE_DESC desc;
+	//	desc.Format = DXGI_FORMAT_UNKNOWN;
+	//	desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+	//	desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	//	desc.Height = G->SCREEN_HEIGHT;
+	//	desc.Width = G->SCREEN_WIDTH;
+	//	//G->upscaling_hooks_armed = false;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	//	}
+	//	origSwapChain->ResizeTarget(&desc);
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	//	}
+	//	//G->upscaling_hooks_armed = true;
+	//}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
 		hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
@@ -1133,28 +1128,28 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
 	}
-	else {
-		DXGI_MODE_DESC desc;
-		desc.Format = DXGI_FORMAT_UNKNOWN;
-		desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
-		desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
-		desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		desc.Height = G->SCREEN_HEIGHT;
-		desc.Width = G->SCREEN_WIDTH;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
-		//G->upscaling_hooks_armed = false;
-		origSwapChain->ResizeTarget(&desc);
-		//G->upscaling_hooks_armed = true;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
-	}
+	//else {
+	//	DXGI_MODE_DESC desc;
+	//	desc.Format = DXGI_FORMAT_UNKNOWN;
+	//	desc.RefreshRate = overrideFullscreenDesc ? overrideFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 };
+	//	desc.ScanlineOrdering = overrideFullscreenDesc ? overrideFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER::DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	//	desc.Height = G->SCREEN_HEIGHT;
+	//	desc.Width = G->SCREEN_WIDTH;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	//	}
+	//	//G->upscaling_hooks_armed = false;
+	//	origSwapChain->ResizeTarget(&desc);
+	//	//G->upscaling_hooks_armed = true;
+	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//		NvAPIOverride();
+	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
+	//	}
+	//}
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	

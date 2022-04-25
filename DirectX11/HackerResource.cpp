@@ -58,6 +58,7 @@ HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTarg
 	, hackerTexture2D(nullptr)
 	, dm_game_3dvision_fix_stereo_sig(dm_game_3dvision_fix_stereo_sig)
 	, stereoAllowed(stereoAllowed)
+	, m_possibly_stereo(false)
 	//, mCreateMode(createMode)
 {
 	if (!mip_levels)

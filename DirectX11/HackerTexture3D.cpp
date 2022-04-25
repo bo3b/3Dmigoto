@@ -156,7 +156,7 @@
 #include "HackerTexture3D.h"
 void HackerTexture3D::Delete()
 {
-	if (!m_is_stereo)
+	if (m_possibly_stereo)
 	{
 		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 		auto it = std::find(mHackerDevice->mPossiblyStereoResources.begin(), mHackerDevice->mPossiblyStereoResources.end(), this);

@@ -422,6 +422,7 @@ void HackerDeviceDirectMode::ProcessPossiblyStereoResources()
 		LogDebug("  mPossiblyStereoResources = %p \n", pRes);
 		if (pRes->height >= (UINT)G->mResolutionInfo.height && pRes->width >= (UINT)G->mResolutionInfo.width)
 			pRes->deferred_stereoize(mHackerContextDM);
+		pRes->m_possibly_stereo = false;
 	}
 	mPossiblyStereoResources.clear();
 	LeaveCriticalSection(&mCSPossiblyStereoResources);
@@ -7113,6 +7114,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 				{
 					EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
 					mPossiblyStereoResources.emplace_back(pWrappedTexture);
+					pWrappedTexture->m_possibly_stereo = true;
 					LeaveCriticalSection(&mCSPossiblyStereoResources);	
 				}
 				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
@@ -7253,6 +7255,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture3D(THIS_
 			{
 				EnterCriticalSectionPretty(&mCSPossiblyStereoResources);
 				mPossiblyStereoResources.emplace_back(pWrappedTex);
+				pWrappedTex->m_possibly_stereo = true;
 				LeaveCriticalSection(&mCSPossiblyStereoResources);
 			}
 			*ppTexture3D = pWrappedTex;

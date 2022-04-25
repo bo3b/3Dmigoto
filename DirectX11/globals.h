@@ -516,6 +516,7 @@ struct Globals
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
 	bool upscaling_hooks_armed;
+	bool bypass_orig_wndproc;
 	bool upscaling_command_list_using_explicit_bb_flip;
 	bool bb_is_upscaling_bb;
 	bool implicit_post_checktextureoverride_used;
@@ -924,6 +925,7 @@ struct Globals
 			, dm_max_transform(100)
 			, dm_texture3d_creation_heuristics(true)
 			, shader_regex_patch_mode(0)
+			, bypass_orig_wndproc(false)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

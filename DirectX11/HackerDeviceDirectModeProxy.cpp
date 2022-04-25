@@ -1832,6 +1832,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture3D(THIS_
 			{
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTex);
+				pWrappedTex->m_possibly_stereo = true;
 				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
 				*ppTexture3D = pWrappedTex;
 			}
@@ -1919,6 +1920,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 			if (_rendertarget && !_stereo && createMode != SurfaceCreateMode::Mono && possibly_stereo_resource(pNewDesc->Width, pNewDesc->Height)) {
 				EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 				mHackerDevice->mPossiblyStereoResources.emplace_back(pWrappedTexture);
+				pWrappedTexture->m_possibly_stereo = true;
 				LeaveCriticalSection(&mHackerDevice->mCSPossiblyStereoResources);
 			}
 		}

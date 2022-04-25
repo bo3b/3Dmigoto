@@ -119,8 +119,8 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	LogDebug("Hooked_SetWindowPos, width - %i, height - %i \n", cx, cy);
 	if (G->hWnd && hWnd == G->hWnd)
 	{
-		if (G->SCREEN_UPSCALING != 0 && G->upscaling_hooks_armed) {
-			if (cx != 0 && cy != 0 && heuristic_could_be_possible_resolution(cx, cy))
+		if (G->SCREEN_UPSCALING != 0) {
+			if (G->upscaling_hooks_armed && cx != 0 && cy != 0 && heuristic_could_be_possible_resolution(cx, cy))
 			{
 				G->GAME_INTERNAL_WIDTH = cx;
 				G->GAME_INTERNAL_HEIGHT = cy;
@@ -130,9 +130,9 @@ static BOOL WINAPI Hooked_SetWindowPos(
 			if (cx != 0 && cy != 0) {
 				cx = G->SCREEN_WIDTH;
 				cy = G->SCREEN_HEIGHT;
-				X = 0;
-				Y = 0;
 			}
+			X = 0;
+			Y = 0;
 		}
 		else if (G->SCREEN_FULLSCREEN == 2) {
 			// Do nothing - passing this call through could change the game
@@ -143,7 +143,6 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	}
 	return fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
-
 
 void InstallSetWindowPosHook()
 {

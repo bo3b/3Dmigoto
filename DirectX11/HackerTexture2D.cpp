@@ -36,7 +36,7 @@ void HackerTexture2D::Delete()
 	if (possibleGameResolution)
 		mHackerDevice->PossibleGameResDepthStencilDeleted(orig_desc.Height, orig_desc.Width);
 	
-	if (!m_is_stereo)
+	if (m_possibly_stereo)
 	{
 		EnterCriticalSectionPretty(&mHackerDevice->mCSPossiblyStereoResources);
 		auto it = std::find(mHackerDevice->mPossiblyStereoResources.begin(), mHackerDevice->mPossiblyStereoResources.end(), this);
