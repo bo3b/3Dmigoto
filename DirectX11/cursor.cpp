@@ -429,7 +429,7 @@ static LRESULT WINAPI Hooked_DefWindowProcW(_In_ HWND hWnd, _In_ UINT Msg, _In_ 
 {
 	return Hooked_DefWindowProc(hWnd, Msg, wParam, lParam, trampoline_DefWindowProcW);
 }
-WNDPROC fOrigWndProc;
+WNDPROC fOrigWndProc = NULL;
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 {
 	if (G->hWnd && hwnd == G->hWnd)

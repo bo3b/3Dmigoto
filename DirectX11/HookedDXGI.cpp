@@ -339,8 +339,11 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	}
 	if (G->SCREEN_UPSCALING > 0)
 	{
-		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
-		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		if (!fOrigWndProc)
+		{
+			fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		}
 		G->bypass_orig_wndproc = true;
 		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
@@ -404,8 +407,11 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 	}
 	if (G->SCREEN_UPSCALING > 0)
 	{
-		fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
-		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		if (!fOrigWndProc)
+		{
+			fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		}
 		G->bypass_orig_wndproc = true;
 		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
