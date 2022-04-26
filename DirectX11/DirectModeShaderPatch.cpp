@@ -4625,8 +4625,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					}
 					std::map<uint32_t, uint32_t>* pMap = &(*pMixed)[(*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, sep)]];
 					(*pMap)[mask] = OPERAND_4_COMPONENT_X;
-					pSep->erase(std::make_pair((*pOperands)[0].operand_reg, sep));
-					pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, sep));
+					pSep->erase(std::make_pair((*pOperands)[i].operand_reg, sep));
+					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)].size(); x++)
 					{
 						computePatch*p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)][x];
@@ -4643,6 +4643,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 							}
 						}
 					}
+					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 				}
 				if (conv >= 0) {
 					switch (conv)
@@ -4663,8 +4664,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					}
 					std::map<uint32_t, uint32_t>* pMap = &(*pMixed)[(*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, conv)]];
 					(*pMap)[mask] = OPERAND_4_COMPONENT_Y;
-					pConv->erase(std::make_pair((*pOperands)[0].operand_reg, conv));
-					pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, conv));
+					pConv->erase(std::make_pair((*pOperands)[i].operand_reg, conv));
+					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)].size(); x++)
 					{
 						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)][x];
@@ -4681,11 +4682,12 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 							}
 						}
 					}
+					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 				}
 				if (rawSep >= 0) {
 					pRawSepLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, rawSep)]);
-					pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, rawSep));
-					pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, rawSep));
+					pRawSep->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
 					{
 						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
@@ -4702,6 +4704,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 							}
 						}
 					}
+					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 				}
 			}
 			else {
@@ -4709,8 +4712,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 				{
 					if (eye >= 0) {
 						pRawSepLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, rawSep)]);
-						pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, rawSep));
-						pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, rawSep));
+						pRawSep->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+						pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 						for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
 						{
 							computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
@@ -4728,6 +4731,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 								}
 							}
 						}
+						(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 					}
 					else {
 						std::set<std::pair<uint32_t, uint32_t>> regComponents;
@@ -4762,6 +4766,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 				pEye->erase(std::make_pair((*pOperands)[0].operand_reg, 0));
 				pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, 0));
 				pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, 0));
+				pComponentPatches->erase(std::make_pair((*pOperands)[0].operand_reg, 0));
 			}
 			if ((*pOperands)[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
 			{
@@ -4770,6 +4775,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 				pEye->erase(std::make_pair((*pOperands)[0].operand_reg, 1));
 				pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, 1));
 				pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, 1));
+				pComponentPatches->erase(std::make_pair((*pOperands)[0].operand_reg, 1));
 			}
 			if ((*pOperands)[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
 			{
@@ -4778,6 +4784,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 				pEye->erase(std::make_pair((*pOperands)[0].operand_reg, 2));
 				pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, 2));
 				pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, 2));
+				pComponentPatches->erase(std::make_pair((*pOperands)[0].operand_reg, 2));
 			}
 			if ((*pOperands)[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 			{
@@ -4786,6 +4793,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 				pEye->erase(std::make_pair((*pOperands)[0].operand_reg, 3));
 				pRawSep->erase(std::make_pair((*pOperands)[0].operand_reg, 3));
 				pLdOffsets->erase(std::make_pair((*pOperands)[0].operand_reg, 3));
+				pComponentPatches->erase(std::make_pair((*pOperands)[0].operand_reg, 3));
 			}
 		}
 		pOperands->clear();
