@@ -463,7 +463,10 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				pPos->cx = G->SCREEN_WIDTH;
 				pPos->cy = G->SCREEN_HEIGHT;
 			}
-			return trampoline_DefWindowProcW(hwnd, umessage, wparam, (LPARAM)pPos);
+			res = trampoline_DefWindowProcW(hwnd, umessage, wparam, (LPARAM)pPos);
+			if (G->GAME_INTERNAL_WIDTH > 0 && pPos->cx != 0 && pPos->cy != 0)
+				CallWindowProc(fOrigWndProc, hwnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT));
+			return res;
 		}
 		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !G->disable_cursor_pos_hooking_if_hidden && G->SCREEN_WIDTH > 0 && G->GAME_INTERNAL_WIDTH > 0)
 		{
