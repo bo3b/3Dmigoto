@@ -1456,7 +1456,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			mActualBBWidth = actualWidth;
 			mActualBBHeight = actualHeight;
 			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
-			CreateFakeBackBufferResources(BufferCount, Width, Height);
+			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 			CreateRealBackBufferResources();
 		}
 		return hr;

@@ -470,7 +470,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			CURSORINFO ci;
 			ci.cbSize = sizeof(CURSORINFO);
 			BOOL ret = trampoline_GetCursorInfo(&ci);
-			if (ret && ci.flags & CURSOR_SHOWING)
+			if (ret && ci.hCursor && (ci.flags & CURSOR_SHOWING))
 			{
 				POINTS p = MAKEPOINTS(lparam);
 				p.x = p.x * (SHORT)G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH;
@@ -660,7 +660,7 @@ void ClipCursor()
 	{
 		G->cursor_clip_hooks_armed = true;
 		CURSORINFO ci;
-		if (G->disable_cursor_pos_hooking_if_hidden || !trampoline_GetCursorInfo(&ci) || ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING))
+		if (G->disable_cursor_pos_hooking_if_hidden || (trampoline_GetCursorInfo(&ci) && (ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING))))
 		{
 			RECT rect;
 			rect.top = 0;
@@ -668,7 +668,8 @@ void ClipCursor()
 			rect.right = G->GAME_INTERNAL_WIDTH;
 			rect.bottom = G->GAME_INTERNAL_HEIGHT;
 			trampoline_ClipCursor(&rect);
-		}else
+		}
+		else
 			trampoline_ClipCursor(nullptr);
 	}
 }
