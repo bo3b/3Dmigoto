@@ -972,16 +972,15 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
 	__out_opt  ID3D11UnorderedAccessView **ppUAView)
 {
 	LogDebug("HackerDeviceDirectModeProxy::CreateUnorderedAccessView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	ID3D11Resource *pOrigResource = pResource;
 	HackerResource *pHackerRes = nullptr;
 	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
-	//ID3D11UnorderedAccessView *pLeftUAVView = nullptr;
 	ID3D11UnorderedAccessView *pRightUAVView = nullptr;
 	ID3D11UnorderedAccessView *pUAVView = nullptr;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC orig_desc;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView, &orig_desc);
+		hr = pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView, &orig_desc);
 	else {
 		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pDesc, &pUAVView);
 		if (FAILED(hr))
@@ -1004,16 +1003,17 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRenderTargetView(THIS_
 	__out_opt  ID3D11RenderTargetView **ppRTView)
 {
 	LogDebug("HackerDeviceDirectModeProxy::CreateRenderTargetView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	ID3D11Resource *pOrigResource = pResource;
 	HackerResource *pHackerRes = nullptr;
 	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 	D3D11_RENDER_TARGET_VIEW_DESC new_desc;
+	const D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc = pDesc;
 	ID3D11RenderTargetView* pLeftRTView = nullptr;
 	ID3D11RenderTargetView *pRightRTView = nullptr;
 	ID3D11RenderTargetView* pRTView = nullptr;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateRenderTargetView(&pDesc, &new_desc, &pRTView, &pLeftRTView, &pRightRTView);
+		hr = pHackerRes->CreateRenderTargetView(&pNewDesc, &new_desc, &pRTView, &pLeftRTView, &pRightRTView);
 	else {
 		hr = mOrigDevice1->CreateRenderTargetView(pOrigResource, pDesc, &pRTView);
 		LogDebug("orig resource_handle = %p\n", pOrigResource);
@@ -1037,18 +1037,19 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateDepthStencilView(THIS_
 	__out_opt  ID3D11DepthStencilView **ppDepthStencilView)
 {
 	LogDebug("HackerDeviceDirectModeProxy::CreateDepthStencilView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	if (ppDepthStencilView)
 	{
 		ID3D11DepthStencilView *pOrigDepthStencilView = NULL;
 		ID3D11Resource *pOrigResource = pResource;
 		HackerResource *pHackerRes = nullptr;
 		D3D11_DEPTH_STENCIL_VIEW_DESC new_desc;
+		const D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc = pDesc;
 		ID3D11DepthStencilView *pRightDepthStencilView = nullptr;
 		ID3D11DepthStencilView* pLeftDepthStencilView = nullptr;
 		hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 		if (!FAILED(hr) && pHackerRes)
-			pHackerRes->CreateDepthStencilView(&pDesc, &new_desc, &pOrigDepthStencilView, &pLeftDepthStencilView, &pRightDepthStencilView);
+			hr = pHackerRes->CreateDepthStencilView(&pNewDesc, &new_desc, &pOrigDepthStencilView, &pLeftDepthStencilView, &pRightDepthStencilView);
 		else {
 			hr = mOrigDevice1->CreateDepthStencilView(pOrigResource, pDesc, &pOrigDepthStencilView);
 			LogDebug("orig resource_handle = %p\n", pOrigResource);
@@ -1327,18 +1328,19 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateShaderResourceView(THIS_
 	__out_opt  ID3D11ShaderResourceView **ppSRView)
 {
 	LogDebug("HackerDeviceDirectModeProxy::CreateShaderResourceView(%s@%p), with resource handle = %p, dimension = %i \n", type_name(this), this, pResource, pDesc ? pDesc->ViewDimension : -1);
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	ID3D11Resource *pOrigResource = pResource;
 	HackerResource *pHackerRes = nullptr;
 	hr = pResource->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 	D3D11_SHADER_RESOURCE_VIEW_DESC new_desc;
+	const D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc = pDesc;
 	D3D11_SHADER_RESOURCE_VIEW_DESC right_desc;
 	ID3D11ShaderResourceView *pRightSRVView = nullptr;
 	if (!FAILED(hr) && pHackerRes)
-		pHackerRes->CreateShaderResourceView(&pDesc, &new_desc, &pOrigResource, &pRightSRVView, &right_desc);
+		pHackerRes->CreateShaderResourceView(&pNewDesc, &new_desc, &pOrigResource, &pRightSRVView, &right_desc);
 	LogDebug("orig resource_handle = %p\n", pOrigResource);
-	ID3D11ShaderResourceView *pSRVView;
-	hr = mOrigDevice1->CreateShaderResourceView(pOrigResource, pDesc, &pSRVView);
+	ID3D11ShaderResourceView* pSRVView = nullptr;
+	hr = mOrigDevice1->CreateShaderResourceView(pOrigResource, pNewDesc, &pSRVView);
 	if (FAILED(hr))
 		LogDebug(" failed to create srv %i", hr);
 	if (pSRVView)

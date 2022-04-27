@@ -155,14 +155,14 @@ HRESULT HackerResource::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DE
 	LogDebug("orig resource_handle = %p\n", origResource);
 	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(origResource, *ppDesc, ppRTV);
 	if (FAILED(hr)) {
-		LogDebug(" failed to create rtv %i", hr);
+		LogDebug(" failed to create rtv %i \n", hr);
 		return hr;
 	}
 	*ppRTVLeft = *ppRTV;
 	if (is_stereo()) {
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(rightResource, *ppDesc, ppRTVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right rtv %i", hr);
+			LogDebug(" failed to create right rtv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
@@ -174,14 +174,14 @@ HRESULT HackerResource::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DE
 	LogDebug("orig resource_handle = %p\n", origResource);
 	HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(origResource, *ppDesc, ppDSV);
 	if (FAILED(hr)) {
-		LogDebug(" failed to create dsv %i", hr);
+		LogDebug(" failed to create dsv %i \n", hr);
 		return hr;
 	}
 	*ppDSVLeft = *ppDSV;
 	if (is_stereo()) {
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(rightResource, *ppDesc, ppDSVRight);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(rightResource, *ppDesc, ppDSVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right dsv %i", hr);
+			LogDebug(" failed to create right dsv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
@@ -190,13 +190,13 @@ HRESULT HackerResource::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DE
 
 void HackerResource::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc)
 {
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	*ppOrigResource = origResource;
 	if (rightResource)
 	{
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(rightResource, *ppDesc, ppSRVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right srv %i", hr);
+			LogDebug(" failed to create right srv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}

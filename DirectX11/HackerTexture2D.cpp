@@ -715,7 +715,7 @@ void HackerTexture2D::deferred_stereoize(HackerContextDirectMode* pContext)
 }
 HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAV, ID3D11UnorderedAccessView** ppUAVRight, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc)
 {
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
 	const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
 	if (pDesc)
@@ -839,6 +839,7 @@ HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_
 //}
 HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_DESC** ppDesc, D3D11_RENDER_TARGET_VIEW_DESC* pNewDesc, ID3D11RenderTargetView** ppRTV, ID3D11RenderTargetView** ppRTVLeft, ID3D11RenderTargetView** ppRTVRight)
 {
+	HRESULT hr = S_OK;
 	LogDebug("orig resource_handle = %p\n", origResource);
 	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
 		D3D11_RENDER_TARGET_VIEW_DESC leftDesc;
@@ -864,9 +865,9 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 				break;
 			}
 		}
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
 		if (FAILED(hr)) {
-			LogDebug(" failed to create rtv %i", hr);
+			LogDebug(" failed to create rtv %i \n", hr);
 			return hr;
 		}
 		if (!(*ppDesc))
@@ -891,35 +892,37 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 		}
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, &leftDesc, ppRTVLeft);
 		if (FAILED(hr))
-			LogDebug(" failed to create left rtv %i", hr);
+			LogDebug(" failed to create left rtv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, &rightDesc, ppRTVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right rtv %i", hr);
+			LogDebug(" failed to create right rtv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
 	else 
 	{
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
 		if (FAILED(hr)) {
-			LogDebug(" failed to create rtv %i", hr);
+			LogDebug(" failed to create rtv %i \n", hr);
 			return hr;
 		}
 		*ppRTVLeft = *ppRTV;
 		if (is_stereo()) {
 			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mRightTexture2D, *ppDesc, ppRTVRight);
 			if (FAILED(hr))
-				LogDebug(" failed to create right rtv %i", hr);
+				LogDebug(" failed to create right rtv %i \n", hr);
 			else
 				mHackerDevice->migotoResourceCount++;
 		}
 	}
+	return hr;
 }
 HRESULT HackerTexture2D::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_DESC** ppDesc, D3D11_DEPTH_STENCIL_VIEW_DESC* pNewDesc, ID3D11DepthStencilView** ppDSV, ID3D11DepthStencilView** ppDSVLeft, ID3D11DepthStencilView** ppDSVRight)
 {
+	HRESULT hr = S_OK;
 	LogDebug("orig resource_handle = %p\n", origResource);
 	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
 		D3D11_DEPTH_STENCIL_VIEW_DESC leftDesc;
@@ -945,9 +948,9 @@ HRESULT HackerTexture2D::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_D
 				break;
 			}
 		}
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
 		if (FAILED(hr)) {
-			LogDebug(" failed to create dsv %i", hr);
+			LogDebug(" failed to create dsv %i \n", hr);
 			return hr;
 		}
 		if (!(*ppDesc))
@@ -972,41 +975,42 @@ HRESULT HackerTexture2D::CreateDepthStencilView(const D3D11_DEPTH_STENCIL_VIEW_D
 		}
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, &leftDesc, ppDSVLeft);
 		if (FAILED(hr))
-			LogDebug(" failed to create left dsv %i", hr);
+			LogDebug(" failed to create left dsv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, &rightDesc, ppDSVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right dsv %i", hr);
+			LogDebug(" failed to create right dsv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
 	else {
-		HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mOrigTexture2D, *ppDesc, ppDSV);
 		if (FAILED(hr)) {
-			LogDebug(" failed to create dsv %i", hr);
+			LogDebug(" failed to create dsv %i \n", hr);
 			return hr;
 		}
 		*ppDSVLeft = *ppDSV;
 		if (is_stereo()) {
 			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateDepthStencilView(mRightTexture2D, *ppDesc, ppDSVRight);
 			if (FAILED(hr))
-				LogDebug(" failed to create right dsv %i", hr);
+				LogDebug(" failed to create right dsv %i \n", hr);
 			else
 				mHackerDevice->migotoResourceCount++;
 		}
 	}
+	return hr;
 }
 void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc)
 {
-	HRESULT hr;
+	HRESULT hr = S_OK;
 	*ppOrigResource = mOrigTexture2D;
 	if (mRightTexture2D)
 	{
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(mRightTexture2D, *ppDesc, ppSRVRight);
 		if (FAILED(hr))
-			LogDebug(" failed to create right srv %i", hr);
+			LogDebug(" failed to create right srv %i \n", hr);
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
@@ -1095,7 +1099,7 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 		//{
 			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(mOrigTexture2D, pRightDesc, ppSRVRight);
 			if (FAILED(hr))
-				LogDebug(" failed to create right srv %i", hr);
+				LogDebug(" failed to create right srv % \ni", hr);
 			else
 				mHackerDevice->migotoResourceCount++;
 		//}
