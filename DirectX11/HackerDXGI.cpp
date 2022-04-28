@@ -231,6 +231,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	else
 		mHackerDeviceDM->migotoResourceCount++;
 	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
+	pHackerBackBuffer->m_is_back_buffer = true;
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;

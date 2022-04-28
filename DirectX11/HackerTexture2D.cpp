@@ -725,12 +725,12 @@ HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_
 		if (orig_desc.ArraySize == 1)
 		{
 			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-			pOrigDesc->Format = orig_desc.Format;
+			pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
 			pOrigDesc->Texture2D.MipSlice = 0;
 		}
 		else {
 			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-			pOrigDesc->Format = orig_desc.Format;
+			pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
 			pOrigDesc->Texture2DArray.MipSlice = 0;
 			pOrigDesc->Texture2DArray.ArraySize = orig_desc.ArraySize;
 			pOrigDesc->Texture1DArray.FirstArraySlice = 0;
@@ -738,7 +738,10 @@ HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_
 	}
 	if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
 		newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-		newDesc.Format = pDesc ? pDesc->Format : orig_desc.Format;
+		if (m_is_back_buffer)
+			newDesc.Format = orig_desc.Format;
+		else
+			newDesc.Format = pDesc ? pDesc->Format : MakeNonDSVFormat(orig_desc.Format);
 		newDesc.Texture2DArray.ArraySize = 1;
 		newDesc.Texture2DArray.FirstArraySlice = 0;
 		newDesc.Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
@@ -846,6 +849,8 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 		D3D11_RENDER_TARGET_VIEW_DESC rightDesc;
 		if (*ppDesc) {
 			*pNewDesc = mHackerDevice->rtv_desc(*ppDesc, this);
+			if (m_is_back_buffer)
+				pNewDesc->Format = orig_desc.Format;
 			*ppDesc = pNewDesc;
 			leftDesc = **ppDesc;
 			rightDesc = **ppDesc;
@@ -1019,6 +1024,8 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 		if (*ppDesc)
 		{
 			*pNewDesc = **ppDesc;
+			if (m_is_back_buffer)
+				pNewDesc->Format = orig_desc.Format;
 			switch ((*ppDesc)->ViewDimension)
 			{
 			case D3D11_SRV_DIMENSION_TEXTURE2D:
@@ -1048,7 +1055,11 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 			}
 		}
 		else {
-			pNewDesc->Format = orig_desc.Format;
+			if (m_is_back_buffer)
+				pNewDesc->Format = orig_desc.Format;
+			else
+				pNewDesc->Format = MakeNonDSVFormat(orig_desc.Format);
+			//pNewDesc->Format = orig_desc.Format;
 			if (orig_desc.ArraySize == 1)
 			{
 				if (orig_desc.SampleDesc.Count == 1)

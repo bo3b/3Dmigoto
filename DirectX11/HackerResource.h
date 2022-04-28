@@ -123,6 +123,7 @@ protected:
 	HackerResource* hackerResource();
 	//SurfaceCreateMode mCreateMode;
 public:
+	bool m_is_back_buffer;
 	bool m_possibly_stereo;
 	//D3D11_RESOURCE_DIMENSION resourceDim;
 	bool m_init_deferred_views;
