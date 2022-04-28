@@ -156,8 +156,7 @@ static void _RunCommandList(CommandList *command_list, CommandListState<HackerDe
 		COMMAND_LIST_LOG(state, "}\n");
 	}
 }
-template <class HackerDevice, class HackerContext>
-static void CommandListFlushState(CommandListState<HackerDevice, HackerContext> *state)
+static void _CommandListFlushState(CommandListState<HackerDevice, HackerContext>* state)
 {
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	HRESULT hr;
@@ -173,6 +172,42 @@ static void CommandListFlushState(CommandListState<HackerDevice, HackerContext> 
 		state->update_params = false;
 		Profiling::iniparams_updates++;
 	}
+}
+static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	D3D11_MAPPED_SUBRESOURCE mappedResource;
+	HRESULT hr;
+
+	if (state->update_params && state->mHackerDevice->mIniTexture) {
+		hr = state->mHackerContext->GetActualPassThroughOrigContext1()->Map(state->mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+		if (FAILED(hr)) {
+			LogInfo("CommandListFlushState: Map failed\n");
+			return;
+		}
+		memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+		state->mHackerContext->GetActualPassThroughOrigContext1()->Unmap(state->mHackerDevice->mIniTexture, 0);
+		state->update_params = false;
+		Profiling::iniparams_updates++;
+	}
+}
+template <class HackerDevice, class HackerContext>
+static void CommandListFlushState(CommandListState<HackerDevice, HackerContext> *state)
+{
+	_CommandListFlushState(state);
+	//D3D11_MAPPED_SUBRESOURCE mappedResource;
+	//HRESULT hr;
+
+	//if (state->update_params && state->mHackerDevice->mIniTexture) {
+	//	hr = state->mOrigContext1->Map(state->mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	//	if (FAILED(hr)) {
+	//		LogInfo("CommandListFlushState: Map failed\n");
+	//		return;
+	//	}
+	//	memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+	//	state->mOrigContext1->Unmap(state->mHackerDevice->mIniTexture, 0);
+	//	state->update_params = false;
+	//	Profiling::iniparams_updates++;
+	//}
 }
 template <class HackerDevice, class HackerContext>
 static void RunCommandListComplete(HackerDevice *mHackerDevice,
