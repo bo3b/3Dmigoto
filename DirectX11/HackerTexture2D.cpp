@@ -612,6 +612,7 @@ HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceD
 	_last_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS)//,
 	//mCreateMode(createMode)
 {
+	orig_desc.MipLevels = mip_levels;
 	wrappedRealResource = this;
 	hackerTexture2D = this;
 	InitializeCriticalSection(&multiple_depth_funcs_cs);

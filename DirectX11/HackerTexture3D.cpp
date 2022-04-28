@@ -173,6 +173,7 @@ HackerTexture3D::HackerTexture3D(ID3D11Texture3D* pOrigTexture3D, HackerDeviceDi
 	, orig_desc(*pOrigDesc)
 	, mRightTexture3D(pRightTex)
 {
+	orig_desc.MipLevels = mip_levels;
 	wrappedRealResource = this;
 	/*if (pOrigDesc->MipLevels)
 		mip_levels = pOrigDesc->MipLevels;
