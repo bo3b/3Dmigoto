@@ -981,6 +981,20 @@ void update_globals_from_profile_flags()
 		profile = get_cur_nv_profile(session);
 	}
 	ProfileSettings::iterator i;
+	i = profile_settings.find(0x708db8c5);
+	if (i != profile_settings.end()) {
+		LogDebug(" Setting StereoConvergence from profile section, profile key - 0x708db8c5, profile value - 0x%08x \n", i->second.u32CurrentValue);
+		G->dm_convergence = *(float*)&i->second.u32CurrentValue;
+	}
+	else if (profile)
+	{
+		status = NvAPI_DRS_GetSetting(session, profile, 0x708db8c5, &driver_setting);
+		if (status == NVAPI_OK) {
+			dval = decode_internal_dword(0x708db8c5, driver_setting.u32CurrentValue);
+			LogDebug(" Setting StereoConvergence from driver profile, profile key - 0x708db8c5, profile value - 0x%08x \n", dval);
+			G->dm_convergence = *(float*)&dval;
+		}
+	}
 	i = profile_settings.find(0x70f8e408);
 	if (i != profile_settings.end()) {
 		LogDebug(" Setting DX10VSCBNumber from profile section, profile key - 0x70f8e408, profile value - 0x%08x \n", i->second.u32CurrentValue);
