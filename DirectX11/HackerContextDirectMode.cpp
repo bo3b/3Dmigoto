@@ -3325,6 +3325,8 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 			}
 		}
 		if (mHackerDeviceDM->GetHackerContext() == this) {
+			for (auto it : pHackerCommandList->iniParams)
+				G->iniParams[it.first.param].*(it.first.component) = it.second;
 			if (pHackerCommandList->cbParamUsed && mHackerDeviceDM->mono_cb_dirty)
 				mHackerDeviceDM->UpdateCBParams();
 			if (pHackerCommandList->setConv != FLT_MAX || pHackerCommandList->setSep != FLT_MAX)
@@ -3346,6 +3348,8 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 			}
 		}
 		else {
+			for (auto it : pHackerCommandList->iniParams)
+				mIniParams[it.first] = it.second;
 			if (pHackerCommandList->cbParamUsed)
 				cbParamUsed = true;
 			if (pHackerCommandList->setConv != FLT_MAX)
@@ -3358,6 +3362,8 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 	else {
 		HackerCommandList* pHackerCommandList = reinterpret_cast<HackerCommandList*>(pCommandList);
 		if (mHackerDeviceDM->GetHackerContext() == this) {
+			for (auto it : pHackerCommandList->iniParams)
+				G->iniParams[it.first.param].*(it.first.component) = it.second;
 			if (pHackerCommandList->cbParamUsed && mHackerDeviceDM->mono_cb_dirty)
 				mHackerDeviceDM->UpdateCBParams();
 			if (pHackerCommandList->setConv != FLT_MAX || pHackerCommandList->setSep != FLT_MAX)
@@ -3379,6 +3385,8 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 			}
 		}
 		else {
+			for (auto it : pHackerCommandList->iniParams)
+				mIniParams[it.first] = it.second;
 			if (pHackerCommandList->cbParamUsed)
 				cbParamUsed = true;
 			if (pHackerCommandList->setConv != FLT_MAX)
@@ -3396,10 +3404,10 @@ HRESULT HackerContextDirectMode::_FinishCommandList(BOOL RestoreDeferredContextS
 	{
 		if (G->repeat_command_list_depth_buffer_stats)
 		{
-			*ppCommandList = new HackerCommandListDepthStats(mHackerDeviceDM, *ppCommandList, setSep, setConv, cbParamUsed, &stats, start_clear_index, &start_clear_stats, &current_clear_stats, &depth_info);
+			*ppCommandList = new HackerCommandListDepthStats(mHackerDeviceDM, *ppCommandList, setSep, setConv, cbParamUsed, &mIniParams, &stats, start_clear_index, &start_clear_stats, &current_clear_stats, &depth_info);
 			depth_info.clear();
 		}else
-			*ppCommandList = new HackerCommandList(mHackerDeviceDM, *ppCommandList, setSep, setConv, cbParamUsed);
+			*ppCommandList = new HackerCommandList(mHackerDeviceDM, *ppCommandList, setSep, setConv, cbParamUsed, &mIniParams);
 
 		stats.drawcall_count = 0;
 		stats.vertices_count = 0;

@@ -1153,6 +1153,9 @@ public:
 
 	template<class HackerDevice, class HackerContext>
 	void RunParamOverride(CommandListState<HackerDevice, HackerContext>* state);
+
+	void _RunParamOverride(CommandListState<HackerDevice, HackerContext>* state);
+	void _RunParamOverride(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state);
 };
 
 class VariableAssignment : public AssignmentCommand {

@@ -184,7 +184,16 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 			LogInfo("CommandListFlushState: Map failed\n");
 			return;
 		}
-		memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+		if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
+			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+		else
+		{
+			std::vector<DirectX::XMFLOAT4> iniParams = G->iniParams;
+			std::unordered_map<iniParam, float>::iterator it;
+			for (it = state->mHackerContext->mIniParams.begin(); it != state->mHackerContext->mIniParams.end(); it++)
+				iniParams[it->first.param].*(it->first.component) = it->second;
+			memcpy(mappedResource.pData, iniParams.data(), sizeof(DirectX::XMFLOAT4) * iniParams.size());
+		}
 		state->mHackerContext->GetActualPassThroughOrigContext1()->Unmap(state->mHackerDevice->mIniTexture, 0);
 		state->update_params = false;
 		Profiling::iniparams_updates++;
@@ -3996,7 +4005,16 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 	case ParamOverrideType::VALUE:
 		return val;
 	case ParamOverrideType::INI_PARAM:
-		return G->iniParams[param_idx].*param_component;
+		if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
+			return G->iniParams[param_idx].*param_component;
+		else
+		{
+			std::unordered_map<iniParam, float>::iterator it = state->mHackerContext->mIniParams.find(iniParam{param_idx, param_component});
+			if (it != state->mHackerContext->mIniParams.end())
+				return it->second;
+			else
+				return G->iniParams[param_idx].*param_component;
+		}
 	case ParamOverrideType::VARIABLE:
 		return *var_ftarget;
 	case ParamOverrideType::RES_WIDTH:
@@ -5050,6 +5068,18 @@ CommandListSyntaxTree::Walk CommandListOperator::walk()
 template<class HackerDevice, class HackerContext>
 void ParamOverride::RunParamOverride(CommandListState<HackerDevice, HackerContext>* state)
 {
+	_RunParamOverride(state);
+}
+void ParamOverride::run(CommandListState<HackerDevice, HackerContext> *state)
+{
+	RunParamOverride(state);
+}
+void ParamOverride::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunParamOverride(state);
+}
+void ParamOverride::_RunParamOverride(CommandListState<HackerDevice, HackerContext>* state)
+{
 	float* dest = &(G->iniParams[param_idx].*param_component);
 	float orig = *dest;
 
@@ -5061,13 +5091,23 @@ void ParamOverride::RunParamOverride(CommandListState<HackerDevice, HackerContex
 
 	state->update_params |= (*dest != orig);
 }
-void ParamOverride::run(CommandListState<HackerDevice, HackerContext> *state)
+void ParamOverride::_RunParamOverride(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
 {
-	RunParamOverride(state);
-}
-void ParamOverride::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
-{
-	RunParamOverride(state);
+	float* dest = nullptr;
+	if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
+		dest = &(G->iniParams[param_idx].*param_component);
+	else
+		dest = &(state->mHackerContext->mIniParams[iniParam{ param_idx, param_component }]);
+
+	float orig = *dest;
+
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+
+	*dest = expression.evaluate(state);
+
+	COMMAND_LIST_LOG(state, "  ini param override = %f\n", *dest);
+
+	state->update_params |= (*dest != orig);
 }
 template<class HackerDevice, class HackerContext>
 void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state)

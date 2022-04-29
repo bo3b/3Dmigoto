@@ -75,7 +75,36 @@ struct CommandListStats
 //
 // Any HackerDevice will be the superset object ID3D11DeviceContext1 in all cases
 // except for Win7 missing the evil platform_update.
+struct iniParam
+{
+	int param;
+	float DirectX::XMFLOAT4::* component;
+	bool operator==(const iniParam& p) const
+	{
+		return (param == p.param && component == p.component);
+	}
+};
+namespace std {
 
+	template <>
+	struct hash<iniParam>
+	{
+		std::size_t operator()(const iniParam& param) const
+		{
+			std::size_t res = 0;
+			hash_combine(res, param.param);
+			if (param.component == &DirectX::XMFLOAT4::x)
+				hash_combine(res, 0);
+			else if (param.component == &DirectX::XMFLOAT4::y)
+				hash_combine(res, 1);
+			else if (param.component == &DirectX::XMFLOAT4::z)
+				hash_combine(res, 2);
+			else if (param.component == &DirectX::XMFLOAT4::w)
+				hash_combine(res, 3);
+			return res;
+		}
+	};
+};
 // Hierarchy:
 //  HackerContextDirectMode <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 class HackerContextDirectMode : public HackerContext
@@ -175,6 +204,8 @@ public:
 	//ID3D11DeviceContext1* GetPossiblyHookedOrigContext1();
 	//ID3D11DeviceContext1* GetPassThroughOrigContext1();
 	void HookContext();
+
+	std::unordered_map<iniParam, float> mIniParams;
 
 	void Bind3DMigotoResources();
 	void StateCleared();
