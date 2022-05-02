@@ -5304,9 +5304,10 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 				toInsert.emplace_back(CBReg);
 				toInsert.emplace_back(0);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-				toInsert.emplace_back(0x3f800000);
-				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0xbf800000);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0x3f800000);
+				
 			}
 			if (toInsert.size() > 0)
 			{
@@ -5801,9 +5802,9 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
 				toInsert.emplace_back(it->operand.operand_reg);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-				toInsert.emplace_back(0x3f800000);
-				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0xbf800000);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0x3f800000);
 			}
 			if (toInsert.size() > 0)
 			{
@@ -6603,9 +6604,9 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
 				toInsert.emplace_back(it->operand.operand_reg);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-				toInsert.emplace_back(0x3f800000);
-				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0xbf800000);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0x3f800000);
 			}
 			if (toInsert.size() > 0)
 			{
@@ -8037,9 +8038,9 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
 				toInsert.emplace_back(it->operand.operand_reg);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-				toInsert.emplace_back(0x3f800000);
-				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0xbf800000);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0x3f800000);
 			}
 			if (toInsert.size() > 0)
 			{
