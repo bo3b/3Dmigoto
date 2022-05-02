@@ -223,15 +223,26 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	D3D11_TEXTURE2D_DESC new_desc = bb_desc;
 	ID3D11Texture2D *fake_back_buffer = nullptr;
 	LogDebug("HackerSwapChain::WrapBackBuffers(%s@%p) back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", type_name(this), this, back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
-	new_desc.ArraySize *= 2;
-	new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
-	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
-	if (FAILED(hr))
-		LogDebug(" failed to create fake back buffer \n");
-	else
-		mHackerDeviceDM->migotoResourceCount++;
+	if (mFakeSwapChain1)
+	{
+		hr = mFakeSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&fake_back_buffer);
+		if (FAILED(hr)) {
+			LogDebug(" failed to get fake back buffer \n");
+			return;
+		}
+		fake_back_buffer->GetDesc(&new_desc);
+		fake_back_buffer->Release();
+	}
+	else {
+		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
+		if (FAILED(hr))
+			LogDebug(" failed to create fake back buffer \n");
+		else
+			mHackerDeviceDM->migotoResourceCount++;
+		new_desc.ArraySize *= 2;
+		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
+	}
 	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
-	pHackerBackBuffer->m_is_back_buffer = true;
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
@@ -1110,6 +1121,72 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
+	if (G->create_fake_swap_chain_if_possible)
+	{
+		IDXGIFactory2* pFactory = nullptr;
+		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		if (FAILED(hr))
+			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
+		if (!FAILED(hr))
+		{
+			HWND fakeHwnd;
+			// this struct holds information for the window class
+			WNDCLASSEX wc;
+			// clear out the window class for use
+			ZeroMemory(&wc, sizeof(WNDCLASSEX));
+			// fill in the struct with the needed information
+			wc.cbSize = sizeof(WNDCLASSEX);
+			wc.style = CS_HREDRAW | CS_VREDRAW;
+			wc.lpfnWndProc = DefWindowProc;
+			wc.hInstance = GetModuleHandle(nullptr);
+			wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+			wc.hbrBackground = (HBRUSH)COLOR_WINDOW;
+			wc.lpszClassName = L"Geo11DummyWindow";
+
+			// register the window class
+			RegisterClassEx(&wc);
+			UINT actualWidth = pFakeSwapChainDesc->BufferDesc.Width;
+			UINT actualHeight = pFakeSwapChainDesc->BufferDesc.Height;
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			// create the window and use the result as the handle
+			fakeHwnd = CreateWindowEx(NULL,
+				L"Geo11DummyWindow",    // name of the window class
+				L"Geo11DummyWindow",   // title of the window
+				WS_OVERLAPPEDWINDOW,    // window style
+				0,    // x-position of the window
+				0,    // y-position of the window
+				1,    // width of the window
+				1,    // height of the window
+				NULL,    // we have no parent window, NULL
+				NULL,    // we aren't using menus, NULL
+				GetModuleHandle(nullptr),    // application handle
+				NULL);    // used with multiple windows, NULL
+
+			DXGI_SWAP_CHAIN_DESC1 fakeDesc;
+			fakeDesc.Stereo = true;
+			fakeDesc.Width = actualWidth;
+			fakeDesc.Height = actualHeight;
+			fakeDesc.AlphaMode = DXGI_ALPHA_MODE::DXGI_ALPHA_MODE_UNSPECIFIED;
+			fakeDesc.BufferCount = pFakeSwapChainDesc->BufferCount >= 2 ? pFakeSwapChainDesc->BufferCount : 2;
+			fakeDesc.BufferUsage = pFakeSwapChainDesc->BufferUsage;
+			fakeDesc.BufferUsage |= DXGI_USAGE_SHADER_INPUT;
+			fakeDesc.Format = pFakeSwapChainDesc->BufferDesc.Format;
+			fakeDesc.SampleDesc = pFakeSwapChainDesc->SampleDesc;
+			fakeDesc.Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
+			fakeDesc.SwapEffect = DXGI_SWAP_EFFECT::DXGI_SWAP_EFFECT_FLIP_DISCARD;
+			fakeDesc.Flags = pFakeSwapChainDesc->Flags;
+			fakeDesc.Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
+		
+			get_tls()->hooking_quirk_protection = true;
+			hr = pFactory->CreateSwapChainForHwnd(mHackerDevice->GetPossiblyHookedOrigDevice1(), fakeHwnd, &fakeDesc, nullptr, NULL, &mFakeSwapChain1);
+			get_tls()->hooking_quirk_protection = false;
+			if (!FAILED(hr))
+				mHackerDevice->migotoResourceCount++;
+			LogInfo("HackerSwapChainDirectMode::CreateFakeSwapChain(): result %d\n", hr);
+			pFactory->Release();
+		}else
+			LogInfo("HackerSwapChainDirectMode::Factory2(): result %d\n", hr);
+	}
 	CreateFakeBackBufferResources(OrigBufferCount, pFakeSwapChainDesc->BufferDesc.Width, pFakeSwapChainDesc->BufferDesc.Height);
 	CreateRealBackBufferResources();
 }
@@ -1124,6 +1201,68 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
+	if (G->create_fake_swap_chain_if_possible)
+	{
+		IDXGIFactory2* pFactory = nullptr;
+		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		if (FAILED(hr))
+			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
+		if (!FAILED(hr))
+		{
+			// the handle for the window, filled by a function
+			HWND fakeHwnd;
+			// this struct holds information for the window class
+			WNDCLASSEX wc;
+			// clear out the window class for use
+			ZeroMemory(&wc, sizeof(WNDCLASSEX));
+			// fill in the struct with the needed information
+			wc.cbSize = sizeof(WNDCLASSEX);
+			wc.style = CS_HREDRAW | CS_VREDRAW;
+			wc.lpfnWndProc = DefWindowProc;
+			wc.hInstance = GetModuleHandle(nullptr);
+			wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+			wc.hbrBackground = (HBRUSH)COLOR_WINDOW;
+			wc.lpszClassName = L"Geo11DummyWindow";
+
+			// register the window class
+			RegisterClassEx(&wc);
+			UINT actualWidth = pFakeSwapChainDesc->Width;
+			UINT actualHeight = pFakeSwapChainDesc->Height;
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			// create the window and use the result as the handle
+			fakeHwnd = CreateWindowEx(NULL,
+				L"Geo11DummyWindow",    // name of the window class
+				L"Geo11DummyWindow",   // title of the window
+				WS_OVERLAPPEDWINDOW,    // window style
+				0,    // x-position of the window
+				0,    // y-position of the window
+				1,    // width of the window
+				1,    // height of the window
+				NULL,    // we have no parent window, NULL
+				NULL,    // we aren't using menus, NULL
+				GetModuleHandle(nullptr),    // application handle
+				NULL);    // used with multiple windows, NULL
+
+
+			DXGI_SWAP_CHAIN_DESC1 fakeDesc = *pFakeSwapChainDesc;
+			fakeDesc.Stereo = true;
+			fakeDesc.Width = actualWidth;
+			fakeDesc.Height = actualHeight;
+			fakeDesc.BufferCount = fakeDesc.BufferCount >= 2 ? fakeDesc.BufferCount : 2;
+			fakeDesc.BufferUsage |= DXGI_USAGE_SHADER_INPUT;
+			fakeDesc.Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
+			fakeDesc.Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
+			fakeDesc.SwapEffect = DXGI_SWAP_EFFECT::DXGI_SWAP_EFFECT_FLIP_DISCARD;
+			get_tls()->hooking_quirk_protection = true;
+			hr = pFactory->CreateSwapChainForHwnd(mHackerDevice->GetPossiblyHookedOrigDevice1(), fakeHwnd, &fakeDesc, nullptr, NULL, &mFakeSwapChain1);
+			get_tls()->hooking_quirk_protection = false;
+			if (!FAILED(hr))
+				mHackerDevice->migotoResourceCount++;
+			LogInfo("HackerSwapChainDirectMode::CreateFakeSwapChain(): result %d\n", hr);
+			pFactory->Release();
+		}else
+			LogInfo("HackerSwapChainDirectMode::Factory2(): result %d\n", hr);
+	}
 	CreateFakeBackBufferResources(OrigBufferCount, pFakeSwapChainDesc->Width, pFakeSwapChainDesc->Height);
 	CreateRealBackBufferResources();
 }
@@ -1410,6 +1549,16 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		}
 		G->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+		if (!FAILED(hr))
+		{
+			if (mFakeSwapChain1) {
+				UINT Flags = SwapChainFlags;
+				Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
+				hr = mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
+				if (FAILED(hr))
+					LogDebug(" failed to resize fake swapchain - %i \n", hr);
+			}
+		}
 		G->upscaling_hooks_armed = true;
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1442,6 +1591,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+		if (!FAILED(hr))
+		{
+			if (mFakeSwapChain1)
+				hr = mFakeSwapChain1->ResizeBuffers(0, Width, Height, NewFormat, 0);
+			if (FAILED(hr))
+				LogDebug(" failed to resize fake swapchain - %i \n", hr);
+		}
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
@@ -2230,11 +2386,19 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 void HackerSwapChainDirectMode::Delete()
 {
 	HackerSwapChain::Delete();
-	for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-		mHackerBackBuffers[i]->Release();
+	ReleaseFakeBackBufferResources();
+	ReleaseRealBackBufferResources();
+	if (mFakeSwapChain1) {
+		mFakeSwapChain1->Release();
 		mHackerDeviceDM->migotoResourceCount--;
 	}
-
+	else
+	{
+		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
+			mHackerBackBuffers[i]->Release();
+			mHackerDeviceDM->migotoResourceCount--;
+		}
+	}
 }
 
 void HackerSwapChainDirectMode::AutoconvergenceUAV()
@@ -2582,11 +2746,13 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 	//	mFakeBackBuffer->Release();
 	//	mHackerDeviceDM->migotoResourceCount--;
 	//}
-	for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-		mHackerBackBuffers[i]->Release();
-		mHackerDeviceDM->migotoResourceCount--;
+	if (!mFakeSwapChain1)
+	{
+		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
+			mHackerBackBuffers[i]->Release();
+			mHackerDeviceDM->migotoResourceCount--;
+		}
 	}
-	
 	//mHackerBackBuffers.clear();
 	//if (mHackerDeviceDM->mBackBufferRenderTargetView)
 	//{

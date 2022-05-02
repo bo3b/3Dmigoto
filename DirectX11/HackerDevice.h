@@ -211,7 +211,7 @@ public:
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
 	HackerShaderResourceView* mHackerIniResourceView;
-
+	
 	HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount);
 
 	HRESULT CreateIniParamResources();

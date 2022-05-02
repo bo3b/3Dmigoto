@@ -104,6 +104,7 @@
     </None>
     <None Include="dm_update_conv.cso" />
     <None Include="dm_update_sep.cso" />
+    <None Include="dm_update_iniparams.cso" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -209,6 +210,7 @@
     <FxCompile Include="dm_auto_convergence_max_4_2.hlsl" />
     <FxCompile Include="dm_update_sep.hlsl" />
     <FxCompile Include="dm_update_conv.hlsl" />
+    <FxCompile Include="dm_update_iniparams.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="SR">

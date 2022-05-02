@@ -179,22 +179,96 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 	HRESULT hr;
 
 	if (state->update_params && state->mHackerDevice->mIniTexture) {
-		hr = state->mHackerContext->GetActualPassThroughOrigContext1()->Map(state->mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
-		if (FAILED(hr)) {
-			LogInfo("CommandListFlushState: Map failed\n");
-			return;
-		}
 		if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
-			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
-		else
 		{
-			std::vector<DirectX::XMFLOAT4> iniParams = G->iniParams;
-			std::unordered_map<iniParam, float>::iterator it;
-			for (it = state->mHackerContext->mIniParams.begin(); it != state->mHackerContext->mIniParams.end(); it++)
-				iniParams[it->first.param].*(it->first.component) = it->second;
-			memcpy(mappedResource.pData, iniParams.data(), sizeof(DirectX::XMFLOAT4) * iniParams.size());
+			hr = state->mHackerContext->GetActualPassThroughOrigContext1()->Map(state->mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+			if (FAILED(hr)) {
+				LogInfo("CommandListFlushState: Map failed\n");
+				return;
+			}
+			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+			state->mHackerContext->GetActualPassThroughOrigContext1()->Unmap(state->mHackerDevice->mIniTexture, 0);
 		}
-		state->mHackerContext->GetActualPassThroughOrigContext1()->Unmap(state->mHackerDevice->mIniTexture, 0);
+		else if (state->mHackerContext->mCurrentIniParams.size() > 0)
+		{
+			std::vector<iniParamUpdate> updateData;
+			std::unordered_map<UINT, iniParamUpdate*> pixels;
+			for (auto it : state->mHackerContext->mCurrentIniParams) {
+				auto _it = pixels.find((UINT)it.first.param);
+				if (_it == pixels.end()) {
+					if (it.first.component == &DirectX::XMFLOAT4::x)
+						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 1, 0, 0, 0, it.second, 0.0f, 0.0f, 0.0f });
+					else if (it.first.component == &DirectX::XMFLOAT4::y)
+						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 0, 1, 0, 0, 0.0f, it.second, 0.0f, 0.0f });
+					else if (it.first.component == &DirectX::XMFLOAT4::z)
+						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 0, 0, 1, 0, 0.0f, 0.0f, it.second, 0.0f });
+					else if (it.first.component == &DirectX::XMFLOAT4::w)
+						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 0, 0, 0, 1, 0.0f, 0.0f, 0.0f, it.second });
+					pixels[(UINT)it.first.param] = &updateData[updateData.size() - 1];
+				}
+				else {
+					if (it.first.component == &DirectX::XMFLOAT4::x) {
+						_it->second->componentMask[0] = 1;
+						_it->second->values[0] = it.second;
+					}
+					else if (it.first.component == &DirectX::XMFLOAT4::y) {
+						_it->second->componentMask[1] = 1;
+						_it->second->values[1] = it.second;
+					}
+					else if (it.first.component == &DirectX::XMFLOAT4::z) {
+						_it->second->componentMask[2] = 1;
+						_it->second->values[2] = it.second;
+					}
+					else if (it.first.component == &DirectX::XMFLOAT4::w) {
+						_it->second->componentMask[3] = 1;
+						_it->second->values[3] = it.second;
+					}
+				}
+			}
+			hr = state->mHackerContext->GetActualPassThroughOrigContext1()->Map(state->mHackerDevice->mUpdateIniParamsDataBuf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+			if (FAILED(hr)) {
+				LogInfo("CommandListFlushState: Map failed\n");
+				return;
+			}
+			memcpy(mappedResource.pData, updateData.data(), sizeof(iniParamUpdate) * updateData.size());
+			state->mHackerContext->GetActualPassThroughOrigContext1()->Unmap(state->mHackerDevice->mUpdateIniParamsDataBuf, 0);
+
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CopyResource(state->mHackerDevice->mIniTextureStaging, state->mHackerDevice->mIniTexture);
+
+			ID3D11ClassInstance* instances[256];
+			UINT numInstances;
+			ID3D11ComputeShader* pSavedCS = nullptr;
+			ID3D11ShaderResourceView* pSavedSRV = nullptr;
+			ID3D11UnorderedAccessView* pSavedUAV = nullptr;
+			UINT UAVInitialCounts = -1;
+
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSGetShader(&pSavedCS, instances, &numInstances);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSGetShaderResources(99, 1, &pSavedSRV);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &pSavedUAV);
+
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShader(state->mHackerDevice->mUpdateIniParamsCS, nullptr, 0);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShaderResources(99, 1, &state->mHackerDevice->mUpdateIniParamsDataBufSRV);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &state->mHackerDevice->mIniTextureStagingUAV, &UAVInitialCounts);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->Dispatch(updateData.size(), 1, 1);
+
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShader(pSavedCS, instances, numInstances);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShaderResources(99, 1, &pSavedSRV);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, &UAVInitialCounts);
+
+			for (UINT i = 0; i < numInstances; i++) {
+				if (instances[i])
+					instances[i]->Release();
+			}
+			if (pSavedCS)
+				pSavedCS->Release();
+			if (pSavedSRV)
+				pSavedSRV->Release();
+			if (pSavedUAV)
+				pSavedUAV->Release();
+			
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CopyResource(state->mHackerDevice->mIniTexture, state->mHackerDevice->mIniTextureStaging);
+			state->mHackerContext->mCurrentIniParams.clear();
+		}
 		state->update_params = false;
 		Profiling::iniparams_updates++;
 	}
@@ -5093,21 +5167,31 @@ void ParamOverride::_RunParamOverride(CommandListState<HackerDevice, HackerConte
 }
 void ParamOverride::_RunParamOverride(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
 {
-	float* dest = nullptr;
-	if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
-		dest = &(G->iniParams[param_idx].*param_component);
-	else
-		dest = &(state->mHackerContext->mIniParams[iniParam{ param_idx, param_component }]);
+	if (state->mHackerDevice->GetHackerContext() == state->mHackerContext) {
+		float* dest = &(G->iniParams[param_idx].*param_component);
+		float orig = *dest;
 
-	float orig = *dest;
+		COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+		*dest = expression.evaluate(state);
 
-	*dest = expression.evaluate(state);
+		COMMAND_LIST_LOG(state, "  ini param override = %f\n", *dest);
 
-	COMMAND_LIST_LOG(state, "  ini param override = %f\n", *dest);
+		state->update_params |= (*dest != orig);
+	}
+	else {
+		float* dest = &(state->mHackerContext->mIniParams[iniParam{ param_idx, param_component }]);
+		COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	state->update_params |= (*dest != orig);
+		*dest = expression.evaluate(state);
+
+		COMMAND_LIST_LOG(state, "  ini param override = %f\n", *dest);
+
+		float* curDest = &(state->mHackerContext->mCurrentIniParams[iniParam{ param_idx, param_component }]);
+		*curDest = *dest;
+
+		state->update_params = true;
+	}
 }
 template<class HackerDevice, class HackerContext>
 void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state)

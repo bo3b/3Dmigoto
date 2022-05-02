@@ -280,6 +280,12 @@ private:
 
 public:
 
+	ID3D11Texture1D* mIniTextureStaging;
+	ID3D11UnorderedAccessView* mIniTextureStagingUAV;
+	ID3D11Buffer* mUpdateIniParamsDataBuf;
+	ID3D11ShaderResourceView* mUpdateIniParamsDataBufSRV;
+	ID3D11ComputeShader* mUpdateIniParamsCS;
+
 	stereoParams leftData;
 	stereoParams rightData;
 	stereoParams leftMonoData;

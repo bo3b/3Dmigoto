@@ -222,12 +222,9 @@ public:
 
 class HackerUpscalingSwapChain : public HackerSwapChain
 {
-private:
-	IDXGISwapChain1 *mFakeSwapChain1;
-
 protected:
 	ID3D11Texture2D *mFakeBackBuffer;
-
+	IDXGISwapChain1* mFakeSwapChain1;
 	UINT mActualBBWidth;
 	UINT mActualBBHeight;
 	void Delete();
@@ -295,7 +292,6 @@ protected:
 	void Delete();
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
-
 	bool mOrigUAV;
 	bool mOrigSRV;
 	//void RunFrameActions();

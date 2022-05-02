@@ -84,6 +84,12 @@ struct iniParam
 		return (param == p.param && component == p.component);
 	}
 };
+struct iniParamUpdate
+{
+	UINT pixel;
+	UINT componentMask[4];
+	float values[4];
+};
 namespace std {
 
 	template <>
@@ -206,6 +212,7 @@ public:
 	void HookContext();
 
 	std::unordered_map<iniParam, float> mIniParams;
+	std::unordered_map<iniParam, float> mCurrentIniParams;
 
 	void Bind3DMigotoResources();
 	void StateCleared();

@@ -66,6 +66,8 @@ IDR_CSO10               CSO                     "dm_update_conv.cso"
 
 IDR_CSO11               CSO                     "dm_update_sep.cso"
 
+IDR_CSO12               CSO                     "dm_update_iniparams.cso"
+
 #endif    // English (United States) resources
 /////////////////////////////////////////////////////////////////////////////
 
@@ -128,24 +130,6 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_UK
 
 /////////////////////////////////////////////////////////////////////////////
 //
-// TEXT
-//
-
-IDR_TEXT1               TEXT                    "DirectModeGeometryShaderTemplates.hlsl"
-
-IDR_TEXT2               TEXT                    "DirectModeShaders.hlsl"
-
-IDR_TEXT3               TEXT                    "ComputeResolve.hlsl"
-
-IDR_TEXT4               TEXT                    "dm_auto_convergence.hlsl"
-
-IDR_TEXT5               TEXT                    "dm_auto_convergence_downscale_coarse.hlsl"
-
-IDR_TEXT7               TEXT                    "DirectModeShadersD3D9.hlsl"
-
-
-/////////////////////////////////////////////////////////////////////////////
-//
 // CSO
 //
 
@@ -164,6 +148,24 @@ IDR_CSO6                CSO                     "dm_auto_convergence_max_32_16.c
 IDR_CSO7                CSO                     "dm_auto_convergence_max_4_2.cso"
 
 IDR_CSO8                CSO                     "dm_auto_convergence_min_4_2.cso"
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXT
+//
+
+IDR_TEXT1               TEXT                    "DirectModeGeometryShaderTemplates.hlsl"
+
+IDR_TEXT2               TEXT                    "DirectModeShaders.hlsl"
+
+IDR_TEXT3               TEXT                    "ComputeResolve.hlsl"
+
+IDR_TEXT4               TEXT                    "dm_auto_convergence.hlsl"
+
+IDR_TEXT5               TEXT                    "dm_auto_convergence_downscale_coarse.hlsl"
+
+IDR_TEXT7               TEXT                    "DirectModeShadersD3D9.hlsl"
 
 #endif    // English (United Kingdom) resources
 /////////////////////////////////////////////////////////////////////////////

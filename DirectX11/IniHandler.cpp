@@ -4331,6 +4331,7 @@ void LoadConfigFile()
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
 	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
 	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 0, NULL);
+	G->create_fake_swap_chain_if_possible = GetIniBool(L"Device", L"create_fake_swap_chain_if_possible", true, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
