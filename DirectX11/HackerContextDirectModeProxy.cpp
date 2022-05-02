@@ -2429,6 +2429,10 @@ void HackerContextDirectModeProxy::BeforeDispatch(DispatchCallInfoDM* data)
 {
 	StereoResourcesBeforeDispatch(data);
 	SwitchResourcesBeforeDispatch(data);
+	if (mHackerContext->mSetComputeShader->mShaderFix) {
+		mHackerContext->dmPerEyeBuffersDispatch(mHackerContext->dispatch_eye, data);
+		mHackerContext->mSetComputeShader->BindBuffers(mHackerContext, data);
+	}
 }
 
 //void HackerContextDirectModeProxy::AfterDispatch(DispatchContext *context)
@@ -2446,7 +2450,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Dispatch(THIS_
 	__in  UINT ThreadGroupCountZ)
 {
 	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye);
-	BeforeDispatch(&data);
+	if (mHackerContext->mSetComputeShader)
+		BeforeDispatch(&data);
 	mOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 	if (data.duplicate)
 	{
@@ -2484,7 +2489,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
-	BeforeDispatch(&data);
+	if (mHackerContext->mSetComputeShader)
+		BeforeDispatch(&data);
 	mOrigContext1->DispatchIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (data.duplicate)
 	{

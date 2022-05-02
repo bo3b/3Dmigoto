@@ -1156,10 +1156,6 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 				return false;
 		}
 		mContextProxy->BeforeDispatch(&data->call_info_dm);
-		if (mSetComputeShader->mShaderFix) {
-			dmPerEyeBuffersDispatch(dispatch_eye, &data->call_info_dm);
-			mSetComputeShader->BindBuffers(this, &data->call_info_dm);
-		}
 	}
 	return true;
 }
@@ -3668,8 +3664,9 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 			&ID3D11DeviceContext::VSSetShaderResources>
 			(mSetVertexShader, &defer_BindStereoVertex, &mSetRealShaderVS))
 			DeferredShaderReplacementSetVS(mSetRealShaderVS);
-		else if (mSetVertexShader->replacement && (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)) {
-			mSetVertexShader->DeferredSetReplacementShader(this);
+		else if (mSetVertexShader->replacement) {
+			if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)
+				mSetVertexShader->DeferredSetReplacementShader(this);
 			if (defer_BindStereoVertex) {
 				defer_BindStereoVertex = false;
 				mSetVertexShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
@@ -3709,8 +3706,9 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 			&ID3D11DeviceContext::DSSetShaderResources>
 			(mSetDomainShader, &defer_BindStereoDomain, &mSetRealShaderDS))
 			DeferredShaderReplacementSetDS(mSetRealShaderDS);
-		else if (mSetDomainShader->replacement && (mSetDomainShader->mVPosReg >= 0)) {
-			mSetDomainShader->DeferredSetReplacementShader(this);
+		else if (mSetDomainShader->replacement) {
+			if (mSetDomainShader->mVPosReg >= 0)
+				mSetDomainShader->DeferredSetReplacementShader(this);
 			if (defer_BindStereoDomain) {
 				defer_BindStereoDomain = false;
 				mSetDomainShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
