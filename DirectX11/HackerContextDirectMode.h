@@ -182,7 +182,7 @@ private:
 		void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView* const* ppShaderResourceViews)>
-		bool DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo, ID3D11Shader** ppSetRealShader);
+		ID3D11Shader* DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo);
 	//template <class ID3D11Shader,
 		//void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 		//void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>

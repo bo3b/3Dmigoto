@@ -1474,11 +1474,16 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 		if (!call_info->transformShader) {
 			call_info->transformShader = pShader;
 			pShader->BindBuffers(context, call_info);
-			if (!pShader->mShaderFix && !pShader->replacement)
+			if (pShader->replacement)
+				pShader->DeferredSetReplacementShader(context);
+			else if (!pShader->mShaderFix)
 				pShader->DeferredSetTransformShader(context);
 		}
 		else {
-			if (pShader->mShaderFix || pShader->replacement)
+			if (pShader->replacement) {
+				pShader->DeferredSetReplacementShader(context);
+				pShader->BindMonoBuffers(context, call_info);
+			}else if (pShader->mShaderFix)
 				pShader->BindMonoBuffers(context, call_info);
 			else
 				pShader->DeferredSetNonTransformShader(context);

@@ -3575,9 +3575,9 @@ void HackerContextDirectMode::UpdateConvergenceShader(float conv)
 }
 void HackerContextDirectMode::DeferredShaderReplacementSetVS(ID3D11VertexShader* patchedShader)
 {
-	if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)
-		mActualOrigContext1->VSSetShader(patchedShader, mSetVertexClassInstances.data(), mNumClassInstancesVS);
-	else 
+	//if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)
+	//	mActualOrigContext1->VSSetShader(patchedShader, mSetVertexClassInstances.data(), mNumClassInstancesVS);
+	//else 
 		DeferredShaderReplacementSet<ID3D11VertexShader, &ID3D11DeviceContext::VSGetShader, &ID3D11DeviceContext::VSSetShader>(patchedShader);
 }
 void HackerContextDirectMode::DeferredShaderReplacementSetPS(ID3D11PixelShader* patchedShader)
@@ -3692,14 +3692,17 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 	if (mSetVertexShader) {
-		if (DeferredShaderReplacement<ID3D11VertexShader, HackerVertexShader,
+		ID3D11VertexShader* pPatchedVS = DeferredShaderReplacement<ID3D11VertexShader, HackerVertexShader,
 			&ID3D11Device::CreateVertexShader,
 			&ID3D11DeviceContext::VSSetShaderResources>
-			(mSetVertexShader, &defer_BindStereoVertex, &mSetRealShaderVS))
-			DeferredShaderReplacementSetVS(mSetRealShaderVS);
+			(mSetVertexShader, &defer_BindStereoVertex);
+		if (pPatchedVS) {
+			if (!mSetVertexShader->mHudShader && !mSetVertexShader->mAutoScissorShader && mSetVertexShader->mVPosReg < 0) {
+				DeferredShaderReplacementSetVS(pPatchedVS);
+				mSetRealShaderVS = pPatchedVS;
+			}
+		}
 		else if (mSetVertexShader->replacement) {
-			if (mSetVertexShader->mHudShader || mSetVertexShader->mAutoScissorShader || mSetVertexShader->mVPosReg >= 0)
-				mSetVertexShader->DeferredSetReplacementShader(this);
 			if (defer_BindStereoVertex) {
 				defer_BindStereoVertex = false;
 				mSetVertexShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
@@ -3707,41 +3710,50 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		}
 	}
 	if (mSetPixelShader) {
-		if (DeferredShaderReplacement<ID3D11PixelShader, HackerPixelShader,
+		ID3D11PixelShader* pPatchedPS = DeferredShaderReplacement<ID3D11PixelShader, HackerPixelShader,
 			&ID3D11Device::CreatePixelShader,
 			&ID3D11DeviceContext::PSSetShaderResources>
-			(mSetPixelShader, &defer_BindStereoPixel, &mSetRealShaderPS)) {
+			(mSetPixelShader, &defer_BindStereoPixel);
+		if (pPatchedPS){
 			mSetPixelShader->mShaderFix = true;
-			DeferredShaderReplacementSetPS(mSetRealShaderPS);
+			DeferredShaderReplacementSetPS(pPatchedPS);
+			mSetRealShaderPS = pPatchedPS;
 		}
 	}
 	if (mSetGeometryShader) {
-		if (DeferredShaderReplacement<ID3D11GeometryShader, HackerGeometryShader,
+		ID3D11GeometryShader* pPatchedGS = DeferredShaderReplacement<ID3D11GeometryShader, HackerGeometryShader,
 			&ID3D11Device::CreateGeometryShader,
 			&ID3D11DeviceContext::GSSetShaderResources>
-			(mSetGeometryShader, &defer_BindStereoGeometry, &mSetRealShaderGS)) {
+			(mSetGeometryShader, &defer_BindStereoGeometry);
+		if (pPatchedGS){
 			mSetGeometryShader->mShaderFix = true;
-			DeferredShaderReplacementSetGS(mSetRealShaderGS);
+			DeferredShaderReplacementSetGS(pPatchedGS);
+			mSetRealShaderGS = pPatchedGS;
 		}
 	}
 	if (mSetHullShader) {
-		if (DeferredShaderReplacement<ID3D11HullShader, HackerHullShader,
+		ID3D11HullShader* pPatchedHS = DeferredShaderReplacement<ID3D11HullShader, HackerHullShader,
 			&ID3D11Device::CreateHullShader,
 			&ID3D11DeviceContext::HSSetShaderResources>
-			(mSetHullShader, &defer_BindStereoHull, &mSetRealShaderHS)) {
+			(mSetHullShader, &defer_BindStereoHull);
+		if (pPatchedHS){
 			mSetHullShader->mShaderFix = true;
-			DeferredShaderReplacementSetHS(mSetRealShaderHS);
+			DeferredShaderReplacementSetHS(pPatchedHS);
+			mSetRealShaderHS = pPatchedHS;
 		}
 	}
 	if (mSetDomainShader) {
-		if (DeferredShaderReplacement<ID3D11DomainShader, HackerDomainShader,
+		ID3D11DomainShader* pPatchedDS = DeferredShaderReplacement<ID3D11DomainShader, HackerDomainShader,
 			&ID3D11Device::CreateDomainShader,
 			&ID3D11DeviceContext::DSSetShaderResources>
-			(mSetDomainShader, &defer_BindStereoDomain, &mSetRealShaderDS))
-			DeferredShaderReplacementSetDS(mSetRealShaderDS);
+			(mSetDomainShader, &defer_BindStereoDomain);
+		if (pPatchedDS) {
+			if (mSetDomainShader->mVPosReg < 0) {
+				DeferredShaderReplacementSetDS(pPatchedDS);
+				mSetRealShaderDS = pPatchedDS;
+			}
+		}
 		else if (mSetDomainShader->replacement) {
-			if (mSetDomainShader->mVPosReg >= 0)
-				mSetDomainShader->DeferredSetReplacementShader(this);
 			if (defer_BindStereoDomain) {
 				defer_BindStereoDomain = false;
 				mSetDomainShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
@@ -3865,24 +3877,18 @@ template <class ID3D11Shader, class HackerShader,
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)
 >
-bool HackerContextDirectMode::DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo, ID3D11Shader** ppSetRealShader)
+ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo)
 {
 	ID3D11Shader* patchedShader = ShaderReplacementRegEx<ID3D11Shader, HackerShader, CreateShader>(shader);
 	if (patchedShader)
 	{
 		shader->mScissorRectShaderPermitted = false;
-		//shader->mShaderFix = true;
 		if (*pDefer_BindStereo) {
 			*pDefer_BindStereo = false;
 			shader->BindStereoResourcesForShaderFix(mActualOrigContext1);
-			//ftr_BindStereoVertex = new std::future<void> (std::async([this]() { this->BindStereoResources<&ID3D11DeviceContext::VSSetShaderResources>(); }));
-			//BindStereoResources<OrigSetShaderResources>();
 		}
-		*ppSetRealShader = patchedShader;
-		//		mShaderVariants = false;
-		return true;
 	}
-	return false;
+	return patchedShader;
 }
 //template <class ID3D11Shader,
 //	void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
