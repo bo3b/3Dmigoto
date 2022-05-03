@@ -1644,15 +1644,17 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 				}
 				else if ((pUAVBound->second & UAVAccess::Write))
 				{
-					if (pUAV->first->mHackerResource && pUAV->first->mHackerResource->stereoAllowed)
+					if (pUAV->first->mHackerResource && pUAV->first->mHackerResource->stereoAllowed) {
 						potentiallyStereoOutputs = true;
+						std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
+						pFilteredUAV->first = pUAVBound;
+						pFilteredUAV->second = pUAV;
+						mHackerContext->mNumFilteredUAVsCS++;
+					}
 					else if (pUAVBound->second & UAVAccess::Read)
 						monoReadWrite = true;
 
-					std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
-					pFilteredUAV->first = pUAVBound;
-					pFilteredUAV->second = pUAV;
-					mHackerContext->mNumFilteredUAVsCS++;
+					
 
 					//call_info->mono_uav_outputs = true;
 					//std::pair<UINT, std::pair<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*, UAVAccess>> *pPotentiallyStereoUAV = &mPotentiallyStereoUAVsCS[mNumPotentiallyStereoUAVsCS];
@@ -2468,22 +2470,35 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 	__in  UINT AlignedByteOffsetForArgs)
 {
 	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye );
+	//ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
+	//ID3D11Buffer* pOtherBuffer = pBufferForArgs;
+	//HackerResource* pHackerRes = nullptr;
+	//if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
+	//	if (pHackerRes->rightResource) {
+	//		data.stereo_inputs = true;
+	//		if (mHackerContext->dispatch_eye == Eye::Left)
+	//		{
+	//			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+	//			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+	//		}
+	//		else {
+	//			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+	//			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+	//		}
+	//	}
+	//	else {
+	//		pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+	//		pOtherBuffer = pCurrentBuffer;
+	//	}
+	//}
+	//if (mHackerContext->mSetComputeShader)
+	//	BeforeDispatch(&data);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
-		if (pHackerRes->rightResource) {
+		if (pHackerRes->rightResource)
 			data.stereo_inputs = true;
-			if (mHackerContext->dispatch_eye == Eye::Left)
-			{
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-			}
-			else {
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-			}
-		}
 		else {
 			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 			pOtherBuffer = pCurrentBuffer;
@@ -2491,6 +2506,18 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 	}
 	if (mHackerContext->mSetComputeShader)
 		BeforeDispatch(&data);
+	if (pHackerRes && pHackerRes->rightResource)
+	{
+		if (mHackerContext->dispatch_eye == Eye::Left)
+		{
+			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+		}
+		else {
+			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+		}
+	}
 	mOrigContext1->DispatchIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (data.duplicate)
 	{
