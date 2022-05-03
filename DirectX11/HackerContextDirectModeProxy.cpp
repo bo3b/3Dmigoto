@@ -1625,13 +1625,6 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 			if (pUAV->first)
 			{
 				if (pUAV->first->is_stereo()) {
-					//call_info->stereo_uavs = true;
-					//std::pair<UINT, std::pair<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*, UAVAccess>> *pPotentiallyStereoUAV = &mPotentiallyStereoUAVsCS[mNumPotentiallyStereoUAVsCS];
-					//pPotentiallyStereoUAV->first = pUAVBound->first;
-					//pPotentiallyStereoUAV->second.first = pUAV;
-					//pPotentiallyStereoUAV->second.second = pUAVBound->second;
-					//mNumPotentiallyStereoUAVsCS++;
-
 					std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
 					pFilteredUAV->first = pUAVBound;
 					pFilteredUAV->second = pUAV;
@@ -1642,27 +1635,17 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 					if (pUAVBound->second & UAVAccess::Write)
 						call_info->duplicate = true;
 				}
-				else if ((pUAVBound->second & UAVAccess::Write))
+				else if (pUAVBound->second & UAVAccess::Write)
 				{
-					if (pUAV->first->mHackerResource && pUAV->first->mHackerResource->stereoAllowed) {
+					if (pUAV->first->mHackerResource && pUAV->first->mHackerResource->stereoAllowed)
 						potentiallyStereoOutputs = true;
-						std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
-						pFilteredUAV->first = pUAVBound;
-						pFilteredUAV->second = pUAV;
-						mHackerContext->mNumFilteredUAVsCS++;
-					}
 					else if (pUAVBound->second & UAVAccess::Read)
 						monoReadWrite = true;
 
-					
-
-					//call_info->mono_uav_outputs = true;
-					//std::pair<UINT, std::pair<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*, UAVAccess>> *pPotentiallyStereoUAV = &mPotentiallyStereoUAVsCS[mNumPotentiallyStereoUAVsCS];
-					//pPotentiallyStereoUAV->first = pUAVBound->first;
-					//pPotentiallyStereoUAV->second.first = pUAV;
-					//pPotentiallyStereoUAV->second.second = pUAVBound->second;
-					////mPotentiallyStereoUAVsCS[mNumPotentiallyStereoUAVsCS] = std::make_pair(pUAVBound->first, pUAV);
-					//mNumPotentiallyStereoUAVsCS++;
+					std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
+					pFilteredUAV->first = pUAVBound;
+					pFilteredUAV->second = pUAV;
+					mHackerContext->mNumFilteredUAVsCS++;
 				}
 			}
 		}

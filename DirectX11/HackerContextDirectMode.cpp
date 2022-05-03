@@ -684,6 +684,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		BeforeDrawHunting(data);
 		if (!G->fix_enabled) {
 			ShadersBeforeDrawFixDisabled(&data);
+			data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargetsFixDisabled(&data);
@@ -694,6 +695,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 	else {
 		if (!G->fix_enabled) {
 			ShadersBeforeDrawFixDisabled(&data);
+			data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargetsFixDisabled(&data);
@@ -708,6 +710,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		ShadersBeforeDrawAutoScissor(&data, &scissorCount);
 		if (data.call_info.skip)
 			goto out_profile;
+		data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargetsAutoScissor(&data, game_res_viewport,(scissorCount == (data.call_info_dm.rasterShaderCount + 1)));
@@ -717,6 +720,7 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		ShadersBeforeDraw(&data);
 		if (data.call_info.skip)
 			goto out_profile;
+		data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargets(&data, game_res_viewport);
@@ -1155,6 +1159,7 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 			if (data->call_info.skip)
 				return false;
 		}
+		data->call_info_dm.other_eye = dispatch_eye == Eye::Left ? Eye::Right : Eye::Left;
 		mContextProxy->BeforeDispatch(&data->call_info_dm);
 	}
 	return true;
@@ -1216,7 +1221,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::Dispatch(THIS_
 	/* [annotation] */
 	__in  UINT ThreadGroupCountZ)
 {
-	DispatchContextDM context = DispatchContextDM(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ, dispatch_eye );
+	DispatchContextDM context = DispatchContextDM(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ );
 	if (BeforeDispatch(&context))
 	{
 		mActualOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
@@ -1238,7 +1243,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DispatchContextDM context = DispatchContextDM(&pBufferForArgs, AlignedByteOffsetForArgs, dispatch_eye);
+	DispatchContextDM context = DispatchContextDM(&pBufferForArgs, AlignedByteOffsetForArgs);
 
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
@@ -2535,7 +2540,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawIndexed(THIS_
 	/* [annotation] */
 	__in  INT BaseVertexLocation)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -2556,7 +2561,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::Draw(THIS_
 	/* [annotation] */
 	__in  UINT StartVertexLocation)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -2594,7 +2599,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawIndexedInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip) {
@@ -2620,7 +2625,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip) {
@@ -2676,7 +2681,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::OMSetRenderTargetsAndUnorderedAcces
 
 STDMETHODIMP_(void) HackerContextDirectMode::DrawAuto(THIS)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip) {
@@ -2696,7 +2701,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawIndexedInstancedIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 	
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
@@ -2739,7 +2744,7 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawInstancedIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, draw_eye);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 	
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;

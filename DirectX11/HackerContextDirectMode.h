@@ -10,23 +10,23 @@ struct DrawContextDM : public DrawContext
 	DrawContextDM(DrawCall type,
 		UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 		UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
-		ID3D11Buffer** indirect_buffer, UINT args_offset, Eye eye) :
+		ID3D11Buffer** indirect_buffer, UINT args_offset) :
 		DrawContext(type, VertexCount, IndexCount, InstanceCount,
 			FirstVertex, FirstIndex, FirstInstance, indirect_buffer, 
-			args_offset), call_info_dm(DrawCallInfoDM(eye))
+			args_offset), call_info_dm(DrawCallInfoDM())
 	{}
 };
 struct DispatchContextDM : public DispatchContext
 {
 	DispatchCallInfoDM call_info_dm;
-	DispatchContextDM(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ, Eye eye) :
+	DispatchContextDM(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) :
 		DispatchContext(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ),
-		call_info_dm(DispatchCallInfoDM(eye))
+		call_info_dm(DispatchCallInfoDM())
 	{}
 
-	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset, Eye eye) :
+	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset) :
 		DispatchContext(indirect_buffer, args_offset),
-		call_info_dm(DispatchCallInfoDM(eye))
+		call_info_dm(DispatchCallInfoDM())
 	{}
 };
 // Self forward reference for the factory interface.
