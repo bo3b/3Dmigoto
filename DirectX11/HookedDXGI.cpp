@@ -345,12 +345,12 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
 		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
-		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
-		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		//LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		//lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		//SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		//LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		//lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		//SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		G->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
@@ -413,12 +413,12 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
 		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
-		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
-		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		//LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		//lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		//SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		//LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		//lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		//SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		G->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
@@ -649,6 +649,17 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
+	else
+	{
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		G->bypass_orig_wndproc = false;
+	}
 	//else {
 	//	DXGI_MODE_DESC desc;
 	//	desc.Format = DXGI_FORMAT_UNKNOWN;
@@ -760,6 +771,16 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	{
 		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
+	}
+	else {
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		G->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
@@ -1029,6 +1050,16 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
 	}
+	else {
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		G->bypass_orig_wndproc = false;
+	}
 	//else {
 	//	DXGI_MODE_DESC desc;
 	//	desc.Format = DXGI_FORMAT_UNKNOWN;
@@ -1133,6 +1164,16 @@ static void wrap_factory2_swap_chain(
 	{
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
+	}
+	else {
+		G->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
+		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
+		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		G->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
