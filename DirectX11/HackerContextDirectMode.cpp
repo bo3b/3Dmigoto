@@ -259,34 +259,57 @@ void HackerContextDirectMode::ShadersAfterRenderTargetsFixDisabled(DrawContextDM
 }
 void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 {
-	mNumCurrentEyeSwitch = 0;
-	mNumOtherEyeSwitch = 0;
 	if (mSetVertexShader != nullptr)
 	{
 		if (mSetVertexShader->mShaderOverride) {
 			data->post_commands[0] = &mSetVertexShader->mShaderOverride->post_command_list;
 			ProcessShaderOverrideDM(mSetVertexShader->mShaderOverride, false, data);
 		}
-		data->call_info_dm.rasterShaderCount++;
-		mContextProxy->VertexShaderBeforeDraw(&data->call_info_dm);
 	}
-	else
-		NumBatchesVS = 0;
 	if (mSetPixelShader != nullptr) {
 		if (mSetPixelShader->mShaderOverride) {
 			data->post_commands[4] = &mSetPixelShader->mShaderOverride->post_command_list;
 			ProcessShaderOverrideDM(mSetPixelShader->mShaderOverride, false, data);
 		}
-		mContextProxy->PixelShaderBeforeDraw(&data->call_info_dm);
 	}
-	else
-		NumBatchesPS = 0;
 	if (mSetHullShader != nullptr)
 	{
 		if (mSetHullShader->mShaderOverride) {
 			data->post_commands[1] = &mSetHullShader->mShaderOverride->post_command_list;
 			ProcessShaderOverrideDM(mSetHullShader->mShaderOverride, false, data);
 		}
+	}
+	if (mSetDomainShader != nullptr)
+	{
+		if (mSetDomainShader->mShaderOverride) {
+			data->post_commands[2] = &mSetDomainShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetDomainShader->mShaderOverride, false, data);
+		}
+	}
+	if (mSetGeometryShader != nullptr)
+	{
+		if (mSetGeometryShader->mShaderOverride) {
+			data->post_commands[3] = &mSetGeometryShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetGeometryShader->mShaderOverride, false, data);
+		}
+	}
+	data->call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
+	mNumCurrentEyeSwitch = 0;
+	mNumOtherEyeSwitch = 0;
+	if (mSetVertexShader != nullptr)
+	{
+		data->call_info_dm.rasterShaderCount++;
+		mContextProxy->VertexShaderBeforeDraw(&data->call_info_dm);
+	}
+	else
+		NumBatchesVS = 0;
+	if (mSetPixelShader != nullptr) {
+		mContextProxy->PixelShaderBeforeDraw(&data->call_info_dm);
+	}
+	else
+		NumBatchesPS = 0;
+	if (mSetHullShader != nullptr)
+	{
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->HullShaderBeforeDraw(&data->call_info_dm);
 	}
@@ -294,10 +317,6 @@ void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 		NumBatchesHS = 0;
 	if (mSetDomainShader != nullptr)
 	{
-		if (mSetDomainShader->mShaderOverride) {
-			data->post_commands[2] = &mSetDomainShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetDomainShader->mShaderOverride, false, data);
-		}
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->DomainShaderBeforeDraw(&data->call_info_dm);
 	}
@@ -305,10 +324,6 @@ void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 		NumBatchesDS = 0;
 	if (mSetGeometryShader != nullptr)
 	{
-		if (mSetGeometryShader->mShaderOverride) {
-			data->post_commands[3] = &mSetGeometryShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetGeometryShader->mShaderOverride, false, data);
-		}
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->GeometryShaderBeforeDraw(&data->call_info_dm);
 	}
@@ -319,14 +334,46 @@ void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 }
 void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, UINT* pAutoScissorCount)
 {
-	mNumCurrentEyeSwitch = 0;
-	mNumOtherEyeSwitch = 0;
 	if (mSetVertexShader != nullptr)
 	{
 		if (mSetVertexShader->mShaderOverride) {
 			data->post_commands[0] = &mSetVertexShader->mShaderOverride->post_command_list;
 			ProcessShaderOverrideDM(mSetVertexShader->mShaderOverride, false, data);
 		}
+	}
+	if (mSetPixelShader != nullptr)
+	{
+		if (mSetPixelShader->mShaderOverride) {
+			data->post_commands[4] = &mSetPixelShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetPixelShader->mShaderOverride, false, data);
+		}
+	}
+	if (mSetHullShader != nullptr)
+	{
+		if (mSetHullShader->mShaderOverride) {
+			data->post_commands[1] = &mSetHullShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetHullShader->mShaderOverride, false, data);
+		}
+	}
+	if (mSetDomainShader != nullptr)
+	{
+		if (mSetDomainShader->mShaderOverride) {
+			data->post_commands[2] = &mSetDomainShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetDomainShader->mShaderOverride, false, data);
+		}
+	}
+	if (mSetGeometryShader != nullptr)
+	{
+		if (mSetGeometryShader->mShaderOverride) {
+			data->post_commands[3] = &mSetGeometryShader->mShaderOverride->post_command_list;
+			ProcessShaderOverrideDM(mSetGeometryShader->mShaderOverride, false, data);
+		}
+	}
+	data->call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
+	mNumCurrentEyeSwitch = 0;
+	mNumOtherEyeSwitch = 0;
+	if (mSetVertexShader != nullptr)
+	{
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->VertexShaderBeforeDraw(&data->call_info_dm);
 		if (mSetVertexShader->mScissorRectShaderPermitted)
@@ -336,10 +383,6 @@ void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, 
 		NumBatchesVS = 0;
 	if (mSetPixelShader != nullptr)
 	{
-		if (mSetPixelShader->mShaderOverride) {
-			data->post_commands[4] = &mSetPixelShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetPixelShader->mShaderOverride, false, data);
-		}
 		mContextProxy->PixelShaderBeforeDraw(&data->call_info_dm);
 		if (mSetPixelShader->mScissorRectShaderPermitted)
 			(*pAutoScissorCount)++;
@@ -348,10 +391,6 @@ void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, 
 		NumBatchesPS = 0;
 	if (mSetHullShader != nullptr)
 	{
-		if (mSetHullShader->mShaderOverride) {
-			data->post_commands[1] = &mSetHullShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetHullShader->mShaderOverride, false, data);
-		}
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->HullShaderBeforeDraw(&data->call_info_dm);
 		if (mSetHullShader->mScissorRectShaderPermitted)
@@ -361,10 +400,6 @@ void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, 
 		NumBatchesHS = 0;
 	if (mSetDomainShader != nullptr)
 	{
-		if (mSetDomainShader->mShaderOverride) {
-			data->post_commands[2] = &mSetDomainShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetDomainShader->mShaderOverride, false, data);
-		}
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->DomainShaderBeforeDraw(&data->call_info_dm);
 		if (mSetDomainShader->mScissorRectShaderPermitted)
@@ -374,10 +409,6 @@ void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, 
 		NumBatchesDS = 0;
 	if (mSetGeometryShader != nullptr)
 	{
-		if (mSetGeometryShader->mShaderOverride) {
-			data->post_commands[3] = &mSetGeometryShader->mShaderOverride->post_command_list;
-			ProcessShaderOverrideDM(mSetGeometryShader->mShaderOverride, false, data);
-		}
 		data->call_info_dm.rasterShaderCount++;
 		mContextProxy->GeometryShaderBeforeDraw(&data->call_info_dm);
 		if (mSetGeometryShader->mScissorRectShaderPermitted)
@@ -684,7 +715,6 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		BeforeDrawHunting(data);
 		if (!G->fix_enabled) {
 			ShadersBeforeDrawFixDisabled(&data);
-			data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargetsFixDisabled(&data);
@@ -695,7 +725,6 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 	else {
 		if (!G->fix_enabled) {
 			ShadersBeforeDrawFixDisabled(&data);
-			data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 			mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 			dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 			ShadersAfterRenderTargetsFixDisabled(&data);
@@ -710,7 +739,6 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		ShadersBeforeDrawAutoScissor(&data, &scissorCount);
 		if (data.call_info.skip)
 			goto out_profile;
-		data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargetsAutoScissor(&data, game_res_viewport,(scissorCount == (data.call_info_dm.rasterShaderCount + 1)));
@@ -720,7 +748,6 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 		ShadersBeforeDraw(&data);
 		if (data.call_info.skip)
 			goto out_profile;
-		data.call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 		mContextProxy->RenderTargetsBeforeDraw(&data.call_info_dm);
 		dmPerEyeBuffers(draw_eye, &data.call_info_dm);
 		ShadersAfterRenderTargets(&data, game_res_viewport);
@@ -1167,6 +1194,7 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 
 void HackerContextDirectMode::ShadersBeforeDrawFixDisabled(DrawContextDM* data)
 {
+	data->call_info_dm.other_eye = draw_eye == Eye::Left ? Eye::Right : Eye::Left;
 	mNumCurrentEyeSwitch = 0;
 	mNumOtherEyeSwitch = 0;
 	if (mSetVertexShader != nullptr)
