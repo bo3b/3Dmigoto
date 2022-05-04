@@ -1504,14 +1504,39 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(BOOL Fullscreen, IDXGIOutput * pTarget)
 {
+
+	LogInfo("HackerSwapChainDirectMode::SetFullscreenState(%s@%p) called with\n", type_name(this), this);
+	LogInfo("  Fullscreen = %d\n", Fullscreen);
+	LogInfo("  Target = %p\n", pTarget);
 	//if (G->gDirectMode == DirectMode::NvidiaDX11) {
 	//	NvAPIOverride();
 	//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//		LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	//}
-	HRESULT hr;
-	if (G->SCREEN_UPSCALING)
-		hr = HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
+	HRESULT hr = S_OK;
+	if (G->SCREEN_UPSCALING) {
+		G->upscaling_hooks_armed = false;
+		bool fullscreen = Fullscreen;
+		if (G->SCREEN_UPSCALING == 2)
+		{
+			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
+			fullscreen = true;
+		}
+		else
+		{
+			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
+		}
+		if (!FAILED(hr))
+		{
+			G->cursor_clip_hooks_armed = false;
+			if (fullscreen)
+				ClipCursor();
+			else
+				real_ClipCursor(nullptr);
+		}
+		G->upscaling_hooks_armed = true;
+		LogInfo("  returns %x\n", hr);
+	}
 	else
 		hr = HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
 	//if (G->gDirectMode == DirectMode::NvidiaDX11) {
