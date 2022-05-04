@@ -516,6 +516,7 @@ struct Globals
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
 	bool upscaling_hooks_armed;
+	bool set_window_pos_hook_armed;
 	bool bypass_orig_wndproc;
 	bool upscaling_command_list_using_explicit_bb_flip;
 	bool bb_is_upscaling_bb;
@@ -843,6 +844,7 @@ struct Globals
 		SCREEN_FULLSCREEN(0),
 		SCREEN_ALLOW_COMMANDS(false),
 		upscaling_hooks_armed(true),
+		set_window_pos_hook_armed(true),
 		upscaling_command_list_using_explicit_bb_flip(false),
 		bb_is_upscaling_bb(false),
 		implicit_post_checktextureoverride_used(false),

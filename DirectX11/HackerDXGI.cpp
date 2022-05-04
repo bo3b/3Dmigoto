@@ -120,7 +120,7 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	if (G->hWnd && hWnd == G->hWnd)
 	{
 		if (G->SCREEN_UPSCALING != 0) {
-			if (G->upscaling_hooks_armed && cx != 0 && cy != 0 && heuristic_could_be_possible_resolution(cx, cy))
+			if (G->upscaling_hooks_armed && G->set_window_pos_hook_armed && cx != 0 && cy != 0 && heuristic_could_be_possible_resolution(cx, cy))
 			{
 				G->GAME_INTERNAL_WIDTH = cx;
 				G->GAME_INTERNAL_HEIGHT = cy;
@@ -1415,6 +1415,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
 	Profiling::State profiling_state = { 0 };
+	G->set_window_pos_hook_armed = false;
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
@@ -1471,6 +1472,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	LogDebug("  returns %x\n", hr);
+	G->set_window_pos_hook_armed = true;
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
 	//	return mOrigSwapChain1->Present(SyncInterval, Flags);
@@ -1682,6 +1684,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
 	Profiling::State profiling_state = { 0 };
+	G->set_window_pos_hook_armed = false;
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
@@ -1733,6 +1736,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	LogDebug("  returns %x\n", hr);
+	G->set_window_pos_hook_armed = true;
 	return hr;
 }
 IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain1()
