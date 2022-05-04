@@ -3074,46 +3074,49 @@ void HackerDeviceDirectMode::Create3DMigotoResources()
 
 	CreateStereoParamResources();
 	Create3DMigotoResourcesCommon();
-	mHackerIniResourceView = new HackerShaderResourceView(mIniResourceView, this, nullptr, nullptr, nullptr);
-	mIniResourceView = mHackerIniResourceView;
-	D3D11_TEXTURE1D_DESC desc;
-	mIniTexture->GetDesc(&desc);
-	desc.Usage = D3D11_USAGE_DEFAULT;
-	desc.CPUAccessFlags = 0;
-	desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
-	HRESULT hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &mIniTextureStaging);
-	if (FAILED(hr))
-		LogDebug("Failed to create mIniTextureStaging - %i \n", hr);
-	else
-		migotoResourceCount++;
-	hr = mOrigDevice1->CreateUnorderedAccessView(mIniTextureStaging, nullptr, &mIniTextureStagingUAV);
-	if (FAILED(hr))
-		LogDebug("Failed to create mIniTextureStagingUAV - %i \n", hr);
-	else
-		migotoResourceCount++;
-	D3D11_BUFFER_DESC bufDesc;
-	bufDesc.ByteWidth = sizeof(iniParamUpdate) * G->iniParams.size();
-	bufDesc.Usage = D3D11_USAGE_DYNAMIC;
-	bufDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-	bufDesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-	bufDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-	bufDesc.StructureByteStride = sizeof(iniParamUpdate);
-	hr = mOrigDevice1->CreateBuffer(&bufDesc, nullptr, &mUpdateIniParamsDataBuf);
-	if (FAILED(hr))
-		LogDebug("Failed to create mUpdateIniParamsDataBuf - %i \n", hr);
-	else
-		migotoResourceCount++;
+	if (mIniResourceView)
+	{
+		mHackerIniResourceView = new HackerShaderResourceView(mIniResourceView, this, nullptr, nullptr, nullptr);
+		mIniResourceView = mHackerIniResourceView;
+		D3D11_TEXTURE1D_DESC desc;
+		mIniTexture->GetDesc(&desc);
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.CPUAccessFlags = 0;
+		desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+		HRESULT hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &mIniTextureStaging);
+		if (FAILED(hr))
+			LogDebug("Failed to create mIniTextureStaging - %i \n", hr);
+		else
+			migotoResourceCount++;
+		hr = mOrigDevice1->CreateUnorderedAccessView(mIniTextureStaging, nullptr, &mIniTextureStagingUAV);
+		if (FAILED(hr))
+			LogDebug("Failed to create mIniTextureStagingUAV - %i \n", hr);
+		else
+			migotoResourceCount++;
+		D3D11_BUFFER_DESC bufDesc;
+		bufDesc.ByteWidth = sizeof(iniParamUpdate) * G->iniParams.size();
+		bufDesc.Usage = D3D11_USAGE_DYNAMIC;
+		bufDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+		bufDesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+		bufDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		bufDesc.StructureByteStride = sizeof(iniParamUpdate);
+		hr = mOrigDevice1->CreateBuffer(&bufDesc, nullptr, &mUpdateIniParamsDataBuf);
+		if (FAILED(hr))
+			LogDebug("Failed to create mUpdateIniParamsDataBuf - %i \n", hr);
+		else
+			migotoResourceCount++;
 
-	/*D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
-	srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-	srvDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
-	srvDesc.Buffer.ElementOffset = 0;
-	srvDesc.Buffer.ElementWidth = G->iniParams.size();*/
-	hr = mOrigDevice1->CreateShaderResourceView(mUpdateIniParamsDataBuf, nullptr, &mUpdateIniParamsDataBufSRV);
-	if (FAILED(hr))
-		LogDebug("Failed to create mUpdateIniParamsDataBufSRV - %i \n", hr);
-	else
-		migotoResourceCount++;
+		/*D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
+		srvDesc.Format = DXGI_FORMAT_UNKNOWN;
+		srvDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+		srvDesc.Buffer.ElementOffset = 0;
+		srvDesc.Buffer.ElementWidth = G->iniParams.size();*/
+		hr = mOrigDevice1->CreateShaderResourceView(mUpdateIniParamsDataBuf, nullptr, &mUpdateIniParamsDataBufSRV);
+		if (FAILED(hr))
+			LogDebug("Failed to create mUpdateIniParamsDataBufSRV - %i \n", hr);
+		else
+			migotoResourceCount++;
+	}
 	UnlockResourceCreationMode();
 
 	optimise_command_lists(this);
