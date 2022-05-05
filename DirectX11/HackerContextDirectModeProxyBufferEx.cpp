@@ -22,6 +22,9 @@ void __stdcall HackerContextDirectModeProxyBufferEx::IASetVertexBuffers(UINT Sta
 				pHackerBuf = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
 				pOrigBuf = pHackerBuf->mOrigBuffer;
 				mHackerContextDMEx->mSetVBs[StartSlot + i] = pHackerBuf;
+				LogDebug(" set hacker vertex buffer %p \n", pHackerBuf);
+				if (pHackerBuf->is_stereo())
+					LogDebug(" is_stereo \n");
 				//mHackerContextDMEx->mLeftVBs[i] = pOrigBuf;
 				//if (pHackerBuf->mRightBuffer)
 				//	mHackerContextDMEx->mRightVBs[i] = pHackerBuf->mRightBuffer;

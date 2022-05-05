@@ -162,7 +162,7 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCal
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
 		if (!pUAV->second->first->is_stereo())
 		{
-			if (call_info->stereo_inputs && pUAV->second->first->mHackerResource && pUAV->second->first->mHackerResource->stereoAllowed && (pUAV->first->second & UAVAccess::Write))
+			if ((pUAV->first->second & UAVAccess::Write) && (call_info->stereo_inputs || (pUAV->first->second & UAVAccess::Read)) && pUAV->second->first->mHackerResource && pUAV->second->first->mHackerResource->stereoAllowed)
 				pUAV->second->first->deferred_stereoize(mHackerContext);
 		}
 		LogDebug("SwitchUAVsBeforeDispatchDuplicate - %i \n", i);
@@ -729,63 +729,84 @@ void HackerContextDirectModeProxy::SwitchDMUAVsRight()
 //}
 void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_info)
 {
-	if (call_info->stereo_inputs && (!mHackerContext->mSetDepthStencilView || (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
+	if (!call_info->forced_mono_read_write_uavs && (!mHackerContext->mSetDepthStencilView || (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
 	{
-		if (mHackerContext->mSetDepthStencilView && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
-			LogDebug("  deferred stereoize dsv - %p \n", mHackerContext->mSetDepthStencilView);
-			mHackerContext->mSetDepthStencilView->deferred_stereoize(mHackerContext);
-			if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-				mHackerContext->render_target_arrays = false;
-		}
-		if (mHackerContext->mono_rtvs_bound)
+		if (call_info->stereo_inputs)
 		{
-			LogDebug("  deferred stereoize rtvs \n");
-			for (UINT i = 0; i < mHackerContext->num_rtvs; i++) {
-				HackerRenderTargetView* render_target = mHackerContext->render_targets[i];
-				if (render_target && render_target->mHackerResource && render_target->mHackerResource->stereoAllowed && !render_target->mHackerResource->is_stereo())
-				{
-					mHackerContext->mono_rtvs_bound--;
-					LogDebug("  deferred stereoize rtv - %p \n", render_target);
-					render_target->deferred_stereoize(mHackerContext);
-					if (render_target->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication) {
-						mHackerContext->render_targets_right[i] = render_target->get_right();
-						mHackerContext->render_target_arrays = false;
+			if (mHackerContext->mSetDepthStencilView && !mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo()) {
+				LogDebug("  deferred stereoize dsv - %p \n", mHackerContext->mSetDepthStencilView);
+				mHackerContext->mSetDepthStencilView->deferred_stereoize(mHackerContext);
+				if (mHackerContext->mSetDepthStencilView->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
+					mHackerContext->render_target_arrays = false;
+			}
+			if (mHackerContext->mono_rtvs_bound)
+			{
+				LogDebug("  deferred stereoize rtvs \n");
+				for (UINT i = 0; i < mHackerContext->num_rtvs; i++) {
+					HackerRenderTargetView* render_target = mHackerContext->render_targets[i];
+					if (render_target && render_target->mHackerResource && render_target->mHackerResource->stereoAllowed && !render_target->mHackerResource->is_stereo())
+					{
+						mHackerContext->mono_rtvs_bound--;
+						LogDebug("  deferred stereoize rtv - %p \n", render_target);
+						render_target->deferred_stereoize(mHackerContext);
+						if (render_target->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication) {
+							mHackerContext->render_targets_right[i] = render_target->get_right();
+							mHackerContext->render_target_arrays = false;
+						}
+						else
+							mHackerContext->render_targets_right[i] = render_target->mRightWindow;
+						mHackerContext->stereo_rt_bound = true;
 					}
-					else
-						mHackerContext->render_targets_right[i] = render_target->mRightWindow;
-					mHackerContext->stereo_rt_bound = true;
+				}
+				//mono_rt_bound = false;
+			}
+			if (call_info->mono_uav_outputs)
+			{
+				LogDebug("  deferred stereoize uavs \n");
+				for (UINT i = 0; i < mHackerContext->num_uavs; i++) {
+					HackerUnorderedAccessView* uav = mHackerContext->unordered_access_views[i];
+					if (uav && uav->mHackerResource && uav->mHackerResource->stereoAllowed && !uav->mHackerResource->is_stereo() && (mHackerContext->mMonoUAVWriteAccess[i] & (int)UAVAccess::Write)) {
+						LogDebug("  deferred stereoize uav - %p \n", uav);
+						uav->deferred_stereoize(mHackerContext);
+						mHackerContext->mono_uavs_bound--;
+						call_info->mono_uav_outputs--;
+						call_info->stereo_uav_outputs = true;
+						mHackerContext->unordered_access_views_right[i] = uav->get_right();
+						mHackerContext->render_target_arrays = false;
+						mHackerContext->stereo_uav_bound = true;
+					}
+					mHackerContext->mMonoUAVWriteAccess[i] = 0;
 				}
 			}
-			//mono_rt_bound = false;
 		}
-		if (call_info->mono_uav_outputs)
+		else if (call_info->mono_read_write_uavs && (((call_info->stereo_uav_outputs || mHackerContext->stereo_rt_bound) && !mHackerContext->mSetDepthStencilView) || (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo())))
 		{
 			LogDebug("  deferred stereoize uavs \n");
 			for (UINT i = 0; i < mHackerContext->num_uavs; i++) {
 				HackerUnorderedAccessView* uav = mHackerContext->unordered_access_views[i];
-				if (uav && uav->mHackerResource && uav->mHackerResource->stereoAllowed && !uav->mHackerResource->is_stereo() && mHackerContext->mMonoUAVWrite[i]) {
+				if (uav && uav->mHackerResource && uav->mHackerResource->stereoAllowed && !uav->mHackerResource->is_stereo() && ((mHackerContext->mMonoUAVWriteAccess[i] & (UAVAccess::Read | UAVAccess::Write)) == (UAVAccess::Read | UAVAccess::Write))) {
 					LogDebug("  deferred stereoize uav - %p \n", uav);
 					uav->deferred_stereoize(mHackerContext);
 					mHackerContext->mono_uavs_bound--;
 					call_info->mono_uav_outputs--;
 					call_info->stereo_uav_outputs = true;
-					//if (uav->mHackerTexture2D->m_rt_stereo_mode == RenderTargetStereoMode::Duplication)
-					//if (uav->mHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Duplication) {
-						mHackerContext->unordered_access_views_right[i] = uav->get_right();
-						mHackerContext->render_target_arrays = false;
-					//}
-					//else
-						//mHackerContext->unordered_access_views_right[i] = uav->mRightWindow;
+					mHackerContext->unordered_access_views_right[i] = uav->get_right();
+					mHackerContext->render_target_arrays = false;
 					mHackerContext->stereo_uav_bound = true;
 				}
-				mHackerContext->mMonoUAVWrite[i] = false;
+				mHackerContext->mMonoUAVWriteAccess[i] = 0;
 			}
+		}
+		else if (call_info->mono_uav_outputs)
+		{
+			for (UINT i = 0; i < mHackerContext->num_uavs; i++)
+				mHackerContext->mMonoUAVWriteAccess[i] = 0;
 		}
 	}
 	else if (call_info->mono_uav_outputs)
 	{
 		for (UINT i = 0; i < mHackerContext->num_uavs; i++)
-			mHackerContext->mMonoUAVWrite[i] = false;
+			mHackerContext->mMonoUAVWriteAccess[i] = 0;
 	}
 	if (((call_info->stereo_uav_outputs || mHackerContext->stereo_rt_bound) && !mHackerContext->mSetDepthStencilView) || (mHackerContext->mSetDepthStencilView && mHackerContext->mSetDepthStencilView->is_stereo())) {
 		//something stereo, duplicate draw
@@ -1378,15 +1399,22 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 				call_info->stereo_inputs = true;
 		}
 		else {
-			if (pUAV->second & UAVAccess::Read)
+			if ((pUAV->second & UAVAccess::Read) && (pUAV->second & UAVAccess::Write))
+			{
+				call_info->mono_read_write_uavs = true;
+				if (!pHackerUAV->mHackerResource || !pHackerUAV->mHackerResource->stereoAllowed)
+					call_info->forced_mono_read_write_uavs = true;
+				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
+				call_info->mono_uav_outputs++;
+				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (UAVAccess::Read | UAVAccess::Write);
+			}else if (pUAV->second & UAVAccess::Read)
 			{
 				//mono uav read
 				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
-			}
-			if (pUAV->second & UAVAccess::Write)
+			}else if (pUAV->second & UAVAccess::Write)
 			{
 				call_info->mono_uav_outputs++;
-				mHackerContext->mMonoUAVWrite[relativeOffset] = true;
+				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (int)UAVAccess::Write;
 			}
 			
 		}
@@ -1621,7 +1649,7 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 	//mNumPotentiallyStereoUAVsCS = 0;
 	if (mHackerContext->mSetComputeShader) {
 		StereoSRVsBeforeDispatch(&mHackerContext->mStereoSRVsCS, &mHackerContext->mNumStereoSRVsCS, mHackerContext->mSetComputeShader, &mHackerContext->cs_shader_resources);
-		call_info->stereo_inputs = mHackerContext->mNumStereoSRVsCS;
+		call_info->stereo_inputs = mHackerContext->mNumStereoSRVsCS || (call_info->mHackerBuffer && call_info->mHackerBuffer->mRightBuffer);
 		bool potentiallyStereoOutputs = false;
 		bool monoReadWrite = false;
 		for (UINT i = 0; i < mHackerContext->mSetComputeShader->mUAVs.size(); i++) {
@@ -2439,7 +2467,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Dispatch(THIS_
 	/* [annotation] */
 	__in  UINT ThreadGroupCountZ)
 {
-	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye);
+	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye, nullptr);
 	if (mHackerContext->mSetComputeShader)
 		BeforeDispatch(&data);
 	mOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
@@ -2457,55 +2485,32 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DispatchCallInfoDM data = DispatchCallInfoDM( mHackerContext->dispatch_eye );
-	//ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
-	//ID3D11Buffer* pOtherBuffer = pBufferForArgs;
-	//HackerResource* pHackerRes = nullptr;
-	//if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
-	//	if (pHackerRes->rightResource) {
-	//		data.stereo_inputs = true;
-	//		if (mHackerContext->dispatch_eye == Eye::Left)
-	//		{
-	//			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-	//			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-	//		}
-	//		else {
-	//			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-	//			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-	//		}
-	//	}
-	//	else {
-	//		pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-	//		pOtherBuffer = pCurrentBuffer;
-	//	}
-	//}
-	//if (mHackerContext->mSetComputeShader)
-	//	BeforeDispatch(&data);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
+	HackerBuffer* pHackerBuffer = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
-		if (pHackerRes->rightResource)
-			data.stereo_inputs = true;
+		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
+		if (pHackerBuffer->mRightBuffer)
+		{
+			if (mHackerContext->dispatch_eye == Eye::Left)
+			{
+				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pOtherBuffer = pHackerBuffer->mRightBuffer;
+			}
+			else {
+				pCurrentBuffer = pHackerBuffer->mRightBuffer;
+				pOtherBuffer = pHackerBuffer->mOrigBuffer;
+			}
+		}
 		else {
-			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pCurrentBuffer = pHackerBuffer->mOrigBuffer;
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
+	DispatchCallInfoDM data = DispatchCallInfoDM(mHackerContext->dispatch_eye, pHackerBuffer);
 	if (mHackerContext->mSetComputeShader)
 		BeforeDispatch(&data);
-	if (pHackerRes && pHackerRes->rightResource)
-	{
-		if (mHackerContext->dispatch_eye == Eye::Left)
-		{
-			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-		}
-		else {
-			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-			pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-		}
-	}
 	mOrigContext1->DispatchIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (data.duplicate)
 	{
@@ -4346,7 +4351,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexed(THIS_
 	/* [annotation] */
 	__in  INT BaseVertexLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM( mHackerContext->draw_eye );
+	DrawCallInfoDM c = DrawCallInfoDM( mHackerContext->draw_eye, nullptr );
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
@@ -4363,7 +4368,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Draw(THIS_
 	/* [annotation] */
 	__in  UINT StartVertexLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->Draw(VertexCount, StartVertexLocation);
@@ -4397,7 +4402,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
@@ -4420,7 +4425,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
@@ -4939,7 +4944,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawAuto(THIS)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawAuto();
@@ -4956,28 +4961,30 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
+	HackerBuffer* pHackerBuffer = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
-		if (pHackerRes->rightResource) {
-			c.stereo_inputs = true;
+		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
+		if (pHackerBuffer->mRightBuffer) 
+		{
 			if (mHackerContext->draw_eye == Eye::Left)
 			{
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pOtherBuffer = pHackerBuffer->mRightBuffer;
 			}
 			else {
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pCurrentBuffer = pHackerBuffer->mRightBuffer;
+				pOtherBuffer = pHackerBuffer->mOrigBuffer;
 			}
 		}
 		else {
-			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pCurrentBuffer = pHackerBuffer->mOrigBuffer;
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, pHackerBuffer);
 	BeforeDraw(c);
 	mOrigContext1->DrawIndexedInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.duplicate)
@@ -4993,28 +5000,29 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye);
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
+	HackerBuffer* pHackerBuffer = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes) {
-		if (pHackerRes->rightResource) {
-			c.stereo_inputs = true;
+		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
+		if (pHackerBuffer->mRightBuffer) {
 			if (mHackerContext->draw_eye == Eye::Left)
 			{
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pOtherBuffer = pHackerBuffer->mRightBuffer;
 			}
 			else {
-				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
-				pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+				pCurrentBuffer = pHackerBuffer->mRightBuffer;
+				pOtherBuffer = pHackerBuffer->mOrigBuffer;
 			}
 		}
 		else {
-			pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+			pCurrentBuffer = pHackerBuffer->mOrigBuffer;
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
+	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, pHackerBuffer);
 	BeforeDraw(c);
 	mOrigContext1->DrawInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.duplicate)

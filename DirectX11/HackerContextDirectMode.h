@@ -10,10 +10,10 @@ struct DrawContextDM : public DrawContext
 	DrawContextDM(DrawCall type,
 		UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 		UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
-		ID3D11Buffer** indirect_buffer, UINT args_offset) :
+		ID3D11Buffer** indirect_buffer, UINT args_offset, HackerBuffer *pHackerBuffer) :
 		DrawContext(type, VertexCount, IndexCount, InstanceCount,
 			FirstVertex, FirstIndex, FirstInstance, indirect_buffer, 
-			args_offset), call_info_dm(DrawCallInfoDM())
+			args_offset), call_info_dm(DrawCallInfoDM(pHackerBuffer))
 	{}
 };
 struct DispatchContextDM : public DispatchContext
@@ -21,12 +21,12 @@ struct DispatchContextDM : public DispatchContext
 	DispatchCallInfoDM call_info_dm;
 	DispatchContextDM(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) :
 		DispatchContext(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ),
-		call_info_dm(DispatchCallInfoDM())
+		call_info_dm(DispatchCallInfoDM(nullptr))
 	{}
 
-	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset) :
+	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset, HackerBuffer *pHackerBuffer) :
 		DispatchContext(indirect_buffer, args_offset),
-		call_info_dm(DispatchCallInfoDM())
+		call_info_dm(DispatchCallInfoDM(pHackerBuffer))
 	{}
 };
 // Self forward reference for the factory interface.
@@ -306,7 +306,7 @@ public:
 	std::vector<std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>> mFilteredUAVsCS;
 	UINT mNumFilteredUAVsCS;
 
-	std::vector<bool> mMonoUAVWrite;
+	std::vector<int> mMonoUAVWriteAccess;
 
 
 	HackerRasterizerState* mHackerRasterizerState;
