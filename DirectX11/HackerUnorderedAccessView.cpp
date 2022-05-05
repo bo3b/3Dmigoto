@@ -242,7 +242,7 @@ void HackerUnorderedAccessView::deferredStereoizeCreate()
 }
 
 HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *pUnorderedAccessView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11UnorderedAccessView *pRightUnorderedAccessView, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc)
-	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView), orig_desc(*pOrigDesc)
+	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView), orig_desc(*pOrigDesc), appendConsume(pOrigDesc && pOrigDesc->ViewDimension == D3D11_UAV_DIMENSION_BUFFER && ((pOrigDesc->Buffer.Flags & D3D11_BUFFER_UAV_FLAG_APPEND) || (pOrigDesc->Buffer.Flags & D3D11_BUFFER_UAV_FLAG_COUNTER)))
 {
 	if (pHackerResource) {
 		pHackerResource->origResource->AddRef();

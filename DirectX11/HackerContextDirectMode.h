@@ -111,6 +111,12 @@ namespace std {
 		}
 	};
 };
+struct SetUAV
+{
+	HackerUnorderedAccessView* pHackerUAV = nullptr;
+	ID3D11UnorderedAccessView* pRealUAV = nullptr;
+	INT UAVInitialCount = -1;
+};
 // Hierarchy:
 //  HackerContextDirectMode <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 class HackerContextDirectMode : public HackerContext
@@ -303,7 +309,7 @@ public:
 	std::vector<std::pair<UINT, std::pair<HackerShaderResourceView*, Eye>*>> mStereoSRVsCS;
 	UINT mNumStereoSRVsCS;
 
-	std::vector<std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>> mFilteredUAVsCS;
+	std::vector<std::pair<std::pair<UINT, UAVAccess>*, SetUAV*>> mFilteredUAVsCS;
 	UINT mNumFilteredUAVsCS;
 
 	std::vector<int> mMonoUAVWriteAccess;
@@ -348,14 +354,15 @@ public:
 	UINT num_rtvs;
 
 	UINT uav_start_slot;
-	int uav_initial_counts;
+	std::vector<INT> uav_initial_counts;
+	//int uav_initial_counts;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> vs_shader_resources;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> ps_shader_resources;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> hs_shader_resources;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> gs_shader_resources;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> ds_shader_resources;
 	std::vector<std::pair<HackerShaderResourceView*, Eye>> cs_shader_resources;
-	std::vector<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>> cs_unordered_access_views;
+	std::vector<SetUAV> cs_unordered_access_views;
 
 	/*** IUnknown methods ***/
 

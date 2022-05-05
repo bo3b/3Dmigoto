@@ -12,6 +12,8 @@ public:
 	void Delete();
 	void deferred_stereoize(HackerContextDirectMode *pContext);
 
+	bool appendConsume;
+
 	D3D11_UNORDERED_ACCESS_VIEW_DESC orig_desc;
 
 	//D3D11_UNORDERED_ACCESS_VIEW_DESC right_desc;

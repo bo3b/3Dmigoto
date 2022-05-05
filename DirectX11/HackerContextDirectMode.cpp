@@ -66,7 +66,7 @@ HackerContextDirectMode::HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11
 	ds_shader_resources(std::vector<std::pair<HackerShaderResourceView*, Eye>>(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, std::make_pair(nullptr, Left))),
 	cs_shader_resources(std::vector<std::pair<HackerShaderResourceView*, Eye>>(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, std::make_pair(nullptr, Left))),
 	shader_resource_views_to_set(std::vector<ID3D11ShaderResourceView*>(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullptr)),
-	cs_unordered_access_views(std::vector<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>>(UAVSlotCount, std::make_pair(nullptr, nullptr))),
+	cs_unordered_access_views(std::vector<SetUAV>(UAVSlotCount, SetUAV())),
 	unordered_access_views_to_set(std::vector<ID3D11UnorderedAccessView*>(UAVSlotCount, nullptr)),
 	transform_applied(false),
 	mHackerRasterizerState(nullptr),
@@ -108,12 +108,13 @@ HackerContextDirectMode::HackerContextDirectMode(ID3D11Device1 *pDevice1, ID3D11
 	, mNumOtherEyeSwitch(0)
 	, mStereoSRVsCS(std::vector<std::pair<UINT, std::pair<HackerShaderResourceView*, Eye>*>>(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, std::make_pair(0, nullptr)))
 	, mNumStereoSRVsCS(0)
-	, mFilteredUAVsCS(std::vector<std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>>(UAVSlotCount, std::make_pair(nullptr, nullptr)))
+	, mFilteredUAVsCS(std::vector<std::pair<std::pair<UINT, UAVAccess>*, SetUAV*>>(UAVSlotCount, std::make_pair(nullptr, nullptr)))
 	, mNumFilteredUAVsCS(0)
 	, mMonoUAVWriteAccess(std::vector<int>(UAVSlotCount, 0))
 	, setSep(FLT_MAX)
 	, setConv(FLT_MAX)
 	, cbParamUsed(false)
+	, uav_initial_counts(std::vector<INT>(UAVSlotCount, -1))
 	//, computeShaderFixCreateParams(false)
 {
 	mContextProxy = new HackerContextDirectModeProxy(pDevice1, pContext1, this);
@@ -3637,11 +3638,11 @@ void HackerContextDirectMode::ReleaseBoundResources()
 		if (pSRV->first)
 			pSRV->first->Release();
 	}
-	std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pUAV = nullptr;
+	SetUAV* pUAV = nullptr;
 	for (UINT i = 0; i < UAVSlotCount; i++) {
 		pUAV = &cs_unordered_access_views[i];
-		if (pUAV->first)
-			pUAV->first->Release();
+		if (pUAV->pHackerUAV)
+			pUAV->pHackerUAV->Release();
 	}
 	HackerRenderTargetView* pExistingRTV = nullptr;
 	for (UINT i = 0; i < num_rtvs; i++)
@@ -4188,13 +4189,14 @@ void HackerContextDirectMode::StateCleared()
 		}
 	}
 
-	std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pUAV = nullptr;
+	SetUAV* pUAV = nullptr;
 	for (UINT i = 0; i < UAVSlotCount; i++) {
 		pUAV = &cs_unordered_access_views[i];
-		if (pUAV->first)
+		if (pUAV->pHackerUAV)
 		{
-			pUAV->first->Release();
-			pUAV->first = nullptr;
+			pUAV->pHackerUAV->Release();
+			pUAV->pHackerUAV = nullptr;
+			//pUAV->UAVInitialCount = -1;
 		}
 	}
 	HackerRenderTargetView** pExistingRTV = nullptr;

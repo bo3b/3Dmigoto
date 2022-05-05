@@ -153,23 +153,23 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCal
 	int oe_last_emplaced_reg = -2;
 	SwitchUAVsBatch *pCurrentBatch = nullptr;
 	mHackerContext->NumBatchesUAVsCS = 0;
-	UINT UAVInitialCounts = -1;
+	//UINT UAVInitialCounts = -1;
 	for (i = 0; i < mHackerContext->mNumFilteredUAVsCS; i++) {
 		//std::pair<UINT, std::pair<std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*, UAVAccess>> *pUAV = &mPotentiallyStereoUAVsCS[i];
 		//std::pair<UINT, UAVAccess>* pUAVBinding = &mHackerContext->mSetComputeShader->mUAVs[i];
-		std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*> *pUAV = &mHackerContext->mFilteredUAVsCS[i];
+		std::pair<std::pair<UINT, UAVAccess>*, SetUAV*> *pUAV = &mHackerContext->mFilteredUAVsCS[i];
 		LogDebug("mHackerContext->mSetComputeShader->mUAVs bind - %i \n", pUAV->first->first);
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
-		if (!pUAV->second->first->is_stereo())
+		if (!pUAV->second->pHackerUAV->is_stereo())
 		{
-			if ((pUAV->first->second & UAVAccess::Write) && (call_info->stereo_inputs || (pUAV->first->second & UAVAccess::Read)) && pUAV->second->first->mHackerResource && pUAV->second->first->mHackerResource->stereoAllowed)
-				pUAV->second->first->deferred_stereoize(mHackerContext);
+			if ((pUAV->first->second & UAVAccess::Write) && (call_info->stereo_inputs || (pUAV->first->second & UAVAccess::Read)) && pUAV->second->pHackerUAV->mHackerResource && pUAV->second->pHackerUAV->mHackerResource->stereoAllowed)
+				pUAV->second->pHackerUAV->deferred_stereoize(mHackerContext);
 		}
 		LogDebug("SwitchUAVsBeforeDispatchDuplicate - %i \n", i);
 		if (last_emplaced_reg + 1 != pUAV->first->first)
 		{
 			if (mHackerContext->switch_before_dispatch.numViews) {
-				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 				mHackerContext->switch_before_dispatch.numViews = 0;
 			}
 			last_emplaced_reg = -2;
@@ -179,25 +179,26 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCal
 			pCurrentBatch = nullptr;
 			oe_last_emplaced_reg = -2;
 		}
-		ID3D11UnorderedAccessView *pCurrentUAV = pUAV->second->first->get(mHackerContext->dispatch_eye, pUAV->first->second);
-		if (pUAV->second->second != pCurrentUAV)
+		ID3D11UnorderedAccessView *pCurrentUAV = pUAV->second->pHackerUAV->get(mHackerContext->dispatch_eye, pUAV->first->second);
+		if (pUAV->second->pRealUAV != pCurrentUAV)
 		{
 			if (!call_info->duplicate)
-				pUAV->second->second = pCurrentUAV;
+				pUAV->second->pRealUAV = pCurrentUAV;
 			else
-				pUAV->second->second = pUAV->second->first->get(call_info->other_eye, pUAV->first->second);
+				pUAV->second->pRealUAV = pUAV->second->pHackerUAV->get(call_info->other_eye, pUAV->first->second);
 			if (mHackerContext->switch_before_dispatch.numViews == 0)
 				mHackerContext->switch_before_dispatch.startSlot = pUAV->first->first;
 			mHackerContext->switch_before_dispatch.uavs[mHackerContext->switch_before_dispatch.numViews] = pCurrentUAV;// pUAV->second->first->get(mHackerContext->dispatch_eye);
+			mHackerContext->switch_before_dispatch.initialCounts[mHackerContext->switch_before_dispatch.numViews] = pUAV->second->UAVInitialCount;
 			mHackerContext->switch_before_dispatch.numViews++;
 			last_emplaced_reg = pUAV->first->first;
 		}
 		else {
 			if (call_info->duplicate)
-				pUAV->second->second = pUAV->second->first->get(call_info->other_eye, pUAV->first->second);// call_info->other_eye;
+				pUAV->second->pRealUAV = pUAV->second->pHackerUAV->get(call_info->other_eye, pUAV->first->second);// call_info->other_eye;
 			if (mHackerContext->switch_before_dispatch.numViews)
 			{
-				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 				mHackerContext->switch_before_dispatch.numViews = 0;
 			}
 			last_emplaced_reg = -2;
@@ -208,12 +209,13 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCal
 			pCurrentBatch->startSlot = pUAV->first->first;
 			pCurrentBatch->numViews = 0;
 		}
-		pCurrentBatch->uavs[pCurrentBatch->numViews] = pUAV->second->first->get(call_info->other_eye, pUAV->first->second);
+		pCurrentBatch->uavs[pCurrentBatch->numViews] = pUAV->second->pHackerUAV->get(call_info->other_eye, pUAV->first->second);
+		pCurrentBatch->initialCounts[pCurrentBatch->numViews] = pUAV->second->UAVInitialCount;
 		pCurrentBatch->numViews++;
 		oe_last_emplaced_reg = pUAV->first->first;
 	}
 	if (mHackerContext->switch_before_dispatch.numViews)
-		mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+		mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 }
 void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatch(DispatchCallInfoDM* call_info)
 {
@@ -224,39 +226,39 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatch(DispatchCallInfoDM* 
 	int last_emplaced_reg = -2;
 //	UINT reg = 0;
 	UINT i;
-	UINT UAVInitialCounts = -1;
 	for (i = 0; i < mHackerContext->mNumFilteredUAVsCS; i++) {
 		//std::pair<UINT, UAVAccess>* pUAVBinding = &mHackerContext->mSetComputeShader->mUAVs[i];
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
-		std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pUAV = &mHackerContext->mFilteredUAVsCS[i];
+		std::pair<std::pair<UINT, UAVAccess>*, SetUAV*>* pUAV = &mHackerContext->mFilteredUAVsCS[i];
 		if (last_emplaced_reg + 1 != pUAV->first->first)
 		{
 			if (mHackerContext->switch_before_dispatch.numViews) {
-				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 				mHackerContext->switch_before_dispatch.numViews = 0;
 			}
 			last_emplaced_reg = -2;
 		}
-		if (pUAV->second->second != pUAV->second->first->mOrigUnorderedAccessView)//pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second))
+		if (pUAV->second->pRealUAV != pUAV->second->pHackerUAV->mOrigUnorderedAccessView)//pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second))
 		{
-			pUAV->second->second = pUAV->second->first->mOrigUnorderedAccessView;// pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second);
+			pUAV->second->pRealUAV = pUAV->second->pHackerUAV->mOrigUnorderedAccessView;// pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second);
 			if (mHackerContext->switch_before_dispatch.numViews == 0)
 				mHackerContext->switch_before_dispatch.startSlot = pUAV->first->first;
-			mHackerContext->switch_before_dispatch.uavs[mHackerContext->switch_before_dispatch.numViews] = pUAV->second->first->mOrigUnorderedAccessView;// pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second);
+			mHackerContext->switch_before_dispatch.uavs[mHackerContext->switch_before_dispatch.numViews] = pUAV->second->pHackerUAV->mOrigUnorderedAccessView;// pSetUAV->first->get(mHackerContext->dispatch_eye, pUAVBinding->second);
+			mHackerContext->switch_before_dispatch.initialCounts[mHackerContext->switch_before_dispatch.numViews] = pUAV->second->UAVInitialCount;
 			mHackerContext->switch_before_dispatch.numViews++;
 			last_emplaced_reg = pUAV->first->first;
 		}
 		else {
 			if (mHackerContext->switch_before_dispatch.numViews)
 			{
-				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+				mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 				mHackerContext->switch_before_dispatch.numViews = 0;
 			}
 			last_emplaced_reg = -2;
 		}
 	}
 	if (mHackerContext->switch_before_dispatch.numViews)
-		mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), &UAVInitialCounts);
+		mOrigContext1->CSSetUnorderedAccessViews(mHackerContext->switch_before_dispatch.startSlot, mHackerContext->switch_before_dispatch.numViews, mHackerContext->switch_before_dispatch.uavs.data(), (UINT*)mHackerContext->switch_before_dispatch.initialCounts.data());
 }
 void HackerContextDirectModeProxy::BindBuffersVS(ID3D11ShaderResourceView** ppCurrentlyBound, EyeBufferPair* pEyeBufferPair, DrawCallInfoDM* call_info)
 {
@@ -290,10 +292,9 @@ void HackerContextDirectModeProxy::BindBuffersCS(ID3D11ShaderResourceView** ppCu
 
 void HackerContextDirectModeProxy::SwitchUAVs()
 {
-	UINT UAVInitialCounts = -1;
 	for (UINT i = 0; i < mHackerContext->NumBatchesUAVsCS; i++) {
 		SwitchUAVsBatch *pBatch = &mHackerContext->switch_after_dispatch_cs[i];
-		mOrigContext1->CSSetUnorderedAccessViews(pBatch->startSlot, pBatch->numViews, pBatch->uavs.data(), &UAVInitialCounts);
+		mOrigContext1->CSSetUnorderedAccessViews(pBatch->startSlot, pBatch->numViews, pBatch->uavs.data(), (UINT*)pBatch->initialCounts.data());
 	}
 }
 
@@ -687,13 +688,13 @@ void HackerContextDirectModeProxy::SwitchDMOutputMergerLeft()
 {
 	LogDebug("SwitchDMOutputMergerLeft \n");
 	//UINT UAVInitialCounts = -1;
-	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(mHackerContext->num_rtvs, mHackerContext->render_targets_left.data(), mHackerContext->mSetDepthStencilView != nullptr ? mHackerContext->mSetDepthStencilView->mLeftWindow : nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_left.data(), (UINT*)&mHackerContext->uav_initial_counts);
+	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(mHackerContext->num_rtvs, mHackerContext->render_targets_left.data(), mHackerContext->mSetDepthStencilView != nullptr ? mHackerContext->mSetDepthStencilView->mLeftWindow : nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_left.data(), (UINT*)mHackerContext->uav_initial_counts.data());
 }
 void HackerContextDirectModeProxy::SwitchDMOutputMergerRight()
 {
 	LogDebug("SwitchDMOutputMergerRight \n");
 	//UINT UAVInitialCounts = -1;
-	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(mHackerContext->num_rtvs, mHackerContext->render_targets_right.data(), mHackerContext->mSetDepthStencilView != nullptr ? mHackerContext->mSetDepthStencilView->mRightWindow : nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_right.data(), (UINT*)&mHackerContext->uav_initial_counts);
+	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(mHackerContext->num_rtvs, mHackerContext->render_targets_right.data(), mHackerContext->mSetDepthStencilView != nullptr ? mHackerContext->mSetDepthStencilView->mRightWindow : nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_right.data(), (UINT*)mHackerContext->uav_initial_counts.data());
 }
 void HackerContextDirectModeProxy::SwitchDMRenderTargetsLeft()
 {
@@ -711,13 +712,13 @@ void HackerContextDirectModeProxy::SwitchDMUAVsLeft()
 {
 	LogDebug("SwitchDMUAVsLeft \n");
 	//UINT UAVInitialCounts = -1;
-	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_left.data(), (UINT*)&mHackerContext->uav_initial_counts);
+	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_left.data(), (UINT*)mHackerContext->uav_initial_counts.data());
 }
 void HackerContextDirectModeProxy::SwitchDMUAVsRight()
 {
 	LogDebug("SwitchDMUAVsRight \n");
 	//UINT UAVInitialCounts = -1;
-	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_right.data(), (UINT*)&mHackerContext->uav_initial_counts);
+	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL, nullptr, nullptr, mHackerContext->uav_start_slot, mHackerContext->num_uavs, mHackerContext->unordered_access_views_right.data(), (UINT*)mHackerContext->uav_initial_counts.data());
 }
 //void HackerContextDirectModeProxy::SwitchDMDepthStencilRight()
 //{
@@ -1654,11 +1655,11 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 		bool monoReadWrite = false;
 		for (UINT i = 0; i < mHackerContext->mSetComputeShader->mUAVs.size(); i++) {
 			std::pair<UINT, UAVAccess> *pUAVBound = &mHackerContext->mSetComputeShader->mUAVs[i];
-			std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pUAV = &(mHackerContext->cs_unordered_access_views)[pUAVBound->first];
-			if (pUAV->first)
+			SetUAV* pUAV = &(mHackerContext->cs_unordered_access_views)[pUAVBound->first];
+			if (pUAV->pHackerUAV)
 			{
-				if (pUAV->first->is_stereo()) {
-					std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
+				if (pUAV->pHackerUAV->is_stereo()) {
+					std::pair<std::pair<UINT, UAVAccess>*, SetUAV*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
 					pFilteredUAV->first = pUAVBound;
 					pFilteredUAV->second = pUAV;
 					mHackerContext->mNumFilteredUAVsCS++;
@@ -1670,12 +1671,12 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 				}
 				else if (pUAVBound->second & UAVAccess::Write)
 				{
-					if (pUAV->first->mHackerResource && pUAV->first->mHackerResource->stereoAllowed)
+					if (pUAV->pHackerUAV->mHackerResource && pUAV->pHackerUAV->mHackerResource->stereoAllowed)
 						potentiallyStereoOutputs = true;
 					else if (pUAVBound->second & UAVAccess::Read)
 						monoReadWrite = true;
 
-					std::pair<std::pair<UINT, UAVAccess>*, std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
+					std::pair<std::pair<UINT, UAVAccess>*, SetUAV*>* pFilteredUAV = &mHackerContext->mFilteredUAVsCS[mHackerContext->mNumFilteredUAVsCS];
 					pFilteredUAV->first = pUAVBound;
 					pFilteredUAV->second = pUAV;
 					mHackerContext->mNumFilteredUAVsCS++;
@@ -3244,30 +3245,34 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSSetUnorderedAccessViews(THIS
 			{
 				HackerUnorderedAccessView *newUAV = ppHackerUnorderedAccessViews[i];
 				ID3D11UnorderedAccessView* toSet = nullptr;
-				std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*> *existingUAV = &(mHackerContext->cs_unordered_access_views[StartSlot + i]);
+				SetUAV *existingUAV = &(mHackerContext->cs_unordered_access_views[StartSlot + i]);
 				if (newUAV)
 				{
 					newUAV->mOrigUnorderedAccessView->AddRef();
-					if (existingUAV->first)
-						existingUAV->first->Release();
+					if (existingUAV->pHackerUAV)
+						existingUAV->pHackerUAV->Release();
 					LogDebug(" set unordered access view %p \n", newUAV);
 					if (newUAV->is_stereo()) {
 						LogDebug(" is_stereo \n");
 						toSet = newUAV->get(mHackerContext->dispatch_eye);
 					}
-					else //{
-						//if (newUAV->mHackerResource)
-							toSet = newUAV->mOrigUnorderedAccessView;
+					else 
+						toSet = newUAV->mOrigUnorderedAccessView;
+					if (pUAVInitialCounts && newUAV->appendConsume)
+						existingUAV->UAVInitialCount = pUAVInitialCounts[i];
+					else
+						existingUAV->UAVInitialCount = -1;
 				}
 				else {
-					if (existingUAV->first)
-						existingUAV->first->Release();
+					if (existingUAV->pHackerUAV)
+						existingUAV->pHackerUAV->Release();
 					toSet = nullptr;
+					existingUAV->UAVInitialCount = -1;
 				}
 
 				mHackerContext->unordered_access_views_to_set[i] = toSet;
-				existingUAV->first = newUAV;
-				existingUAV->second = toSet;
+				existingUAV->pHackerUAV = newUAV;
+				existingUAV->pRealUAV = toSet;
 			}
 			ppOrigUnorderedAccessViews = mHackerContext->unordered_access_views_to_set.data();
 		}
@@ -3933,10 +3938,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSGetUnorderedAccessViews(THIS
 			UINT x = 0;
 			for (UINT i = StartSlot; x < NumUAVs; i++)
 			{
-				std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*> *pUAVs = &mHackerContext->cs_unordered_access_views[i];
-				if (pUAVs->first)
-					pUAVs->first->AddRef();
-				ppUnorderedAccessViews[x] = reinterpret_cast<ID3D11UnorderedAccessView*>(pUAVs->first);
+				SetUAV *pUAVs = &mHackerContext->cs_unordered_access_views[i];
+				if (pUAVs->pHackerUAV)
+					pUAVs->pHackerUAV->AddRef();
+				ppUnorderedAccessViews[x] = reinterpret_cast<ID3D11UnorderedAccessView*>(pUAVs->pHackerUAV);
 				x++;
 			}
 		}
@@ -4742,10 +4747,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 	{
 		//mHackerContext->num_uavs = NumUAVs;
 		mHackerContext->uav_start_slot = UAVStartSlot;
-		if (pUAVInitialCounts)
-			mHackerContext->uav_initial_counts = *pUAVInitialCounts;
-		else
-			mHackerContext->uav_initial_counts = -1;
+		//if (pUAVInitialCounts)
+		//	mHackerContext->uav_initial_counts = *pUAVInitialCounts;
+		//else
+		//	mHackerContext->uav_initial_counts = -1;
 		mHackerContext->stereo_uav_bound = false;
 		mHackerContext->mono_uavs_bound = 0;
 		HackerUnorderedAccessView *const*ppHackerUnorderedAccessViews = reinterpret_cast<HackerUnorderedAccessView*const*>(ppUnorderedAccessViews);
@@ -4793,6 +4798,10 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 						mHackerContext->unordered_access_views_right[i] = nullptr;
 					}
 					*ppExistingUAV = pUAV;
+					if (pUAVInitialCounts && pUAV->appendConsume)
+						mHackerContext->uav_initial_counts[i] = pUAVInitialCounts[i];
+					else
+						mHackerContext->uav_initial_counts[i] = -1;
 				}
 				else {
 					if (*ppExistingUAV)
@@ -4801,6 +4810,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 					mHackerContext->unordered_access_views_left[i] = nullptr;
 					mHackerContext->unordered_access_views_right[i] = nullptr;
 					*ppExistingUAV = nullptr;
+					mHackerContext->uav_initial_counts[i] = -1;
 				}
 			}
 			for (UINT i = NumUAVs; i < mHackerContext->num_uavs; i++)

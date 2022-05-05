@@ -84,7 +84,12 @@ struct SwitchUAVsBatch
 	UINT startSlot;
 	UINT numViews;
 	std::vector<ID3D11UnorderedAccessView*> uavs;
-	SwitchUAVsBatch(UINT UAVSlotCount) : startSlot(0), numViews(0), uavs(std::vector<ID3D11UnorderedAccessView*>(UAVSlotCount, nullptr))
+	std::vector<INT> initialCounts;
+	SwitchUAVsBatch(UINT UAVSlotCount) 
+		:	startSlot(0), 
+			numViews(0), 
+			uavs(std::vector<ID3D11UnorderedAccessView*>(UAVSlotCount, nullptr)), 
+			initialCounts(std::vector<INT>(UAVSlotCount, -1))
 	{
 
 	};
