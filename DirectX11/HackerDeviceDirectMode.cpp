@@ -6953,6 +6953,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 		hash = data_hash = crc32c_hw(hash, pInitialData->pSysMem, pDesc->ByteWidth);
 	if (pDesc)
 		hash = crc32c_hw(hash, pDesc, sizeof(D3D11_BUFFER_DESC));
+	LogDebug("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
 
 	// Override custom settings?
 	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
