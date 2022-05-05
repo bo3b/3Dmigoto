@@ -11239,8 +11239,10 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 					if (pUAVs)
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						if (insOperands[1].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW)
+						if (insOperands[1].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW) {
+							_uavs[insOperands[1].operand_reg] |= UAVAccess::Read;
 							_uavs[insOperands[1].operand_reg] |= UAVAccess::Write;
+						}
 						insOperands.clear();
 					}
 					break;
