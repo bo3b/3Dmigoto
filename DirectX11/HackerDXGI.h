@@ -292,6 +292,13 @@ protected:
 	void Delete();
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
+	HRESULT ResizeFakeSwapChain(UINT BufferCount,
+		/* [in] */ UINT Width,
+		/* [in] */ UINT Height,
+		/* [in] */ DXGI_FORMAT NewFormat,
+		/* [in] */ UINT SwapChainFlags,
+		UINT currentWidth,
+		UINT currentHeight);
 	bool mOrigUAV;
 	bool mOrigSRV;
 	//void RunFrameActions();
