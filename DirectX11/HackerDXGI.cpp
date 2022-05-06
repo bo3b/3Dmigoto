@@ -235,13 +235,13 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		fake_back_buffer->Release();
 	}
 	else {
+		new_desc.ArraySize *= 2;
+		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
 		if (FAILED(hr))
 			LogDebug(" failed to create fake back buffer \n");
 		else
 			mHackerDeviceDM->migotoResourceCount++;
-		new_desc.ArraySize *= 2;
-		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 	}
 	pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
