@@ -657,13 +657,13 @@ void InternalDimensionsSet()
 	}
 }
 
-void ClipCursor()
+void ClipCursor(bool fullscreen)
 {
 	if (G->upscaling_hooks_enabled)
 	{
 		G->cursor_clip_hooks_armed = true;
 		CURSORINFO ci;
-		if (G->disable_cursor_pos_hooking_if_hidden || (trampoline_GetCursorInfo(&ci) && (ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING))))
+		if (fullscreen && (G->disable_cursor_pos_hooking_if_hidden || (trampoline_GetCursorInfo(&ci) && (ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING)))))
 		{
 			RECT rect;
 			rect.top = 0;

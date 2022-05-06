@@ -733,8 +733,7 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-	if (!origSwapChainDesc->Windowed)
-		ClipCursor();
+	ClipCursor(!origSwapChainDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
@@ -834,8 +833,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-	if (!origSwapChainDesc->Windowed)
-		ClipCursor();
+	ClipCursor(!origSwapChainDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
@@ -898,8 +896,7 @@ void wrap_swap_chain_d3d9(
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppHackerSwapChain = swapchainWrap;
-	if (!origSwapChainDesc->Windowed)
-		ClipCursor();
+	ClipCursor(!origSwapChainDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
 }
@@ -1017,8 +1014,7 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppHackerSwapChain = hackerSwapChain;
-	if (origFullscreenDesc && !origFullscreenDesc->Windowed)
-		ClipCursor();
+	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
 }
@@ -1132,8 +1128,7 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-	if (origFullscreenDesc && !origFullscreenDesc->Windowed)
-		ClipCursor();
+	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
@@ -1226,8 +1221,7 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-	if (origFullscreenDesc && !origFullscreenDesc->Windowed)
-		ClipCursor();
+	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	G->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }

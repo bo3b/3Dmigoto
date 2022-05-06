@@ -1532,10 +1532,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 		if (!FAILED(hr))
 		{
 			G->cursor_clip_hooks_armed = false;
-			if (fullscreen)
-				ClipCursor();
-			else
-				real_ClipCursor(nullptr);
+			ClipCursor(fullscreen);
 		}
 		G->upscaling_hooks_armed = true;
 		LogInfo("  returns %x\n", hr);
@@ -3831,10 +3828,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	if (!FAILED(hr))
 	{
 		G->cursor_clip_hooks_armed = false;
-		if (fullscreen)
-			ClipCursor();
-		else
-			real_ClipCursor(nullptr);
+		ClipCursor(fullscreen);
 	}
 	G->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
