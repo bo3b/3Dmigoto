@@ -84,7 +84,8 @@
 #include <algorithm>
 #include <d3d11_4.h>
 #include "HackerRasterizerState.h"
-
+#include "HackerRenderTargetView.h"
+#include "HackerUnorderedAccessView.h"
 // The SR SDK is x64 only, so only include these items then.
 #ifdef _WIN64
 	#include "SR\SpatialLabs3D.h"
@@ -1567,6 +1568,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	LogDebug("HackerSwapChainDirectMode::ResizeBuffers(%s@%p) BufferCount - %i, Width - %i, Height - %i, Format - %i, Flags - %i \n", type_name(this), this, BufferCount, Width, Height, NewFormat, SwapChainFlags);
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
+		UINT currentWidth = mHackerBackBuffers[0]->orig_desc.Width;
+		UINT currentHeight = mHackerBackBuffers[0]->orig_desc.Height;
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
@@ -1579,11 +1582,63 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1) {
+				//work around for Dark Souls Remastered, crashes on launch as an back buffer RTV is still bound at the first ResizeBuffers.
+				//needs further investigation, but I don't see any attempt made by the game to unbind the RTV in the log. 
+				//resizes fine if force_stereo == 0, but fails to resize the fake back buffer. I am wondering if its possibly something to do with the type of swapchain?
+				//perhaps it errors for our fake swapchain but throws a warning and auto-unbinds in the games usual swapchain?
+				//can of course set create_fake_swap_chain_if_possible to zero to avoid this entirely, as a fake swap chain isn't neccessary for this game
+				int i;
+				HackerDepthStencilView* dsv = nullptr;
+				HackerRenderTargetView* rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
+				mHackerContextDM->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, (ID3D11RenderTargetView**)rtvs, (ID3D11DepthStencilView**)&dsv);
+				UINT NumRTVs = 0;
+				for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; i++) {
+					if (rtvs[i]) {
+						if (rtvs[i]->mHackerResource == mHackerBackBuffers[0]) {
+							rtvs[i]->Release();
+							rtvs[i] = nullptr;
+						}
+						else
+							NumRTVs = i + 1;
+					}	
+				}
+				UINT UAVStartSlot = NumRTVs;
+				UINT NumUAVs = mHackerDeviceDM->UAVSlotCount - UAVStartSlot;
+				std::vector<HackerUnorderedAccessView*> uavs = std::vector<HackerUnorderedAccessView*>(mHackerDevice->UAVSlotCount, nullptr);
+				mHackerContextDM->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, UAVStartSlot, NumUAVs, (ID3D11UnorderedAccessView**)uavs.data());
+				for (i = 0; i < NumUAVs; i++) {
+					if (uavs[i]) {
+						if (uavs[i]->mHackerResource == mHackerBackBuffers[0]) {
+							uavs[i]->Release();
+							uavs[i] = nullptr;
+						}
+					}
+				}
+				static const vector<UINT> uav_counts = vector<UINT>(mHackerDeviceDM->UAVSlotCount, -1);
+				mHackerContextDM->OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, (ID3D11RenderTargetView**)rtvs, dsv,
+					UAVStartSlot, NumUAVs, (ID3D11UnorderedAccessView**)uavs.data(), uav_counts.data());
+
+				for (i = 0; i < NumRTVs; i++) {
+					if (rtvs[i])
+						rtvs[i]->Release();
+				}
+
+				if (dsv)
+					dsv->Release();
+
+				for (i = 0; i < NumUAVs; i++) {
+					if (uavs[i])
+						uavs[i]->Release();
+				}
+
 				UINT Flags = SwapChainFlags;
 				Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
 				hr = mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
-				if (FAILED(hr))
+				if (FAILED(hr)) {
 					LogDebug(" failed to resize fake swapchain - %i \n", hr);
+					CreateFakeBackBufferResources(0, currentWidth, currentHeight);
+					CreateRealBackBufferResources();
+				}
 			}
 		}
 		G->upscaling_hooks_armed = true;
