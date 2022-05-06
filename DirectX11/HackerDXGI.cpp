@@ -2775,13 +2775,7 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 	//	mFakeBackBuffer->Release();
 	//	mHackerDeviceDM->migotoResourceCount--;
 	//}
-	if (!mFakeSwapChain1)
-	{
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-			mHackerBackBuffers[i]->Release();
-			mHackerDeviceDM->migotoResourceCount--;
-		}
-	}
+	
 	//mHackerBackBuffers.clear();
 	//if (mHackerDeviceDM->mBackBufferRenderTargetView)
 	//{
@@ -2812,6 +2806,14 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 	if (mHackerDeviceDM->mFakeBackBufferRTVRight) {
 		mHackerDeviceDM->mFakeBackBufferRTVRight->Release();
 		mHackerDeviceDM->migotoResourceCount--;
+	}
+
+	if (!mFakeSwapChain1)
+	{
+		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
+			mHackerBackBuffers[i]->Release();
+			mHackerDeviceDM->migotoResourceCount--;
+		}
 	}
 }
 // -----------------------------------------------------------------------------
