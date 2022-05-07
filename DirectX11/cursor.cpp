@@ -397,11 +397,7 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 			// hook let's just call that and allow it to take care
 			// of any other edge cases we may not know about (like
 			// HTERROR):
-			upscaling_hooks_armed = G->upscaling_hooks_armed;
-			G->upscaling_hooks_armed = false;
-			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
-			G->upscaling_hooks_armed = upscaling_hooks_armed;
-			return ret;
+			return trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
 		}
 
 		// Return false to allow children to set their class cursor:
@@ -450,11 +446,7 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 			return ret;
 		}
 	}
-	upscaling_hooks_armed = G->upscaling_hooks_armed;
-	G->upscaling_hooks_armed = false;
-	ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
-	G->upscaling_hooks_armed = upscaling_hooks_armed;
-	return ret;
+	return trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
 }
 
 static LRESULT WINAPI Hooked_DefWindowProcA(_In_ HWND hWnd, _In_ UINT Msg, _In_ WPARAM wParam, _In_ LPARAM lParam)
