@@ -121,22 +121,22 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	if (G->hWnd && hWnd == G->hWnd)
 	{
 		if (G->SCREEN_UPSCALING != 0) {
-			if (G->upscaling_hooks_armed && G->set_window_pos_hook_armed && cx != 0 && cy != 0)
+			if (cx != 0 && cy != 0)
 			{
-				if (heuristic_could_be_possible_resolution(cx, cy))
+				if (G->upscaling_hooks_armed && G->set_window_pos_hook_armed && heuristic_could_be_possible_resolution(cx, cy))
 				{
 					G->GAME_INTERNAL_WIDTH = cx;
 					G->GAME_INTERNAL_HEIGHT = cy;
 					InternalDimensionsSet();
 				}
 				// Force desired upscaled resolution (only when desired resolution is provided!)
-				if (cx != 0 && cy != 0) {
+				if (G->SCREEN_WIDTH > 0) {
 					cx = G->SCREEN_WIDTH;
 					cy = G->SCREEN_HEIGHT;
 				}
-				X = 0;
-				Y = 0;
 			}
+			X = 0;
+			Y = 0;
 		}
 		else if (G->SCREEN_FULLSCREEN == 2) {
 			// Do nothing - passing this call through could change the game
@@ -145,11 +145,7 @@ static BOOL WINAPI Hooked_SetWindowPos(
 		}
 
 	}
-	bool upscaling_hooks_armed = G->upscaling_hooks_armed;
-	G->upscaling_hooks_armed = false;
-	BOOL ret = fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-	G->upscaling_hooks_armed = upscaling_hooks_armed;
-	return ret;
+	return fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
 
 void InstallSetWindowPosHook()

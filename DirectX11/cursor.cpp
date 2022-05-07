@@ -498,14 +498,11 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			}
 			else {
 				if (G->GAME_INTERNAL_WIDTH > 0) {
-					WINDOWPOS gamePos;
-					gamePos.x = pPos->x;
-					gamePos.y = pPos->y;
-					gamePos.cx = G->GAME_INTERNAL_WIDTH;
-					gamePos.cy = G->GAME_INTERNAL_HEIGHT;
+					pPos->cx = G->GAME_INTERNAL_WIDTH;
+					pPos->cy = G->GAME_INTERNAL_HEIGHT;
 					upscaling_hooks_armed = G->upscaling_hooks_armed;
 					G->upscaling_hooks_armed = true;
-					res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)&gamePos);
+					res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)&pPos);
 					G->upscaling_hooks_armed = upscaling_hooks_armed;
 					if (G->SCREEN_WIDTH > 0)
 					{
