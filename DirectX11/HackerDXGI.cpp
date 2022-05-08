@@ -214,7 +214,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		LogDebug(" failed to get back buffer \n");
 		return;
 	}
-	HackerBackBuffer *pHackerBackBuffer = nullptr;
+	HackerTexture2D *pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC bb_desc;
 	back_buffer->GetDesc(&bb_desc);
 	LogDebug("back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
@@ -236,6 +236,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		}
 		fake_back_buffer->GetDesc(&new_desc);
 		fake_back_buffer->Release();
+		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	}
 	else {
 		new_desc.ArraySize *= 2;
@@ -245,8 +246,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			LogDebug(" failed to create fake back buffer \n");
 		else
 			mHackerDeviceDM->migotoResourceCount++;
+		pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	}
-	pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
@@ -2422,10 +2423,8 @@ void HackerSwapChainDirectMode::Delete()
 	else
 	{
 		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-			if (mHackerBackBuffers[i]->Release() == 0) {
-				mHackerBackBuffers[i]->Delete();
+			if (mHackerBackBuffers[i]->Release() == 0)
 				mHackerDeviceDM->migotoResourceCount--;
-			}
 		}
 	}
 }
@@ -2445,8 +2444,7 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 	for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; i++) {
 		if (rtvs[i]) {
 			if (rtvs[i]->mHackerResource == mHackerBackBuffers[0]) {
-				if (rtvs[i]->Release() == 0)
-					rtvs[i]->Delete();
+				rtvs[i]->Release();
 				rtvs[i] = nullptr;
 			}
 			else
@@ -2460,8 +2458,7 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 	for (i = 0; i < NumUAVs; i++) {
 		if (uavs[i]) {
 			if (uavs[i]->mHackerResource == mHackerBackBuffers[0]) {
-				if (uavs[i]->Release() == 0)
-					uavs[i]->Delete();
+				uavs[i]->Release();
 				uavs[i] = nullptr;
 			}
 		}
@@ -2777,6 +2774,11 @@ void HackerSwapChainDirectMode::CreateFakeBackBufferResources(UINT BufferCount, 
 	UINT _buffer_count = BufferCount;
 	if (_buffer_count == 0)
 		_buffer_count = (UINT)mHackerBackBuffers.size();
+	if (mFakeSwapChain1)
+	{
+		for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
+			mHackerBackBuffers[i]->Delete();
+	}
 	mHackerBackBuffers.clear();
 	HRESULT hr;
 	for (UINT i = 0; i < _buffer_count; i++)
@@ -2872,17 +2874,11 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 
-	if (mFakeSwapChain1)
-	{
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
-			mHackerBackBuffers[i]->Delete();
-	}else
+	if (!mFakeSwapChain1)
 	{
 		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-			if (mHackerBackBuffers[i]->Release() == 0) {
-				mHackerBackBuffers[i]->Delete();
+			if (mHackerBackBuffers[i]->Release() == 0)
 				mHackerDeviceDM->migotoResourceCount--;
-			}
 		}
 	}
 }
@@ -4612,7 +4608,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	//G->WINDOW_WIDTH = rect.right - rect.left;
 	//G->WINDOW_HEIGHT = rect.bottom - rect.top;
 	
-	HackerBackBuffer *pHackerBackBuffer = nullptr;
+	HackerTexture2D *pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC orig_desc;
 	D3D11_TEXTURE2D_DESC new_desc;
 	orig_desc.CPUAccessFlags = 0;
@@ -4647,7 +4643,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	else
 		mHackerDeviceDM->migotoResourceCount++;
 
-	pHackerBackBuffer = new HackerBackBuffer(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc);
+	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
 	if (i == 0)
 	{
 		//IDirect3DSurface9 *back_buffer = nullptr;
