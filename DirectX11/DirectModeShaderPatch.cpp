@@ -4630,7 +4630,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)].size(); x++)
 					{
 						computePatch*p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)][x];
-						p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, sep));
+						if (p->regComponents.size() > 0)
+							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 						if (p->regComponents.size() == 0)
 						{
 							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
@@ -4669,7 +4670,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)].size(); x++)
 					{
 						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)][x];
-						p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, conv));
+						if (p->regComponents.size() > 0)
+							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 						if (p->regComponents.size() == 0)
 						{
 							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
@@ -4691,7 +4693,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
 					{
 						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
-						p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+						if (p->regComponents.size() > 0)
+							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 						if (p->regComponents.size() == 0)
 						{
 							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
@@ -4717,7 +4720,8 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 						for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
 						{
 							computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
-							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+							if (p->regComponents.size() > 0)
+								p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 							if (p->regComponents.size() == 0)
 							{
 								for (auto it = pToPatch->begin(); it != pToPatch->end();) {
