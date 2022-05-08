@@ -1125,7 +1125,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->create_fake_swap_chain_if_possible)
+	if (G->create_fake_swap_chain_if_possible && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
@@ -1205,7 +1205,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->create_fake_swap_chain_if_possible)
+	if (G->create_fake_swap_chain_if_possible && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
