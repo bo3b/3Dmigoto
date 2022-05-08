@@ -14,8 +14,8 @@ class HackerDeviceDirectMode;
 class HackerContextDirectMode;
 class HackerDevice;
 class HackerContext;
-//class HackerBackBuffer;
-class HackerTexture2D;
+class HackerBackBuffer;
+//class HackerTexture2D;
 class BaseOverlay;
 //class OverlayD3D9;
 
@@ -314,7 +314,7 @@ public:
 	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
 	//DXGI_SWAP_EFFECT mOrigSwapEffect;
 	//UINT mOrigBufferCount;
-	std::vector<HackerTexture2D*> mHackerBackBuffers;
+	std::vector<HackerBackBuffer*> mHackerBackBuffers;
 	void UpdateStereoParams();
 	void FrameActions();
 	void CreateRealBackBufferResources();

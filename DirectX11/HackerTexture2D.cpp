@@ -1451,3 +1451,13 @@ void HackerTexture2D::GetDesc(D3D11_TEXTURE2D_DESC * pDesc)
 //	}
 //	return ulRef;
 //}
+
+HackerBackBuffer::HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc)
+	: HackerTexture2D(pOrigTexture2D, pHackerDevice, pOrigDesc, pNewDesc, RenderTargetStereoMode::Array, true, nullptr)
+{
+}
+
+ULONG __stdcall HackerBackBuffer::Release(void)
+{
+	return mOrigTexture2D->Release();
+}

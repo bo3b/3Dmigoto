@@ -19,13 +19,13 @@ private:
 
 	//UINT mBoundCount;
 	//bool mZeroRef;
-	void Delete();
+	
 	//bool m_is_shader_resource;
 	//ID3D11Texture1D *m_stereo_marker;
 	//bool _dm_game_3dvision_fix_stereo_sig;
 	//SurfaceCreateMode mCreateMode;
 public:
-	
+	void Delete();
 	//bool possibleDepthBuffer;
 	//void Bound();
 	//void Unbound();
@@ -203,3 +203,11 @@ public:
 //
 //	//ULONG STDMETHODCALLTYPE Release(void);
 //};
+
+class HackerBackBuffer : public HackerTexture2D
+{
+public:
+	HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc);
+
+	ULONG STDMETHODCALLTYPE Release(void);
+};
