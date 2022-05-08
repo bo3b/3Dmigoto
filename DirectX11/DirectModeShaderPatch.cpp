@@ -4627,24 +4627,35 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					(*pMap)[mask] = OPERAND_4_COMPONENT_X;
 					pSep->erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, sep));
-					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)].size(); x++)
+					if (pComponentPatches->find(std::make_pair((*pOperands)[i].operand_reg, sep)) != pComponentPatches->end())
 					{
-						computePatch*p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)][x];
-						if (p->regComponents.size() > 0)
-							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, sep));
-						if (p->regComponents.size() == 0)
+						for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)].size(); x++)
 						{
-							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
-								if (it._Ptr == p) {
-									it = pToPatch->erase(it);
-									break;
+							computePatch* p = ((*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, sep)])[x];
+							bool erase = false;
+							if (p->regComponents.size() == 0)
+								erase = true;
+							else
+							{
+								p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, sep));
+								if (p->regComponents.size() == 0)
+									erase = true;
+							}
+							if (erase)
+							{
+								for (auto it = pToPatch->begin(); it != pToPatch->end();) {
+									if (it._Ptr == p)
+									{
+										it = pToPatch->erase(it);
+										break;
+									}
+									else
+										++it;
 								}
-								else
-									++it;
 							}
 						}
+						(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 					}
-					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, sep));
 				}
 				if (conv >= 0) {
 					switch (conv)
@@ -4667,62 +4678,55 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 					(*pMap)[mask] = OPERAND_4_COMPONENT_Y;
 					pConv->erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, conv));
-					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)].size(); x++)
+					if (pComponentPatches->find(std::make_pair((*pOperands)[i].operand_reg, conv)) != pComponentPatches->end())
 					{
-						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)][x];
-						if (p->regComponents.size() > 0)
-							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, conv));
-						if (p->regComponents.size() == 0)
+						for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)].size(); x++)
 						{
-							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
-								if (it._Ptr == p) {
-									it = pToPatch->erase(it);
-									break;
+							computePatch* p = ((*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, conv)])[x];
+							bool erase = false;
+							if (p->regComponents.size() == 0)
+								erase = true;
+							else
+							{
+								p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, conv));
+								if (p->regComponents.size() == 0)
+									erase = true;
+							}
+							if (erase)
+							{
+								for (auto it = pToPatch->begin(); it != pToPatch->end();) {
+									if (it._Ptr == p)
+									{
+										it = pToPatch->erase(it);
+										break;
+									}
+									else
+										++it;
 								}
-								else
-									++it;
 							}
 						}
+						(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 					}
-					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, conv));
 				}
 				if (rawSep >= 0) {
 					pRawSepLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, rawSep)]);
 					pRawSep->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 					pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
-					for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
+					if (pComponentPatches->find(std::make_pair((*pOperands)[i].operand_reg, rawSep)) != pComponentPatches->end())
 					{
-						computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
-						if (p->regComponents.size() > 0)
-							p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
-						if (p->regComponents.size() == 0)
-						{
-							for (auto it = pToPatch->begin(); it != pToPatch->end();) {
-								if (it._Ptr == p) {
-									it = pToPatch->erase(it);
-									break;
-								}
-								else
-									++it;
-							}
-						}
-					}
-					(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
-				}
-			}
-			else {
-				if (rawSep >= 0)
-				{
-					if (eye >= 0) {
-						pRawSepLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, rawSep)]);
-						pRawSep->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
-						pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
 						for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
 						{
-							computePatch* p = (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)][x];
-							if (p->regComponents.size() > 0)
-								p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+							computePatch* p = ((*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)])[x];
+							bool erase = false;
 							if (p->regComponents.size() == 0)
+								erase = true;
+							else
+							{
+								p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+								if (p->regComponents.size() == 0)
+									erase = true;
+							}
+							if (erase)
 							{
 								for (auto it = pToPatch->begin(); it != pToPatch->end();) {
 									if (it._Ptr == p)
@@ -4736,6 +4740,45 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 							}
 						}
 						(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+					}
+				}
+			}
+			else {
+				if (rawSep >= 0)
+				{
+					if (eye >= 0) {
+						pRawSepLDOffsets->emplace_back((*pLdOffsets)[std::make_pair((*pOperands)[i].operand_reg, rawSep)]);
+						pRawSep->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+						pLdOffsets->erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+						if (pComponentPatches->find(std::make_pair((*pOperands)[i].operand_reg, rawSep)) != pComponentPatches->end())
+						{
+							for (uint32_t x = 0; x < (*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)].size(); x++)
+							{
+								computePatch* p = ((*pComponentPatches)[std::make_pair((*pOperands)[i].operand_reg, rawSep)])[x];
+								bool erase = false;
+								if (p->regComponents.size() == 0)
+									erase = true;
+								else
+								{
+									p->regComponents.erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+									if (p->regComponents.size() == 0)
+										erase = true;
+								}
+								if (erase)
+								{
+									for (auto it = pToPatch->begin(); it != pToPatch->end();) {
+										if (it._Ptr == p)
+										{
+											it = pToPatch->erase(it);
+											break;
+										}
+										else
+											++it;
+									}
+								}
+							}
+							(*pComponentPatches).erase(std::make_pair((*pOperands)[i].operand_reg, rawSep));
+						}
 					}
 					else {
 						std::set<std::pair<uint32_t, uint32_t>> regComponents;
