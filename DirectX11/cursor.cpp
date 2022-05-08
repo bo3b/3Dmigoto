@@ -426,17 +426,16 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 		case WM_WINDOWPOSCHANGING:
 		case WM_WINDOWPOSCHANGED:
 			pPos = (WINDOWPOS*)lParam;
-			WINDOWPOS posOverride;
-			posOverride.x = 0;
-			posOverride.y = 0;
+			WINDOWPOS prevPos = *pPos;
 			if (G->SCREEN_WIDTH > 0 && pPos->cx != 0 && pPos->cy != 0)
 			{
-				posOverride.cx = G->SCREEN_WIDTH;
-				posOverride.cy = G->SCREEN_HEIGHT;
+				pPos->cx = G->SCREEN_WIDTH;
+				pPos->cy = G->SCREEN_HEIGHT;
 				upscaling_hooks_armed = G->upscaling_hooks_armed;
 				G->upscaling_hooks_armed = false;
-				ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)&posOverride);
+				ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)&pPos);
 				G->upscaling_hooks_armed = upscaling_hooks_armed;
+				*pPos = prevPos;
 				return ret;
 			}
 			upscaling_hooks_armed = G->upscaling_hooks_armed;
