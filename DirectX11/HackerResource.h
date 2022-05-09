@@ -26,8 +26,6 @@ static bool stereo_rendertarget(UINT Width, UINT Height)
 		}
 	}
 	else {
-		if ((Height * 4) == Width || (Width * 4) == Height)
-			return false;
 		switch (G->gSurfaceCreateMode)
 		{
 		case SurfaceStereoMode::RenderTargetsNonSmall:
@@ -55,16 +53,6 @@ static bool upscale_render_target_to_array(unsigned width, unsigned height)
 		// Exclude very small resolutions:
 		if (width < SMALL_WIDTH || height < SMALL_HEIGHT)
 			return false;
-
-		// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-		// shadow maps on ultra that are mistaken for the resolution. I don't
-		// think that 4 is ever a valid aspect radio, so exclude it:
-		if (width == height * 4)
-			return false;
-
-		//GTA V seems to do something simlar, but with a height 4x the width
-		if (height == width * 4)
-			return false;
 	}
 	return true;
 }
@@ -86,16 +74,6 @@ static bool possibly_stereo_resource(unsigned width, unsigned height)
 	else {
 		// Exclude very small resolutions:
 		if (SMALL_WIDTH < 640 || SMALL_HEIGHT < 480)
-			return false;
-
-		// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-		// shadow maps on ultra that are mistaken for the resolution. I don't
-		// think that 4 is ever a valid aspect radio, so exclude it:
-		if (width == height * 4)
-			return false;
-
-		//GTA V seems to do something simlar, but with a height 4x the width
-		if (height == width * 4)
 			return false;
 	}
 	return true;
