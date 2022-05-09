@@ -1016,6 +1016,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRenderTargetView(THIS_
 		hr = pHackerRes->CreateRenderTargetView(&pNewDesc, &new_desc, &pRTView, &pLeftRTView, &pRightRTView);
 	else {
 		hr = mOrigDevice1->CreateRenderTargetView(pOrigResource, pDesc, &pRTView);
+		pLeftRTView = pRTView;
 		LogDebug("orig resource_handle = %p\n", pOrigResource);
 	}
 	if (FAILED(hr))
@@ -1052,6 +1053,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateDepthStencilView(THIS_
 			hr = pHackerRes->CreateDepthStencilView(&pNewDesc, &new_desc, &pOrigDepthStencilView, &pLeftDepthStencilView, &pRightDepthStencilView);
 		else {
 			hr = mOrigDevice1->CreateDepthStencilView(pOrigResource, pDesc, &pOrigDepthStencilView);
+			pLeftDepthStencilView = pOrigDepthStencilView;
 			LogDebug("orig resource_handle = %p\n", pOrigResource);
 		}
 		if (FAILED(hr))
