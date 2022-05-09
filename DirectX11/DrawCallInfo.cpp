@@ -3,7 +3,7 @@
 #include "HackerShader.h"
 #include "HackerDevice.h"
 #include "HackerBuffer.h"
-DrawCallInfoDM::DrawCallInfoDM(HackerBuffer *pHackerBuffer) :
+DrawCallInfoDM::DrawCallInfoDM(HackerResource* pHackerBuffer) :
 	other_eye(Eye::Right), stereo_inputs(false), resources_bound(false), duplicate(false), force_transform(0), dmPerDrawBufferSwitchCount(0),
 eyeBufferPair(nullptr), transformShader(nullptr)
 , stereo_uav_outputs(false), mono_uav_outputs(0), rasterShaderCount(0), monoEyeBufferPair(nullptr), dmPerDrawMonoBufferSwitchCount(0)
@@ -11,7 +11,7 @@ eyeBufferPair(nullptr), transformShader(nullptr)
 {
 
 }
-DrawCallInfoDM::DrawCallInfoDM(Eye eye, HackerBuffer* pHackerBuffer)
+DrawCallInfoDM::DrawCallInfoDM(Eye eye, HackerResource* pHackerBuffer)
 	: other_eye(eye == Eye::Left ? Eye::Right : Eye::Left), stereo_inputs(false), resources_bound(false), duplicate(false), force_transform(0), dmPerDrawBufferSwitchCount(0)
 , eyeBufferPair(nullptr), transformShader(nullptr)
 , stereo_uav_outputs(false), mono_uav_outputs(0), rasterShaderCount(0), monoEyeBufferPair(nullptr), dmPerDrawMonoBufferSwitchCount(0)
@@ -21,7 +21,7 @@ DrawCallInfoDM::DrawCallInfoDM(Eye eye, HackerBuffer* pHackerBuffer)
 
 }
 
-DispatchCallInfoDM::DispatchCallInfoDM(HackerBuffer* pHackerBuffer) :
+DispatchCallInfoDM::DispatchCallInfoDM(HackerResource* pHackerBuffer) :
 	other_eye(Eye::Right), stereo_inputs(false), resources_bound(false), duplicate(false),
 	eyeBufferPair(nullptr)
 	, stereo_uav_outputs(false), mono_uav_outputs(0)
@@ -29,7 +29,7 @@ DispatchCallInfoDM::DispatchCallInfoDM(HackerBuffer* pHackerBuffer) :
 {
 
 }
-DispatchCallInfoDM::DispatchCallInfoDM(Eye eye, HackerBuffer* pHackerBuffer)
+DispatchCallInfoDM::DispatchCallInfoDM(Eye eye, HackerResource* pHackerBuffer)
 	: other_eye(eye == Eye::Left ? Eye::Right : Eye::Left), stereo_inputs(false), resources_bound(false), duplicate(false)
 	, eyeBufferPair(nullptr)
 	, stereo_uav_outputs(false), mono_uav_outputs(0)

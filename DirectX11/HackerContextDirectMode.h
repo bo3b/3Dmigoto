@@ -10,7 +10,7 @@ struct DrawContextDM : public DrawContext
 	DrawContextDM(DrawCall type,
 		UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 		UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
-		ID3D11Buffer** indirect_buffer, UINT args_offset, HackerBuffer *pHackerBuffer) :
+		ID3D11Buffer** indirect_buffer, UINT args_offset, HackerResource*pHackerBuffer) :
 		DrawContext(type, VertexCount, IndexCount, InstanceCount,
 			FirstVertex, FirstIndex, FirstInstance, indirect_buffer, 
 			args_offset), call_info_dm(DrawCallInfoDM(pHackerBuffer))
@@ -24,7 +24,7 @@ struct DispatchContextDM : public DispatchContext
 		call_info_dm(DispatchCallInfoDM(nullptr))
 	{}
 
-	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset, HackerBuffer *pHackerBuffer) :
+	DispatchContextDM(ID3D11Buffer** indirect_buffer, UINT args_offset, HackerResource *pHackerBuffer) :
 		DispatchContext(indirect_buffer, args_offset),
 		call_info_dm(DispatchCallInfoDM(pHackerBuffer))
 	{}

@@ -331,7 +331,7 @@ void HackerContextDirectMode::ShadersBeforeDraw(DrawContextDM* data)
 	else
 		NumBatchesGS = 0;
 
-	data->call_info_dm.stereo_inputs = (data->call_info_dm.stereo_inputs || (data->call_info_dm.mHackerBuffer && data->call_info_dm.mHackerBuffer->mRightBuffer) || NumBatchesPS || NumBatchesVS || NumBatchesGS || NumBatchesDS || NumBatchesHS);
+	data->call_info_dm.stereo_inputs = (data->call_info_dm.stereo_inputs || (data->call_info_dm.mHackerBuffer && data->call_info_dm.mHackerBuffer->rightResource) || NumBatchesPS || NumBatchesVS || NumBatchesGS || NumBatchesDS || NumBatchesHS);
 }
 void HackerContextDirectMode::ShadersBeforeDrawAutoScissor(DrawContextDM* data, UINT* pAutoScissorCount)
 {
@@ -1275,27 +1275,25 @@ STDMETHODIMP_(void) HackerContextDirectMode::DispatchIndirect(THIS_
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
-	HackerBuffer* pHackerBuffer = nullptr;
-	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes) && pHackerRes))
-		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
-	DispatchContextDM context = DispatchContextDM(&pBufferForArgs, AlignedByteOffsetForArgs, pHackerBuffer);
+	pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	DispatchContextDM context = DispatchContextDM(&pBufferForArgs, AlignedByteOffsetForArgs, pHackerRes);
 	if (BeforeDispatch(&context)) {
-		if (pHackerBuffer)
+		if (pHackerRes)
 		{
-			if (pHackerBuffer->mRightBuffer)
+			if (pHackerRes->rightResource)
 			{
 				if (dispatch_eye == Eye::Left)
 				{
-					pCurrentBuffer = pHackerBuffer->mOrigBuffer;
-					pOtherBuffer = pHackerBuffer->mRightBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
 				}
 				else {
-					pCurrentBuffer = pHackerBuffer->mRightBuffer;
-					pOtherBuffer = pHackerBuffer->mOrigBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				}
 			}
 			else {
-				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				pOtherBuffer = pCurrentBuffer;
 			}
 		}
@@ -2734,28 +2732,26 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawIndexedInstancedIndirect(THIS_
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
-	HackerBuffer* pHackerBuffer = nullptr;
-	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes)
-		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
-	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, pHackerBuffer);
+	pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, pHackerRes);
 	BeforeDraw(c);
 	if (!c.call_info.skip) {
-		if (pHackerBuffer)
+		if (pHackerRes)
 		{
-			if (pHackerBuffer->mRightBuffer)
+			if (pHackerRes->rightResource)
 			{
 				if (draw_eye == Eye::Left)
 				{
-					pCurrentBuffer = pHackerBuffer->mOrigBuffer;
-					pOtherBuffer = pHackerBuffer->mRightBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
 				}
 				else {
-					pCurrentBuffer = pHackerBuffer->mRightBuffer;
-					pOtherBuffer = pHackerBuffer->mOrigBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				}
 			}
 			else {
-				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				pOtherBuffer = pCurrentBuffer;
 			}
 		}
@@ -2778,28 +2774,26 @@ STDMETHODIMP_(void) HackerContextDirectMode::DrawInstancedIndirect(THIS_
 	ID3D11Buffer* pCurrentBuffer = pBufferForArgs;
 	ID3D11Buffer* pOtherBuffer = pBufferForArgs;
 	HackerResource* pHackerRes = nullptr;
-	HackerBuffer* pHackerBuffer = nullptr;
-	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes)
-		pHackerBuffer = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
-	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, pHackerBuffer);
+	pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, pHackerRes);
 	BeforeDraw(c);
 	if (!c.call_info.skip) {
-		if (pHackerBuffer)
+		if (pHackerRes)
 		{
-			if (pHackerBuffer->mRightBuffer)
+			if (pHackerRes->rightResource)
 			{
 				if (draw_eye == Eye::Left)
 				{
-					pCurrentBuffer = pHackerBuffer->mOrigBuffer;
-					pOtherBuffer = pHackerBuffer->mRightBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
 				}
 				else {
-					pCurrentBuffer = pHackerBuffer->mRightBuffer;
-					pOtherBuffer = pHackerBuffer->mOrigBuffer;
+					pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->rightResource);
+					pOtherBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				}
 			}
 			else {
-				pCurrentBuffer = pHackerBuffer->mOrigBuffer;
+				pCurrentBuffer = reinterpret_cast<ID3D11Buffer*>(pHackerRes->origResource);
 				pOtherBuffer = pCurrentBuffer;
 			}
 		}
