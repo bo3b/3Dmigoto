@@ -529,6 +529,7 @@ struct Globals
 	bool gCreateStereoProfile;
 	SurfaceStereoMode gSurfaceCreateMode;
 	SquareSurfaceStereoMode gSurfaceSquareCreateMode;
+	bool gMono4x1Ratio;
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
 	int gEnableStereoVertexBuffers;
@@ -856,6 +857,7 @@ struct Globals
 		gCreateStereoProfile(false),
 		gSurfaceCreateMode(SurfaceStereoMode::Undefined),
 		gSurfaceSquareCreateMode(SquareSurfaceStereoMode::Undefined),
+		gMono4x1Ratio(true),
 		gForceNoNvAPI(false),
 		ZBufferHashToInject(0),
 		SCISSOR_DISABLE(0),

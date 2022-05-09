@@ -4341,6 +4341,7 @@ void LoadConfigFile()
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 	G->gStereoComputeEnable = GetIniInt(L"Stereo", L"stereo_compute_enable", -1, NULL);
 	G->gEnableStereoVertexBuffers = GetIniInt(L"Stereo", L"stereo_vertex_buffers_enable", -1, NULL);
+	G->gMono4x1Ratio = GetIniBool(L"Stereo", L"mono_4x1_ratio", true, NULL);
 	//G->gComputeShaderFixCreateParams = GetIniBool(L"Stereo", L"compute_shader_fix_create_params", true, NULL);
 
 	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);
