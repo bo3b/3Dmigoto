@@ -167,7 +167,8 @@ HackerTexture1D::HackerTexture1D(ID3D11Texture1D* pOrigTexture1D, HackerDeviceDi
 	, mRightTexture1D(pRightTex)
 {
 	orig_desc.MipLevels = mip_levels;
-	wrappedRealResource = this;
+	wrappedResource = this;
+	wrappedTex1D = this;
 }
 void HackerTexture1D::deferred_stereoize(HackerContextDirectMode* pContext)
 {

@@ -5,7 +5,7 @@
 #include <unordered_map>
 class HackerContext;
 class HackerRasterizerShader;
-class HackerResource;
+class HackerBuffer;
 struct EyeBufferPair;
 struct DispatchEyeBufferPair;
 enum Eye;
@@ -79,8 +79,8 @@ struct DrawCallInfoDM
 	UINT rasterShaderCount;
 	UINT dmPerDrawBufferSwitchCount;
 	UINT dmPerDrawMonoBufferSwitchCount;
-	DrawCallInfoDM(HackerResource*pHackerBuffer);
-	DrawCallInfoDM(Eye eye, HackerResource*pHackerBuffer);
+	DrawCallInfoDM(HackerBuffer* pHackerBuffer);
+	DrawCallInfoDM(Eye eye, HackerBuffer* pHackerBuffer);
 	bool resources_bound;
 	bool duplicate;
 	bool stereo_inputs;
@@ -93,12 +93,12 @@ struct DrawCallInfoDM
 	HackerRasterizerShader* transformShader;
 	EyeBufferPair* eyeBufferPair;
 	EyeBufferPair* monoEyeBufferPair;
-	HackerResource* mHackerBuffer;
+	HackerBuffer* mHackerBuffer;
 };
 struct DispatchCallInfoDM
 {
-	DispatchCallInfoDM(HackerResource*pHackerBuffer);
-	DispatchCallInfoDM(Eye eye, HackerResource* pHackerBuffer);
+	DispatchCallInfoDM(HackerBuffer* pHackerBuffer);
+	DispatchCallInfoDM(Eye eye, HackerBuffer* pHackerBuffer);
 	bool resources_bound;
 	bool duplicate;
 	bool stereo_inputs;
@@ -106,5 +106,5 @@ struct DispatchCallInfoDM
 	UINT mono_uav_outputs;
 	Eye other_eye;
 	DispatchEyeBufferPair* eyeBufferPair;
-	HackerResource* mHackerBuffer;
+	HackerBuffer* mHackerBuffer;
 };

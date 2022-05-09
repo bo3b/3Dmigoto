@@ -94,7 +94,7 @@ void HackerUnorderedAccessView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mUAVsCS);
 		}
-		mHackerResource->wrappedRealResource->Release();
+		mHackerResource->wrappedResource->Release();
 	}
 	
 
@@ -403,7 +403,7 @@ void STDMETHODCALLTYPE HackerUnorderedAccessView::GetResource(THIS_
 	//mOrigUnorderedAccessView->GetResource(ppResource);
 	if (mHackerResource) {
 		mHackerResource->origResource->AddRef();
-		*ppResource = mHackerResource->wrappedRealResource;
+		*ppResource = mHackerResource->wrappedResource;
 	}
 	else
 		mOrigUnorderedAccessView->GetResource(ppResource);

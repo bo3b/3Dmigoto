@@ -37,7 +37,7 @@ void HackerResource::Delete()
 	if (G->mResources.size() > 0)
 	{
 		EnterCriticalSectionPretty(&G->mResourcesLock);
-		G->mResources.erase(wrappedRealResource);
+		G->mResources.erase(wrappedResource);
 		LeaveCriticalSection(&G->mResourcesLock);
 	}
 }
@@ -55,7 +55,11 @@ HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTarg
 	, possibleDepthBuffer(false)
 	, origResource(pOrigResource)
 	, rightResource(pRightResource)
-	, hackerTexture2D(nullptr)
+	, wrappedResource(nullptr)
+	, wrappedBuffer(nullptr)
+	, wrappedTex1D(nullptr)
+	, wrappedTex2D(nullptr)
+	, wrappedTex3D(nullptr)
 	, dm_game_3dvision_fix_stereo_sig(dm_game_3dvision_fix_stereo_sig)
 	, stereoAllowed(stereoAllowed)
 	, m_possibly_stereo(false)

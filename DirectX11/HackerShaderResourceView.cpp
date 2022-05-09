@@ -27,7 +27,7 @@ void HackerShaderResourceView::Delete()
 				}
 				LeaveCriticalSection(&mHackerResource->mSRVsCS);
 			}
-			mHackerResource->wrappedRealResource->Release();
+			mHackerResource->wrappedResource->Release();
 		}
 		LogInfo("  deleting self\n");
 		delete this;
@@ -300,7 +300,7 @@ void STDMETHODCALLTYPE HackerShaderResourceView::GetResource(THIS_
 	//*ppResource = mHackerResource;
 	if (mHackerResource) {
 		mHackerResource->origResource->AddRef();
-		*ppResource = mHackerResource->wrappedRealResource;
+		*ppResource = mHackerResource->wrappedResource;
 	}
 	else
 		mOrigShaderResourceView->GetResource(ppResource);

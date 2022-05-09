@@ -1,6 +1,8 @@
 #pragma once
 #include "HackerContextDirectMode.h"
 #include "HookedResource.h"
+class HackerTexture3D;
+class HackerTexture1D;
 //DEFINE_GUID(IID_HackerTexture,
 //	0x2b14cd85, 0xc04e, 0x4235, 0x86, 0x17, 0x58, 0x98, 0x88, 0x66, 0xa0, 0xb6);
 static bool stereo_rendertarget(UINT Width, UINT Height)
@@ -206,12 +208,16 @@ public:
 	virtual void CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_DESC** ppDesc, D3D11_SHADER_RESOURCE_VIEW_DESC* pNewDesc, ID3D11Resource** ppOrigResource, ID3D11ShaderResourceView** ppSRVRight, D3D11_SHADER_RESOURCE_VIEW_DESC* pRightDesc);
 
 	bool possibleDepthBuffer;
-	HackerTexture2D *hackerTexture2D;
+	//HackerTexture2D *hackerTexture2D;
 
 	ID3D11Resource* origResource;
 	ID3D11Resource* rightResource;
 
-	ID3D11Resource* wrappedRealResource;
+	ID3D11Resource* wrappedResource;
+	HackerBuffer* wrappedBuffer;
+	HackerTexture1D* wrappedTex1D;
+	HackerTexture2D* wrappedTex2D;
+	HackerTexture3D* wrappedTex3D;
 
 	bool dm_game_3dvision_fix_stereo_sig;
 };

@@ -43,7 +43,7 @@ void HackerDepthStencilView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mDSVsCS);
 		}
-		mHackerResource->wrappedRealResource->Release();
+		mHackerResource->wrappedResource->Release();
 	}
 	
 	delete this;
@@ -505,7 +505,7 @@ HackerDepthStencilView::HackerDepthStencilView(ID3D11DepthStencilView *pDepthSte
 	//: mHackerDevice(pHackerDevice), mOrigDepthStencilView(pDepthStencilView),
 	: HackerView(pHackerDevice, pHackerResource, pDepthStencilView, !pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mOrigDepthStencilView(pDepthStencilView), mRightDepthStencilView(!pHackerResource || pHackerResource->m_rt_stereo_mode == RenderTargetStereoMode::Array ? nullptr : pRightWindow), mLeftWindow(pLeftWindow), mRightWindow(pRightWindow)
 	//, mPossibleDeptBuffer(mHackerResource->Poss)
-	, mHackerTexture2D(pHackerResource ? pHackerResource->hackerTexture2D : nullptr)
+	, mHackerTexture2D(pHackerResource ? pHackerResource->wrappedTex2D : nullptr)
 	//possible_depth_buffer(false),
 	//depth_info(depth_source_info()),
 	//width(0),
@@ -808,7 +808,7 @@ void STDMETHODCALLTYPE HackerDepthStencilView::GetResource(THIS_
 	//*ppResource = mHackerResource;
 	if (mHackerResource) {
 		mHackerResource->origResource->AddRef();
-		*ppResource = mHackerResource->wrappedRealResource;
+		*ppResource = mHackerResource->wrappedResource;
 	}
 	else
 		mOrigDepthStencilView->GetResource(ppResource);

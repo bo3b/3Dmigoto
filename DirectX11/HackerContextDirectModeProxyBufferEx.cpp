@@ -9,7 +9,6 @@ HackerContextDirectModeProxyBufferEx::HackerContextDirectModeProxyBufferEx(ID3D1
 void __stdcall HackerContextDirectModeProxyBufferEx::IASetVertexBuffers(UINT StartSlot, UINT NumBuffers, ID3D11Buffer* const* ppVertexBuffers, const UINT* pStrides, const UINT* pOffsets)
 {
 	HackerResource* pHackerRes = nullptr;
-	HackerBuffer *pHackerBuf =  nullptr;
 	ID3D11Buffer* pOrigBuf = nullptr;
 	HRESULT hr;
 	for (UINT i = 0; i < NumBuffers; i++)
@@ -19,11 +18,10 @@ void __stdcall HackerContextDirectModeProxyBufferEx::IASetVertexBuffers(UINT Sta
 		{
 			hr = pOrigBuf->QueryInterface(IID_HackerResource, (void**)&pHackerRes);
 			if (!FAILED(hr) && pHackerRes) {
-				pHackerBuf = reinterpret_cast<HackerBuffer*>(pHackerRes->wrappedRealResource);
-				pOrigBuf = pHackerBuf->mOrigBuffer;
-				mHackerContextDMEx->mSetVBs[StartSlot + i] = pHackerBuf;
-				LogDebug(" set hacker vertex buffer %p \n", pHackerBuf);
-				if (pHackerBuf->is_stereo())
+				pOrigBuf = pHackerRes->wrappedBuffer->mOrigBuffer;
+				mHackerContextDMEx->mSetVBs[StartSlot + i] = pHackerRes->wrappedBuffer;
+				LogDebug(" set hacker vertex buffer %p \n", pHackerRes->wrappedBuffer);
+				if (pHackerRes->wrappedBuffer->is_stereo())
 					LogDebug(" is_stereo \n");
 				//mHackerContextDMEx->mLeftVBs[i] = pOrigBuf;
 				//if (pHackerBuf->mRightBuffer)

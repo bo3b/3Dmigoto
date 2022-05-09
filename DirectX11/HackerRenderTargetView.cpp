@@ -106,7 +106,7 @@ void HackerRenderTargetView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mRTVsCS);
 		}
-		mHackerResource->wrappedRealResource->Release();
+		mHackerResource->wrappedResource->Release();
 	}
 	delete this;
 	//return 0L;
@@ -363,7 +363,7 @@ void STDMETHODCALLTYPE HackerRenderTargetView::GetResource(THIS_
 	//*ppResource = mHackerResource;
 	if (mHackerResource) {
 		mHackerResource->origResource->AddRef();
-		*ppResource = mHackerResource->wrappedRealResource;
+		*ppResource = mHackerResource->wrappedResource;
 	}
 	else
 		mOrigRenderTargetView->GetResource(ppResource);

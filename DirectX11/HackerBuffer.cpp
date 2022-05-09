@@ -162,7 +162,8 @@ HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pH
 	, orig_desc(*pOrigDesc)
 	, mRightBuffer(pRightBuffer)
 {
-	wrappedRealResource = this;
+	wrappedResource = this;
+	wrappedBuffer = this;
 	new HackerBufferReleaseTracker(this);
 }
 void HackerBuffer::deferred_stereoize(HackerContextDirectMode* pContext)
