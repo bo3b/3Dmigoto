@@ -4559,7 +4559,7 @@ void LoadConfigFile()
 	//	IniWarning("WARNING: DMEyeAgnosticReg=%i out of range\n", G->DMEyeAgnosticReg);
 	//	G->DMEyeAgnosticReg = -1;
 	//}
-	if (G->DMPerContextReg >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
+	if (G->DMPerContextReg >= D3D11_COMMONSHADER_CONSTANT_BUFFER_HW_SLOT_COUNT) {
 		IniWarning("WARNING: DMPerContextReg=%i out of range\n", G->DMPerContextReg);
 		G->DMPerContextReg = -1;
 	}

@@ -314,15 +314,14 @@ void HackerContextDirectModeProxy::Bind3DMigotoResources()
 	mOrigContext1->GSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
 	mOrigContext1->DSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
 	mOrigContext1->HSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
-	//mOrigContext1->CSSetShaderResources(G->StereoParamsReg, 1, &mHackerContext->GetHackerDevice()->monoLeftSRV);
-	mOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &mHackerContext->GetHackerDevice()->mono_left_cb);
+	//mOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &mHackerContext->GetHackerDevice()->mono_left_cb);
 
 	mHackerContext->vsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->psBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->gsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->hsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
 	mHackerContext->dsBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->monoLeftSRV;
-	mHackerContext->csBoundPerEyeBuffer = mHackerContext->GetHackerDevice()->mono_left_cb;
+	mHackerContext->csBoundPerEyeBuffer = nullptr;
 }
 
 // Returns the "real" DirectX object. Note that if hooking is enabled calls
