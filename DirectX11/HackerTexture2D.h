@@ -9,6 +9,10 @@
 //	Array,
 //	Duplication
 //};
+#include <d3d11.h>
+//used for dlss - if we can't get geo-11 compatible with dlss, could at least use this to tell the user to switch it off
+static const GUID Unknown_uuid = {
+	0x79d2046c, 0x22ef, 0x451b, {0x9e, 0x74, 0x22, 0x45, 0xd9, 0xc7, 0x60, 0xea} };
 #include "HackerResource.h"
 class HackerTexture2D : public ID3D11Texture2D, public HackerResource
 {
