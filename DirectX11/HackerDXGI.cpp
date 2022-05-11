@@ -1167,6 +1167,8 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 				GetModuleHandle(nullptr),    // application handle
 				NULL);    // used with multiple windows, NULL
 
+			LogDebug("fake swap chain width - %i, height - %i \n", actualWidth, actualHeight);
+
 			DXGI_SWAP_CHAIN_DESC1 fakeDesc;
 			fakeDesc.Stereo = true;
 			fakeDesc.Width = actualWidth;
@@ -1248,6 +1250,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 				GetModuleHandle(nullptr),    // application handle
 				NULL);    // used with multiple windows, NULL
 
+			LogDebug("fake swap chain width - %i, height - %i \n", actualWidth, actualHeight);
 
 			DXGI_SWAP_CHAIN_DESC1 fakeDesc = *pFakeSwapChainDesc;
 			fakeDesc.Stereo = true;
@@ -1620,7 +1623,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1)
-				ResizeFakeSwapChain(BufferCount, Width, Height, NewFormat, SwapChainFlags, currentWidth, currentHeight);
+				ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags, currentWidth, currentHeight);
 		}
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
