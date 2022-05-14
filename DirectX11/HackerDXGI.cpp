@@ -1586,7 +1586,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1)
-				hr = ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags);
+				hr = ResizeFakeSwapChain(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		}
 		G->upscaling_hooks_armed = true;
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
