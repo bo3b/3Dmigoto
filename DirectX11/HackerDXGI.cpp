@@ -2425,8 +2425,6 @@ void HackerSwapChainDirectMode::Delete()
 	HackerSwapChain::Delete();
 	ReleaseFakeBackBufferResources();
 	ReleaseRealBackBufferResources();
-	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
-		mHackerBackBuffers[i]->Delete();
 	if (mFakeSwapChain1) {
 		mFakeSwapChain1->Release();
 		mHackerDeviceDM->migotoResourceCount--;

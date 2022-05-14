@@ -1208,15 +1208,6 @@ HRESULT STDMETHODCALLTYPE HackerTexture2D::QueryInterface(
 		return S_OK;
 	}
 	HRESULT hr = TrampolineQueryInterface(mOrigTexture2D, riid, ppvObject);
-	if (FAILED(hr))
-	{
-		if (mHackerDevice->GetHackerSwapChain()->mHackerBackBuffers[0] == this) {
-			hr = TrampolineQueryInterface(mHackerDevice->mRealBackBuffer, riid, ppvObject);
-			LogInfo("  forwarded to real back buffer, result = %x for %p\n", hr, ppvObject);
-		}
-		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
-		return hr;
-	}
 	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
 	return hr;
 }
@@ -1457,6 +1448,34 @@ HackerBackBuffer::HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDevice
 	: HackerTexture2D(pOrigTexture2D, pHackerDevice, pOrigDesc, pNewDesc, RenderTargetStereoMode::Array, true, nullptr)
 {
 	geo11Ref = 1;
+}
+
+HRESULT __stdcall HackerBackBuffer::QueryInterface(REFIID riid, void** ppvObject)
+{
+	if (ppvObject && IsEqualIID(riid, IID_HackerResource))
+	{
+		//migoto call
+		*ppvObject = hackerResource();
+		return S_OK;
+	}
+	LogDebug("HackerBackBuffer::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	if (riid == __uuidof(ID3D11Texture2D) || riid == __uuidof(ID3D11Resource))
+	{
+		mOrigTexture2D->AddRef();
+		*ppvObject = this;
+		LogDebug("  __uuidof(ID3D11Texture2D) return HackerBackBuffer(%s@%p) wrapper of %p\n", type_name(this), this, mOrigTexture2D);
+		return S_OK;
+	}
+	HRESULT hr = TrampolineQueryInterface(mOrigTexture2D, riid, ppvObject);
+	if (FAILED(hr))
+	{
+		hr = TrampolineQueryInterface(mHackerDevice->mRealBackBuffer, riid, ppvObject);
+		LogInfo("  forwarded to real back buffer, result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
 }
 
 ULONG __stdcall HackerBackBuffer::AddRef(void)
