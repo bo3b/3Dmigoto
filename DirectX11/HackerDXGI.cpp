@@ -2435,9 +2435,9 @@ void HackerSwapChainDirectMode::Delete()
 
 HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-	//HRESULT hr = S_OK;
 	//work around for Dark Souls Remastered, crashes on launch as an back buffer RTV is still bound at the first ResizeBuffers.
-	//needs further investigation, but I don't see any attempt made by the game to unbind the RTV in the log.			//resizes fine if force_stereo == 0, but fails to resize the fake back buffer. I am wondering if its possibly something to do with the type of swapchain?
+	//needs further investigation, but I don't see any attempt made by the game to unbind the RTV in the log.			
+	//resizes fine if force_stereo == 0, but fails to resize the fake back buffer. I am wondering if its possibly something to do with the type of swapchain?
 	//perhaps it errors for our fake swapchain but throws a warning and auto-unbinds in the games usual swapchain?
 	//can of course set create_fake_swap_chain_if_possible to zero to avoid this entirely, as a fake swap chain isn't neccessary for this game
 	int i;
@@ -2486,7 +2486,10 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 
 	UINT Flags = SwapChainFlags;
 	Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
-	return mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
+	HRESULT hr = mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
+	if (FAILED(hr))
+		LogDebug("Failed to resize fake swap chain - %i \n", hr);
+	return hr;
 }
 
 void HackerSwapChainDirectMode::AutoconvergenceUAV()
