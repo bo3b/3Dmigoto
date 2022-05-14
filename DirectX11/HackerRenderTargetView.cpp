@@ -106,7 +106,7 @@ void HackerRenderTargetView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mRTVsCS);
 		}
-		mHackerResource->wrappedResource->Release();
+		mHackerResource->ReleaseGeo11();
 	}
 	delete this;
 	//return 0L;
@@ -193,7 +193,7 @@ HackerRenderTargetView::HackerRenderTargetView(ID3D11RenderTargetView *pRenderTa
 {
 	if (pHackerResource)
 	{
-		pHackerResource->origResource->AddRef();
+		pHackerResource->AddRefGeo11();
 		if (deferredViews)
 		{
 			EnterCriticalSectionPretty(&pHackerResource->mRTVsCS);

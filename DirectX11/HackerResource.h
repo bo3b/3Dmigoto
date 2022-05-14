@@ -128,6 +128,7 @@ enum RenderTargetStereoMode
 class HackerResource
 {
 protected:
+	ULONG geo11Ref;
 	bool m_is_stereo;
 	void Delete();
 	HackerResource* hackerResource();
@@ -228,4 +229,7 @@ public:
 	HackerTexture3D* wrappedTex3D;
 
 	bool dm_game_3dvision_fix_stereo_sig;
+
+	ULONG AddRefGeo11();
+	ULONG ReleaseGeo11();
 };

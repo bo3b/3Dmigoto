@@ -94,7 +94,7 @@ void HackerUnorderedAccessView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mUAVsCS);
 		}
-		mHackerResource->wrappedResource->Release();
+		mHackerResource->ReleaseGeo11();
 	}
 	
 
@@ -245,7 +245,7 @@ HackerUnorderedAccessView::HackerUnorderedAccessView(ID3D11UnorderedAccessView *
 	: HackerView(pHackerDevice, pHackerResource, pUnorderedAccessView, pRightUnorderedAccessView), mOrigUnorderedAccessView(pUnorderedAccessView), mRightUnorderedAccessView(pRightUnorderedAccessView), orig_desc(*pOrigDesc), appendConsume(pOrigDesc && pOrigDesc->ViewDimension == D3D11_UAV_DIMENSION_BUFFER && ((pOrigDesc->Buffer.Flags & D3D11_BUFFER_UAV_FLAG_APPEND) || (pOrigDesc->Buffer.Flags & D3D11_BUFFER_UAV_FLAG_COUNTER)))
 {
 	if (pHackerResource) {
-		pHackerResource->origResource->AddRef();
+		pHackerResource->AddRefGeo11();
 		if (deferredViews)
 		{
 			EnterCriticalSectionPretty(&pHackerResource->mUAVsCS);

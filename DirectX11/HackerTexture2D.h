@@ -213,5 +213,8 @@ class HackerBackBuffer : public HackerTexture2D
 public:
 	HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc);
 
+	ULONG STDMETHODCALLTYPE AddRef(void);
 	ULONG STDMETHODCALLTYPE Release(void);
+
+	void Delete();
 };

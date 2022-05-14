@@ -1456,9 +1456,25 @@ void HackerTexture2D::GetDesc(D3D11_TEXTURE2D_DESC * pDesc)
 HackerBackBuffer::HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc)
 	: HackerTexture2D(pOrigTexture2D, pHackerDevice, pOrigDesc, pNewDesc, RenderTargetStereoMode::Array, true, nullptr)
 {
+	geo11Ref = 1;
+}
+
+ULONG __stdcall HackerBackBuffer::AddRef(void)
+{
+	ULONG ref = mOrigTexture2D->AddRef();
+	ULONG adjusted = ref - geo11Ref;
+	return adjusted >= 0 ? adjusted : ref;
 }
 
 ULONG __stdcall HackerBackBuffer::Release(void)
 {
-	return mOrigTexture2D->Release();
+	ULONG ref = mOrigTexture2D->Release();
+	ULONG adjusted = ref - geo11Ref;
+	return adjusted >= 0 ? adjusted : ref;
+}
+
+void HackerBackBuffer::Delete()
+{
+	mOrigTexture2D->Release();
+	HackerTexture2D::Delete();
 }

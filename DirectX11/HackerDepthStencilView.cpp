@@ -43,7 +43,7 @@ void HackerDepthStencilView::Delete()
 			}
 			LeaveCriticalSection(&mHackerResource->mDSVsCS);
 		}
-		mHackerResource->wrappedResource->Release();
+		mHackerResource->ReleaseGeo11();
 	}
 	
 	delete this;
@@ -537,7 +537,7 @@ HackerDepthStencilView::HackerDepthStencilView(ID3D11DepthStencilView *pDepthSte
 {
 	if (pHackerResource)
 	{
-		pHackerResource->origResource->AddRef();
+		pHackerResource->AddRefGeo11();
 		if (deferredViews)
 		{
 			EnterCriticalSectionPretty(&pHackerResource->mDSVsCS);

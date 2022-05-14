@@ -214,7 +214,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		LogDebug(" failed to get back buffer \n");
 		return;
 	}
-	HackerTexture2D *pHackerBackBuffer = nullptr;
+	HackerBackBuffer* pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC bb_desc;
 	back_buffer->GetDesc(&bb_desc);
 	LogDebug("back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
@@ -235,19 +235,19 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			return;
 		}
 		fake_back_buffer->GetDesc(&new_desc);
-		fake_back_buffer->Release();
 		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	}
 	else {
 		new_desc.ArraySize *= 2;
 		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
-		if (FAILED(hr))
+		if (FAILED(hr)) {
 			LogDebug(" failed to create fake back buffer \n");
-		else
-			mHackerDeviceDM->migotoResourceCount++;
-		pHackerBackBuffer = new HackerTexture2D(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
+			return;
+		}
+		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	}
+	mHackerDeviceDM->migotoResourceCount++;
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
@@ -1493,7 +1493,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 	if (Buffer < mHackerBackBuffers.size())
 	{
 		LogDebug("mHackerBackBuffers.size() = %i \n", mHackerBackBuffers.size());
-		HackerTexture2D *back_buffer = mHackerBackBuffers[Buffer];
+		HackerBackBuffer *back_buffer = mHackerBackBuffers[Buffer];
 		if (riid == __uuidof(ID3D11Texture2D) || riid == __uuidof(ID3D11Resource))
 		{
 			LogDebug("returns wrapper handle = %p , orig handle = %p\n", back_buffer, back_buffer->mOrigTexture2D);
@@ -1586,7 +1586,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1)
-				ResizeFakeSwapChain(BufferCount, Width, Height, NewFormat, SwapChainFlags, currentWidth, currentHeight);
+				hr = ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags);
 		}
 		G->upscaling_hooks_armed = true;
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
@@ -1609,6 +1609,10 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 			CreateRealBackBufferResources();
 		}
+		else {
+			CreateFakeBackBufferResources(0, currentWidth, currentHeight);
+			CreateRealBackBufferResources();
+		}
 		return hr;
 	}
 	else {
@@ -1623,7 +1627,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1)
-				ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags, currentWidth, currentHeight);
+				hr = ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags);
 		}
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1641,6 +1645,10 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			mActualBBHeight = actualHeight;
 			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
+			CreateRealBackBufferResources();
+		}
+		else {
+			CreateFakeBackBufferResources(0, currentWidth, currentHeight);
 			CreateRealBackBufferResources();
 		}
 		return hr;
@@ -2417,24 +2425,17 @@ void HackerSwapChainDirectMode::Delete()
 	HackerSwapChain::Delete();
 	ReleaseFakeBackBufferResources();
 	ReleaseRealBackBufferResources();
+	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
+		mHackerBackBuffers[i]->Delete();
 	if (mFakeSwapChain1) {
 		mFakeSwapChain1->Release();
 		mHackerDeviceDM->migotoResourceCount--;
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
-			mHackerBackBuffers[i]->Delete();
-	}
-	else
-	{
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-			if (mHackerBackBuffers[i]->Release() == 0)
-				mHackerDeviceDM->migotoResourceCount--;
-		}
 	}
 }
 
-HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags, UINT currentWidth, UINT currentHeight)
+HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-	HRESULT hr = S_OK;
+	//HRESULT hr = S_OK;
 	//work around for Dark Souls Remastered, crashes on launch as an back buffer RTV is still bound at the first ResizeBuffers.
 	//needs further investigation, but I don't see any attempt made by the game to unbind the RTV in the log.			//resizes fine if force_stereo == 0, but fails to resize the fake back buffer. I am wondering if its possibly something to do with the type of swapchain?
 	//perhaps it errors for our fake swapchain but throws a warning and auto-unbinds in the games usual swapchain?
@@ -2485,13 +2486,7 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 
 	UINT Flags = SwapChainFlags;
 	Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
-	hr = mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
-	if (FAILED(hr)) {
-		LogDebug(" failed to resize fake swapchain - %i \n", hr);
-		CreateFakeBackBufferResources(0, currentWidth, currentHeight);
-		CreateRealBackBufferResources();
-	}
-	return hr;
+	return mFakeSwapChain1->ResizeBuffers(BufferCount == 1 ? 2 : BufferCount, Width, Height, NewFormat, Flags);
 }
 
 void HackerSwapChainDirectMode::AutoconvergenceUAV()
@@ -2777,11 +2772,6 @@ void HackerSwapChainDirectMode::CreateFakeBackBufferResources(UINT BufferCount, 
 	UINT _buffer_count = BufferCount;
 	if (_buffer_count == 0)
 		_buffer_count = (UINT)mHackerBackBuffers.size();
-	if (mFakeSwapChain1)
-	{
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
-			mHackerBackBuffers[i]->Delete();
-	}
 	mHackerBackBuffers.clear();
 	HRESULT hr;
 	for (UINT i = 0; i < _buffer_count; i++)
@@ -2839,20 +2829,6 @@ void HackerSwapChainDirectMode::ReleaseRealBackBufferResources()
 
 void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 {
-	//if (mFakeBackBuffer)
-	//{
-	//	mFakeBackBuffer->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	
-	//mHackerBackBuffers.clear();
-	//if (mHackerDeviceDM->mBackBufferRenderTargetView)
-	//{
-	//	mHackerDeviceDM->mBackBufferRenderTargetView->Release();
-	//	mHackerDeviceDM->migotoResourceCount--;
-	//}
-	//if (mHackerDeviceDM->mBackBufferRenderTargetViewRight)
-	//	mHackerDeviceDM->mBackBufferRenderTargetViewRight->Release();
 	if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
 	{
 		mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft->Release();
@@ -2866,7 +2842,6 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 		mHackerDeviceDM->mFakeBackBufferShaderResourceView->Release();
 		mHackerDeviceDM->migotoResourceCount--;
 	}
-
 	if (mHackerDeviceDM->mFakeBackBufferRTVLeft)
 	{
 		mHackerDeviceDM->mFakeBackBufferRTVLeft->Release();
@@ -2876,14 +2851,8 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 		mHackerDeviceDM->mFakeBackBufferRTVRight->Release();
 		mHackerDeviceDM->migotoResourceCount--;
 	}
-
-	if (!mFakeSwapChain1)
-	{
-		for (UINT i = 0; i < mHackerBackBuffers.size(); i++) {
-			if (mHackerBackBuffers[i]->Release() == 0)
-				mHackerDeviceDM->migotoResourceCount--;
-		}
-	}
+	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
+		mHackerBackBuffers[i]->Delete();
 }
 // -----------------------------------------------------------------------------
 /** IUnknown **/
@@ -4611,7 +4580,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	//G->WINDOW_WIDTH = rect.right - rect.left;
 	//G->WINDOW_HEIGHT = rect.bottom - rect.top;
 	
-	HackerTexture2D *pHackerBackBuffer = nullptr;
+	HackerBackBuffer* pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC orig_desc;
 	D3D11_TEXTURE2D_DESC new_desc;
 	orig_desc.CPUAccessFlags = 0;
@@ -4646,7 +4615,7 @@ void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT
 	else
 		mHackerDeviceDM->migotoResourceCount++;
 
-	pHackerBackBuffer = new HackerTexture2D(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc, RenderTargetStereoMode::Array, true, nullptr);
+	pHackerBackBuffer = new HackerBackBuffer(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc);
 	if (i == 0)
 	{
 		//IDirect3DSurface9 *back_buffer = nullptr;

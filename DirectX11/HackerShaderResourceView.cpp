@@ -27,7 +27,7 @@ void HackerShaderResourceView::Delete()
 				}
 				LeaveCriticalSection(&mHackerResource->mSRVsCS);
 			}
-			mHackerResource->wrappedResource->Release();
+			mHackerResource->ReleaseGeo11();
 		}
 		LogInfo("  deleting self\n");
 		delete this;
@@ -141,7 +141,7 @@ HackerShaderResourceView::HackerShaderResourceView(ID3D11ShaderResourceView *pSh
 	: HackerView(pHackerDevice, pHackerResource, pShaderResourceView, pRightShaderResourceView), mOrigShaderResourceView(pShaderResourceView), right_desc(pRightDesc ? *pRightDesc : D3D11_SHADER_RESOURCE_VIEW_DESC()), mRightShaderResourceView(pRightShaderResourceView)//,// mEyeLastBoundAsInput(BoundEye::Unbound)
 {
 	if (pHackerResource) {
-		pHackerResource->origResource->AddRef();
+		pHackerResource->AddRefGeo11();
 		if (deferredViews)
 		{
 			EnterCriticalSectionPretty(&pHackerResource->mSRVsCS);

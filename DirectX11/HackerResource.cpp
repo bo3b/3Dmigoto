@@ -63,6 +63,7 @@ HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTarg
 	, dm_game_3dvision_fix_stereo_sig(dm_game_3dvision_fix_stereo_sig)
 	, stereoAllowed(stereoAllowed)
 	, m_possibly_stereo(false)
+	, geo11Ref(0)
 	//, m_is_back_buffer(false)
 	//, mCreateMode(createMode)
 {
@@ -205,6 +206,18 @@ void HackerResource::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_D
 		else
 			mHackerDevice->migotoResourceCount++;
 	}
+}
+
+ULONG HackerResource::AddRefGeo11()
+{
+	geo11Ref++;
+	return origResource->AddRef();
+}
+
+ULONG HackerResource::ReleaseGeo11()
+{
+	geo11Ref--;
+	return wrappedResource->Release();
 }
 
 //bool HackerResource::possibleDepthBuffer()
