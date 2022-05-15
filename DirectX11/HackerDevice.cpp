@@ -255,7 +255,9 @@ HackerDevice::HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pConte
 	mCreateShaderCount(0),
 	mShaderOverrideReload(false),
 	UAVSlotCount(UAVSlotCount),
-	mHackerIniResourceView(nullptr)
+	mHackerIniResourceView(nullptr), 
+	mStereoParams(nullptr),
+	mStereoParamsRes(nullptr)
 	
 {
 	mOrigDevice1 = pDevice1;
