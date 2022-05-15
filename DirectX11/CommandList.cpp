@@ -236,11 +236,11 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CopyResource(state->mHackerDevice->mIniTextureStaging, state->mHackerDevice->mIniTexture);
 
 			ID3D11ClassInstance* instances[256];
-			UINT numInstances;
+			UINT numInstances = 0;
 			ID3D11ComputeShader* pSavedCS = nullptr;
 			ID3D11ShaderResourceView* pSavedSRV = nullptr;
 			ID3D11UnorderedAccessView* pSavedUAV = nullptr;
-			UINT UAVInitialCounts = -1;
+			//UINT UAVInitialCounts = -1;
 
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSGetShader(&pSavedCS, instances, &numInstances);
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSGetShaderResources(99, 1, &pSavedSRV);
@@ -248,12 +248,12 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShader(state->mHackerDevice->mUpdateIniParamsCS, nullptr, 0);
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShaderResources(99, 1, &state->mHackerDevice->mUpdateIniParamsDataBufSRV);
-			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &state->mHackerDevice->mIniTextureStagingUAV, &UAVInitialCounts);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &state->mHackerDevice->mIniTextureStagingUAV, nullptr);
 			state->mHackerContext->GetActualPassThroughOrigContext1()->Dispatch(updateData.size(), 1, 1);
 
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShader(pSavedCS, instances, numInstances);
 			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetShaderResources(99, 1, &pSavedSRV);
-			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, &UAVInitialCounts);
+			state->mHackerContext->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, (UINT*)state->mHackerContext->uav_initial_counts.data());
 
 			for (UINT i = 0; i < numInstances; i++) {
 				if (instances[i])

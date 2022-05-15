@@ -3470,11 +3470,11 @@ void HackerContextDirectMode::UpdateSeparationShader(float sep)
 	//mActualOrigContext1->CopySubresourceRegion(mHackerDeviceDM->auto_convergence_buf, sizeof(stereoParams) * 3, 0, 0, 0, mHackerDeviceDM->mono_right, 0, nullptr);
 
 	ID3D11ClassInstance* instances[256];
-	UINT numInstances;
+	UINT numInstances = 0;
 	ID3D11ComputeShader* pSavedCS = nullptr;
 	ID3D11Buffer* pSavedCB = nullptr;
 	ID3D11UnorderedAccessView* pSavedUAV = nullptr;
-	UINT UAVInitialCounts = -1;
+	//UINT UAVInitialCounts = -1;
 
 	mActualOrigContext1->CSGetShader(&pSavedCS, instances, &numInstances);
 	mActualOrigContext1->CSGetConstantBuffers(13, 1, &pSavedCB);
@@ -3482,12 +3482,12 @@ void HackerContextDirectMode::UpdateSeparationShader(float sep)
 
 	mActualOrigContext1->CSSetShader(mHackerDeviceDM->mUpdateSep, nullptr, 0);
 	mActualOrigContext1->CSSetConstantBuffers(13, 1, &mHackerDeviceDM->update_sep_buf);
-	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, &UAVInitialCounts);
+	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, nullptr);
 	mActualOrigContext1->Dispatch(1, 1, 1);
 
 	mActualOrigContext1->CSSetShader(pSavedCS, instances, numInstances);
 	mActualOrigContext1->CSSetConstantBuffers(13, 1, &pSavedCB);
-	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, &UAVInitialCounts);
+	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, (UINT*)uav_initial_counts.data());
 
 	for (UINT i = 0; i < numInstances; i++) {
 		if (instances[i])
@@ -3529,11 +3529,11 @@ void HackerContextDirectMode::UpdateConvergenceShader(float conv)
 	mActualOrigContext1->Unmap(mHackerDeviceDM->update_conv_buf, 0);
 
 	ID3D11ClassInstance* instances[256];
-	UINT numInstances;
+	UINT numInstances = 0;
 	ID3D11ComputeShader* pSavedCS = nullptr;
 	ID3D11Buffer* pSavedCB = nullptr;
 	ID3D11UnorderedAccessView* pSavedUAV = nullptr;
-	UINT UAVInitialCounts = -1;
+	//UINT UAVInitialCounts = -1;
 
 	mActualOrigContext1->CSGetShader(&pSavedCS, instances, &numInstances);
 	mActualOrigContext1->CSGetConstantBuffers(13, 1, &pSavedCB);
@@ -3541,12 +3541,12 @@ void HackerContextDirectMode::UpdateConvergenceShader(float conv)
 
 	mActualOrigContext1->CSSetShader(mHackerDeviceDM->mUpdateConv, nullptr, 0);
 	mActualOrigContext1->CSSetConstantBuffers(13, 1, &mHackerDeviceDM->update_conv_buf);
-	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, &UAVInitialCounts);
+	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, nullptr);
 	mActualOrigContext1->Dispatch(1, 1, 1);
 
 	mActualOrigContext1->CSSetShader(pSavedCS, instances, numInstances);
 	mActualOrigContext1->CSSetConstantBuffers(13, 1, &pSavedCB);
-	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, &UAVInitialCounts);
+	mActualOrigContext1->CSSetUnorderedAccessViews(7, 1, &pSavedUAV, (UINT*)uav_initial_counts.data());
 
 	for (UINT i = 0; i < numInstances; i++) {
 		if (instances[i])

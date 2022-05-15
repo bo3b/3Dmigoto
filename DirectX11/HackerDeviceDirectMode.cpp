@@ -455,13 +455,13 @@ void HackerDeviceDirectMode::ResolveResource(ID3D11ComputeShader *pResolveShader
 	GetPassThroughOrigContext1()->CSGetShader(&saved_cs, instances, &num_instances);
 	GetPassThroughOrigContext1()->CSGetShaderResources(127, 1, &saved_input);
 	GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_output);
-	GetPassThroughOrigContext1()->CSSetShader(pResolveShader, NULL, 0);
+	GetPassThroughOrigContext1()->CSSetShader(pResolveShader, nullptr, 0);
 	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &pMSAAResourceView);
 	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pResolvedResourceView, nullptr);
 	GetPassThroughOrigContext1()->Dispatch((UINT)ceil((float)depth_buffer->orig_desc.Width / 16.0f), (UINT)ceil((float)depth_buffer->orig_desc.Height / 16.0f), 1);
 	GetPassThroughOrigContext1()->CSSetShader(saved_cs, instances, num_instances);
 	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &saved_input);
-	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_output, nullptr);
+	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_output, (UINT*)mHackerContextDM->uav_initial_counts.data());
 	if (saved_input)
 		saved_input->Release();
 	if (saved_output)

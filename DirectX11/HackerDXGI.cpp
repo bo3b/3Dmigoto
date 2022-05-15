@@ -860,12 +860,12 @@ void HackerSwapChainDirectMode::FrameActions()
 				ID3D11RenderTargetView* rtvs[1] = { nullptr };
 				ID3D11SamplerState* savedSampler = nullptr;
 				ID3D11ComputeShader* savedShaderCS = nullptr;
-				//UINT savedNumClassInstancesCS = 0;
-				//ID3D11ClassInstance* savedClassInstancesCS[256];
+				UINT savedNumClassInstancesCS = 0;
+				ID3D11ClassInstance* savedClassInstancesCS[256];
 				ID3D11ShaderResourceView* savedSRV = nullptr;
 				ID3D11UnorderedAccessView* savedUAV = nullptr;
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetSamplers(15, 1, &savedSampler);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&savedShaderCS, nullptr, 0);;
+				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&savedShaderCS, savedClassInstancesCS, &savedNumClassInstancesCS);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShaderResources(127, 1, &savedSRV);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &savedUAV);
 
@@ -882,8 +882,8 @@ void HackerSwapChainDirectMode::FrameActions()
 				//ID3D11ShaderResourceView* srvs[1] = { nullptr };
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &savedSRV);
 				//ID3D11UnorderedAccessView* uavs[1] = { nullptr };
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &savedUAV, nullptr);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(savedShaderCS, nullptr, 0);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &savedUAV, (UINT*)mHackerDeviceDM->GetHackerContext()->uav_initial_counts.data());
+				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(savedShaderCS, savedClassInstancesCS, savedNumClassInstancesCS);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &savedSampler);
 
 				if (savedShaderCS)
@@ -894,6 +894,11 @@ void HackerSwapChainDirectMode::FrameActions()
 					savedUAV->Release();
 				if (savedSampler)
 					savedSampler->Release();
+
+				for (UINT i = 0; i < savedNumClassInstancesCS; i++) {
+					if (savedClassInstancesCS[i])
+						savedClassInstancesCS[i]->Release();
+				}
 			}
 			else
 			{
@@ -2508,9 +2513,11 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	ID3D11ComputeShader* saved_compute = nullptr;
 	ID3D11UnorderedAccessView* saved_uav_cs = nullptr;
 
+	ID3D11ClassInstance* instances[256];
+	UINT numInstances = 0;
 	if (G->dm_auto_convergence_compute)
 	{
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&saved_compute, nullptr, nullptr);
+		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&saved_compute, instances, &numInstances);
 		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_uav_cs);
 	}
 
@@ -2585,8 +2592,8 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 		//	mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mAutoConvergenceUAVMinCS, nullptr, 0);
 		
 
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(saved_compute, nullptr, 0);
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_uav_cs, nullptr);
+		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(saved_compute, instances, numInstances);
+		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_uav_cs, (UINT*)mHackerContextDM->uav_initial_counts.data());
 
 		//mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_downscale128_srv);
 
@@ -2594,6 +2601,10 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 			saved_compute->Release();
 		if (saved_uav_cs)
 			saved_uav_cs->Release();
+		for (UINT i = 0; i < numInstances; i++) {
+			if (instances[i])
+				instances[i]->Release();
+		}
 
 		mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_cs_srv);
 	}	
