@@ -807,7 +807,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
-	if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+	if (G->SCREEN_UPSCALING > 0 && !origSwapChainDesc->Windowed)
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -818,6 +818,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
+		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
@@ -1195,7 +1196,7 @@ static void wrap_factory2_swap_chain(
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
-	if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+	if (G->SCREEN_UPSCALING > 0 && (origFullscreenDesc && !origFullscreenDesc->Windowed))
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1206,6 +1207,7 @@ static void wrap_factory2_swap_chain(
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
+		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
