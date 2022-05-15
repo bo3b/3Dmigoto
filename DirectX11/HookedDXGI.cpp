@@ -807,7 +807,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	swapchainWrap = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
-	if (G->SCREEN_UPSCALING > 0 && !origSwapChainDesc->Windowed)
+	if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && !origSwapChainDesc->Windowed))
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1196,7 +1196,7 @@ static void wrap_factory2_swap_chain(
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
-	if (G->SCREEN_UPSCALING > 0 && (origFullscreenDesc && !origFullscreenDesc->Windowed))
+	if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && (origFullscreenDesc && !origFullscreenDesc->Windowed)))
 	{
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
