@@ -331,7 +331,6 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 		// For the upscaling case, fullscreen has to be set after swap chain is created
 		pDesc->Windowed = true;
 		pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		pDesc->Flags &= ~(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 	}
 	else if (G->SCREEN_FULLSCREEN > 0)
 	{
@@ -442,7 +441,6 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		if (G->SCREEN_UPSCALING > 0)
 		{
 			pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
-			pDesc->Flags &= ~(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 			if (G->SCREEN_WIDTH > 0)
 			{
 				pDesc->Width = G->SCREEN_WIDTH;
