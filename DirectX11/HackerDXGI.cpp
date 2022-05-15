@@ -2472,9 +2472,8 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 			}
 		}
 	}
-	static const vector<UINT> uav_counts = vector<UINT>(mHackerDeviceDM->UAVSlotCount, -1);
 	mHackerContextDM->OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, (ID3D11RenderTargetView**)rtvs, dsv,
-		UAVStartSlot, NumUAVs, (ID3D11UnorderedAccessView**)uavs.data(), uav_counts.data());
+		UAVStartSlot, NumUAVs, (ID3D11UnorderedAccessView**)uavs.data(), (UINT*)mHackerContextDM->uav_initial_counts.data());
 
 	for (i = 0; i < NumRTVs; i++) {
 		if (rtvs[i])
