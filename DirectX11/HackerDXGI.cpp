@@ -1582,7 +1582,9 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		G->upscaling_hooks_armed = false;
-		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+		UINT flags = SwapChainFlags;
+		flags &= ~(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
+		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, flags);
 		if (!FAILED(hr))
 		{
 			if (mFakeSwapChain1)
