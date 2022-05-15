@@ -1579,7 +1579,6 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	UINT currentHeight = mHackerBackBuffers[0]->orig_desc.Height;
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
-		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1592,8 +1591,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, flags);
 		if (!FAILED(hr))
 		{
-			if (mFakeSwapChain1)
+			if (mFakeSwapChain1) {
 				hr = ResizeFakeSwapChain(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+				if (FAILED(hr))
+					CreateFakeBackBufferResources(0, currentWidth, currentHeight);
+			}
+			else
+				ReleaseFakeBackBufferResources();
 		}
 		G->upscaling_hooks_armed = true;
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
@@ -1614,16 +1618,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				InternalDimensionsSet();
 			}
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
-			CreateRealBackBufferResources();
 		}
-		else {
-			CreateFakeBackBufferResources(0, currentWidth, currentHeight);
-			CreateRealBackBufferResources();
-		}
+		CreateRealBackBufferResources();
 		return hr;
 	}
 	else {
-		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1633,8 +1632,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (!FAILED(hr))
 		{
-			if (mFakeSwapChain1)
+			if (mFakeSwapChain1) {
 				hr = ResizeFakeSwapChain(BufferCount, Width > 0 ? Width : currentWidth, Height > 0 ? Height : currentHeight, NewFormat, SwapChainFlags);
+				if (FAILED(hr))
+					CreateFakeBackBufferResources(0, currentWidth, currentHeight);
+			}
+			else
+				ReleaseFakeBackBufferResources();
 		}
 		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
@@ -1651,13 +1655,9 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			mActualBBWidth = actualWidth;
 			mActualBBHeight = actualHeight;
 			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
-			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
-			CreateRealBackBufferResources();
+			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);	
 		}
-		else {
-			CreateFakeBackBufferResources(0, currentWidth, currentHeight);
-			CreateRealBackBufferResources();
-		}
+		CreateRealBackBufferResources();
 		return hr;
 	}
 }
@@ -2487,6 +2487,8 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 		if (uavs[i])
 			uavs[i]->Release();
 	}
+
+	ReleaseFakeBackBufferResources();
 
 	UINT Flags = SwapChainFlags;
 	Flags &= ~(DXGI_SWAP_CHAIN_FLAG_NONPREROTATED | DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_CONTENT | DXGI_SWAP_CHAIN_FLAG_RESTRICT_SHARED_RESOURCE_DRIVER | DXGI_SWAP_CHAIN_FLAG_DISPLAY_ONLY | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | DXGI_SWAP_CHAIN_FLAG_FOREGROUND_LAYER | DXGI_SWAP_CHAIN_FLAG_HW_PROTECTED | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING | DXGI_SWAP_CHAIN_FLAG_RESTRICTED_TO_ALL_HOLOGRAPHIC_DISPLAYS);
