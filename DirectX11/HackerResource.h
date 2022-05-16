@@ -128,7 +128,7 @@ enum RenderTargetStereoMode
 class HackerResource
 {
 protected:
-	ULONG geo11Ref;
+	INT geo11Ref;
 	bool m_is_stereo;
 	void Delete();
 	HackerResource* hackerResource();

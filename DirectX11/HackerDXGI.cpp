@@ -2846,7 +2846,7 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
-		mHackerBackBuffers[i]->Delete();
+		mHackerBackBuffers[i]->ReleaseBackBuffer();
 }
 // -----------------------------------------------------------------------------
 /** IUnknown **/

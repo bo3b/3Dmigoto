@@ -219,5 +219,5 @@ public:
 	ULONG STDMETHODCALLTYPE AddRef(void);
 	ULONG STDMETHODCALLTYPE Release(void);
 
-	void Delete();
+	void ReleaseBackBuffer();
 };

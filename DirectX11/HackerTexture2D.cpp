@@ -1482,19 +1482,22 @@ HRESULT __stdcall HackerBackBuffer::QueryInterface(REFIID riid, void** ppvObject
 ULONG __stdcall HackerBackBuffer::AddRef(void)
 {
 	ULONG ref = mOrigTexture2D->AddRef();
-	ULONG adjusted = ref - geo11Ref;
-	return adjusted >= 0 ? adjusted : ref;
+	INT adjusted = (INT)ref - geo11Ref;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 
 ULONG __stdcall HackerBackBuffer::Release(void)
 {
 	ULONG ref = mOrigTexture2D->Release();
-	ULONG adjusted = ref - geo11Ref;
-	return adjusted >= 0 ? adjusted : ref;
+	INT adjusted = (INT)ref - geo11Ref;
+	if (ref == 0 && geo11Ref == 0)
+		HackerTexture2D::Delete();
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 
-void HackerBackBuffer::Delete()
+void HackerBackBuffer::ReleaseBackBuffer()
 {
-	mOrigTexture2D->Release();
-	HackerTexture2D::Delete();
+	ULONG ref = mOrigTexture2D->Release();
+	if (ref == 0)
+		HackerTexture2D::Delete();
 }
