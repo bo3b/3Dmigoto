@@ -4346,7 +4346,7 @@ void LoadConfigFile()
 
 	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);
 	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);
-	G->dm_seperation = GetIniFloat(L"Stereo", L"dm_seperation", 15.0f, NULL);
+	G->dm_separation = GetIniFloat(L"Stereo", L"dm_separation", 15.0f, NULL);
 //	G->dm_hud_depth_override = GetIniFloat(L"Stereo", L"dm_hud_depth_override", -1.0f, NULL);
 	G->dm_hud_detection = GetIniInt(L"Stereo", L"dm_hud_detection", 0, NULL);
 	G->dm_hud_detection_override_fix = GetIniBool(L"Stereo", L"dm_hud_detection_override_fix", false, NULL);

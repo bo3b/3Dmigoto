@@ -671,9 +671,9 @@ struct Globals
 
 	bool dm_stereo_enabled;
 	float dm_convergence;
-	float dm_seperation;
-	float dm_eye_seperation;
-	float dm_final_seperation;
+	float dm_separation;
+	float dm_eye_separation;
+	float dm_final_separation;
 	//float dm_hud_depth_override;
 	unsigned int dm_hud_detection;
 	bool dm_hud_detection_override_fix;
@@ -893,9 +893,9 @@ struct Globals
 			debugger_prevent_threading_optimizations(true),
 		//nvusb_ctx(nullptr)
 		dm_stereo_enabled(true),
-		dm_seperation(15.0f),
-		dm_eye_seperation(0.104522616f),
-		dm_final_seperation(0.0f),
+		dm_separation(15.0f),
+		dm_eye_separation(0.104522616f),
+		dm_final_separation(0.0f),
 		dm_convergence(4.0f),
 		//dm_hud_depth_override(-1.0f),
 		dm_hud_detection(0),

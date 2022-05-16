@@ -1512,7 +1512,7 @@ struct Operand
 //			else  if (DecodeOperand4CompSelMode(*operand) == 2 && DecodeOperand4CompSel1(*operand) == OPERAND_4_COMPONENT_X)
 //			{
 //				//convergence
-//				pto_patch->push_back(patch{ PatchType::Seperation, (uint32_t)(ins_token - (*pShaderBytecodeOut).data()), ins_length, (uint32_t)(operand - (*pShaderBytecodeOut).data()), extended });
+//				pto_patch->push_back(patch{ PatchType::Separation, (uint32_t)(ins_token - (*pShaderBytecodeOut).data()), ins_length, (uint32_t)(operand - (*pShaderBytecodeOut).data()), extended });
 //			}
 //		}
 //
@@ -5877,7 +5877,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
 
 		//	break;
-		//case PatchType::Seperation:
+		//case PatchType::Separation:
 		//	if (it->ins_index == prevInsIndex)
 		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
 		//	else

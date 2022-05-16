@@ -772,7 +772,7 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 	}
 
 	if (target_separation != FLT_MAX) {
-		current = G->dm_seperation;
+		current = G->dm_separation;
 		_ScheduleTransition(&separation, "separation", current, target_separation, now, time, transition_type);
 	}
 	if (target_convergence != FLT_MAX) {
@@ -1093,7 +1093,7 @@ void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
 			val = CurrentTransition.separation.target;
 		}
 		else
-			val = G->dm_seperation;
+			val = G->dm_separation;
 
 		preset->mUserSeparation = val;
 		separation.Save(val);

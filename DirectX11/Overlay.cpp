@@ -188,7 +188,7 @@ static void _CreateStereoInfoString(wchar_t* info)
 	bool stereo;
 
 	stereo = G->dm_stereo_enabled;
-	separation = G->dm_seperation;
+	separation = G->dm_separation;
 	convergence = G->dm_convergence;
 
 	if (stereo)
@@ -223,7 +223,7 @@ static void _CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
 	//}
 	//else {
 //		stereo = G->dm_stereo_enabled;
-//		separation = G->dm_seperation;
+//		separation = G->dm_separation;
 //		convergence = G->dm_convergence;
 //	}
 	if (stereo)

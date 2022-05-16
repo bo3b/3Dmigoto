@@ -1,8 +1,8 @@
 //cbuffer stereo_params : register(b11) {
 //	float convergence;
-//	float nearest_object_seperation;
-//	float final_seperation;
-//	//float raw_seperation;
+//	float nearest_object_separation;
+//	float final_separation;
+//	//float raw_separation;
 //	uint eye;
 //};
 //Texture1D<float4> stereo_params : register(t125);
@@ -775,7 +775,7 @@ float auto_convergence(float w, float corner_dist, float current_convergence)
 
 	float target_convergence, convergence_difference, target_popout_bias;
 
-	//raw_seperation = separation * 0.01f;
+	//raw_separation = separation * 0.01f;
 	target_convergence = min(w, _max_convergence_soft);
 
 	if (state[0].user_convergence_delta) {

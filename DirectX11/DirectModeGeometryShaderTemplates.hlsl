@@ -14,7 +14,7 @@ struct GSOutput
 };
 cbuffer eye_stereo_params : register(b13)
 {
-	float final_seperation;
+	float final_separation;
 	uint eye;
 };
 //cbuffer GS_NS_CONSTANT_BUFFER : register(b12)
@@ -27,7 +27,7 @@ GSOutput element(GSInput input)
 	GSOutput element;
 	element.vsOutput = input.vsOutput;
 	//if (element.vsOutput.pos.w != 1.0)
-		//element.vsOutput.pos.x += (seperation * (element.vsOutput.pos.w - convergence));
+		//element.vsOutput.pos.x += (separation * (element.vsOutput.pos.w - convergence));
 	element.slice = eye;// stereo_params.Load(int2(0, 0)).w;// eye;// passthrough.x;// *slice_modifier;
 	return element;
 };
@@ -37,7 +37,7 @@ GSOutput element(GSInput input)
 //	VSOutput element;
 //	element = input.vsOutput;
 //	//if (element.pos.w != 1.0)
-//		//element.pos.x += (seperation * (element.pos.w - convergence));
+//		//element.pos.x += (separation * (element.pos.w - convergence));
 //	return element;
 //};
 //

@@ -1755,7 +1755,7 @@ bool DirectModeSetActiveEyeCommand::noop(bool post, bool ignore_cto_pre, bool ig
 }
 float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
 {
-	return G->dm_seperation;
+	return G->dm_separation;
 }
 float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<HackerDevice, HackerContext> *state)
 {
@@ -1766,7 +1766,7 @@ float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<Hacker
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
 {
-	//G->dm_seperation = val;
+	//G->dm_separation = val;
 	state->mHackerContext->SetSeparation(val);
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>* state, float val)
@@ -3713,7 +3713,7 @@ static bool sli_enabled(HackerDevice *device)
 //		// now and worry about optimisations only if it proves
 //		// to be a bottleneck in practice:
 //		if (G->gForceStereo == 2)
-//			fret = G->dm_seperation;
+//			fret = G->dm_separation;
 //		else
 //			Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &fret);
 //		return fret;
@@ -3725,7 +3725,7 @@ static bool sli_enabled(HackerDevice *device)
 //		return fret;
 //	case ParamOverrideType::EYE_SEPARATION:
 //		if (G->gForceStereo == 2)
-//			fret = G->dm_eye_seperation;
+//			fret = G->dm_eye_separation;
 //		else
 //			Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
 //		return fret;
@@ -4114,11 +4114,11 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		// this is rarely used, so let's just go with this for
 		// now and worry about optimisations only if it proves
 		// to be a bottleneck in practice:
-		return G->dm_seperation;
+		return G->dm_separation;
 	case ParamOverrideType::CONVERGENCE:
 		return G->dm_convergence;
 	case ParamOverrideType::EYE_SEPARATION:
-		return G->dm_eye_seperation;
+		return G->dm_eye_separation;
 	case ParamOverrideType::STEREO_ACTIVE:
 		return (float)G->dm_stereo_enabled;
 	case ParamOverrideType::STEREO_AVAILABLE:

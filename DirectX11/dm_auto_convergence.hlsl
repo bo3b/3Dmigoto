@@ -14,15 +14,15 @@
 //};
 //RWStructuredBuffer<struct auto_convergence_state> state : register(u3);
 ////struct update_stereo_params {
-////	float nearest_object_seperation;
+////	float nearest_object_separation;
 ////	float convergence;
 ////};
 ////struct GS_S_CONSTANT_BUFFER_TEST
 ////{
-////	float nearest_object_seperation;
+////	float nearest_object_separation;
 ////	float convergence;
-////	float final_seperation;
-////	float raw_seperation;
+////	float final_separation;
+////	float raw_separation;
 ////	uint eye;
 ////	float padding1;
 ////	float padding2;
@@ -56,7 +56,7 @@
 //	unsigned int depth_buffer_func;
 //
 //	float hud_depth_max_offset_in;
-//	float raw_seperation;
+//	float raw_separation;
 //};
 //Texture2D<float> zbuffer : register(t110);
 //struct depth_info {
@@ -641,12 +641,12 @@
 //			target_convergence = min(w, _max_convergence_soft);
 //
 //			if (user_convergence_delta) {
-//				target_popout_bias = (final_seperation*(convergence - target_convergence) / (raw_seperation*w));
+//				target_popout_bias = (final_separation*(convergence - target_convergence) / (raw_separation*w));
 //				target_popout_bias = min(max(target_popout_bias, -1), 1) - ini_popout_bias;
 //				state[0].user_popout_bias = target_popout_bias;
 //			}
 //
-//			float new_convergence = w * (ini_popout_bias + state[0].user_popout_bias) * raw_seperation / final_seperation + target_convergence;
+//			float new_convergence = w * (ini_popout_bias + state[0].user_popout_bias) * raw_separation / final_separation + target_convergence;
 //
 //			new_convergence = min(max(new_convergence, _min_convergence), _max_convergence_hard);
 //
@@ -715,7 +715,7 @@
 ////	{
 ////
 ////		//float4 stereo = StereoParams.Load(0);
-////		//float separation = GS_S_CONSTANT_BUFFER.seperation, convergence = GS_S_CONSTANT_BUFFER.convergence, eye = GS_S_CONSTANT_BUFFER.eye;// , raw_sep = stereo.w;
+////		//float separation = GS_S_CONSTANT_BUFFER.separation, convergence = GS_S_CONSTANT_BUFFER.convergence, eye = GS_S_CONSTANT_BUFFER.eye;// , raw_sep = stereo.w;
 ////
 ////		zr = zbuffer.Load(int3(0, 0, 0));
 ////		zl = zbuffer.Load(int3(1, 0, 0));
@@ -800,7 +800,7 @@
 ////				//	// User adjusted the convergence. Convert this to an equivalent
 ////				//	// popout bias for auto-convergence that we save in a buffer on
 ////				//	// the GPU. This is the below formula re-arranged:
-////				target_popout_bias = (final_seperation*(convergence - target_convergence) / (raw_seperation*_auto_convergence.nearest_w));
+////				target_popout_bias = (final_separation*(convergence - target_convergence) / (raw_separation*_auto_convergence.nearest_w));
 ////				//target_popout_bias = ((convergence - target_convergence) / w);
 ////				target_popout_bias = min(max(target_popout_bias, -1), 1) - ini_popout_bias;
 ////				state[0].user_popout_bias = target_popout_bias;
@@ -838,8 +838,8 @@
 ////			//   convergence' = depth * popout * raw_separation / separation + convergence
 ////			//
 ////			//float new_convergence = w * (ini_popout_bias + state[0].user_popout_bias) + target_convergence;
-////			float new_convergence = _auto_convergence.nearest_w * (ini_popout_bias + state[0].user_popout_bias) * raw_seperation / final_seperation + target_convergence;
-////			//float new_convergence = w * (ini_popout_bias + state[0].user_popout_bias) * seperation + target_convergence;
+////			float new_convergence = _auto_convergence.nearest_w * (ini_popout_bias + state[0].user_popout_bias) * raw_separation / final_separation + target_convergence;
+////			//float new_convergence = w * (ini_popout_bias + state[0].user_popout_bias) * separation + target_convergence;
 ////			//auto_convergence = new_convergence;
 ////
 ////			// Apply the minimum convergence now to ensure we can't go negative
@@ -959,25 +959,25 @@
 //
 //	return output;
 //
-//	//stereo_params_output_left[0].nearest_object_seperation = nearest_object_seperation;
-//	//stereo_params_output_right[0].nearest_object_seperation = -nearest_object_seperation;
-//	//stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-//	//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+//	//stereo_params_output_left[0].nearest_object_separation = nearest_object_separation;
+//	//stereo_params_output_right[0].nearest_object_separation = -nearest_object_separation;
+//	//stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+//	//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 //
-//	//stereo_params_output_left[0].final_seperation = final_seperation;
-//	//stereo_params_output_right[0].final_seperation = -final_seperation;
-//	//stereo_params_output_left_mono[0].final_seperation = final_seperation;
-//	//stereo_params_output_right_mono[0].final_seperation = -final_seperation;
+//	//stereo_params_output_left[0].final_separation = final_separation;
+//	//stereo_params_output_right[0].final_separation = -final_separation;
+//	//stereo_params_output_left_mono[0].final_separation = final_separation;
+//	//stereo_params_output_right_mono[0].final_separation = -final_separation;
 //
-//	//stereo_params_output_left[0].raw_seperation = raw_seperation;
-//	//stereo_params_output_right[0].raw_seperation = -raw_seperation;
-//	//stereo_params_output_left_mono[0].raw_seperation = raw_seperation;
-//	//stereo_params_output_right_mono[0].raw_seperation = -raw_seperation;
+//	//stereo_params_output_left[0].raw_separation = raw_separation;
+//	//stereo_params_output_right[0].raw_separation = -raw_separation;
+//	//stereo_params_output_left_mono[0].raw_separation = raw_separation;
+//	//stereo_params_output_right_mono[0].raw_separation = -raw_separation;
 //
-//	//stereo_params_output_left[0].raw_seperation = 0.0;
-//	//stereo_params_output_right[0].raw_seperation = 1.0;
-//	//stereo_params_output_left_mono[0].raw_seperation = 0.0;
-//	//stereo_params_output_right_mono[0].raw_seperation = 1.0;
+//	//stereo_params_output_left[0].raw_separation = 0.0;
+//	//stereo_params_output_right[0].raw_separation = 1.0;
+//	//stereo_params_output_left_mono[0].raw_separation = 0.0;
+//	//stereo_params_output_right_mono[0].raw_separation = 1.0;
 //	//stereo_params_output_left[0].convergence = convergence;
 //	//stereo_params_output_right[0].convergence = convergence;
 //};
@@ -997,30 +997,30 @@
 ////		{
 ////			float hud_depth_offset_override = min(((params.z * (_auto_convergence.nearest_w - _auto_convergence.auto_convergence)) / _auto_convergence.nearest_w), hud_depth_max_offset_in);
 ////			stereo_params_output_left.x = hud_depth_offset_override;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override;
 ////			stereo_params_output_right.x = -hud_depth_offset_override;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;
 ////
-////			//stereo_params_output_left[0].nearest_object_seperation = nearest_object_seperation;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-////			//stereo_params_output_right[0].nearest_object_seperation = -nearest_object_seperation;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+////			//stereo_params_output_left[0].nearest_object_separation = nearest_object_separation;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+////			//stereo_params_output_right[0].nearest_object_separation = -nearest_object_separation;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 ////		}
 ////		//else if (state[0].nearest_w > 0.0)
 ////		//{
-////		//	float hud_depth_offset_override = min(((final_seperation * (state[0].nearest_w - _auto_convergence.auto_convergence)) / state[0].nearest_w), hud_depth_max_offset_in);
+////		//	float hud_depth_offset_override = min(((final_separation * (state[0].nearest_w - _auto_convergence.auto_convergence)) / state[0].nearest_w), hud_depth_max_offset_in);
 ////
-////		//	stereo_params_output_left[0].nearest_object_seperation = hud_depth_offset_override;// nearest_object_seperation;
-////		//	stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override; //nearest_object_seperation;
-////		//	stereo_params_output_right[0].nearest_object_seperation = -hud_depth_offset_override;//-nearest_object_seperation;
-////		//	stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;//-nearest_object_seperation;
+////		//	stereo_params_output_left[0].nearest_object_separation = hud_depth_offset_override;// nearest_object_separation;
+////		//	stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override; //nearest_object_separation;
+////		//	stereo_params_output_right[0].nearest_object_separation = -hud_depth_offset_override;//-nearest_object_separation;
+////		//	stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;//-nearest_object_separation;
 ////		//}
 ////		else {
-////			float nearest_object_seperation = stereo_params.Load(0).x;
-////			stereo_params_output_left.x = nearest_object_seperation;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-////			stereo_params_output_right.x = -nearest_object_seperation;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+////			float nearest_object_separation = stereo_params.Load(0).x;
+////			stereo_params_output_left.x = nearest_object_separation;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+////			stereo_params_output_right.x = -nearest_object_separation;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 ////		}
 ////	}
 ////	else {
@@ -1031,24 +1031,24 @@
 ////		{
 ////			float hud_depth_offset_override = min(((params.z * (_auto_convergence.nearest_w - convergence)) / _auto_convergence.nearest_w), hud_depth_max_offset_in);
 ////			stereo_params_output_left.x = hud_depth_offset_override;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override;
 ////			stereo_params_output_right.x = -hud_depth_offset_override;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;
 ////		}
 ////		//else if (state[0].nearest_w > 0.0)
 ////		//{
-////		//	float hud_depth_offset_override = min(((final_seperation * (state[0].nearest_w - convergence)) / state[0].nearest_w), hud_depth_max_offset_in);
-////		//	stereo_params_output_left[0].nearest_object_seperation = hud_depth_offset_override;//nearest_object_seperation;
-////		//	stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override;//nearest_object_seperation;
-////		//	stereo_params_output_right[0].nearest_object_seperation = -hud_depth_offset_override;//-nearest_object_seperation;
-////		//	stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;//-nearest_object_seperation;
+////		//	float hud_depth_offset_override = min(((final_separation * (state[0].nearest_w - convergence)) / state[0].nearest_w), hud_depth_max_offset_in);
+////		//	stereo_params_output_left[0].nearest_object_separation = hud_depth_offset_override;//nearest_object_separation;
+////		//	stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override;//nearest_object_separation;
+////		//	stereo_params_output_right[0].nearest_object_separation = -hud_depth_offset_override;//-nearest_object_separation;
+////		//	stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;//-nearest_object_separation;
 ////		//}
 ////		else {
-////			float nearest_object_seperation = stereo_params.Load(0).x;
-////			stereo_params_output_left.x = nearest_object_seperation;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-////			stereo_params_output_right.x = -nearest_object_seperation;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+////			float nearest_object_separation = stereo_params.Load(0).x;
+////			stereo_params_output_left.x = nearest_object_separation;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+////			stereo_params_output_right.x = -nearest_object_separation;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 ////		}
 ////	}
 ////
@@ -1063,10 +1063,10 @@
 ////
 ////	stereo_params_output_right_mono.z = 0.0f;
 ////	stereo_params_output_right_mono.w = 1.0f;
-////	/*stereo_params_output_left[0].nearest_object_seperation = _auto_convergence.nearest_w;
-////	stereo_params_output_left_mono[0].nearest_object_seperation = _auto_convergence.nearest_w;
-////	stereo_params_output_right[0].nearest_object_seperation = -_auto_convergence.nearest_w;
-////	stereo_params_output_right_mono[0].nearest_object_seperation = -_auto_convergence.nearest_w;*/
+////	/*stereo_params_output_left[0].nearest_object_separation = _auto_convergence.nearest_w;
+////	stereo_params_output_left_mono[0].nearest_object_separation = _auto_convergence.nearest_w;
+////	stereo_params_output_right[0].nearest_object_separation = -_auto_convergence.nearest_w;
+////	stereo_params_output_right_mono[0].nearest_object_separation = -_auto_convergence.nearest_w;*/
 ////	//stereo_params_output_left[0].convergence = 0.1;
 ////	//stereo_params_output_right[0].convergence = 0.1;
 ////};
@@ -1123,16 +1123,16 @@
 ////		{
 ////			float hud_depth_offset_override = min((params.z * (_auto_convergence.nearest_w - _auto_convergence.auto_convergence) / _auto_convergence.nearest_w), hud_depth_max_offset_in);
 ////			stereo_params_output_left.x = hud_depth_offset_override;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override;
 ////			stereo_params_output_right.x = -hud_depth_offset_override;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;
 ////		}
 ////		else {
-////			float nearest_object_seperation = stereo_params.Load(0).x;
-////			stereo_params_output_left.x = nearest_object_seperation;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-////			stereo_params_output_right.x = -nearest_object_seperation;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+////			float nearest_object_separation = stereo_params.Load(0).x;
+////			stereo_params_output_left.x = nearest_object_separation;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+////			stereo_params_output_right.x = -nearest_object_separation;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 ////		}
 ////	}
 ////	else {
@@ -1143,16 +1143,16 @@
 ////		{
 ////			float hud_depth_offset_override = min((params.z * (_auto_convergence.nearest_w - _auto_convergence.auto_convergence) / _auto_convergence.nearest_w), hud_depth_max_offset_in);
 ////			stereo_params_output_left.x = hud_depth_offset_override;
-////			//stereo_params_output_left_mono[0].nearest_object_seperation = hud_depth_offset_override;
+////			//stereo_params_output_left_mono[0].nearest_object_separation = hud_depth_offset_override;
 ////			stereo_params_output_right.x = -hud_depth_offset_override;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -hud_depth_offset_override;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -hud_depth_offset_override;
 ////		}
 ////		else {
-////			float nearest_object_seperation = stereo_params.Load(0).x;
-////			stereo_params_output_left.x = nearest_object_seperation;
-////		//	stereo_params_output_left_mono[0].nearest_object_seperation = nearest_object_seperation;
-////			stereo_params_output_right.x = -nearest_object_seperation;
-////			//stereo_params_output_right_mono[0].nearest_object_seperation = -nearest_object_seperation;
+////			float nearest_object_separation = stereo_params.Load(0).x;
+////			stereo_params_output_left.x = nearest_object_separation;
+////		//	stereo_params_output_left_mono[0].nearest_object_separation = nearest_object_separation;
+////			stereo_params_output_right.x = -nearest_object_separation;
+////			//stereo_params_output_right_mono[0].nearest_object_separation = -nearest_object_separation;
 ////		}
 ////	}
 ////

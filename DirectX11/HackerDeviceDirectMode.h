@@ -356,7 +356,7 @@ public:
 	HRESULT InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3dpp, D3DDISPLAYMODEEX *pd3dm);
 
 	float mDMMappedConvergence;
-	float mDMMappedSeperation;
+	float mDMMappedSeparation;
 	float mDMMappedNearestW;
 
 	NV_STEREO_ACTIVE_EYE activeEye;
