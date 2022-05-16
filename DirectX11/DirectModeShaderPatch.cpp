@@ -5233,6 +5233,8 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 	toInsert.clear();
 	uint32_t swizzle = 0;
 	uint32_t swizzlei = 0;
+	uint32_t mask = 0;
+	uint32_t last = 0;
 	for (std::vector<computePatch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
 		switch (it->type)
 		{
@@ -5307,10 +5309,10 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 			__it = mixed.find(it->ins_index);
 			if (__it != mixed.end())
 			{
-				uint32_t mask = 0;
-				uint32_t swizzle = 0;
-				uint32_t swizzlei = 0;
-				uint32_t last = 0;
+				mask = 0;
+				swizzle = 0;
+				swizzlei = 0;
+				last = 0;
 				for (auto x : __it->second) {
 					mask |= x.first;
 					swizzle |= (x.second << swizzlei);
@@ -5383,6 +5385,8 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 				*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((it->components.begin()->first << 4) & 0x00000030);
 				break;
 			case OPERAND_4_COMPONENT_SELECTION_MODE::OPERAND_4_COMPONENT_SWIZZLE_MODE:
+				swizzle = 0;
+				swizzlei = 0;
 				for (auto x : it->swizzle) {
 					swizzle |= (x << swizzlei);
 					swizzlei += 2;
@@ -5441,6 +5445,8 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 				*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((it->components.begin()->first << 4) & 0x00000030);
 				break;
 			case OPERAND_4_COMPONENT_SELECTION_MODE::OPERAND_4_COMPONENT_SWIZZLE_MODE:
+				swizzle = 0;
+				swizzlei = 0;
 				for (auto x : it->swizzle) {
 					swizzle |= (x << swizzlei);
 					swizzlei += 2;
