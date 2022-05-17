@@ -520,13 +520,13 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	G->hWnd = pDesc->OutputWindow;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
-	UINT actualHeight = (pDesc && pDesc->BufferDesc.Height) ? pDesc->BufferDesc.Height : rect.bottom - rect.top;
-	if ((G->GAME_INTERNAL_WIDTH <= 0 || G->GAME_INTERNAL_HEIGHT <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	G->GAME_CLIENTRECT_WIDTH = rect.right - rect.left;
+	G->GAME_CLIENTRECT_HEIGHT = rect.bottom - rect.top;
+	InternalDimensionsSet();
+	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : G->GAME_CLIENTRECT_WIDTH;
+	UINT actualHeight = (pDesc && pDesc->BufferDesc.Height) ? pDesc->BufferDesc.Height : G->GAME_CLIENTRECT_HEIGHT;
+	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
-		G->GAME_INTERNAL_WIDTH = actualWidth;
-		G->GAME_INTERNAL_HEIGHT = actualHeight;
-		InternalDimensionsSet();
 		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 		{
 			// TODO: Use a helper class to track *all* different resolutions
@@ -571,13 +571,13 @@ static void override_factory2_swap_chain(
 	G->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
+	G->GAME_CLIENTRECT_WIDTH = rect.right - rect.left;
+	G->GAME_CLIENTRECT_HEIGHT = rect.bottom - rect.top;
+	InternalDimensionsSet();
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
 	UINT actualHeight = (pDesc && pDesc->Height) ? pDesc->Height : rect.bottom - rect.top;
-	if ((G->GAME_INTERNAL_WIDTH <= 0 || G->GAME_INTERNAL_HEIGHT <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
+	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
-		G->GAME_INTERNAL_WIDTH = actualWidth;
-		G->GAME_INTERNAL_HEIGHT = actualHeight;
-		InternalDimensionsSet();
 		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 		{
 			// TODO: Use a helper class to track *all* different resolutions
@@ -641,7 +641,7 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
 	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
-	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain, 0, 0);
 	origSwapChainDesc->BufferDesc.Width = actualWidth;
 	origSwapChainDesc->BufferDesc.Height = actualHeight;
 	if (G->SCREEN_UPSCALING == 0)
@@ -763,7 +763,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 
 	UINT actualWidth = origSwapChainDesc->BufferDesc.Width;
 	UINT actualHeight = origSwapChainDesc->BufferDesc.Height;
-	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain, 0 ,0);
 	origSwapChainDesc->BufferDesc.Width = actualWidth;
 	origSwapChainDesc->BufferDesc.Height = actualHeight;
 	if (G->SCREEN_UPSCALING == 0)
@@ -1039,7 +1039,7 @@ static void wrap_factory2_swap_chain(
 
 	UINT actualWidth = origSwapChainDesc->Width;
 	UINT actualHeight = origSwapChainDesc->Height;
-	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain, 0, 0);
 	origSwapChainDesc->Width = actualWidth;
 	origSwapChainDesc->Height = actualHeight;
 	if (G->SCREEN_UPSCALING == 0)
@@ -1153,7 +1153,7 @@ static void wrap_factory2_swap_chain(
 
 	UINT actualWidth = origSwapChainDesc->Width;
 	UINT actualHeight = origSwapChainDesc->Height;
-	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain, 0, 0);
 	origSwapChainDesc->Width = actualWidth;
 	origSwapChainDesc->Height = actualHeight;
 	if (G->SCREEN_UPSCALING == 0)

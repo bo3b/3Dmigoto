@@ -18,3 +18,4 @@ int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook)
 void InstallMouseHooks(bool hide);
 void InternalDimensionsSet();
 void ClipCursor(bool fullscreen);
+bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);

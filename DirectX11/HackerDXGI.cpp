@@ -116,18 +116,31 @@ static BOOL WINAPI Hooked_SetWindowPos(
 		if (G->SCREEN_UPSCALING != 0) {
 			if (cx != 0 && cy != 0)
 			{
+				int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+				int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 				if (G->upscaling_hooks_armed && G->set_window_pos_hook_armed && heuristic_could_be_possible_resolution(cx, cy))
 				{
-					G->GAME_INTERNAL_WIDTH = cx;
-					G->GAME_INTERNAL_HEIGHT = cy;
+					G->GAME_CLIENTRECT_WIDTH = cx;
+					G->GAME_CLIENTRECT_HEIGHT = cy;
 					InternalDimensionsSet();
 				}
 				// Force desired upscaled resolution (only when desired resolution is provided!)
 				if (G->SCREEN_WIDTH > 0) {
+					if (GAME_CLIENTRECT_WIDTH != G->SCREEN_WIDTH && GAME_CLIENTRECT_HEIGHT != G->SCREEN_HEIGHT && cx == G->SCREEN_WIDTH && cy == G->SCREEN_HEIGHT) {
+						WINDOWPOS pos;
+						pos.x = 0;
+						pos.y = 0;
+						pos.cx = G->SCREEN_WIDTH;
+						pos.cy = G->SCREEN_HEIGHT;
+						bool upscaling_hooks_armed = G->upscaling_hooks_armed;
+						G->upscaling_hooks_armed = false;
+						SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+						G->upscaling_hooks_armed = upscaling_hooks_armed;
+					}
 					cx = G->SCREEN_WIDTH;
 					cy = G->SCREEN_HEIGHT;
 				}
-			}
+			} 
 			X = 0;
 			Y = 0;
 		}
@@ -138,7 +151,11 @@ static BOOL WINAPI Hooked_SetWindowPos(
 		}
 
 	}
-	return fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+	bool upscaling_hooks_armed = G->upscaling_hooks_armed;
+	G->upscaling_hooks_armed = false;
+	BOOL ret = fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+	G->upscaling_hooks_armed = upscaling_hooks_armed;
+	return ret;
 }
 
 void InstallSetWindowPosHook()
@@ -162,7 +179,7 @@ void InstallSetWindowPosHook()
 	return;
 }
 
-void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain)
+void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain, UINT currentWidth, UINT currentHeight)
 {
 	if (*pWidth > 0 && *pHeight > 0)
 		return;
@@ -185,8 +202,16 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 	}
 	else
 	{
-		*pWidth = G->GAME_INTERNAL_WIDTH;
-		*pHeight = G->GAME_INTERNAL_HEIGHT;
+		if (currentWidth && currentHeight)
+		{
+			*pWidth = currentWidth;
+			*pHeight = currentHeight;
+		}
+		else {
+			 
+			*pWidth = G->GAME_CLIENTRECT_WIDTH;
+			*pHeight = G->GAME_CLIENTRECT_HEIGHT;
+		}
 	}
 }
 // -----------------------------------------------------------------------------
@@ -1139,7 +1164,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			RegisterClassEx(&wc);
 			UINT actualWidth = pFakeSwapChainDesc->BufferDesc.Width;
 			UINT actualHeight = pFakeSwapChainDesc->BufferDesc.Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, 0, 0);
 			// create the window and use the result as the handle
 			fakeHwnd = CreateWindowEx(NULL,
 				L"Geo11DummyWindow",    // name of the window class
@@ -1221,7 +1246,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			RegisterClassEx(&wc);
 			UINT actualWidth = pFakeSwapChainDesc->Width;
 			UINT actualHeight = pFakeSwapChainDesc->Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, 0, 0);
 			// create the window and use the result as the handle
 			fakeHwnd = CreateWindowEx(NULL,
 				L"Geo11DummyWindow",    // name of the window class
@@ -1588,13 +1613,13 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		{
 			UINT actualWidth = Width;
 			UINT actualHeight = Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, currentWidth, currentHeight);
 			if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 			{
-				G->GAME_INTERNAL_WIDTH = actualWidth;
-				G->GAME_INTERNAL_HEIGHT = actualHeight;
+				//G->GAME_INTERNAL_WIDTH = actualWidth;
+				//G->GAME_INTERNAL_HEIGHT = actualHeight;
 				ProcessResolution(actualWidth, actualHeight);
-				InternalDimensionsSet();
+				//InternalDimensionsSet();
 			}
 			CreateFakeBackBufferResources(BufferCount, actualWidth, actualHeight);
 		}
@@ -1627,9 +1652,9 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (!FAILED(hr)) {
 			UINT actualWidth = Width;
 			UINT actualHeight = Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
-			G->GAME_INTERNAL_WIDTH = actualWidth;
-			G->GAME_INTERNAL_HEIGHT = actualHeight;
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, currentWidth, currentHeight);
+			//G->GAME_INTERNAL_WIDTH = actualWidth;
+			//G->GAME_INTERNAL_HEIGHT = actualHeight;
 			ProcessResolution(actualWidth, actualHeight);
 			mActualBBWidth = actualWidth;
 			mActualBBHeight = actualHeight;
@@ -3875,11 +3900,11 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 
 	UINT actualWidth = Width;
 	UINT actualHeight = Height;
-	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, 0 , 0);
 	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
-		G->GAME_INTERNAL_WIDTH = actualWidth;
-		G->GAME_INTERNAL_HEIGHT = actualHeight;
+		G->GAME_CLIENTRECT_WIDTH = actualWidth;
+		G->GAME_CLIENTRECT_HEIGHT = actualHeight;
 		ProcessResolution(actualWidth, actualHeight);
 		InternalDimensionsSet();
 	}
@@ -4088,8 +4113,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// Require in case the software mouse and upscaling are on at the same time
 		if (heuristic_could_be_possible_resolution(pNewTargetParameters->Width, pNewTargetParameters->Height))
 		{
-			G->GAME_INTERNAL_WIDTH = pNewTargetParameters->Width;
-			G->GAME_INTERNAL_HEIGHT = pNewTargetParameters->Height;
+			G->GAME_CLIENTRECT_WIDTH = pNewTargetParameters->Width;
+			G->GAME_CLIENTRECT_HEIGHT = pNewTargetParameters->Height;
 			InternalDimensionsSet();
 		}	
 	}
@@ -4973,8 +4998,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
 	if (heuristic_could_be_possible_resolution(Width, Height))
 	{
-		G->GAME_INTERNAL_WIDTH = Width;
-		G->GAME_INTERNAL_HEIGHT = Height;
+		G->GAME_CLIENTRECT_WIDTH = Width;
+		G->GAME_CLIENTRECT_HEIGHT = Height;
 		ProcessResolution(Width, Height);
 		InternalDimensionsSet();
 	}

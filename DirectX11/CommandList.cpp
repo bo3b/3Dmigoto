@@ -3522,8 +3522,8 @@ static void CreateTextureFromBitmap(HDC dc, HBITMAP hbitmap, CommandListState<Ha
 	}
 	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled && !G->upscale_software_cursor)
 	{
-		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
-		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);
+		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_CLIENTRECT_WIDTH / (float)G->SCREEN_WIDTH);
+		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_CLIENTRECT_HEIGHT / (float)G->SCREEN_HEIGHT);
 		bitmap_obj.bmWidth = (LONG)ceil(scaledWidth);
 		bitmap_obj.bmHeight = (LONG)ceil(scaledHeight);
 	}
@@ -3552,8 +3552,8 @@ static void CreateTextureFromAnimatedCursor(
 
 	if (G->gForceStereo == 2 && G->upscaling_hooks_enabled && !G->upscale_software_cursor)
 	{
-		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_INTERNAL_WIDTH / (float)G->SCREEN_WIDTH);
-		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_INTERNAL_HEIGHT / (float)G->SCREEN_HEIGHT);
+		float scaledWidth = (float)bitmap_obj.bmWidth * ((float)G->GAME_CLIENTRECT_WIDTH / (float)G->SCREEN_WIDTH);
+		float scaledHeight = (float)bitmap_obj.bmHeight * ((float)G->GAME_CLIENTRECT_HEIGHT / (float)G->SCREEN_HEIGHT);
 		bitmap_obj.bmWidth = (LONG)ceil(scaledWidth);
 		bitmap_obj.bmHeight = (LONG)ceil(scaledHeight);
 	}

@@ -20,7 +20,7 @@ class BaseOverlay;
 
 
 void InstallSetWindowPosHook();
-void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain);
+void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain, UINT currentWidth, UINT currentHeight);
 // -----------------------------------------------------------------------------
 // Hierarchy:
 //	HackerSwapChain -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown

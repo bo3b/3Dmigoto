@@ -82,7 +82,55 @@ static HCURSOR InvisibleCursor()
 
 	return cursor;
 }
-
+bool Fullscreen = false;
+bool gameClipSet = false;
+RECT _gameClip;
+RECT* pGameClip = nullptr;
+static BOOL Clip()
+{
+	CURSORINFO ci;
+	if (G->disable_cursor_pos_hooking_if_hidden)
+	{
+		if (Fullscreen)
+		{
+			RECT rect;
+			rect.top = 0;
+			rect.left = 0;
+			rect.right = G->GAME_CLIENTRECT_WIDTH;
+			rect.bottom = G->GAME_CLIENTRECT_HEIGHT;
+			return trampoline_ClipCursor(&rect);
+		}
+		else
+			return trampoline_ClipCursor(nullptr);
+	}
+	else {
+		if (trampoline_GetCursorInfo(&ci) && (ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING)))
+		{
+			if (gameClipSet)
+				return trampoline_ClipCursor(pGameClip);
+			else
+			{
+				RECT rect;
+				rect.top = 0;
+				rect.left = 0;
+				rect.right = G->GAME_CLIENTRECT_WIDTH;
+				rect.bottom = G->GAME_CLIENTRECT_HEIGHT;
+				return trampoline_ClipCursor(&rect);
+			}
+		}
+		else
+			return trampoline_ClipCursor(nullptr);
+	}
+}
+void ClipCursor(bool fullscreen)
+{
+	Fullscreen = fullscreen;
+	if (G->upscaling_hooks_enabled)
+	{
+		G->cursor_clip_hooks_armed = true;
+		Clip();
+	}
+}
 // We hook the SetCursor call so that we can catch the current cursor that the
 // game has set and return it in the GetCursorInfo call whenever the software
 // cursor is visible but the hardware cursor is not.
@@ -90,18 +138,7 @@ static HCURSOR WINAPI Hooked_SetCursor(
 	_In_opt_ HCURSOR hCursor)
 {
 	if ((current_cursor == nullptr) != (hCursor == nullptr) && G->upscaling_hooks_enabled && !G->disable_cursor_pos_hooking_if_hidden && G->cursor_clip_hooks_armed)
-	{
-		RECT rect;
-		rect.top = 0;
-		rect.left = 0;
-		if (hCursor != nullptr)
-			trampoline_ClipCursor(nullptr);
-		else {
-			rect.right = G->GAME_INTERNAL_WIDTH;
-			rect.bottom = G->GAME_INTERNAL_HEIGHT;
-			trampoline_ClipCursor(&rect);
-		}
-	}
+		Clip();
 
 	current_cursor = hCursor;
 
@@ -138,8 +175,8 @@ static BOOL WINAPI Hooked_GetCursorInfo(
 
 	if (rc && G->upscaling_hooks_enabled && G->upscaling_hooks_armed && (pci->flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !G->disable_cursor_pos_hooking_if_hidden)
 	{
-		pci->ptScreenPos.x = pci->ptScreenPos.x * G->GAME_INTERNAL_WIDTH / client.right;
-		pci->ptScreenPos.y = pci->ptScreenPos.y * G->GAME_INTERNAL_HEIGHT / client.bottom;
+		pci->ptScreenPos.x = pci->ptScreenPos.x * G->GAME_CLIENTRECT_WIDTH / client.right;
+		pci->ptScreenPos.y = pci->ptScreenPos.y * G->GAME_CLIENTRECT_HEIGHT / client.bottom;
 	}
 
 	return rc;
@@ -170,8 +207,8 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 	if (translate)
 	{
 		// Scale back to original screen coordinates:
-		lpPoint->x = lpPoint->x * client.right / G->GAME_INTERNAL_WIDTH;
-		lpPoint->y = lpPoint->y * client.bottom / G->GAME_INTERNAL_HEIGHT;
+		lpPoint->x = lpPoint->x * client.right / G->GAME_CLIENTRECT_WIDTH;
+		lpPoint->y = lpPoint->y * client.bottom / G->GAME_CLIENTRECT_HEIGHT;
 	}
 
 	rc = trampoline_ScreenToClient(hWnd, lpPoint);
@@ -179,8 +216,8 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 	if (translate)
 	{
 		// Now scale to fake game coordinates:
-		lpPoint->x = lpPoint->x * G->GAME_INTERNAL_WIDTH / client.right;
-		lpPoint->y = lpPoint->y * G->GAME_INTERNAL_HEIGHT / client.bottom;
+		lpPoint->x = lpPoint->x * G->GAME_CLIENTRECT_WIDTH / client.right;
+		lpPoint->y = lpPoint->y * G->GAME_CLIENTRECT_HEIGHT / client.bottom;
 	}
 
 	return rc;
@@ -199,8 +236,8 @@ static BOOL WINAPI Hooked_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 
 	if (G->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && lpRect != NULL)
 	{
-		lpRect->right = lpRect->left + G->GAME_INTERNAL_WIDTH;
-		lpRect->bottom = lpRect->top + G->GAME_INTERNAL_HEIGHT;
+		lpRect->right = lpRect->left + G->GAME_CLIENTRECT_WIDTH;
+		lpRect->bottom = lpRect->top + G->GAME_CLIENTRECT_HEIGHT;
 	}
 	LogDebug("Hooked_GetClientRect, width - %i, height - %i \n", lpRect ? lpRect->right : -1, lpRect? lpRect->bottom : -1);
 	return rc;
@@ -294,8 +331,8 @@ BOOL WINAPI CursorUpscalingBypass_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpR
 		BOOL rc = trampoline_GetClientRect(hWnd, lpRect);
 		if (rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && lpRect != NULL)
 		{
-			lpRect->right = lpRect->left + G->GAME_INTERNAL_WIDTH;
-			lpRect->bottom = lpRect->top + G->GAME_INTERNAL_HEIGHT;
+			lpRect->right = lpRect->left + G->GAME_CLIENTRECT_WIDTH;
+			lpRect->bottom = lpRect->top + G->GAME_CLIENTRECT_HEIGHT;
 		}
 		return rc;
 	}
@@ -316,8 +353,8 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 		// This should work with all games that uses this function to gatter the mouse coords
 		// Tested with witcher 3 and dreamfall chapters
 		// TODO: Maybe there is a better way than use globals for the original game resolution
-		lpPoint->x = lpPoint->x * G->GAME_INTERNAL_WIDTH / client.right;
-		lpPoint->y = lpPoint->y * G->GAME_INTERNAL_HEIGHT / client.bottom;
+		lpPoint->x = lpPoint->x * G->GAME_CLIENTRECT_WIDTH / client.right;
+		lpPoint->y = lpPoint->y * G->GAME_CLIENTRECT_HEIGHT / client.bottom;
 	}
 
 	return res;
@@ -332,8 +369,8 @@ static BOOL WINAPI Hooked_SetCursorPos(_In_ int X, _In_ int Y)
 	if (G->upscaling_hooks_enabled && (ci.flags & CURSOR_SHOWING) && trampoline_GetClientRect(G->hWnd, &client) && !G->disable_cursor_pos_hooking_if_hidden)
 	{
 		// TODO: Maybe there is a better way than use globals for the original game resolution
-		const int new_x = X * client.right / G->GAME_INTERNAL_WIDTH;
-		const int new_y = Y * client.bottom / G->GAME_INTERNAL_HEIGHT;
+		const int new_x = X * client.right / G->GAME_CLIENTRECT_WIDTH;
+		const int new_y = Y * client.bottom / G->GAME_CLIENTRECT_HEIGHT;
 		return trampoline_SetCursorPos(new_x, new_y);
 	}
 	else
@@ -457,6 +494,28 @@ static LRESULT WINAPI Hooked_DefWindowProcW(_In_ HWND hWnd, _In_ UINT Msg, _In_ 
 {
 	return Hooked_DefWindowProc(hWnd, Msg, wParam, lParam, trampoline_DefWindowProcW);
 }
+bool heuristic_could_be_possible_resolution(unsigned width, unsigned height)
+{
+	// Exclude very small resolutions:
+	if (width < 640 || height < 480)
+		return false;
+
+	// Assume square textures are not a resolution, like 3D Vision:
+	if (width == height)
+		return false;
+
+	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+	// shadow maps on ultra that are mistaken for the resolution. I don't
+	// think that 4 is ever a valid aspect radio, so exclude it:
+	if (width == height * 4)
+		return false;
+
+	//GTA V seems to do something simlar, but with a height 4x the width
+	if (height == width * 4)
+		return false;
+
+	return true;
+}
 WNDPROC fOrigWndProc = NULL;
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 {
@@ -476,10 +535,10 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			h = HIWORD(lparam);
 			upscaling_hooks_armed = G->upscaling_hooks_armed;
 			G->upscaling_hooks_armed = true;
-			if (G->GAME_INTERNAL_WIDTH > 0 && l != 0 && h != 0)
+			if (G->GAME_CLIENTRECT_WIDTH > 0 && l != 0 && h != 0)
 			{
-				l = G->GAME_INTERNAL_WIDTH;
-				h = G->GAME_INTERNAL_HEIGHT;
+				l = G->GAME_CLIENTRECT_WIDTH;
+				h = G->GAME_CLIENTRECT_HEIGHT;
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
 			}else
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
@@ -496,9 +555,9 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				G->upscaling_hooks_armed = upscaling_hooks_armed;
 			}
 			else {
-				if (G->GAME_INTERNAL_WIDTH > 0) {
-					pPos->cx = G->GAME_INTERNAL_WIDTH;
-					pPos->cy = G->GAME_INTERNAL_HEIGHT;
+				if (G->GAME_CLIENTRECT_WIDTH > 0) {
+					pPos->cx = G->GAME_CLIENTRECT_WIDTH;
+					pPos->cy = G->GAME_CLIENTRECT_HEIGHT;
 					upscaling_hooks_armed = G->upscaling_hooks_armed;
 					G->upscaling_hooks_armed = true;
 					res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)&pPos);
@@ -530,7 +589,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			}
 			return res;
 		}
-		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !G->disable_cursor_pos_hooking_if_hidden && G->SCREEN_WIDTH > 0 && G->GAME_INTERNAL_WIDTH > 0)
+		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !G->disable_cursor_pos_hooking_if_hidden && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 		{
 			CURSORINFO ci;
 			ci.cbSize = sizeof(CURSORINFO);
@@ -538,8 +597,8 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			if (ret && ci.hCursor && (ci.flags & CURSOR_SHOWING))
 			{
 				POINTS p = MAKEPOINTS(lparam);
-				p.x = p.x * (SHORT)G->GAME_INTERNAL_WIDTH / G->SCREEN_WIDTH;
-				p.y = p.y * (SHORT)G->GAME_INTERNAL_HEIGHT / G->SCREEN_HEIGHT;
+				p.x = p.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH;
+				p.y = p.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT;
 				upscaling_hooks_armed = G->upscaling_hooks_armed;
 				G->upscaling_hooks_armed = true;
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
@@ -558,42 +617,17 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 static BOOL WINAPI Hooked_ClipCursor(
 	const RECT* lpRect
 ) {
-	if (G->upscaling_hooks_enabled && G->cursor_clip_hooks_armed)
-	{
-		if (G->disable_cursor_pos_hooking_if_hidden)
-		{
-			RECT adjusted;
-			adjusted.left = 0;
-			adjusted.top = 0;
-			adjusted.right = G->GAME_INTERNAL_WIDTH;
-			adjusted.bottom = G->GAME_INTERNAL_HEIGHT;
-			LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
-			return trampoline_ClipCursor(&adjusted);
-		}
-		else {
-
-			CURSORINFO ci;
-			ci.cbSize = sizeof(CURSORINFO);
-			trampoline_GetCursorInfo(&ci);
-			if (lpRect)
-			{
-				if (ci.flags & CURSOR_SHOWING)
-					return trampoline_ClipCursor(nullptr);
-			}
-			else {
-				if (!(ci.flags & CURSOR_SHOWING))
-				{
-					RECT adjusted;
-					adjusted.left = 0;
-					adjusted.top = 0;
-					adjusted.right = G->GAME_INTERNAL_WIDTH;
-					adjusted.bottom = G->GAME_INTERNAL_HEIGHT;
-					LogDebug("Hooked_ClipCursor GAME_INTERNAL_WIDTH - %i, GAME_INTERNAL_HEIGHT - %i, adjusted right - %i, adjusted bottom - %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT, adjusted.right, adjusted.bottom);
-					return trampoline_ClipCursor(&adjusted);
-				}
-			}
-		}
+	gameClipSet = true;
+	if (lpRect) {
+		_gameClip = *lpRect;
+		pGameClip = &_gameClip;
 	}
+	else
+		pGameClip = nullptr;
+	if (G->disable_cursor_pos_hooking_if_hidden)
+		return true;
+	if (G->upscaling_hooks_enabled && G->cursor_clip_hooks_armed)
+		return Clip();
 	BOOL rc = trampoline_ClipCursor(lpRect);
 	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
@@ -604,26 +638,9 @@ int Hooked_ShowCursor(
 {
 	if (G->upscaling_hooks_enabled && !G->disable_cursor_pos_hooking_if_hidden && G->cursor_clip_hooks_armed)
 	{
-		CURSORINFO ci;
-		ci.cbSize = sizeof(CURSORINFO);
-		trampoline_GetCursorInfo(&ci);
-		bool is_show_before = (ci.flags & CURSOR_SHOWING);
-		int is_shown_after = trampoline_ShowCursor(bShow);
-		if (is_show_before != (is_shown_after >= 0))
-		{
-			if (is_shown_after >= 0)
-				trampoline_ClipCursor(nullptr);
-			else {
-				RECT rect;
-				rect.top = 0;
-				rect.left = 0;
-				rect.right = G->GAME_INTERNAL_WIDTH;
-				rect.bottom = G->GAME_INTERNAL_HEIGHT;
-				trampoline_ClipCursor(&rect);
-			}
-			
-		}
-		return is_shown_after;
+		int ret = trampoline_ShowCursor(bShow);
+		Clip();
+		return ret;
 	}else
 		return trampoline_ShowCursor(bShow);
 }
@@ -702,19 +719,10 @@ void InstallMouseHooks(bool hide)
 
 void InternalDimensionsSet()
 {
-	LogDebug("GAME_INTERNAL_WIDTH = %i, GAME_INTERNAL_HEIGHT = %i \n", G->GAME_INTERNAL_WIDTH, G->GAME_INTERNAL_HEIGHT);
+	LogDebug("GAME_CLIENTRECT_WIDTH = %i, GAME_CLIENTRECT_HEIGHT = %i \n", G->GAME_CLIENTRECT_WIDTH, G->GAME_CLIENTRECT_HEIGHT);
 	if (G->SCREEN_UPSCALING > 0 && !G->upscaling_hooks_enabled)
 	{
 		G->upscaling_hooks_enabled = true;
-		//if (G->disable_cursor_pos_hooking_if_hidden)
-		//{
-		//	RECT rect;
-		//	rect.top = 0;
-		//	rect.left = 0;
-		//	rect.right = G->GAME_INTERNAL_WIDTH;
-		//	rect.bottom = G->GAME_INTERNAL_HEIGHT;
-		//	trampoline_ClipCursor(&rect);
-		//}
 		CURSORINFO ci;
 		trampoline_GetCursorInfo(&ci);
 		if (ci.hCursor != nullptr)
@@ -722,28 +730,6 @@ void InternalDimensionsSet()
 			current_cursor = ci.hCursor;
 			if (G->hide_cursor)
 				trampoline_SetCursor(InvisibleCursor());
-			/*if (!G->disable_cursor_pos_hooking_if_hidden && (ci.flags & CURSOR_SHOWING))
-				trampoline_ClipCursor(nullptr);*/
 		}
-	}
-}
-
-void ClipCursor(bool fullscreen)
-{
-	if (G->upscaling_hooks_enabled)
-	{
-		G->cursor_clip_hooks_armed = true;
-		CURSORINFO ci;
-		if (fullscreen && (G->disable_cursor_pos_hooking_if_hidden || (trampoline_GetCursorInfo(&ci) && (ci.hCursor == nullptr || !(ci.flags & CURSOR_SHOWING)))))
-		{
-			RECT rect;
-			rect.top = 0;
-			rect.left = 0;
-			rect.right = G->GAME_INTERNAL_WIDTH;
-			rect.bottom = G->GAME_INTERNAL_HEIGHT;
-			trampoline_ClipCursor(&rect);
-		}
-		else
-			trampoline_ClipCursor(nullptr);
 	}
 }
