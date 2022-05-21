@@ -101,6 +101,8 @@
 static BOOL(WINAPI *fnOrigSetWindowPos)(_In_ HWND hWnd, _In_opt_ HWND hWndInsertAfter,
 	_In_ int X, _In_ int Y, _In_ int cx, _In_ int cy, _In_ UINT uFlags) = nullptr;
 
+static BOOL(WINAPI* fnOrigMoveWindow)(_In_ HWND hWnd, _In_ int X, _In_ int Y, _In_ int nWidth, _In_ int nHeight, _In_ BOOL bRepaint) = nullptr;
+
 static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ HWND hWnd,
 	_In_opt_ HWND hWndInsertAfter,
@@ -110,37 +112,80 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ int cy,
 	_In_ UINT uFlags)
 {
-	LogDebug("Hooked_SetWindowPos, width - %i, height - %i \n", cx, cy);
+	LogDebug("Hooked_SetWindowPos, x - %i, y - %i, width - %i, height - %i \n", X, Y, cx, cy);
 	if (G->hWnd && hWnd == G->hWnd)
 	{
 		if (G->SCREEN_UPSCALING != 0) {
-			if (cx != 0 && cy != 0)
+			if (get_tls()->upscaling_hooks_armed)
 			{
+				RECT rc;
+				SetRectEmpty(&rc);
+				BOOL fRc = false;
+				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
+				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
 				int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 				int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
-				if (G->upscaling_hooks_armed && G->set_window_pos_hook_armed && heuristic_could_be_possible_resolution(cx, cy))
+				bool moved = false;
+				bool sized = false;
+				if (!(uFlags & SWP_NOMOVE))
+					moved = true;
+				if (cx != 0 && cy != 0 && !(uFlags & SWP_NOSIZE))
 				{
-					G->GAME_CLIENTRECT_WIDTH = cx;
-					G->GAME_CLIENTRECT_HEIGHT = cy;
-					InternalDimensionsSet();
+					sized = true;
+					G->GAME_WINDOW_WIDTH = cx;
+					G->GAME_WINDOW_HEIGHT = cy;
 				}
-				// Force desired upscaled resolution (only when desired resolution is provided!)
-				if (G->SCREEN_WIDTH > 0) {
-					if (GAME_CLIENTRECT_WIDTH != G->SCREEN_WIDTH && GAME_CLIENTRECT_HEIGHT != G->SCREEN_HEIGHT && cx == G->SCREEN_WIDTH && cy == G->SCREEN_HEIGHT) {
-						WINDOWPOS pos;
-						pos.x = 0;
-						pos.y = 0;
-						pos.cx = G->SCREEN_WIDTH;
-						pos.cy = G->SCREEN_HEIGHT;
-						bool upscaling_hooks_armed = G->upscaling_hooks_armed;
-						G->upscaling_hooks_armed = false;
-						SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-						G->upscaling_hooks_armed = upscaling_hooks_armed;
+				if (G->window_style_known && G->window_styleex_known)
+				{
+					fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
+					if (fRc) {
+						G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
+						G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+						G->GAME_CLIENTRECT_WIDTH = (G->GAME_WINDOW_WIDTH + rc.left - rc.right);
+						G->GAME_CLIENTRECT_HEIGHT = (G->GAME_WINDOW_HEIGHT + rc.top - rc.bottom);
 					}
-					cx = G->SCREEN_WIDTH;
-					cy = G->SCREEN_HEIGHT;
+					else
+					{
+						G->GAME_CLIENTRECT_X_OFFSET = 0;
+						G->GAME_CLIENTRECT_Y_OFFSET = 0;
+						G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
+						G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+					}
 				}
-			} 
+				else
+				{
+					G->GAME_CLIENTRECT_X_OFFSET = 0;
+					G->GAME_CLIENTRECT_Y_OFFSET = 0;
+					G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
+					G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+				}
+				if (moved)
+					SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(0, 0));
+
+				if (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+					
+				if (moved || (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
+				{
+					WINDOWPOS pos;
+					pos.hwnd = G->hWnd;
+					pos.hwndInsertAfter = NULL;
+					pos.flags = 0;
+					pos.x = 0;
+					pos.y = 0;
+					pos.cx = G->GAME_WINDOW_WIDTH;
+					pos.cy = G->GAME_WINDOW_HEIGHT;
+					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+				}
+				InternalDimensionsSet();
+				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
+					UpdateClip();
+			}
+			// Force desired upscaled resolution (only when desired resolution is provided!)
+			if (G->SCREEN_WIDTH > 0) {
+				cx = G->SCREEN_WIDTH;
+				cy = G->SCREEN_HEIGHT;
+			}
 			X = 0;
 			Y = 0;
 		}
@@ -151,14 +196,107 @@ static BOOL WINAPI Hooked_SetWindowPos(
 		}
 
 	}
-	bool upscaling_hooks_armed = G->upscaling_hooks_armed;
-	G->upscaling_hooks_armed = false;
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
 	BOOL ret = fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-	G->upscaling_hooks_armed = upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+	LogDebug("Hooked_SetWindowPos ret - %i, x - %i, y - %i, width - %i, height - %i \n", ret, X, Y, cx, cy);
 	return ret;
 }
+static BOOL WINAPI Hooked_MoveWindow(
+	_In_ HWND hWnd,
+	_In_ int X,
+	_In_ int Y,
+	_In_ int nWidth,
+	_In_ int nHeight,
+	_In_  BOOL bRepaint)
+{
+	LogDebug("Hooked_MoveWindow, x - %i, y - %i, width - %i, height - %i \n", X, Y, nWidth, nHeight);
+	if (G->hWnd && hWnd == G->hWnd)
+	{
+		if (G->SCREEN_UPSCALING != 0) {
+			if (get_tls()->upscaling_hooks_armed)
+			{
+				RECT rc;
+				SetRectEmpty(&rc);
+				BOOL fRc = false;
+				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
+				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+				int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+				int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+				bool sized = false;
+				if (nWidth != 0 && nHeight != 0)
+				{
+					sized = true;
+					G->GAME_WINDOW_WIDTH = nWidth;
+					G->GAME_WINDOW_HEIGHT = nHeight;
+				}
+				if (G->window_style_known && G->window_styleex_known)
+				{
+					fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
+					if (fRc) {
+						G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
+						G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+						G->GAME_CLIENTRECT_WIDTH = (G->GAME_WINDOW_WIDTH + rc.left - rc.right);
+						G->GAME_CLIENTRECT_HEIGHT = (G->GAME_WINDOW_HEIGHT + rc.top - rc.bottom);
+					}
+					else
+					{
+						G->GAME_CLIENTRECT_X_OFFSET = 0;
+						G->GAME_CLIENTRECT_Y_OFFSET = 0;
+						G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
+						G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+					}
+				}
+				else
+				{
+					G->GAME_CLIENTRECT_X_OFFSET = 0;
+					G->GAME_CLIENTRECT_Y_OFFSET = 0;
+					G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
+					G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+				}
+				SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(0, 0));
 
-void InstallSetWindowPosHook()
+				if (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+
+				WINDOWPOS pos;
+				pos.hwnd = G->hWnd;
+				pos.hwndInsertAfter = NULL;
+				pos.flags = 0;
+				pos.x = 0;
+				pos.y = 0;
+				pos.cx = G->GAME_WINDOW_WIDTH;
+				pos.cy = G->GAME_WINDOW_HEIGHT;
+				SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+				
+				InternalDimensionsSet();
+				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
+					UpdateClip();
+			}
+			// Force desired upscaled resolution (only when desired resolution is provided!)
+			if (G->SCREEN_WIDTH > 0) {
+				nWidth = G->SCREEN_WIDTH;
+				nHeight = G->SCREEN_HEIGHT;
+			}
+			X = 0;
+			Y = 0;
+		}
+		else if (G->SCREEN_FULLSCREEN == 2) {
+			// Do nothing - passing this call through could change the game
+			// to a borderless window. Needed for The Witness.
+			return true;
+		}
+
+	}
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
+	BOOL ret = fnOrigMoveWindow(hWnd, X, Y, nWidth, nHeight, bRepaint);
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+	LogDebug("Hooked_MoveWindow ret - %i, x - %i, y - %i, width - %i, height - %i \n", ret, X, Y, nWidth, nHeight);
+	return ret;
+}
+void InstallWindowPosHooks()
 {
 	HINSTANCE hUser32;
 	int fail = 0;
@@ -169,13 +307,14 @@ void InstallSetWindowPosHook()
 
 	hUser32 = NktHookLibHelpers::GetModuleBaseAddress(L"User32.dll");
 	fail |= InstallHookLate(hUser32, "SetWindowPos", (void**)&fnOrigSetWindowPos, Hooked_SetWindowPos);
+	fail |= InstallHookLate(hUser32, "MoveWindow", (void**)&fnOrigMoveWindow, Hooked_MoveWindow);
 
 	if (fail) {
-		LogOverlay(LOG_DIRE, "Failed to hook SetWindowPos for full_screen=2\n");
+		LogOverlay(LOG_DIRE, "Failed to install window pos hooks\n");
 		return;
 	}
 
-	LogInfo("Successfully hooked SetWindowPos for full_screen=2\n");
+	LogInfo("Successfully installed window pos hooks\n");
 	return;
 }
 
@@ -672,7 +811,7 @@ void SetupSL3DFunctions()
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
 {
-	G->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
 	OMState state = OMState(mHackerContextDM->UAVSlotCount);
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
@@ -1059,7 +1198,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			}
 		}
 
-		G->upscaling_hooks_armed = true;
+		//get_tls()->upscaling_hooks_armed = true;
 }
 void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
 {
@@ -1434,7 +1573,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
 	Profiling::State profiling_state = { 0 };
-	G->set_window_pos_hook_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
@@ -1453,9 +1592,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	//G->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
-	//G->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1476,7 +1615,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
+		get_tls()->upscaling_hooks_armed = true;
 		RunCommandList(mHackerDeviceDM, mHackerContextDM, &G->post_present_command_list, NULL, true);
+		get_tls()->upscaling_hooks_armed = false;
 		if (G->auto_detect_depth_buffer)
 			mHackerDeviceDM->DepthBufferPostCommandList(depth_buffer_detect_run, depth_buffer_changed);
 		if (G->matrix_analyzer)
@@ -1491,7 +1632,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	LogDebug("  returns %x\n", hr);
-	G->set_window_pos_hook_armed = true;
+	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
 	//	return mOrigSwapChain1->Present(SyncInterval, Flags);
@@ -1536,7 +1677,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 	//}
 	HRESULT hr = S_OK;
 	if (G->SCREEN_UPSCALING) {
-		G->upscaling_hooks_armed = false;
+		get_tls()->upscaling_hooks_armed = false;
 		bool fullscreen = Fullscreen;
 		if (G->SCREEN_UPSCALING == 2)
 		{
@@ -1549,10 +1690,52 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 		}
 		if (!FAILED(hr))
 		{
-			G->cursor_clip_hooks_armed = false;
-			ClipCursor(fullscreen);
+			if (Fullscreen)
+			{
+				WINDOWINFO wi;
+				BOOL success = real_GetWindowInfo(G->hWnd, &wi);
+				if (success)
+				{
+					if (wi.dwStyle != 0) {
+						if (G->window_style_known)
+							G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
+						G->GAME_WINDOW_STYLE = wi.dwStyle;
+						G->window_style_known = true;
+					}
+					if (wi.dwExStyle != 0) {
+						if (G->window_styleex_known)
+							G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
+						G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+						G->window_styleex_known = true;
+					}
+				}
+				RECT rc;
+				SetRectEmpty(&rc);
+				BOOL fRc = false;
+				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
+				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+				G->GAME_CLIENTRECT_X_OFFSET = 0;
+				G->GAME_CLIENTRECT_Y_OFFSET = 0;
+				G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+				G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+				if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+				{
+					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+					WINDOWPOS pos;
+					pos.hwnd = G->hWnd;
+					pos.hwndInsertAfter = NULL;
+					pos.flags = 0;
+					pos.x = 0;
+					pos.y = 0;
+					pos.cx = G->GAME_WINDOW_WIDTH;
+					pos.cy = G->GAME_WINDOW_HEIGHT;
+					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+				}
+				InternalDimensionsSet();
+			}
+			Clip(fullscreen);
 		}
-		G->upscaling_hooks_armed = true;
+		get_tls()->upscaling_hooks_armed = true;
 		LogInfo("  returns %x\n", hr);
 	}
 	else
@@ -1591,7 +1774,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
-		G->upscaling_hooks_armed = false;
+		get_tls()->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		if (!FAILED(hr))
 		{
@@ -1703,7 +1886,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
 	Profiling::State profiling_state = { 0 };
-	G->set_window_pos_hook_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
@@ -1722,9 +1905,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	//G->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
-	//G->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1745,7 +1928,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
+		get_tls()->upscaling_hooks_armed = true;
 		RunCommandList(mHackerDeviceDM, mHackerContextDM, &G->post_present_command_list, NULL, true);
+		get_tls()->upscaling_hooks_armed = false;
 		if (G->auto_detect_depth_buffer)
 			mHackerDeviceDM->DepthBufferPostCommandList(depth_buffer_detect_run, depth_buffer_changed);
 		if (G->matrix_analyzer)
@@ -1755,7 +1940,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	LogDebug("  returns %x\n", hr);
-	G->set_window_pos_hook_armed = true;
+	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 }
 IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain1()
@@ -2009,8 +2194,9 @@ void HackerSwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-
+	get_tls()->upscaling_hooks_armed = true;
 	RunCommandList(reinterpret_cast<HackerDevice*>(mHackerDevice), reinterpret_cast<HackerContext*>(mHackerContext), &G->present_command_list, NULL, false);
+	get_tls()->upscaling_hooks_armed = false;
 
 	if (G->analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -3098,6 +3284,7 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 	LogDebug("  Flags = %d\n", Flags);
 	Profiling::State profiling_state = { 0 };
 	bool profiling = false;
+	get_tls()->upscaling_hooks_armed = false;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -3109,9 +3296,9 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	G->upscaling_hooks_enabled = false;
+
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
-	G->upscaling_hooks_enabled = true;
+	
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3125,12 +3312,15 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
+		get_tls()->upscaling_hooks_armed = true;
 		RunCommandList(mHackerDevice, mHackerContext, &G->post_present_command_list, NULL, true);
+		get_tls()->upscaling_hooks_armed = false;
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 
 	LogDebug("  returns %x\n", hr);
+	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 }
 
@@ -3164,7 +3354,7 @@ STDMETHODIMP HackerSwapChain::SetFullscreenState(THIS_
 			// issues with hooking the call when we don't need it.
 			// Unconfirmed, but possibly related to:
 			// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
-			InstallSetWindowPosHook();
+			InstallWindowPosHooks();
 		}
 
 		Fullscreen = true;
@@ -3398,6 +3588,7 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 	LogDebug("  Flags = %d\n", PresentFlags);
 	Profiling::State profiling_state = { 0 };
 	bool profiling = false;
+	get_tls()->upscaling_hooks_armed = false;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -3425,11 +3616,13 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
+		get_tls()->upscaling_hooks_armed = true;
 		RunCommandList(mHackerDevice, mHackerContext, &G->post_present_command_list, NULL, true);
+		get_tls()->upscaling_hooks_armed = false;
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-
+	get_tls()->upscaling_hooks_armed = true;
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -3802,7 +3995,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	BOOL fullscreen_state = FALSE;
 	IDXGIOutput *target = nullptr;
 
-	G->upscaling_hooks_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	mOrigSwapChain1->GetFullscreenState(&fullscreen_state, &target);
 
 	if (target)
@@ -3829,19 +4022,18 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	if (!FAILED(hr))
 	{
-		G->cursor_clip_hooks_armed = false;
-		ClipCursor(fullscreen);
+		Clip(fullscreen);
 	}
-	G->upscaling_hooks_armed = true;
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
 	return hr;
 }
 
 STDMETHODIMP_(HRESULT __stdcall) HackerUpscalingSwapChain::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
 {
-	G->upscaling_hooks_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	HRESULT hr = HackerSwapChain::GetFullscreenState(pFullscreen, ppTarget);
-	G->upscaling_hooks_armed = true;
+	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 }
 
@@ -3903,10 +4095,10 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, 0 , 0);
 	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
-		G->GAME_CLIENTRECT_WIDTH = actualWidth;
-		G->GAME_CLIENTRECT_HEIGHT = actualHeight;
+		//G->GAME_CLIENTRECT_WIDTH = actualWidth;
+		//G->GAME_CLIENTRECT_HEIGHT = actualHeight;
 		ProcessResolution(actualWidth, actualHeight);
-		InternalDimensionsSet();
+		//InternalDimensionsSet();
 	}
 	//if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	//{
@@ -4108,15 +4300,59 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 
 	if (pNewTargetParameters != nullptr)
 	{
+		LogInfo("	width - %i, height - %i \n", pNewTargetParameters->Width, pNewTargetParameters->Height);
 		// TODO: not sure if it belongs here, in the resize buffers function or in both
 		// or maybe it is better to put it in the getviewport function?
 		// Require in case the software mouse and upscaling are on at the same time
-		if (heuristic_could_be_possible_resolution(pNewTargetParameters->Width, pNewTargetParameters->Height))
+		RECT rc;
+		SetRectEmpty(&rc);
+		BOOL fRc = false;
+		int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
+		int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+		int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+		int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+		G->GAME_CLIENTRECT_WIDTH = pNewTargetParameters->Width;
+		G->GAME_CLIENTRECT_HEIGHT = pNewTargetParameters->Height;
+		if (G->window_style_known && G->window_styleex_known)
 		{
-			G->GAME_CLIENTRECT_WIDTH = pNewTargetParameters->Width;
-			G->GAME_CLIENTRECT_HEIGHT = pNewTargetParameters->Height;
-			InternalDimensionsSet();
-		}	
+			fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
+			if (fRc) {
+				G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
+				G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+				G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH - rc.left + rc.right;
+				G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT - rc.top + rc.bottom;
+			}
+			else
+			{
+				G->GAME_CLIENTRECT_X_OFFSET = 0;
+				G->GAME_CLIENTRECT_Y_OFFSET = 0;
+				G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+				G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+			}
+		}
+		else
+		{
+			G->GAME_CLIENTRECT_X_OFFSET = 0;
+			G->GAME_CLIENTRECT_Y_OFFSET = 0;
+			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+		}
+		if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+		{
+			SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+			WINDOWPOS pos;
+			pos.hwnd = G->hWnd;
+			pos.hwndInsertAfter = NULL;
+			pos.flags = 0;
+			pos.x = 0;
+			pos.y = 0;
+			pos.cx = G->GAME_WINDOW_WIDTH;
+			pos.cy = G->GAME_WINDOW_HEIGHT;
+			SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+		}
+		InternalDimensionsSet();
+		if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
+			UpdateClip();
 	}
 
 	// Some games like Witcher seems to drop fullscreen everytime the resizetarget is called (original one)
@@ -4154,9 +4390,9 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// Temporarily disable the GetClientRect() hook since DirectX
 		// itself will call that and we want it to get the real
 		// resolution. Fixes upscaling in ARK: Survival Evolved
-		G->upscaling_hooks_armed = false;
+		get_tls()->upscaling_hooks_armed = false;
 		hr = mOrigSwapChain1->ResizeTarget(&md);
-		G->upscaling_hooks_armed = true;
+		get_tls()->upscaling_hooks_armed = true;
 	}
 
 	LogInfo("  returns result = %x\n", hr);
@@ -4869,9 +5105,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	DWORD d3d9Flags = 0;
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	//G->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	//G->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -4998,10 +5234,10 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
 	if (heuristic_could_be_possible_resolution(Width, Height))
 	{
-		G->GAME_CLIENTRECT_WIDTH = Width;
-		G->GAME_CLIENTRECT_HEIGHT = Height;
+		//G->GAME_CLIENTRECT_WIDTH = Width;
+		//G->GAME_CLIENTRECT_HEIGHT = Height;
 		ProcessResolution(Width, Height);
-		InternalDimensionsSet();
+		//InternalDimensionsSet();
 	}
 	
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
@@ -5292,9 +5528,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	DWORD d3d9Flags = 0;
 	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	//G->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	//G->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);

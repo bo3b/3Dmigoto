@@ -341,27 +341,21 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	{
 		if (!fOrigWndProc)
 		{
-			fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+			fOrigWndProc = (WNDPROC)real_GetWindowLongPtrW(G->hWnd, GWLP_WNDPROC);
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
-		G->bypass_orig_wndproc = true;
-		//LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
-		//lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		//SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		//LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
-		//lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		//SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		get_tls()->bypass_orig_wndproc = true;
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
-		InstallSetWindowPosHook();
+		InstallWindowPosHooks();
 	}
 	else if (G->SCREEN_FULLSCREEN == 2)
-		InstallSetWindowPosHook();
+		InstallWindowPosHooks();
 
 	ForceDisplayMode(pDesc);
 }
@@ -409,27 +403,21 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 	{
 		if (!fOrigWndProc)
 		{
-			fOrigWndProc = (WNDPROC)GetWindowLongPtr(G->hWnd, GWLP_WNDPROC);
+			fOrigWndProc = (WNDPROC)real_GetWindowLongPtrW(G->hWnd, GWLP_WNDPROC);
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
-		G->bypass_orig_wndproc = true;
-		//LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
-		//lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		//SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		//LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
-		//lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		//SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
+		get_tls()->bypass_orig_wndproc = true;
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
 
 		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
-		InstallSetWindowPosHook();
+		InstallWindowPosHooks();
 	}else if (G->SCREEN_FULLSCREEN == 2)
-		InstallSetWindowPosHook();
+		InstallWindowPosHooks();
 
 	if (pDesc)
 	{
@@ -512,7 +500,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //}
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm)
 {
-	G->upscaling_hooks_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	if (pDesc == nullptr)
 		return;
 
@@ -520,11 +508,33 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	G->hWnd = pDesc->OutputWindow;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	G->GAME_CLIENTRECT_WIDTH = rect.right - rect.left;
-	G->GAME_CLIENTRECT_HEIGHT = rect.bottom - rect.top;
+	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
+	UINT actualHeight = (pDesc && pDesc->BufferDesc.Height) ? pDesc->BufferDesc.Height : rect.bottom - rect.top;
+	G->GAME_CLIENTRECT_WIDTH = actualWidth;
+	G->GAME_CLIENTRECT_HEIGHT = actualHeight;
+	if (origSwapChainDesc->Windowed)
+	{
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+
+		G->GAME_WINDOW_WIDTH = actualWidth + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
+		G->GAME_WINDOW_HEIGHT = actualHeight + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
+
+		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left - wi.rcWindow.left;
+		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top - wi.rcWindow.top;
+
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+	}
+	else {
+		G->GAME_WINDOW_WIDTH = actualWidth;
+		G->GAME_WINDOW_HEIGHT = actualHeight;
+		G->GAME_CLIENTRECT_X_OFFSET = 0;
+		G->GAME_CLIENTRECT_Y_OFFSET = 0;
+	}
 	InternalDimensionsSet();
-	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : G->GAME_CLIENTRECT_WIDTH;
-	UINT actualHeight = (pDesc && pDesc->BufferDesc.Height) ? pDesc->BufferDesc.Height : G->GAME_CLIENTRECT_HEIGHT;
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
 		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
@@ -568,14 +578,36 @@ static void override_factory2_swap_chain(
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice, bool dm)
 {
-	G->upscaling_hooks_armed = false;
+	get_tls()->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
-	G->GAME_CLIENTRECT_WIDTH = rect.right - rect.left;
-	G->GAME_CLIENTRECT_HEIGHT = rect.bottom - rect.top;
-	InternalDimensionsSet();
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
 	UINT actualHeight = (pDesc && pDesc->Height) ? pDesc->Height : rect.bottom - rect.top;
+	G->GAME_CLIENTRECT_WIDTH = actualWidth;
+	G->GAME_CLIENTRECT_HEIGHT = actualHeight;
+	if (!fullscreenCopy || fullscreenCopy->Windowed)
+	{
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+
+		G->GAME_WINDOW_WIDTH = actualWidth + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
+		G->GAME_WINDOW_HEIGHT = actualHeight + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
+
+		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left - wi.rcWindow.left;
+		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top - wi.rcWindow.top;
+
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+	}
+	else {
+		G->GAME_WINDOW_WIDTH = actualWidth;
+		G->GAME_WINDOW_HEIGHT = actualHeight;
+		G->GAME_CLIENTRECT_X_OFFSET = 0;
+		G->GAME_CLIENTRECT_Y_OFFSET = 0;
+	}
+	InternalDimensionsSet();
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
 		if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
@@ -651,14 +683,14 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	}
 	else
 	{
-		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		get_tls()->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = real_GetWindowLongPtrW(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
@@ -733,8 +765,8 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-	ClipCursor(!origSwapChainDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(!origSwapChainDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
@@ -772,14 +804,14 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 	}
 	else {
-		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		get_tls()->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = real_GetWindowLongPtrW(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
@@ -801,7 +833,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
 	//	}
-	//	//G->upscaling_hooks_armed = true;
+	//	//get_tls()->upscaling_hooks_armed = true;
 	//}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
@@ -834,8 +866,8 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppSwapChain = swapchainWrap;
-	ClipCursor(!origSwapChainDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(!origSwapChainDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
 void wrap_swap_chain_d3d9(
@@ -897,8 +929,8 @@ void wrap_swap_chain_d3d9(
 	// the most important object. Return the wrapped swapchain to the game so it
 	// will call our Present.
 	*ppHackerSwapChain = swapchainWrap;
-	ClipCursor(!origSwapChainDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(!origSwapChainDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
 }
 //static void wrap_factory2_swap_chain(
@@ -1015,8 +1047,8 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppHackerSwapChain = hackerSwapChain;
-	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -1048,14 +1080,14 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Height = actualHeight;
 	}
 	else {
-		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		get_tls()->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = real_GetWindowLongPtrW(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
@@ -1077,7 +1109,7 @@ static void wrap_factory2_swap_chain(
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
 	//	}
-	//	//G->upscaling_hooks_armed = true;
+	//	//get_tls()->upscaling_hooks_armed = true;
 	//}
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
@@ -1129,8 +1161,8 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static void wrap_factory2_swap_chain(
@@ -1162,14 +1194,14 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Height = actualHeight;
 	}
 	else {
-		G->bypass_orig_wndproc = true;
-		LONG_PTR lStyle = GetWindowLongPtr(G->hWnd, GWL_STYLE);
+		get_tls()->bypass_orig_wndproc = true;
+		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		LONG_PTR lExStyle = GetWindowLongPtr(G->hWnd, GWL_EXSTYLE);
+		LONG_PTR lExStyle = real_GetWindowLongPtrW(G->hWnd, GWL_EXSTYLE);
 		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 		SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		G->bypass_orig_wndproc = false;
+		get_tls()->bypass_orig_wndproc = false;
 	}
 	//else {
 	//	DXGI_MODE_DESC desc;
@@ -1184,7 +1216,7 @@ static void wrap_factory2_swap_chain(
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	//	}
-	//	//G->upscaling_hooks_armed = false;
+	//	//get_tls()->upscaling_hooks_armed = false;
 	//	origSwapChain->ResizeTarget(&desc);
 	//	//G->upscaling_hooks_armed = true;
 	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
@@ -1223,8 +1255,8 @@ static void wrap_factory2_swap_chain(
 	// the most important object, and return the wrapped swapchain to the game
 	// so it will call our Present.
 	*ppSwapChain = hackerSwapChain;
-	ClipCursor(origFullscreenDesc && !origFullscreenDesc->Windowed);
-	G->upscaling_hooks_armed = true;
+	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
+	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
 static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_DESC1* pDescCopy, DXGI_SWAP_CHAIN_DESC1* pOrigDescCopy,

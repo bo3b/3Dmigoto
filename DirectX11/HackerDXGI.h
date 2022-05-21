@@ -19,7 +19,7 @@ class BaseOverlay;
 //class OverlayD3D9;
 
 
-void InstallSetWindowPosHook();
+void InstallWindowPosHooks();
 void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain, UINT currentWidth, UINT currentHeight);
 // -----------------------------------------------------------------------------
 // Hierarchy:

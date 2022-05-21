@@ -520,19 +520,24 @@ struct Globals
 	bool upscaling_hooks_enabled;
 	int GAME_CLIENTRECT_WIDTH; // this variable stores the resolution width provided by the game (required for the upscaling feature)
 	int GAME_CLIENTRECT_HEIGHT; // this variable stores the resolution height provided by the game (required for the upscaling feature)
+	int GAME_CLIENTRECT_X_OFFSET;
+	int GAME_CLIENTRECT_Y_OFFSET;
+	int GAME_WINDOW_WIDTH;
+	int GAME_WINDOW_HEIGHT;
+	DWORD GAME_WINDOW_STYLE;
+	DWORD GAME_WINDOW_STYLEEX;
+	DWORD GAME_WINDOW_STYLE_PREV;
+	DWORD GAME_WINDOW_STYLEEX_PREV;
 	int SCREEN_WIDTH;
 	int SCREEN_HEIGHT;
 	int SCREEN_REFRESH;
 	int SCREEN_FULLSCREEN;
 	int SCREEN_UPSCALING;
-	//int WINDOW_WIDTH;
-	//int WINDOW_HEIGHT;
 	int UPSCALE_MODE;
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
-	bool upscaling_hooks_armed;
-	bool set_window_pos_hook_armed;
-	bool bypass_orig_wndproc;
+	bool window_style_known;
+	bool window_styleex_known;
 	bool upscaling_command_list_using_explicit_bb_flip;
 	bool bb_is_upscaling_bb;
 	bool implicit_post_checktextureoverride_used;
@@ -627,8 +632,7 @@ struct Globals
 	bool cursor_upscaling_bypass;
 	//geo-11 additions
 	bool force_disable_cursor_hooking;
-	bool disable_cursor_pos_hooking_if_hidden;
-	bool cursor_clip_hooks_armed;
+	bool disable_cursor_pos_hooking_if_hidden_and_fullscreen;
 	bool upscale_software_cursor;
 	
 	bool check_foreground_window;
@@ -844,23 +848,28 @@ struct Globals
 		hide_cursor(false),
 		cursor_upscaling_bypass(true),
 		force_disable_cursor_hooking(false),
-		disable_cursor_pos_hooking_if_hidden(true),
-		cursor_clip_hooks_armed(false),
+		disable_cursor_pos_hooking_if_hidden_and_fullscreen(true),
 		upscale_software_cursor(false),
 		check_foreground_window(false),
 
 		upscaling_hooks_enabled(false),
+		window_style_known(false),
+		window_styleex_known(false),
 		GAME_CLIENTRECT_WIDTH(-1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
 		GAME_CLIENTRECT_HEIGHT(-1),//  the swap chain is created and the proper data set to avoid errors in the hooked winapi functions
+		GAME_CLIENTRECT_X_OFFSET(-1),
+		GAME_CLIENTRECT_Y_OFFSET(-1),
+		GAME_WINDOW_WIDTH(-1),
+		GAME_WINDOW_HEIGHT(-1),
+		GAME_WINDOW_STYLE(0),
+		GAME_WINDOW_STYLEEX(0),
+		GAME_WINDOW_STYLE_PREV(0),
+		GAME_WINDOW_STYLEEX_PREV(0),
 		SCREEN_WIDTH(-1),
 		SCREEN_HEIGHT(-1),
-		//WINDOW_WIDTH(-1),
-		//WINDOW_HEIGHT(-1),
 		SCREEN_REFRESH(-1),
 		SCREEN_FULLSCREEN(0),
 		SCREEN_ALLOW_COMMANDS(false),
-		upscaling_hooks_armed(true),
-		set_window_pos_hook_armed(true),
 		upscaling_command_list_using_explicit_bb_flip(false),
 		bb_is_upscaling_bb(false),
 		implicit_post_checktextureoverride_used(false),
@@ -945,7 +954,6 @@ struct Globals
 			, dm_max_transform(100)
 			, dm_texture3d_creation_heuristics(true)
 			, shader_regex_patch_mode(0)
-			, bypass_orig_wndproc(false)
 			, create_fake_swap_chain_if_possible(true)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
@@ -1009,14 +1017,19 @@ struct TLS
 	// third party tool (which we can use other strategies to avoid, such
 	// as the unhookable UnhookableCreateDevice).
 	bool hooking_quirk_protection;
+	bool upscaling_hooks_armed;
+	bool bypass_orig_wndproc;
+	bool calling_orig_wndproc;
 
 	LockStack locks_held;
 
 	TLS() :
-		hooking_quirk_protection(false)
+		hooking_quirk_protection(false),
+		upscaling_hooks_armed(true),
+		bypass_orig_wndproc(false),
+		calling_orig_wndproc(false)
 	{}
 };
-
 extern DWORD tls_idx;
 static struct TLS* get_tls()
 {
