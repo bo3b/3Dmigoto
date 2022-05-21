@@ -4304,8 +4304,12 @@ void LoadConfigFile()
 	G->SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
-	
-	G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
+
+	bool found     = false;
+	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+    if (!found)
+        G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
+
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
 	G->decompiler_settings.gForceStereo = G->gForceStereo;
 	G->SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);

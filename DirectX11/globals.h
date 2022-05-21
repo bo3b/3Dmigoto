@@ -93,18 +93,33 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 	{L"bytecode", ShaderHashType::BYTECODE},
 	{NULL, ShaderHashType::INVALID} // End of list marker
 };
+
 enum DirectMode
 {
-	NvidiaDX9 = 0,
-	NvidiaDX11 = 1,
-	TNB = 2,
-	TNBReversed = 3,
-	SBS = 4, 
-	SBSReversed = 5,
-	Interlaced = 6,
-	InterlacedReversed = 7,
-	SpatialLabs = 8
+    Invalid            = -1,
+    NvidiaDX9          = 0,
+    NvidiaDX11         = 1,
+    TNB                = 2,
+    TNBReversed        = 3,
+    SBS                = 4,
+    SBSReversed        = 5,
+    Interlaced         = 6,
+    InterlacedReversed = 7,
+    SpatialLabs        = 8
 };
+static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
+    {L"nvidia_dx9", DirectMode::NvidiaDX9},
+    {L"nvidia_dx11", DirectMode::NvidiaDX11},
+    {L"tnb", DirectMode::TNB},
+    {L"tnb_reversed", DirectMode::TNBReversed},
+    {L"sbs", DirectMode::SBS},
+    {L"sbs_reversed", DirectMode::SBSReversed},
+    {L"interlaced", DirectMode::Interlaced},
+    {L"interlaced_reversed", DirectMode::InterlacedReversed},
+    {L"spatial_labs", DirectMode::SpatialLabs},
+    {NULL, DirectMode::Invalid}  // End of list marker
+};
+
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes
 //	folder.  This keeps track of the original shader information using the ID3D11VertexShader*
