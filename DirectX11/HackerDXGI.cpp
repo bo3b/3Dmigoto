@@ -89,13 +89,6 @@
 // The SR SDK is x64 only, so only include these items then.
 #ifdef _WIN64
 	#include "SR\SpatialLabs3D.h"
-
-	namespace SR
-	{
-		// YES extern because I was lazy to add another header file :P
-		extern void RemoveResources();
-		extern void RenderFrame(IDXGISwapChain1* swapChain, ID3D11Texture2D* back_buffer);
-	}  // namespace SR
 #endif _WIN64
 
 //#pragma optimize("", off)

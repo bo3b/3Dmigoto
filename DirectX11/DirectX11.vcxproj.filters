@@ -66,9 +66,6 @@
     <ClCompile Include="SR\SpatialLabs3D.cpp">
       <Filter>SR</Filter>
     </ClCompile>
-    <ClCompile Include="SRRender.cpp">
-      <Filter>SR</Filter>
-    </ClCompile>
     <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceDevice9.cpp">
       <Filter>SurfaceQueue</Filter>
     </ClCompile>

@@ -101,7 +101,6 @@
     <ClCompile Include="ResourceHash.cpp" />
     <ClCompile Include="ShaderRegex.cpp" />
     <ClCompile Include="ShutterGlasses.cpp" />
-    <ClCompile Include="SRRender.cpp" />
     <ClCompile Include="SR\RenderToTex.cpp" />
     <ClCompile Include="SR\SpatialLabs3D.cpp" />
     <ClCompile Include="StereoTexture2D.cpp" />
