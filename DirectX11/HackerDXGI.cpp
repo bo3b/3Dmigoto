@@ -1670,81 +1670,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 	LogInfo("HackerSwapChainDirectMode::SetFullscreenState(%s@%p) called with\n", type_name(this), this);
 	LogInfo("  Fullscreen = %d\n", Fullscreen);
 	LogInfo("  Target = %p\n", pTarget);
-	//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-	//	NvAPIOverride();
-	//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-	//		LogInfo("    failed to force stereo creation mode for direct mode.\n");
-	//}
 	HRESULT hr = S_OK;
-	if (G->SCREEN_UPSCALING) {
-		get_tls()->upscaling_hooks_armed = false;
-		bool fullscreen = Fullscreen;
-		if (G->SCREEN_UPSCALING == 2)
-		{
-			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
-			fullscreen = true;
-		}
-		else
-		{
-			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
-		}
-		if (!FAILED(hr))
-		{
-			if (Fullscreen)
-			{
-				WINDOWINFO wi;
-				BOOL success = real_GetWindowInfo(G->hWnd, &wi);
-				if (success)
-				{
-					if (wi.dwStyle != 0) {
-						if (G->window_style_known)
-							G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
-						G->GAME_WINDOW_STYLE = wi.dwStyle;
-						G->window_style_known = true;
-					}
-					if (wi.dwExStyle != 0) {
-						if (G->window_styleex_known)
-							G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
-						G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-						G->window_styleex_known = true;
-					}
-				}
-				RECT rc;
-				SetRectEmpty(&rc);
-				BOOL fRc = false;
-				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
-				G->GAME_CLIENTRECT_X_OFFSET = 0;
-				G->GAME_CLIENTRECT_Y_OFFSET = 0;
-				G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
-				G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
-				if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
-				{
-					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
-					WINDOWPOS pos;
-					pos.hwnd = G->hWnd;
-					pos.hwndInsertAfter = NULL;
-					pos.flags = 0;
-					pos.x = 0;
-					pos.y = 0;
-					pos.cx = G->GAME_WINDOW_WIDTH;
-					pos.cy = G->GAME_WINDOW_HEIGHT;
-					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-				}
-				InternalDimensionsSet();
-			}
-			Clip(fullscreen);
-		}
-		get_tls()->upscaling_hooks_armed = true;
-		LogInfo("  returns %x\n", hr);
-	}
+	if (G->SCREEN_UPSCALING)
+		hr = HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
 	else
 		hr = HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
-	//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-	//	NvAPIOverride();
-	//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-	//		LogInfo("    failed to force mono creation mode for direct mode.\n");
-	//}
 	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CHAIN_DESC * pDesc)
@@ -3704,6 +3634,8 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, 
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
 	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0)
+	, GAME_WINDOW_STYLE(0)
+	, GAME_WINDOW_STYLEEX(0)
 {
 	CreateRenderTarget(pFakeSwapChainDesc);
 
@@ -3990,38 +3922,57 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	LogInfo("  Fullscreen = %d\n", Fullscreen);
 	LogInfo("  Target = %p\n", pTarget);
 
-	HRESULT hr;
-
-	BOOL fullscreen_state = FALSE;
-	IDXGIOutput *target = nullptr;
-
+	HRESULT hr = S_OK;
 	get_tls()->upscaling_hooks_armed = false;
-	mOrigSwapChain1->GetFullscreenState(&fullscreen_state, &target);
-
-	if (target)
-		target->Release();
-
-	// dont call setfullscreenstate again to avoid starting mode switching and flooding winproc with unnecessary messages
-	// can disable fullscreen mode somehow
 	bool fullscreen = Fullscreen;
-	if (fullscreen_state && Fullscreen)
+	if (G->SCREEN_UPSCALING == 2)
 	{
-		hr = S_OK;
+		hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
+		fullscreen = true;
 	}
 	else
-	{
-		if (G->SCREEN_UPSCALING == 2)
-		{
-			hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
-			fullscreen = true;
-		}
-		else
-		{
-			hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
-		}
-	}
+		hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
 	if (!FAILED(hr))
 	{
+		if (fullscreen)
+		{
+			if (G->window_style_known && GAME_WINDOW_STYLE == 0)
+				GAME_WINDOW_STYLE = G->GAME_WINDOW_STYLE;
+			if (G->window_styleex_known && GAME_WINDOW_STYLEEX == 0)
+				GAME_WINDOW_STYLEEX = G->GAME_WINDOW_STYLEEX;
+			WINDOWINFO wi;
+			BOOL success = real_GetWindowInfo(G->hWnd, &wi);
+			if (success)
+			{
+				if (wi.dwStyle != 0) {
+					if (G->window_style_known)
+						G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
+					G->GAME_WINDOW_STYLE = wi.dwStyle;
+					G->window_style_known = true;
+				}
+				if (wi.dwExStyle != 0) {
+					if (G->window_styleex_known)
+						G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
+					G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+					G->window_styleex_known = true;
+				}
+			}
+		}
+		else {
+			if (G->window_style_known && GAME_WINDOW_STYLE != 0)
+			{
+				G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
+				G->GAME_WINDOW_STYLE = GAME_WINDOW_STYLE;
+			}
+			if (G->window_styleex_known && GAME_WINDOW_STYLEEX != 0)
+			{
+				G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
+				G->GAME_WINDOW_STYLEEX = GAME_WINDOW_STYLEEX;
+			}
+			GAME_WINDOW_STYLE = 0;
+			GAME_WINDOW_STYLEEX = 0;
+		}
+		UpdateWindowRect();
 		Clip(fullscreen);
 	}
 	get_tls()->upscaling_hooks_armed = true;
@@ -4094,163 +4045,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	UINT actualHeight = Height;
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1, 0 , 0);
 	if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
-	{
-		//G->GAME_CLIENTRECT_WIDTH = actualWidth;
-		//G->GAME_CLIENTRECT_HEIGHT = actualHeight;
 		ProcessResolution(actualWidth, actualHeight);
-		//InternalDimensionsSet();
-	}
-	//if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
-	//{
-	//	G->mResolutionInfo.width = Width;
-	//	G->mResolutionInfo.height = Height;
-	//	LogInfo("Got resolution from swap chain: %ix%i\n",
-	//		G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//	//mHackerDeviceDM->ProcessResources();
-	//}
-	//else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
-	//{
-	//	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
-	//	G->mResolutionInfo.swap_chain_seen_non_native = true;
-	//	G->mResolutionInfo.width = Width;
-	//	G->mResolutionInfo.height = Height;
-	//	LogInfo("  Got resolution from swap chain: %ix%i\n",
-	//		G->mResolutionInfo.width, G->mResolutionInfo.height);*/
-	//	G->mResolutionInfo.lastSeenSwapChainWidth = Width;
-	//	G->mResolutionInfo.lastSeenSwapChainHeight = Height;
-	//	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//	LogDebug("!G->mResolutionInfo.depthStencilSizes.empty() \n", !G->mResolutionInfo.depthStencilSizes.empty());
-	//	if (G->SCREEN_WIDTH != Width || G->SCREEN_HEIGHT != Height)
-	//	{
-	//		if (!G->mResolutionInfo.depthStencilSizes.empty())// != -1)
-	//		{
-	//			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//			if (G->mResolutionInfo.height != Height || G->mResolutionInfo.width != Width)
-	//			{
-	//				G->mResolutionInfo.width = Width;
-	//				G->mResolutionInfo.height = Height;
-	//				LogInfo("  Got resolution from swap chain: %ix%i\n",
-	//					G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//mHackerDeviceDM->ProcessResources();
-	//			}
-	//		}
-	//		else
-	//			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//	}
-	//	else if (!G->mResolutionInfo.depthStencilSizes.empty())// && (G->mResolutionInfo.width != G->mResolutionInfo.largestDepthStencilWidth || G->mResolutionInfo.height != G->mResolutionInfo.largestDepthStencilHeight))
-	//	{
-	//		/*LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//		G->mResolutionInfo.width = G->mResolutionInfo.largestDepthStencilWidth;
-	//		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
-	//		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
-	//			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//		mHackerDeviceDM->ProcessResources();*/
-	//		bool found = false;
-	//		//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
-	//			if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
-	//			{
-	//				if (iter->first.x != G->mResolutionInfo.height || iter->first.y != G->mResolutionInfo.width)
-	//				{
-	//					G->mResolutionInfo.width = iter->first.y;
-	//					G->mResolutionInfo.height = iter->first.x;
-	//					LogInfo("  Got resolution from large 2d depth/stencil buffer: %ix%i\n",
-	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//				//	mHackerDeviceDM->ProcessResources();
-	//				}
-
-	//				found = true;
-	//				break;
-	//			}
-	//			if (!found)
-	//			{
-	//				if (Height != G->mResolutionInfo.height || Width != G->mResolutionInfo.width)
-	//				{
-	//					G->mResolutionInfo.width = Width;
-	//					G->mResolutionInfo.height = Height;
-	//					LogInfo("  Got resolution from swap chain: %ix%i\n",
-	//						G->mResolutionInfo.width, G->mResolutionInfo.height);
-	//					//mHackerDeviceDM->ProcessResources();
-	//				}
-	//			}
-	//		}
-	//		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	//	}
-	//	else
-	//		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	////else if (G->mResolutionInfo.from == GetResolutionFrom::LARGEST_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)// && (Width != G->SCREEN_WIDTH || Height != G->SCREEN_HEIGHT))
-	////{
-	////	/*mHackerDeviceDM->mPossiblyStereoResources.clear();
-	////	G->mResolutionInfo.swap_chain_seen_non_native = true;
-	////	G->mResolutionInfo.width = Width;
-	////	G->mResolutionInfo.height = Height;
-	////	LogInfo("  Got resolution from swap chain: %ix%i\n",
-	////		G->mResolutionInfo.width, G->mResolutionInfo.height);*/
-	////	//G->mResolutionInfo.lastSeenSwapChainWidth = Width;
-	////	//G->mResolutionInfo.lastSeenSwapChainHeight = Height;
-	////	//if (G->mResolutionInfo.lastSeenDSVWidth != -1 && (G->SCREEN_WIDTH != Width || G->SCREEN_HEIGHT != Height))
-	////	//{
-	////	//	G->mResolutionInfo.width = Width;
-	////	//	G->mResolutionInfo.height = Height;
-	////	//	LogInfo("  Got resolution from swap chain: %ix%i\n",
-	////	//		G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////	//	//mHackerDeviceDM->ProcessPossiblyStereoTextures();
-	////	//}
-	////	/*G->mResolutionInfo.lastSeenSwapChainWidth = Width;
-	////	G->mResolutionInfo.lastSeenSwapChainHeight = Height;
-	////	if (G->SCREEN_WIDTH != Width)
-	////	{
-	////		if (G->mResolutionInfo.lastSeenDSVWidth != -1)
-	////		{
-	////			G->mResolutionInfo.width = Width;
-	////			G->mResolutionInfo.height = Height;
-	////			LogInfo("  Got resolution from swap chain: %ix%i\n",
-	////				G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////			mHackerDeviceDM->ProcessPossiblyStereoTextures();
-	////		}
-	////	}
-	////	else {
-	////		if (G->mResolutionInfo.lastSeenDSVWidth != -1)
-	////		{
-	////			G->mResolutionInfo.width = G->mResolutionInfo.lastSeenDSVWidth;
-	////			G->mResolutionInfo.height = G->mResolutionInfo.lastSeenDSVHeight;
-	////			LogInfo("  Got resolution from last seen depth/stencil buffer: %ix%i\n",
-	////				G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////			mHackerDeviceDM->ProcessPossiblyStereoTextures();
-	////		}
-	////	}*/
-	////	G->mResolutionInfo.lastSeenSwapChainWidth = Width;
-	////	G->mResolutionInfo.lastSeenSwapChainHeight = Height;
-	////	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	////	if (G->SCREEN_WIDTH != Width || G->SCREEN_HEIGHT != Height)
-	////	{
-	////		if (!G->mResolutionInfo.depthStencilSizes.empty())// != -1)
-	////		{
-	////			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	////			G->mResolutionInfo.width = Width;
-	////			G->mResolutionInfo.height = Height;
-	////			LogInfo("  Got resolution from swap chain: %ix%i\n",
-	////				G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////			mHackerDeviceDM->ProcessResources();
-	////		}
-	////		else
-	////			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	////	}
-	////	else if (!G->mResolutionInfo.depthStencilSizes.empty() && (G->mResolutionInfo.width != G->mResolutionInfo.largestDepthStencilWidth || G->mResolutionInfo.height != G->mResolutionInfo.largestDepthStencilHeight))
-	////	{
-	////		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	////		G->mResolutionInfo.width = G->mResolutionInfo.largestDepthStencilWidth;
-	////		G->mResolutionInfo.height = G->mResolutionInfo.largestDepthStencilHeight;
-	////		LogInfo("  Got resolution from largest 2d depth/stencil buffer: %ix%i\n",
-	////			G->mResolutionInfo.width, G->mResolutionInfo.height);
-	////		mHackerDeviceDM->ProcessResources();
-	////	}
-	////	else
-	////		LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-
-	//}
-
-	HRESULT hr;
+	HRESULT hr = S_OK;
 
 	if (mFakeBackBuffer) // UPSCALE_MODE 0
 	{

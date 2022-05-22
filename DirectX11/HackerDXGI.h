@@ -227,6 +227,8 @@ protected:
 	UINT mActualBBWidth;
 	UINT mActualBBHeight;
 	void Delete();
+	DWORD GAME_WINDOW_STYLE;
+	DWORD GAME_WINDOW_STYLEEX;
 public:
 	
 	HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,

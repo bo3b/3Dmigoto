@@ -19,3 +19,4 @@ void Clip(bool fullscreen);
 void Clip();
 void UpdateClip();
 bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
+void UpdateWindowRect();

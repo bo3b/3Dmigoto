@@ -283,40 +283,51 @@ static BOOL WINAPI Hooked_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi)
 	
 	return rc;
 }
-void UpdateClientRect()
+void UpdateWindowRect()
 {
 	RECT rc;
 	SetRectEmpty(&rc);
 	BOOL fRc = false;
-	int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
-	int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
+	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
 	if (G->window_style_known && G->window_styleex_known)
 	{
 		fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
 		if (fRc) {
 			G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
 			G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
-			G->GAME_CLIENTRECT_WIDTH = (G->GAME_WINDOW_WIDTH + rc.left - rc.right);
-			G->GAME_CLIENTRECT_HEIGHT = (G->GAME_WINDOW_HEIGHT + rc.top - rc.bottom);
+			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH - rc.left + rc.right;
+			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT - rc.top + rc.bottom;
 		}
 		else
 		{
 			G->GAME_CLIENTRECT_X_OFFSET = 0;
 			G->GAME_CLIENTRECT_Y_OFFSET = 0;
-			G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
-			G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 		}
 	}
 	else
 	{
 		G->GAME_CLIENTRECT_X_OFFSET = 0;
 		G->GAME_CLIENTRECT_Y_OFFSET = 0;
-		G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
-		G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
+		G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
+		G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
+	}
+	if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+	{
+		SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+		WINDOWPOS pos;
+		pos.hwnd = G->hWnd;
+		pos.hwndInsertAfter = NULL;
+		pos.flags = 0;
+		pos.x = 0;
+		pos.y = 0;
+		pos.cx = G->GAME_WINDOW_WIDTH;
+		pos.cy = G->GAME_WINDOW_HEIGHT;
+		SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
 	}
 	InternalDimensionsSet();
-	if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
-		UpdateClip();
 }
 static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
@@ -340,7 +351,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG
 				style.styleNew = G->GAME_WINDOW_STYLE;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_STYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 		else if (nIndex == GWL_EXSTYLE) {
@@ -360,7 +371,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG
 				style.styleNew = G->GAME_WINDOW_STYLEEX;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_EXSTYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 	}
@@ -388,7 +399,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG
 				style.styleNew = G->GAME_WINDOW_STYLE;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_STYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 		else if (nIndex == GWL_EXSTYLE) {
@@ -408,7 +419,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG
 				style.styleNew = G->GAME_WINDOW_STYLEEX;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_EXSTYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 	}
@@ -436,7 +447,7 @@ static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewL
 				style.styleNew = G->GAME_WINDOW_STYLE;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_STYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 		else if (nIndex == GWL_EXSTYLE) {
@@ -456,7 +467,7 @@ static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewL
 				style.styleNew = G->GAME_WINDOW_STYLEEX;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_EXSTYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 	}
@@ -484,7 +495,7 @@ static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewL
 				style.styleNew = G->GAME_WINDOW_STYLE;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_STYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 		else if (nIndex == GWL_EXSTYLE) {
@@ -504,7 +515,7 @@ static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewL
 				style.styleNew = G->GAME_WINDOW_STYLEEX;
 				SendMessage(G->hWnd, WM_STYLECHANGED, GWL_EXSTYLE, (LPARAM)&style);
 			}
-			UpdateClientRect();
+			UpdateWindowRect();
 			return ret;
 		}
 	}
