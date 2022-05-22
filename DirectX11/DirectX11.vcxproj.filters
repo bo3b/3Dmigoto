@@ -60,12 +60,6 @@
     <ClCompile Include="HackerContextDirectModeProxy.cpp" />
     <ClCompile Include="HackerDeviceDirectMode.cpp" />
     <ClCompile Include="HackerDeviceDirectModeProxy.cpp" />
-    <ClCompile Include="SR\RenderToTex.cpp">
-      <Filter>SR</Filter>
-    </ClCompile>
-    <ClCompile Include="SR\SpatialLabs3D.cpp">
-      <Filter>SR</Filter>
-    </ClCompile>
     <ClCompile Include="..\D3D9ExDXGISharedSurf\SurfaceDevice9.cpp">
       <Filter>SurfaceQueue</Filter>
     </ClCompile>
@@ -164,15 +158,6 @@
     <ClInclude Include="HackerContextDirectModeProxy.h" />
     <ClInclude Include="HackerDeviceDirectMode.h" />
     <ClInclude Include="HackerDeviceDirectModeProxy.h" />
-    <ClInclude Include="SR\DataTypes.h">
-      <Filter>SR</Filter>
-    </ClInclude>
-    <ClInclude Include="SR\RenderToTex.h">
-      <Filter>SR</Filter>
-    </ClInclude>
-    <ClInclude Include="SR\SpatialLabs3D.h">
-      <Filter>SR</Filter>
-    </ClInclude>
     <ClInclude Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.h">
       <Filter>SurfaceQueue</Filter>
     </ClInclude>
@@ -210,9 +195,6 @@
     <FxCompile Include="dm_update_iniparams.hlsl" />
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="SR">
-      <UniqueIdentifier>{89bce25a-62fd-4fce-b858-9486dd417013}</UniqueIdentifier>
-    </Filter>
     <Filter Include="SurfaceQueue">
       <UniqueIdentifier>{88a50533-b8bb-4005-a88b-45e76476ef81}</UniqueIdentifier>
     </Filter>

@@ -101,8 +101,6 @@
     <ClCompile Include="ResourceHash.cpp" />
     <ClCompile Include="ShaderRegex.cpp" />
     <ClCompile Include="ShutterGlasses.cpp" />
-    <ClCompile Include="SR\RenderToTex.cpp" />
-    <ClCompile Include="SR\SpatialLabs3D.cpp" />
     <ClCompile Include="StereoTexture2D.cpp" />
     <ClCompile Include="usb_libusb.cpp" />
   </ItemGroup>
@@ -189,9 +187,6 @@
     <ClInclude Include="ShaderRegex.h" />
     <ClInclude Include="..\vkeys.h" />
     <ClInclude Include="ShutterGlasses.h" />
-    <ClInclude Include="SR\DataTypes.h" />
-    <ClInclude Include="SR\RenderToTex.h" />
-    <ClInclude Include="SR\SpatialLabs3D.h" />
     <ClInclude Include="StereoTexture2D.h" />
     <ClInclude Include="usb.h" />
   </ItemGroup>
