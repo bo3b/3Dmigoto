@@ -3760,6 +3760,35 @@ void HackerDeviceDirectMode::cacheBytecode(char * pCode, SIZE_T & pCodeSize, wch
 	else
 		LogInfo("    error writing compiled shader to %S\n", fullpath);
 }
+void HackerDeviceDirectMode::uav_desc(D3D11_TEXTURE2D_DESC* pOrigResDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC** ppNewDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc)
+{
+	if (pDesc)
+		*pOrigDesc = *pDesc;
+	else
+	{
+		if (pOrigResDesc->ArraySize == 1)
+		{
+			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+			pOrigDesc->Format = MakeNonDSVFormat(pOrigResDesc->Format);
+			pOrigDesc->Texture2D.MipSlice = 0;
+		}
+		else {
+			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+			pOrigDesc->Format = MakeNonDSVFormat(pOrigResDesc->Format);
+			pOrigDesc->Texture2DArray.MipSlice = 0;
+			pOrigDesc->Texture2DArray.ArraySize = pOrigResDesc->ArraySize;
+			pOrigDesc->Texture1DArray.FirstArraySlice = 0;
+		}
+	}
+	if ((!pDesc && pOrigResDesc->ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
+		pNewDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+		pNewDesc->Format = pDesc ? pDesc->Format : MakeNonDSVFormat(pOrigResDesc->Format);
+		pNewDesc->Texture2DArray.ArraySize = 1;
+		pNewDesc->Texture2DArray.FirstArraySlice = 0;
+		pNewDesc->Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
+		(*ppNewDesc) = pNewDesc;
+	}
+}
 D3D11_RENDER_TARGET_VIEW_DESC HackerDeviceDirectMode::rtv_desc(const D3D11_RENDER_TARGET_VIEW_DESC *pDesc, HackerResource *pHackerRes)
 {
 	D3D11_RENDER_TARGET_VIEW_DESC new_desc = *pDesc;
@@ -3810,37 +3839,37 @@ D3D11_DEPTH_STENCIL_VIEW_DESC HackerDeviceDirectMode::dsv_desc(const D3D11_DEPTH
 	}
 	return new_desc;
 }
-D3D11_UNORDERED_ACCESS_VIEW_DESC HackerDeviceDirectMode::uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource *pHackerRes)
-{
-	D3D11_UNORDERED_ACCESS_VIEW_DESC new_desc = *pDesc;
-	switch (pDesc->ViewDimension)
-	{
-	case D3D11_UAV_DIMENSION_TEXTURE2D:
-		new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-		new_desc.Texture2DArray.ArraySize = 2;
-		new_desc.Texture2DArray.FirstArraySlice = 0;
-		new_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
-		break;
-	//case D3D11_UAV_DIMENSION_TEXTURE1D:
-	//	new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE1DARRAY;
-	//	new_desc.Texture1DArray.ArraySize = 2;
-	//	new_desc.Texture1DArray.FirstArraySlice = 0;
-	//	new_desc.Texture1DArray.MipSlice = pDesc->Texture2D.MipSlice;
-	//	break;
-	/*case D3D11_UAV_DIMENSION_TEXTURE2DMS:
-		new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DMSARRAY;
-		new_desc.Texture2DMSArray.ArraySize = 2;
-		new_desc.Texture2DMSArray.FirstArraySlice = 0;
-		break;*/
-		/*case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
-			new_desc.Texture2DArray.ArraySize = 2 * (pHackerTex->orig_desc.ArraySize - pDesc->Texture2DArray.FirstArraySlice);
-			break;
-		case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
-			new_desc.Texture2DMSArray.ArraySize = 2 * (pHackerTex->orig_desc.ArraySize - pDesc->Texture2DMSArray.FirstArraySlice);
-			break;*/
-	}
-	return new_desc;
-}
+//D3D11_UNORDERED_ACCESS_VIEW_DESC HackerDeviceDirectMode::uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource *pHackerRes)
+//{
+//	D3D11_UNORDERED_ACCESS_VIEW_DESC new_desc = *pDesc;
+//	switch (pDesc->ViewDimension)
+//	{
+//	case D3D11_UAV_DIMENSION_TEXTURE2D:
+//		new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+//		new_desc.Texture2DArray.ArraySize = 2;
+//		new_desc.Texture2DArray.FirstArraySlice = 0;
+//		new_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
+//		break;
+//	//case D3D11_UAV_DIMENSION_TEXTURE1D:
+//	//	new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE1DARRAY;
+//	//	new_desc.Texture1DArray.ArraySize = 2;
+//	//	new_desc.Texture1DArray.FirstArraySlice = 0;
+//	//	new_desc.Texture1DArray.MipSlice = pDesc->Texture2D.MipSlice;
+//	//	break;
+//	/*case D3D11_UAV_DIMENSION_TEXTURE2DMS:
+//		new_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DMSARRAY;
+//		new_desc.Texture2DMSArray.ArraySize = 2;
+//		new_desc.Texture2DMSArray.FirstArraySlice = 0;
+//		break;*/
+//		/*case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
+//			new_desc.Texture2DArray.ArraySize = 2 * (pHackerTex->orig_desc.ArraySize - pDesc->Texture2DArray.FirstArraySlice);
+//			break;
+//		case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
+//			new_desc.Texture2DMSArray.ArraySize = 2 * (pHackerTex->orig_desc.ArraySize - pDesc->Texture2DMSArray.FirstArraySlice);
+//			break;*/
+//	}
+//	return new_desc;
+//}
 	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
 		__in const void *pShaderBytecode,
 		__in SIZE_T BytecodeLength,
@@ -7185,16 +7214,22 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 
 	bool _rendertarget = false;
 	bool _stereo = false;
+	bool _video = false;
 	RenderTargetStereoMode _rt_stereo_mode = RenderTargetStereoMode::Duplication;
 	D3D11_TEXTURE2D_DESC dm_desc;
 	ID3D11Texture2D *right_tex = nullptr;
 	HRESULT hr;
 	const D3D11_SUBRESOURCE_DATA *pNewInitialData = pInitialData;
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
+	if ((pNewDesc->BindFlags & D3D11_BIND_VIDEO_ENCODER) || (pNewDesc->BindFlags & D3D11_BIND_DECODER))
+	{
+		_video = true;
+		newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
+	}
 	LogDebug("    NvAPI surface create mode - %i \n", newMode);
 	if (((pNewDesc->BindFlags& D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
-	if (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+	if (!_video && (_rendertarget || newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	{
 		dm_desc = *pNewDesc;
 		if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
@@ -7245,7 +7280,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 	if (hr == S_OK && ppTexture2D)
 	{
 		hook_resource(pTexture2D);
-		if (newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || _rt_stereo_mode == RenderTargetStereoMode::Array || (pDesc->ArraySize == 1 && pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))
+		if ((newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO || _rt_stereo_mode == RenderTargetStereoMode::Array))// || (pDesc->ArraySize == 1 && pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		{
 			HackerTexture2D *pWrappedTexture = new HackerTexture2D(pTexture2D, this, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, newMode != NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO, possibleGameResolution, dm_game_3dvision_fix_stereo_sig);
 			*ppTexture2D = pWrappedTexture;

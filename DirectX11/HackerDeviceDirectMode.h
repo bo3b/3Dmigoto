@@ -468,9 +468,10 @@ public:
 				__out_opt ID3D11Shader **ppShader)>
 	void loadDeferredAutoScissorBytecode(char *pCode, SIZE_T pCodeSize, UINT64 shaderHash, std::size_t signatureHash, std::unordered_map<std::size_t, ID3D11Shader*> *pAutoScissorMap, std::unordered_map<std::size_t, std::unordered_map<std::size_t, ID3DBlob*>> *pAutoScissorBytecodeMap);
 
+	void uav_desc(D3D11_TEXTURE2D_DESC *pOrigResDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC** ppNewDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc);
 	D3D11_RENDER_TARGET_VIEW_DESC rtv_desc(const D3D11_RENDER_TARGET_VIEW_DESC *pDesc, HackerResource *pHackerRes);
 	D3D11_DEPTH_STENCIL_VIEW_DESC dsv_desc(const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc, HackerResource*pHackerRes);
-	D3D11_UNORDERED_ACCESS_VIEW_DESC uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource * pHackerRes);
+	//D3D11_UNORDERED_ACCESS_VIEW_DESC uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource * pHackerRes);
 	bool ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes);
 
 	ID3D11Buffer* mono_right;

@@ -982,7 +982,16 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
 	if (!FAILED(hr) && pHackerRes)
 		hr = pHackerRes->CreateUnorderedAccessView(pDesc, &pUAVView, &pRightUAVView, &orig_desc);
 	else {
-		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pDesc, &pUAVView);
+		D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
+		const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
+		D3D11_RESOURCE_DIMENSION type;
+		pOrigResource->GetType(&type);
+		if (type == D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
+			D3D11_TEXTURE2D_DESC tex2DDesc;
+			reinterpret_cast<ID3D11Texture2D*>(pOrigResource)->GetDesc(&tex2DDesc);
+			mHackerDevice->uav_desc(&tex2DDesc, pDesc, &orig_desc, &pNewDesc, &newDesc);
+		}
+		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pNewDesc, &pUAVView);
 		if (FAILED(hr))
 			LogDebug(" failed to create orig uav %i \n", hr);
 		pUAVView->GetDesc(&orig_desc);
@@ -1858,15 +1867,21 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	ID3D11Texture2D* pTexture2D = NULL;
 	bool _rendertarget = false;
 	bool _stereo = false;
+	bool _video = false;
 	RenderTargetStereoMode _rt_stereo_mode = RenderTargetStereoMode::Duplication;
 	D3D11_TEXTURE2D_DESC dm_desc;
 	ID3D11Texture2D* right_tex = nullptr;
 	HRESULT hr;
 	const D3D11_SUBRESOURCE_DATA* pNewInitialData = pInitialData;
 	std::vector<D3D11_SUBRESOURCE_DATA> vecInitData;
+	if ((pNewDesc->BindFlags & D3D11_BIND_VIDEO_ENCODER) || (pNewDesc->BindFlags & D3D11_BIND_DECODER))
+	{
+		_video = true;
+		createMode = SurfaceCreateMode::Mono;
+	}
 	if (((pNewDesc->BindFlags & D3D11_BIND_RENDER_TARGET) || (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) || (pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS)))
 		_rendertarget = true;
-	if (_rendertarget || createMode == SurfaceCreateMode::Stereo)
+	if (!_video && (_rendertarget || createMode == SurfaceCreateMode::Stereo))
 	{
 		dm_desc = *pNewDesc;
 		if (createMode == SurfaceCreateMode::Stereo)
@@ -1917,7 +1932,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateTexture2D(THIS_
 	if (hr == S_OK && ppTexture2D)
 	{
 		hook_resource(pTexture2D);
-		if (createMode != SurfaceCreateMode::Mono || _rt_stereo_mode == RenderTargetStereoMode::Array || (pDesc->ArraySize == 1 && pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))
+		if (createMode != SurfaceCreateMode::Mono || _rt_stereo_mode == RenderTargetStereoMode::Array)// || (pDesc->ArraySize == 1 && pNewDesc->BindFlags & D3D11_BIND_UNORDERED_ACCESS))
 		{
 			HackerTexture2D* pWrappedTexture = new HackerTexture2D(pTexture2D, mHackerDevice, pDesc, pNewDesc, _rt_stereo_mode, _stereo, right_tex, createMode != SurfaceCreateMode::Mono, false, false);
 			*ppTexture2D = pWrappedTexture;

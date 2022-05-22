@@ -720,35 +720,38 @@ HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_
 	HRESULT hr = S_OK;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
 	const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
-	if (pDesc)
-		*pOrigDesc = *pDesc;
-	else
-	{
-		if (orig_desc.ArraySize == 1)
-		{
-			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-			pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
-			pOrigDesc->Texture2D.MipSlice = 0;
-		}
-		else {
-			pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-			pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
-			pOrigDesc->Texture2DArray.MipSlice = 0;
-			pOrigDesc->Texture2DArray.ArraySize = orig_desc.ArraySize;
-			pOrigDesc->Texture1DArray.FirstArraySlice = 0;
-		}
-	}
-	if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
-		newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-		//if (m_is_back_buffer)
-		//	newDesc.Format = orig_desc.Format;
-		//else
-			newDesc.Format = pDesc ? pDesc->Format : MakeNonDSVFormat(orig_desc.Format);
-		newDesc.Texture2DArray.ArraySize = 1;
-		newDesc.Texture2DArray.FirstArraySlice = 0;
-		newDesc.Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
-		pNewDesc = &newDesc;
-	}
+	mHackerDevice->uav_desc(&orig_desc, pDesc, pOrigDesc, &pNewDesc, &newDesc);
+	//D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
+	//const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
+	//if (pDesc)
+	//	*pOrigDesc = *pDesc;
+	//else
+	//{
+	//	if (orig_desc.ArraySize == 1)
+	//	{
+	//		pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+	//		pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
+	//		pOrigDesc->Texture2D.MipSlice = 0;
+	//	}
+	//	else {
+	//		pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+	//		pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
+	//		pOrigDesc->Texture2DArray.MipSlice = 0;
+	//		pOrigDesc->Texture2DArray.ArraySize = orig_desc.ArraySize;
+	//		pOrigDesc->Texture1DArray.FirstArraySlice = 0;
+	//	}
+	//}
+	//if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
+	//	newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+	//	//if (m_is_back_buffer)
+	//	//	newDesc.Format = orig_desc.Format;
+	//	//else
+	//		newDesc.Format = pDesc ? pDesc->Format : MakeNonDSVFormat(orig_desc.Format);
+	//	newDesc.Texture2DArray.ArraySize = 1;
+	//	newDesc.Texture2DArray.FirstArraySlice = 0;
+	//	newDesc.Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
+	//	pNewDesc = &newDesc;
+	//}
 	hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pNewDesc, ppUAV);
 	if (FAILED(hr)) {
 		LogDebug(" failed to create uav %i \n", hr);
