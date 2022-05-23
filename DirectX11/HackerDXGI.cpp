@@ -86,10 +86,10 @@
 #include "HackerRasterizerState.h"
 #include "HackerRenderTargetView.h"
 #include "HackerUnorderedAccessView.h"
-// The SR SDK is x64 only, so only include these items then.
-#ifdef _WIN64
-	#include "SR\SpatialLabs3D.h"
-#endif _WIN64
+
+// The SR SDK is x64 only, but in that case the SpatialLabs3D.dll
+// will be missing, so it's OK to make these common for all builds.
+#include "SpatialLabs3D/DataTypes.h"
 
 //#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
@@ -614,6 +614,36 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 		}
 	}
 }
+
+// These functions are only used for the SR integration, and will do the
+// LoadLibrary/GetProcAddress for the functions in the SpatialLabs3D.dll.
+// We do it this way so that the presence of the dll allows us to use the
+// direct_mode=spatial_labs type, but without requiring any dlls to be
+// loaded when the game is launched.
+//
+// These become the function pointers to those routines that are typedef
+// in DataTypes.h. Initialized once at Init().  If the library is not
+// available for non-SL hardware or x32, the functions are skipped.
+
+static fnStartSRWeaver StartSRWeaver = nullptr;
+static fnGetRTV        GetRTV        = nullptr;
+static fnRender        Render        = nullptr;
+
+void SetupSL3DFunctions()
+{
+    HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
+    if (sl3D_dll == NULL)
+    {
+        LogDebug("SpatialLabs3D.dll failed LoadLibrary.\n");
+        return;
+    }
+    StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
+    GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
+    Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
+
+    LogDebug("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
+}
+
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
 {
@@ -820,24 +850,8 @@ void HackerSwapChainDirectMode::FrameActions()
 			if (saved_rs_state)
 				saved_rs_state->Release();
 		}
-
-		// SpatialLabs 3D Mode using SDK is x64 only.
-//#ifdef _WIN64
-//		else if (G->gDirectMode == 5)
-//		{
-//			// The weaver has a RTV in a special from a texture in a fixed format!
-//			// We cannot simply copy our textures into it's texture due to format mismatch.
-//			// So, as a result we render to a quad and position both views to be side by side scaled to the correct full SBS resolution for the weaver to display the image right
-//			// This resolution is always 2x 3860 x 2160.
-//
-//			ID3D11Texture2D* back_buffer;
-//			this->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
-//
-//			SR::RenderFrame(mOrigSwapChain1, back_buffer);
-//			back_buffer->Release();
-//		}
-//#endif
-		else {
+		else 
+        {
 			if (mUAV)
 			{
 				ID3D11ComputeShader* pCSShader = nullptr;
@@ -935,56 +949,39 @@ void HackerSwapChainDirectMode::FrameActions()
 				viewport.TopLeftY = 0;
 				viewport.MinDepth = 0;
 				viewport.MaxDepth = 1;
-#ifdef _WIN64
-				if (G->gDirectMode == SpatialLabs) 
-				{
-				//	G->upscaling_hooks_armed = false;
-					if (!mInitStereoWeaver)
-					{
-						SpatialLabs3D::WeavingInfo info;
-						info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
-						info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
-						info._render_width = G->SCREEN_WIDTH;
-						info._render_height = G->SCREEN_HEIGHT;
 
-						LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-						SpatialLabs3D::StartSRWeaver(info);
-						mInitStereoWeaver = true;
-					}
+				if (G->gDirectMode == SpatialLabs && GetRTV != nullptr)
+				{
 					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
 					viewport.Width = mActualBBWidth * 2;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					
-					SpatialLabs3D::GetRTV(&pSpatialLabsRTV);
+					GetRTV(&pSpatialLabsRTV);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
 					//pSpatialLabsRTV->Release();
 				}
-				else {
-					viewport.Width = mActualBBWidth;
-					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-				}
-#else
-				viewport.Width = mActualBBWidth;
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-#endif
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
-#ifdef _WIN64
-				if (G->gDirectMode == SpatialLabs)
+				else // x32 or missing SpatialLabs3D.dll
 				{
 					viewport.Width = mActualBBWidth;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-					SpatialLabs3D::Render();
+				}
+
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+
+				if (G->gDirectMode == SpatialLabs && Render != nullptr)
+				{
+					viewport.Width = mActualBBWidth;
+					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
+					Render();
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 					//pSpatialLabsRTV->Release();
 				}
-#endif
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
 
@@ -1043,40 +1040,6 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 {
 	mHackerDeviceDM = pHackerDevice;
 	mHackerContextDM = pHackerContext;
-//#ifdef _WIN64
-//	if (G->gDirectMode == SpatialLabs)
-//	{
-////		SpatialLabs3D::WeavingInfo info;
-////		info._device = pHackerDevice->GetPassThroughOrigDevice1();
-////		info._deviceContext = pHackerDevice->GetPassThroughOrigContext1();
-////		info._render_width = G->SCREEN_WIDTH;
-////		info._render_height = G->SCREEN_HEIGHT;
-////
-////		LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-////
-////		SpatialLabs3D::StartSRWeaver(info);
-//
-//			SpatialLabs3D::WeavingInfo info;
-//			info._device = mHackerDeviceDM->GetPassThroughOrigDevice1();
-//			info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
-//			info._render_width = G->SCREEN_WIDTH;
-//			info._render_height = G->SCREEN_HEIGHT;
-//
-//			LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
-//
-//			SpatialLabs3D::StartSRWeaver(info);
-//			DXGI_SWAP_CHAIN_DESC sc_desc;
-//			mOrigSwapChain1->GetDesc(&sc_desc);
-//			DXGI_MODE_DESC desc;
-//			desc.Width = G->SCREEN_WIDTH;
-//			desc.Height = G->SCREEN_HEIGHT;
-//			desc.Format = sc_desc.BufferDesc.Format;
-//			desc.RefreshRate = sc_desc.BufferDesc.RefreshRate;
-//			desc.Scaling = sc_desc.BufferDesc.Scaling;
-//			desc.ScanlineOrdering = sc_desc.BufferDesc.ScanlineOrdering;
-//			mOrigSwapChain1->ResizeTarget(&desc);
-//	}
-//#endif
 
 	// Bump the refcounts on the device and context to make sure they can't
 	// be released as long as the swap chain is alive and we may be
@@ -1113,14 +1076,40 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 		LogInfo("  *** Failed to create Overlay. Exception caught.\n");
 		mOverlay = NULL;
 	}
+
+	if (G->gDirectMode == SpatialLabs)
+	{
+    	// Try to load the SpatialLabs3D.dll.  It's OK if it is missing.
+        SetupSL3DFunctions();
+
+		// However, if it is missing or x32, we'd like to notify the user
+		// the mode doesn't make sense and is failing.
+        if (StartSRWeaver == nullptr)
+        {
+            LogOverlay(LogLevel::LOG_WARNING, "direct_mode=spatial_labs but SpatialLabs3D.dll is not found.\n");
+            LogDebug("*** direct_mode=spatial_labs but SpatialLabs3D.dll is not found. ***\n");
+            return;
+        }
+
+		// Start the weaver operation via the DLL
+        SpatialLabs3D::WeavingInfo info;
+        info._device        = mHackerDeviceDM->GetPassThroughOrigDevice1();
+        info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
+        info._render_width  = G->SCREEN_WIDTH;
+        info._render_height = G->SCREEN_HEIGHT;
+	    StartSRWeaver(info);
+
+	    LogDebug("SpatialLabs Weaver started successfully.\n");
+        LogDebug("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
+	}
 }
+
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
-	, mInitStereoWeaver(false)
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1202,7 +1191,6 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	, mUAV(G->gDirectMode != SpatialLabs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
-	, mInitStereoWeaver(false)
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);

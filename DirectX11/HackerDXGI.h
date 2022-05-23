@@ -291,20 +291,20 @@ protected:
 	void Delete();
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
-	HRESULT ResizeFakeSwapChain(UINT BufferCount,
+	bool mOrigUAV;
+	bool mOrigSRV;
+	bool mUAV;
+
+    HRESULT ResizeFakeSwapChain(UINT BufferCount,
 		/* [in] */ UINT Width,
 		/* [in] */ UINT Height,
 		/* [in] */ DXGI_FORMAT NewFormat,
 		/* [in] */ UINT SwapChainFlags);
-	bool mOrigUAV;
-	bool mOrigSRV;
 	//void RunFrameActions();
 	void NearestW();
 	void AutoconvergenceUAV();
 	void Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext);
-
-	bool mInitStereoWeaver;
-
+	
 public:
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	HackerContextDirectMode* mHackerContextDM;
@@ -321,9 +321,7 @@ public:
 	void ReleaseRealBackBufferResources();
 	void ReleaseFakeBackBufferResources();
 //	void ReleaseScaledResources();
-
-	bool mUAV;
-
+	
 	HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
 		DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
 	HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode*pHackerDevice, HackerContextDirectMode*pHackerContext,
