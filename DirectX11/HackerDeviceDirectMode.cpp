@@ -2611,7 +2611,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 	// mStereoHandle calls Begin() and End() on the immediate context.
 
 	// Todo: This call will fail if stereo is disabled. Proper notification?
-	if (G->gDirectMode == DirectMode::NvidiaDX11)
+	if (G->gDirectMode == DirectMode::Nvidia_DX11)
 	{
 		NvAPIOverride();
 		nvret = NvAPI_Stereo_CreateHandleFromIUnknown(GetPassThroughOrigDevice1(), &mStereoHandle);
@@ -5693,7 +5693,7 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			LogInfo("HackerDeviceDirectMode::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 
-		if (mStereoHandle && G->gDirectMode == DirectMode::NvidiaDX11)
+		if (mStereoHandle && G->gDirectMode == DirectMode::Nvidia_DX11)
 			NvAPI_Stereo_Deactivate(mStereoHandle);
 
 		Delete();

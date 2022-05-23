@@ -96,27 +96,27 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 
 enum DirectMode
 {
-    Invalid            = -1,
-    NvidiaDX9          = 0,
-    NvidiaDX11         = 1,
-    TNB                = 2,
-    TNBReversed        = 3,
-    SBS                = 4,
-    SBSReversed        = 5,
-    Interlaced         = 6,
-    InterlacedReversed = 7,
-    SpatialLabs        = 8
+    Invalid             = -1,
+    Nvidia_DX9          = 0,
+    Nvidia_DX11         = 1,
+    TAB                 = 2,
+    TAB_Reversed        = 3,
+    SBS                 = 4,
+    SBS_Reversed        = 5,
+    Interlaced          = 6,
+    Interlaced_Reversed = 7,
+    Spatial_Labs        = 8
 };
 static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
-    {L"nvidia_dx9", DirectMode::NvidiaDX9},
-    {L"nvidia_dx11", DirectMode::NvidiaDX11},
-    {L"tnb", DirectMode::TNB},
-    {L"tnb_reversed", DirectMode::TNBReversed},
+    {L"nvidia_dx9", DirectMode::Nvidia_DX9},
+    {L"nvidia_dx11", DirectMode::Nvidia_DX11},
+    {L"tab", DirectMode::TAB},
+    {L"tab_reversed", DirectMode::TAB_Reversed},
     {L"sbs", DirectMode::SBS},
-    {L"sbs_reversed", DirectMode::SBSReversed},
+    {L"sbs_reversed", DirectMode::SBS_Reversed},
     {L"interlaced", DirectMode::Interlaced},
-    {L"interlaced_reversed", DirectMode::InterlacedReversed},
-    {L"spatial_labs", DirectMode::SpatialLabs},
+    {L"interlaced_reversed", DirectMode::Interlaced_Reversed},
+    {L"spatial_labs", DirectMode::Spatial_Labs},
     {NULL, DirectMode::Invalid}  // End of list marker
 };
 
@@ -868,7 +868,7 @@ struct Globals
 		marking_mode(MarkingMode::INVALID),
 		marking_actions(MarkingAction::INVALID),
 		gForceStereo(0),
-		gDirectMode(DirectMode::TNB),
+		gDirectMode(DirectMode::TAB),
 		gCreateStereoProfile(false),
 		gSurfaceCreateMode(SurfaceStereoMode::Undefined),
 		gSurfaceSquareCreateMode(SquareSurfaceStereoMode::Undefined),

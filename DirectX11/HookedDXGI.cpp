@@ -545,7 +545,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 	if (dm) {
-		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
+		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
 			if (pDevice)
 			{
 				UINT formatSupport = 0;
@@ -597,7 +597,7 @@ static void override_factory2_swap_chain(
 		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		*pOverrideDesc = *pDesc;
 		if (dm) {
-			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != SpatialLabs) {
+			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
 				if (pDevice)
 				{
 					UINT formatSupport = 0;
@@ -669,14 +669,14 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	//	desc.Height = G->SCREEN_HEIGHT;
 	//	desc.Width = G->SCREEN_WIDTH;
 	//	//G->upscaling_hooks_armed = false;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	//	}
 	//	origSwapChain->ResizeTarget(&desc);
 	//	//G->upscaling_hooks_armed = true;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -707,7 +707,7 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 		{
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -716,7 +716,7 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 					LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -790,13 +790,13 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	//	desc.Height = G->SCREEN_HEIGHT;
 	//	desc.Width = G->SCREEN_WIDTH;
 	//	//G->upscaling_hooks_armed = false;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	//	}
 	//	origSwapChain->ResizeTarget(&desc);
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -809,7 +809,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swapchainWrap, origSwapChain);
 	if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && !origSwapChainDesc->Windowed))
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -819,7 +819,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1066,13 +1066,13 @@ static void wrap_factory2_swap_chain(
 	//	desc.Height = G->SCREEN_HEIGHT;
 	//	desc.Width = G->SCREEN_WIDTH;
 	//	//G->upscaling_hooks_armed = false;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	//	}
 	//	origSwapChain->ResizeTarget(&desc);
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1102,7 +1102,7 @@ static void wrap_factory2_swap_chain(
 
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1111,7 +1111,7 @@ static void wrap_factory2_swap_chain(
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 					LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1179,7 +1179,7 @@ static void wrap_factory2_swap_chain(
 	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
 	//	desc.Height = G->SCREEN_HEIGHT;
 	//	desc.Width = G->SCREEN_WIDTH;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1187,7 +1187,7 @@ static void wrap_factory2_swap_chain(
 	//	//G->upscaling_hooks_armed = false;
 	//	origSwapChain->ResizeTarget(&desc);
 	//	//G->upscaling_hooks_armed = true;
-	//	if (G->gDirectMode == DirectMode::NvidiaDX11) {
+	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 	//		NvAPIOverride();
 	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1198,7 +1198,7 @@ static void wrap_factory2_swap_chain(
 	
 	if (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && (origFullscreenDesc && !origFullscreenDesc->Windowed)))
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1208,7 +1208,7 @@ static void wrap_factory2_swap_chain(
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1394,7 +1394,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HRESULT hr;
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX9)
+		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1478,7 +1478,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		}
 		else
 		{
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1486,7 +1486,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 					LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1590,7 +1590,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX9) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
 				goto out_release;
 		}
@@ -1610,7 +1610,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		}
 	}
 	else {
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1618,7 +1618,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1697,7 +1697,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX9) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX9) {
 			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
 				goto out_release;
 		}
@@ -1717,7 +1717,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		}
 	}
 	else {
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1725,7 +1725,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		get_tls()->hooking_quirk_protection = true;
 		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to mono stereo creation mode for direct mode.\n");
@@ -1888,7 +1888,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	HRESULT hr;
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::NvidiaDX9)
+		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
 			D3DPRESENT_PARAMETERS d3dpp;
 			ZeroMemory(&d3dpp, sizeof(d3dpp));
@@ -1949,7 +1949,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			*ppSwapChain = pHackerSwapChain;
 		}
 		else {
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1957,7 +1957,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
-			if (G->gDirectMode == DirectMode::NvidiaDX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 					LogInfo("    failed to force mono creation mode for direct mode.\n");

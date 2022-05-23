@@ -2044,7 +2044,7 @@ static void ParseDriverProfile()
 
 		parse_ini_profile_line(lhs, rhs);
 	}
-	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::NvidiaDX11)
+	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::Nvidia_DX11)
 		direct_mode_profile_flags();
 }
 

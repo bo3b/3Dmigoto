@@ -293,7 +293,7 @@ HRESULT HackerDevice::CreateStereoParamResources()
 		//float test;
 		//nvret = NvAPI_Stereo_GetEyeSeparation(mStereoHandle, &test);
 
-		/*if (G->gDirectMode == DirectMode::NvidiaDX11)
+		/*if (G->gDirectMode == DirectMode::Nvidia_DX11)
 		{
 			nvret = NvAPI_Stereo_Activate(mStereoHandle);
 			if (nvret != NVAPI_OK)
