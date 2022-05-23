@@ -220,15 +220,15 @@ Global
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|Win32.Build.0 = Zip Release|Win32
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|x64.ActiveCfg = Zip Release|x64
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|x64.Build.0 = Zip Release|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|Win32.ActiveCfg = Debug|Win32
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|Win32.ActiveCfg = Debug|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|x64.ActiveCfg = Debug|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|x64.Build.0 = Debug|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|Win32.ActiveCfg = Release|Win32
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|Win32.ActiveCfg = Release|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|x64.ActiveCfg = Release|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|x64.Build.0 = Release|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|Win32.ActiveCfg = Release|Win32
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.ActiveCfg = Release|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.Build.0 = Release|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|Win32.ActiveCfg = Zip Release|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.ActiveCfg = Zip Release|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.Build.0 = Zip Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

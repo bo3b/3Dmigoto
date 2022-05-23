@@ -149,4 +149,6 @@ del SimulatedRealityDirectX.dll
 del SimulatedRealityDisplays.dll
 del SimulatedRealityFaceTrackers.dll
 
+del SpatialLabs3D.dll
+
 del uninstall.bat
