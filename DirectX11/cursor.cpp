@@ -37,6 +37,7 @@ static lpfnDefWindowProc trampoline_DefWindowProcA = DefWindowProcA;
 static lpfnDefWindowProc trampoline_DefWindowProcW = DefWindowProcW;
 
 static BOOL(WINAPI* trampoline_ClipCursor)(const RECT* lpRect)                     = ClipCursor;
+static BOOL(WINAPI* trampoline_GetClipCursor)(_Out_ RECT* lpRect)				   = GetClipCursor;
 static BOOL(WINAPI* trampoline_ShowCursor)(BOOL bShow)                             = ShowCursor;
 static HCURSOR(WINAPI* trampoline_SetCursor)(_In_opt_ HCURSOR hCursor)             = SetCursor;
 static HCURSOR(WINAPI* trampoline_GetCursor)(void)                                 = GetCursor;
@@ -45,10 +46,12 @@ static BOOL(WINAPI* trampoline_SetCursorPos)(_In_ int X, _In_ int Y)            
 static BOOL(WINAPI* trampoline_GetCursorPos)(_Out_ LPPOINT lpPoint)                = GetCursorPos;
 
 static BOOL(WINAPI* trampoline_ScreenToClient)(_In_ HWND hWnd, LPPOINT lpPoint)    = ScreenToClient;
+static BOOL(WINAPI* trampoline_ClientToScreen)(_In_ HWND hWnd, LPPOINT lpPoint)	   = ClientToScreen;	
 
 static BOOL(WINAPI* trampoline_GetClientRect)(_In_ HWND hWnd, _Out_ LPRECT lpRect) = GetClientRect;
 static BOOL(WINAPI* trampoline_GetWindowRect)(_In_ HWND hWnd, _Out_ LPRECT lpRect) = GetWindowRect;
 static BOOL(WINAPI* trampoline_GetWindowInfo)(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi) = GetWindowInfo;
+static int(WINAPI* trampoline_GetWindowRgn)(_In_ HWND hWnd, _In_ HRGN hRgn) = GetWindowRgn;
 
 static LONG_PTR(WINAPI* trampoline_SetWindowLongPtrA)(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong) = SetWindowLongPtrA;
 static LONG_PTR(WINAPI* trampoline_SetWindowLongPtrW)(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong) = SetWindowLongPtrW;
@@ -185,8 +188,8 @@ static BOOL WINAPI Hooked_GetCursorInfo(
 
 	if (rc && G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !DisableCursorPosHooking())
 	{
-		pci->ptScreenPos.x = (pci->ptScreenPos.x * G->GAME_CLIENTRECT_WIDTH / client.right);
-		pci->ptScreenPos.y = (pci->ptScreenPos.y * G->GAME_CLIENTRECT_HEIGHT / client.bottom);
+		pci->ptScreenPos.x = (pci->ptScreenPos.x * G->GAME_CLIENTRECT_WIDTH / client.right) + G->GAME_CLIENTRECT_X_OFFSET;
+		pci->ptScreenPos.y = (pci->ptScreenPos.y * G->GAME_CLIENTRECT_HEIGHT / client.bottom) + G->GAME_CLIENTRECT_Y_OFFSET;
 	}
 
 	return rc;
@@ -208,13 +211,14 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 	RECT client;
 	bool translate = G->upscaling_hooks_enabled && lpPoint
 		&& trampoline_GetClientRect(G->hWnd, &client)
-		&& client.right && client.bottom && !DisableCursorPosHooking() && get_tls()->upscaling_hooks_armed;
+		&& client.right && client.bottom && !DisableCursorPosHooking() && get_tls()->upscaling_hooks_armed 
+		&& G->hWnd && G->hWnd == hWnd;
 
 	if (translate)
 	{
 		// Scale back to original screen coordinates:
-		lpPoint->x = lpPoint->x * client.right / G->GAME_CLIENTRECT_WIDTH;
-		lpPoint->y = lpPoint->y * client.bottom / G->GAME_CLIENTRECT_HEIGHT;
+		lpPoint->x = (lpPoint->x - G->GAME_CLIENTRECT_X_OFFSET) * client.right / G->GAME_CLIENTRECT_WIDTH;
+		lpPoint->y = (lpPoint->y - G->GAME_CLIENTRECT_Y_OFFSET) * client.bottom / G->GAME_CLIENTRECT_HEIGHT;
 	}
 
 	rc = trampoline_ScreenToClient(hWnd, lpPoint);
@@ -228,7 +232,26 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 
 	return rc;
 }
+static BOOL WINAPI Hooked_ClientToScreen(_In_ HWND hWnd, LPPOINT lpPoint)
+{
+	BOOL rc;
+	RECT client;
+	bool translate = G->upscaling_hooks_enabled && lpPoint
+		&& trampoline_GetClientRect(G->hWnd, &client)
+		&& client.right && client.bottom && !DisableCursorPosHooking() && get_tls()->upscaling_hooks_armed
+		&& G->hWnd && G->hWnd == hWnd;
 
+	if (translate)
+	{
+		// Scale back to original screen coordinates:
+		lpPoint->x = (lpPoint->x + G->GAME_CLIENTRECT_X_OFFSET);
+		lpPoint->y = (lpPoint->y + G->GAME_CLIENTRECT_Y_OFFSET);
+		rc = TRUE;
+	}
+	else
+		rc = trampoline_ScreenToClient(hWnd, lpPoint);
+	return rc;
+}
 BOOL WINAPI CursorUpscalingBypass_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 {
 	if (G->cursor_upscaling_bypass)
@@ -253,10 +276,10 @@ static BOOL WINAPI Hooked_GetWindowRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 	BOOL rc = trampoline_GetWindowRect(hWnd, lpRect);
 
 	if (get_tls()->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && lpRect != NULL) {
-		lpRect->left = 0;
-		lpRect->top = 0;
-		lpRect->right = G->GAME_WINDOW_WIDTH;
-		lpRect->bottom = G->GAME_WINDOW_HEIGHT;
+		lpRect->left = G->GAME_WINDOW_X_OFFSET;
+		lpRect->top = G->GAME_WINDOW_Y_OFFSET;
+		lpRect->right = lpRect->left + G->GAME_WINDOW_WIDTH;
+		lpRect->bottom = lpRect->top + G->GAME_WINDOW_HEIGHT;
 	}
 	LogDebug("Hooked_GetWindowRect, left - %i, top - %i, right - %i, bottom - %i \n", lpRect ? lpRect->left : -1, lpRect ? lpRect->top : -1, lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
@@ -267,10 +290,10 @@ static BOOL WINAPI Hooked_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi)
 	BOOL rc = trampoline_GetWindowInfo(hWnd, pwi);
 
 	if (get_tls()->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && pwi != NULL) {
-		pwi->rcWindow.left = 0;
-		pwi->rcWindow.right = G->GAME_WINDOW_WIDTH;
-		pwi->rcWindow.top = 0;
-		pwi->rcWindow.bottom = G->GAME_WINDOW_HEIGHT;
+		pwi->rcWindow.left = G->GAME_WINDOW_X_OFFSET;
+		pwi->rcWindow.top = G->GAME_WINDOW_Y_OFFSET;
+		pwi->rcWindow.right = pwi->rcWindow.left + G->GAME_WINDOW_WIDTH;
+		pwi->rcWindow.bottom = pwi->rcWindow.top + G->GAME_WINDOW_HEIGHT;
 		pwi->rcClient.left = G->GAME_CLIENTRECT_X_OFFSET;
 		pwi->rcClient.top = G->GAME_CLIENTRECT_Y_OFFSET;
 		pwi->rcClient.right = pwi->rcClient.left + G->GAME_CLIENTRECT_WIDTH;
@@ -283,6 +306,18 @@ static BOOL WINAPI Hooked_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi)
 	
 	return rc;
 }
+static int WINAPI Hooked_GetWindowRgn(_In_ HWND hWnd, _In_ HRGN hRgn)
+{
+	LogDebug("Hooked_GetWindowInfo \n");
+	if (get_tls()->upscaling_hooks_armed && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd)
+	{
+		hRgn = G->GAME_WINDOW_REGION;
+		return SIMPLEREGION;
+	}
+	else
+		trampoline_GetWindowRgn(hWnd, hRgn);
+}
+
 void UpdateWindowRect()
 {
 	RECT rc;
@@ -294,8 +329,8 @@ void UpdateWindowRect()
 	{
 		fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
 		if (fRc) {
-			G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
-			G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+			G->GAME_CLIENTRECT_X_OFFSET = G->GAME_WINDOW_X_OFFSET -rc.left;
+			G->GAME_CLIENTRECT_Y_OFFSET = G->GAME_WINDOW_Y_OFFSET -rc.top;
 			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH - rc.left + rc.right;
 			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT - rc.top + rc.bottom;
 		}
@@ -321,8 +356,8 @@ void UpdateWindowRect()
 		pos.hwnd = G->hWnd;
 		pos.hwndInsertAfter = NULL;
 		pos.flags = 0;
-		pos.x = 0;
-		pos.y = 0;
+		pos.x = G->GAME_WINDOW_X_OFFSET;
+		pos.y = G->GAME_WINDOW_Y_OFFSET;
 		pos.cx = G->GAME_WINDOW_WIDTH;
 		pos.cy = G->GAME_WINDOW_HEIGHT;
 		SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
@@ -629,8 +664,8 @@ static BOOL WINAPI Hooked_GetCursorPos(_Out_ LPPOINT lpPoint)
 		// This should work with all games that uses this function to gatter the mouse coords
 		// Tested with witcher 3 and dreamfall chapters
 		// TODO: Maybe there is a better way than use globals for the original game resolution
-		lpPoint->x = (lpPoint->x * G->GAME_CLIENTRECT_WIDTH / client.right);
-		lpPoint->y = (lpPoint->y * G->GAME_CLIENTRECT_HEIGHT / client.bottom);
+		lpPoint->x = (lpPoint->x * G->GAME_CLIENTRECT_WIDTH / client.right) + G->GAME_CLIENTRECT_X_OFFSET;
+		lpPoint->y = (lpPoint->y * G->GAME_CLIENTRECT_HEIGHT / client.bottom) + G->GAME_CLIENTRECT_Y_OFFSET;
 	}
 
 	return res;
@@ -642,8 +677,8 @@ static BOOL WINAPI Hooked_SetCursorPos(_In_ int X, _In_ int Y)
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && trampoline_GetClientRect(G->hWnd, &client) && !DisableCursorPosHooking())
 	{
 		// TODO: Maybe there is a better way than use globals for the original game resolution
-		const int new_x = (X * client.right / G->GAME_CLIENTRECT_WIDTH);
-		const int new_y = (Y * client.bottom / G->GAME_CLIENTRECT_HEIGHT);
+		const int new_x = ((X - G->GAME_CLIENTRECT_X_OFFSET) * client.right / G->GAME_CLIENTRECT_WIDTH);
+		const int new_y = ((Y - G->GAME_CLIENTRECT_Y_OFFSET) * client.bottom / G->GAME_CLIENTRECT_HEIGHT);
 		return trampoline_SetCursorPos(new_x, new_y);
 	}
 	else
@@ -717,8 +752,83 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 	{
 		WINDOWPOS* pPos = nullptr;
 		STYLESTRUCT* pStyle = nullptr;
+		//NCCALCSIZE_PARAMS* pParams = nullptr;
+		//RECT* pRect = nullptr;
 		switch (Msg)
 		{
+		/*case WM_NCCALCSIZE:
+			if (wParam == TRUE)
+			{
+				pParams = (NCCALCSIZE_PARAMS*)lParam;
+				if (G->SCREEN_WIDTH > 0)
+				{
+					pParams->rgrc[0].left = 0;
+					pParams->rgrc[0].right = G->SCREEN_WIDTH;
+					pParams->rgrc[0].top = 0;
+					pParams->rgrc[0].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[1].left = 0;
+					pParams->rgrc[1].right = G->SCREEN_WIDTH;
+					pParams->rgrc[1].top = 0;
+					pParams->rgrc[1].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[2].left = 0;
+					pParams->rgrc[2].right = G->SCREEN_WIDTH;
+					pParams->rgrc[2].top = 0;
+					pParams->rgrc[2].bottom = G->SCREEN_HEIGHT;
+
+					pParams->lppos->x = 0;
+					pParams->lppos->y = 0;
+					pParams->lppos->cx = G->SCREEN_WIDTH;
+					pParams->lppos->cy = G->SCREEN_HEIGHT;
+				}
+				get_tls()->upscaling_hooks_armed = false;
+				ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)pParams);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				if (get_tls()->calling_orig_wndproc && G->GAME_WINDOW_WIDTH > 0)
+				{
+					pParams->rgrc[0].left = 0;
+					pParams->rgrc[0].right = G->GAME_WINDOW_WIDTH;
+					pParams->rgrc[0].top = 0;
+					pParams->rgrc[0].bottom = G->GAME_WINDOW_HEIGHT;
+
+					pParams->rgrc[1].left = 0;
+					pParams->rgrc[1].right = G->GAME_WINDOW_WIDTH;
+					pParams->rgrc[1].top = 0;
+					pParams->rgrc[1].bottom = G->GAME_WINDOW_HEIGHT;
+
+					pParams->rgrc[2].left = G->GAME_CLIENTRECT_X_OFFSET;
+					pParams->rgrc[2].right = G->GAME_CLIENTRECT_X_OFFSET + G->GAME_CLIENTRECT_WIDTH;
+					pParams->rgrc[2].top = G->GAME_CLIENTRECT_Y_OFFSET;
+					pParams->rgrc[2].bottom = G->GAME_CLIENTRECT_Y_OFFSET + G->GAME_CLIENTRECT_HEIGHT;
+
+					pParams->lppos->x = 0;
+					pParams->lppos->y = 0;
+					pParams->lppos->cx = G->GAME_WINDOW_WIDTH;
+					pParams->lppos->cy = G->GAME_WINDOW_HEIGHT;
+				}
+			}
+			else {
+				pRect = (RECT*)lParam;
+				if (G->SCREEN_WIDTH > 0)
+				{
+					pRect->left = 0;
+					pRect->right = G->SCREEN_WIDTH;
+					pRect->top = 0;
+					pRect->bottom = G->SCREEN_HEIGHT;
+				}
+				get_tls()->upscaling_hooks_armed = false;
+				ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)pRect);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				if (get_tls()->calling_orig_wndproc && G->GAME_WINDOW_WIDTH > 0)
+				{
+					pRect->left = G->GAME_CLIENTRECT_X_OFFSET;
+					pRect->right = G->GAME_CLIENTRECT_X_OFFSET + G->GAME_CLIENTRECT_WIDTH;
+					pRect->top = G->GAME_CLIENTRECT_Y_OFFSET;
+					pRect->bottom = G->GAME_CLIENTRECT_Y_OFFSET + G->GAME_CLIENTRECT_HEIGHT;
+				}
+			}
+			return ret;*/
 		case WM_STYLECHANGING:
 		case WM_STYLECHANGED:
 			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
@@ -780,7 +890,51 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 			if (get_tls()->calling_orig_wndproc)
 				*pPos = prevPos;
 			return ret;
+		//case WM_NCHITTEST:
+		//	if (!DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+		//	{
+		//		POINTS p = MAKEPOINTS(lParam);
+		//		p.x = ((p.x - G->GAME_CLIENTRECT_X_OFFSET) * (SHORT)G->SCREEN_WIDTH / G->GAME_CLIENTRECT_WIDTH);
+		//		p.y = ((p.y - G->GAME_CLIENTRECT_Y_OFFSET) * (SHORT)G->SCREEN_HEIGHT / G->GAME_CLIENTRECT_HEIGHT);
+		//		upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		//		get_tls()->upscaling_hooks_armed = false;
+		//		ret = trampoline_DefWindowProc(hWnd, Msg, wParam, MAKELPARAM(p.x, p.y));
+		//		get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		//		return ret;
+		//	}
+		//	upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		//	get_tls()->upscaling_hooks_armed = false;
+		//	ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
+		//	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		//	return ret;
 		}
+		/*if (Msg == WM_LBUTTONDOWN)
+		{
+			POINTS p = MAKEPOINTS(lParam);
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = false;
+			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			return ret;
+		}
+		if (Msg == WM_LBUTTONUP)
+		{
+			POINTS p = MAKEPOINTS(lParam);
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = false;
+			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			return ret;
+		}
+		if (Msg >= WM_MOUSEFIRST && Msg <= WM_MOUSELAST)
+		{
+			POINTS p = MAKEPOINTS(lParam);
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = false;
+			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			return ret;
+		}*/
 	}
 	return trampoline_DefWindowProc(hWnd, Msg, wParam, lParam);
 }
@@ -821,16 +975,119 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 {
 	if (G->hWnd && hwnd == G->hWnd)
 	{
-		if (get_tls()->bypass_orig_wndproc)
-			return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+		LRESULT res = 0;
+		//NCCALCSIZE_PARAMS* pParams = nullptr;
+		if (get_tls()->bypass_orig_wndproc) {
+			/*if (umessage == WM_NCCALCSIZE && wparam == TRUE)
+			{
+				pParams = (NCCALCSIZE_PARAMS*)lparam;
+				res = trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+				if (G->SCREEN_WIDTH > 0)
+				{
+					pParams->rgrc[0].left = 0;
+					pParams->rgrc[0].right = G->SCREEN_WIDTH;
+					pParams->rgrc[0].top = 0;
+					pParams->rgrc[0].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[1].left = 0;
+					pParams->rgrc[1].right = G->SCREEN_WIDTH;
+					pParams->rgrc[1].top = 0;
+					pParams->rgrc[1].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[2].left = 0;
+					pParams->rgrc[2].right = G->SCREEN_WIDTH;
+					pParams->rgrc[2].top = 0;
+					pParams->rgrc[2].bottom = G->SCREEN_HEIGHT;
+				}
+				return res;
+			}*/
+			return  trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+		}
 		bool upscaling_hooks_armed = false;
 		WINDOWPOS* pPos = nullptr;
 		STYLESTRUCT* pStyle = nullptr;
+		//RECT* pRect = nullptr;
 		UINT l = 0;
 		UINT h = 0;
-		LRESULT res = 0;
 		switch (umessage)
 		{
+		/*case WM_NCCALCSIZE:
+			if (wparam == TRUE)
+			{
+				pParams = (NCCALCSIZE_PARAMS*)lparam;
+				if (G->GAME_WINDOW_WIDTH > 0)
+				{
+					pParams->rgrc[0].left = 0;
+					pParams->rgrc[0].right = G->GAME_WINDOW_WIDTH;
+					pParams->rgrc[0].top = 0;
+					pParams->rgrc[0].bottom = G->GAME_WINDOW_HEIGHT;
+
+					pParams->rgrc[1].left = 0;
+					pParams->rgrc[1].right = G->GAME_WINDOW_WIDTH;
+					pParams->rgrc[1].top = 0;
+					pParams->rgrc[1].bottom = G->GAME_WINDOW_HEIGHT;
+
+					pParams->rgrc[2].left = G->GAME_CLIENTRECT_X_OFFSET;
+					pParams->rgrc[2].right = G->GAME_CLIENTRECT_X_OFFSET + G->GAME_CLIENTRECT_WIDTH;
+					pParams->rgrc[2].top = G->GAME_CLIENTRECT_Y_OFFSET;
+					pParams->rgrc[2].bottom = G->GAME_CLIENTRECT_Y_OFFSET + G->GAME_CLIENTRECT_HEIGHT;
+
+					pParams->lppos->x = 0;
+					pParams->lppos->y = 0;
+					pParams->lppos->cx = G->GAME_WINDOW_WIDTH;
+					pParams->lppos->cy = G->GAME_WINDOW_HEIGHT;
+				}
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)pParams);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = false;
+				if (G->SCREEN_WIDTH > 0)
+				{
+					pParams->rgrc[0].left = 0;
+					pParams->rgrc[0].right = G->SCREEN_WIDTH;
+					pParams->rgrc[0].top = 0;
+					pParams->rgrc[0].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[1].left = 0;
+					pParams->rgrc[1].right = G->SCREEN_WIDTH;
+					pParams->rgrc[1].top = 0;
+					pParams->rgrc[1].bottom = G->SCREEN_HEIGHT;
+
+					pParams->rgrc[2].left = 0;
+					pParams->rgrc[2].right = G->SCREEN_WIDTH;
+					pParams->rgrc[2].top = 0;
+					pParams->rgrc[2].bottom = G->SCREEN_HEIGHT;
+
+					pParams->lppos->x = 0;
+					pParams->lppos->y = 0;
+					pParams->lppos->cx = G->SCREEN_WIDTH;
+					pParams->lppos->cy = G->SCREEN_HEIGHT;
+				}
+			}
+			else {
+				pRect = (RECT*)lparam;
+				if (G->GAME_WINDOW_WIDTH > 0)
+				{
+					pRect->left = G->GAME_CLIENTRECT_X_OFFSET;
+					pRect->right = G->GAME_CLIENTRECT_X_OFFSET + G->GAME_CLIENTRECT_WIDTH;
+					pRect->top = G->GAME_CLIENTRECT_Y_OFFSET;
+					pRect->bottom = G->GAME_CLIENTRECT_Y_OFFSET + G->GAME_CLIENTRECT_HEIGHT;
+				}
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)pRect);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = false;
+				if (G->SCREEN_WIDTH > 0)
+				{
+					pRect->left = 0;
+					pRect->right = G->SCREEN_WIDTH;
+					pRect->top = 0;
+					pRect->bottom = G->SCREEN_HEIGHT;
+				}
+			}
+			return res;*/
 		case WM_STYLECHANGING:
 		case WM_STYLECHANGED:
 			pStyle = (STYLESTRUCT*)lparam;
@@ -860,14 +1117,27 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			get_tls()->calling_orig_wndproc = false;
 			return res;
 		case WM_MOVE:
-			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
-			get_tls()->upscaling_hooks_armed = true;
-			get_tls()->calling_orig_wndproc = true;
-			l = 0;
-			h = 0;
-			res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
-			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
-			get_tls()->calling_orig_wndproc = false;
+			if (G->GAME_WINDOW_X_OFFSET >= 0)
+			{
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				l = G->GAME_WINDOW_X_OFFSET;
+				h = G->GAME_WINDOW_Y_OFFSET;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = false;
+			}
+			else {
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				l = 0;
+				h = 0;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = false;
+			}
 			return res;
 		case WM_SIZE:
 			l = LOWORD(lparam);
@@ -890,19 +1160,21 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			pPos = (WINDOWPOS*)lparam;
 			if (pPos->cx == 0 || pPos->cy == 0)
 			{
-				pPos->x = 0;
-				pPos->y = 0;
+				pPos->x = G->GAME_WINDOW_X_OFFSET;
+				pPos->y = G->GAME_WINDOW_Y_OFFSET;
 				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
 				get_tls()->upscaling_hooks_armed = true;
 				get_tls()->calling_orig_wndproc = true;
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)pPos);
 				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 				get_tls()->calling_orig_wndproc = false;
+				pPos->x = 0;
+				pPos->y = 0;
 			}
 			else {
 				if (G->GAME_WINDOW_WIDTH > 0) {
-					pPos->x = 0;
-					pPos->y = 0;
+					pPos->x = G->GAME_WINDOW_X_OFFSET;
+					pPos->y = G->GAME_WINDOW_Y_OFFSET;
 					pPos->cx = G->GAME_WINDOW_WIDTH;
 					pPos->cy = G->GAME_WINDOW_HEIGHT;
 					upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
@@ -937,7 +1209,83 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				}
 			}
 			return res;
+		case WM_NCHITTEST:
+			if (!DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+			{
+				POINTS p = MAKEPOINTS(lparam);
+				p.x = (p.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_X_OFFSET;
+				p.y = (p.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_Y_OFFSET;
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = false;
+				return res;
+			}
+			get_tls()->upscaling_hooks_armed = true;
+			get_tls()->calling_orig_wndproc = true;
+			res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			get_tls()->calling_orig_wndproc = false;
+			return res;
 		}
+		/*if (umessage == WM_SETCURSOR)
+		{
+			l = LOWORD(lparam);
+			h = HIWORD(lparam);
+			if (h == WM_LBUTTONDOWN)
+			{
+				LogDebug("blah \n");
+			}
+			if (l != HTCLIENT)
+			{
+				LogDebug("blah 2\n");
+			}
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = true;
+			get_tls()->calling_orig_wndproc = true;
+			res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			get_tls()->calling_orig_wndproc = false;
+			return res;
+		}
+		if (umessage == WM_CANCELMODE)
+		{
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = true;
+			get_tls()->calling_orig_wndproc = true;
+			res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			get_tls()->calling_orig_wndproc = false;
+			return res;
+		}*/
+		//if (umessage == WM_LBUTTONDOWN && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+		//{
+		//	POINTS p = MAKEPOINTS(lparam);
+		//	//p.x = (p.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH);
+		//	//p.y = (p.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT);
+		//	upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		//	get_tls()->upscaling_hooks_armed = true;
+		//	get_tls()->calling_orig_wndproc = true;
+		//	res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
+		//	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		//	get_tls()->calling_orig_wndproc = false;
+		//	return res;
+		//}
+		//if (umessage == WM_LBUTTONUP && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+		//{
+		//	POINTS p = MAKEPOINTS(lparam);
+		//	//p.x = (p.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH);
+		//	//p.y = (p.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT);
+		//	upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		//	get_tls()->upscaling_hooks_armed = true;
+		//	get_tls()->calling_orig_wndproc = true;
+		//	res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(p.x, p.y));
+		//	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		//	get_tls()->calling_orig_wndproc = false;
+		//	return res;
+		//}
 		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 		{
 			POINTS p = MAKEPOINTS(lparam);
@@ -961,12 +1309,34 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 	}
 	return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
 }
+RECT _GAME_CURSOR_CLIP;
+static BOOL WINAPI Hooked_GetClipCursor(
+	_Out_ RECT* lpRect
+) {
+	if (G->SCREEN_UPSCALING > 0 && G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed)
+	{
+		lpRect = G->GAME_CURSOR_CLIP;
+		return TRUE;
+	}
+	else
+		return trampoline_GetClipCursor(lpRect);
+}
 static BOOL WINAPI Hooked_ClipCursor(
 	const RECT* lpRect
 ) {
 
-	if (G->SCREEN_UPSCALING > 0)
+	if (G->SCREEN_UPSCALING > 0) {
+		if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed)
+		{
+			if (lpRect) {
+				_GAME_CURSOR_CLIP = *lpRect;
+				G->GAME_CURSOR_CLIP = &_GAME_CURSOR_CLIP;
+			}
+			else
+				G->GAME_CURSOR_CLIP = NULL;
+		}
 		return TRUE;
+	}
 	BOOL rc = trampoline_ClipCursor(lpRect);
 	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
@@ -1034,13 +1404,16 @@ void InstallMouseHooks(bool hide)
 	fail |= InstallHookLate(hUser32, "GetCursorPos", (void**)&trampoline_GetCursorPos, Hooked_GetCursorPos);
 	
 	fail |= InstallHookLate(hUser32, "ScreenToClient", (void**)&trampoline_ScreenToClient, Hooked_ScreenToClient);
+	fail |= InstallHookLate(hUser32, "ClientToScreen", (void**)&trampoline_ClientToScreen, Hooked_ClientToScreen);
 
 	fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
+	fail |= InstallHookLate(hUser32, "GetClipCursor", (void**)&trampoline_GetClipCursor, Hooked_GetClipCursor);
 	fail |= InstallHookLate(hUser32, "ShowCursor", (void**)&trampoline_ShowCursor, Hooked_ShowCursor);
 
 	fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
 	fail |= InstallHookLate(hUser32, "GetWindowRect", (void**)&trampoline_GetWindowRect, Hooked_GetWindowRect);
 	fail |= InstallHookLate(hUser32, "GetWindowInfo", (void**)&trampoline_GetWindowInfo, Hooked_GetWindowInfo);
+	fail |= InstallHookLate(hUser32, "GetWindowRgn", (void**)&trampoline_GetWindowRgn, Hooked_GetWindowRgn);
 	
 	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
 	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);

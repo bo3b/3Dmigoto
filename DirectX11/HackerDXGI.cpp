@@ -103,6 +103,8 @@ static BOOL(WINAPI *fnOrigSetWindowPos)(_In_ HWND hWnd, _In_opt_ HWND hWndInsert
 
 static BOOL(WINAPI* fnOrigMoveWindow)(_In_ HWND hWnd, _In_ int X, _In_ int Y, _In_ int nWidth, _In_ int nHeight, _In_ BOOL bRepaint) = nullptr;
 
+static int(WINAPI* fnOrigSetWindowRgn)(_In_ HWND hWnd, _In_ HRGN hRgn, _In_ BOOL bRedraw) = nullptr;
+
 static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ HWND hWnd,
 	_In_opt_ HWND hWndInsertAfter,
@@ -121,14 +123,19 @@ static BOOL WINAPI Hooked_SetWindowPos(
 				RECT rc;
 				SetRectEmpty(&rc);
 				BOOL fRc = false;
+				int GAME_WINDOW_X_OFFSET = G->GAME_WINDOW_X_OFFSET;
+				int GAME_WINDOW_Y_OFFSET = G->GAME_WINDOW_Y_OFFSET;
 				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
 				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
 				int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 				int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 				bool moved = false;
 				bool sized = false;
-				if (!(uFlags & SWP_NOMOVE))
+				if (!(uFlags & SWP_NOMOVE)) {
 					moved = true;
+					G->GAME_WINDOW_X_OFFSET = X;
+					G->GAME_WINDOW_Y_OFFSET = Y;
+				}
 				if (cx != 0 && cy != 0 && !(uFlags & SWP_NOSIZE))
 				{
 					sized = true;
@@ -139,8 +146,8 @@ static BOOL WINAPI Hooked_SetWindowPos(
 				{
 					fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
 					if (fRc) {
-						G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
-						G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+						G->GAME_CLIENTRECT_X_OFFSET = G->GAME_WINDOW_X_OFFSET -rc.left;
+						G->GAME_CLIENTRECT_Y_OFFSET = G->GAME_WINDOW_Y_OFFSET -rc.top;
 						G->GAME_CLIENTRECT_WIDTH = (G->GAME_WINDOW_WIDTH + rc.left - rc.right);
 						G->GAME_CLIENTRECT_HEIGHT = (G->GAME_WINDOW_HEIGHT + rc.top - rc.bottom);
 					}
@@ -159,8 +166,8 @@ static BOOL WINAPI Hooked_SetWindowPos(
 					G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
 					G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
 				}
-				if (moved)
-					SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(0, 0));
+				if (moved && GAME_WINDOW_X_OFFSET != G->GAME_WINDOW_X_OFFSET && GAME_WINDOW_Y_OFFSET != G->GAME_WINDOW_Y_OFFSET)
+					SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_X_OFFSET, G->GAME_WINDOW_Y_OFFSET));
 
 				if (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
 					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
@@ -170,9 +177,9 @@ static BOOL WINAPI Hooked_SetWindowPos(
 					WINDOWPOS pos;
 					pos.hwnd = G->hWnd;
 					pos.hwndInsertAfter = NULL;
-					pos.flags = 0;
-					pos.x = 0;
-					pos.y = 0;
+					pos.flags = uFlags;
+					pos.x = G->GAME_WINDOW_X_OFFSET;
+					pos.y = G->GAME_WINDOW_Y_OFFSET;
 					pos.cx = G->GAME_WINDOW_WIDTH;
 					pos.cy = G->GAME_WINDOW_HEIGHT;
 					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
@@ -220,11 +227,18 @@ static BOOL WINAPI Hooked_MoveWindow(
 				RECT rc;
 				SetRectEmpty(&rc);
 				BOOL fRc = false;
+				bool sized = false;
+				bool moved = false;
 				int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
 				int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
 				int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 				int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
-				bool sized = false;
+				if (G->GAME_WINDOW_X_OFFSET != X || G->GAME_WINDOW_Y_OFFSET != Y)
+				{
+					moved = true;
+					G->GAME_WINDOW_X_OFFSET = X;
+					G->GAME_WINDOW_Y_OFFSET = Y;
+				}
 				if (nWidth != 0 && nHeight != 0)
 				{
 					sized = true;
@@ -235,8 +249,8 @@ static BOOL WINAPI Hooked_MoveWindow(
 				{
 					fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
 					if (fRc) {
-						G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
-						G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+						G->GAME_CLIENTRECT_X_OFFSET = G->GAME_WINDOW_X_OFFSET -rc.left;
+						G->GAME_CLIENTRECT_Y_OFFSET = G->GAME_WINDOW_Y_OFFSET -rc.top;
 						G->GAME_CLIENTRECT_WIDTH = (G->GAME_WINDOW_WIDTH + rc.left - rc.right);
 						G->GAME_CLIENTRECT_HEIGHT = (G->GAME_WINDOW_HEIGHT + rc.top - rc.bottom);
 					}
@@ -255,21 +269,25 @@ static BOOL WINAPI Hooked_MoveWindow(
 					G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH;
 					G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT;
 				}
-				SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(0, 0));
+				if (moved)
+					SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_X_OFFSET, G->GAME_WINDOW_Y_OFFSET));
 
 				if (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
 					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 
-				WINDOWPOS pos;
-				pos.hwnd = G->hWnd;
-				pos.hwndInsertAfter = NULL;
-				pos.flags = 0;
-				pos.x = 0;
-				pos.y = 0;
-				pos.cx = G->GAME_WINDOW_WIDTH;
-				pos.cy = G->GAME_WINDOW_HEIGHT;
-				SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-				
+				if (moved || (sized && GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH && GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
+				{
+					WINDOWPOS pos;
+					pos.hwnd = G->hWnd;
+					pos.hwndInsertAfter = NULL;
+					pos.flags = 0;
+					pos.x = G->GAME_WINDOW_X_OFFSET;
+					pos.y = G->GAME_WINDOW_Y_OFFSET;
+					pos.cx = G->GAME_WINDOW_WIDTH;
+					pos.cy = G->GAME_WINDOW_HEIGHT;
+					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
+				}
+			
 				InternalDimensionsSet();
 				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
 					UpdateClip();
@@ -296,6 +314,27 @@ static BOOL WINAPI Hooked_MoveWindow(
 	LogDebug("Hooked_MoveWindow ret - %i, x - %i, y - %i, width - %i, height - %i \n", ret, X, Y, nWidth, nHeight);
 	return ret;
 }
+static int WINAPI Hooked_SetWindowRgn(
+	_In_ HWND hWnd,
+	_In_ HRGN hRgn,
+	_In_  BOOL bRedraw)
+{
+	LogDebug("Hooked_SetWindowRgn \n");
+	if (G->hWnd && hWnd == G->hWnd && G->SCREEN_UPSCALING != 0 && get_tls()->upscaling_hooks_armed)
+	{
+		G->GAME_WINDOW_REGION = hRgn;
+		bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		get_tls()->upscaling_hooks_armed = false;
+		BOOL ret = fnOrigSetWindowRgn(hWnd, NULL, bRedraw);
+		get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		return ret;
+	}
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
+	BOOL ret = fnOrigSetWindowRgn(hWnd, hRgn, bRedraw);
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+	return ret;
+}
 void InstallWindowPosHooks()
 {
 	HINSTANCE hUser32;
@@ -308,6 +347,7 @@ void InstallWindowPosHooks()
 	hUser32 = NktHookLibHelpers::GetModuleBaseAddress(L"User32.dll");
 	fail |= InstallHookLate(hUser32, "SetWindowPos", (void**)&fnOrigSetWindowPos, Hooked_SetWindowPos);
 	fail |= InstallHookLate(hUser32, "MoveWindow", (void**)&fnOrigMoveWindow, Hooked_MoveWindow);
+	fail |= InstallHookLate(hUser32, "SetWindowRgn", (void**)&fnOrigSetWindowRgn, Hooked_SetWindowRgn);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to install window pos hooks\n");
@@ -4113,8 +4153,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		{
 			fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
 			if (fRc) {
-				G->GAME_CLIENTRECT_X_OFFSET = -rc.left;
-				G->GAME_CLIENTRECT_Y_OFFSET = -rc.top;
+				G->GAME_CLIENTRECT_X_OFFSET = G->GAME_WINDOW_X_OFFSET -rc.left;
+				G->GAME_CLIENTRECT_Y_OFFSET = G->GAME_WINDOW_Y_OFFSET -rc.top;
 				G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH - rc.left + rc.right;
 				G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT - rc.top + rc.bottom;
 			}
@@ -4140,8 +4180,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 			pos.hwnd = G->hWnd;
 			pos.hwndInsertAfter = NULL;
 			pos.flags = 0;
-			pos.x = 0;
-			pos.y = 0;
+			pos.x = G->GAME_WINDOW_X_OFFSET;
+			pos.y = G->GAME_WINDOW_Y_OFFSET;
 			pos.cx = G->GAME_WINDOW_WIDTH;
 			pos.cy = G->GAME_WINDOW_HEIGHT;
 			SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);

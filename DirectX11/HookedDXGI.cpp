@@ -345,7 +345,9 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
 		get_tls()->bypass_orig_wndproc = true;
+		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		SetWindowRgn(G->hWnd, NULL, TRUE);
 		get_tls()->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -407,7 +409,9 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
 		get_tls()->bypass_orig_wndproc = true;
+		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		SetWindowRgn(G->hWnd, NULL, TRUE);
 		get_tls()->bypass_orig_wndproc = false;
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -517,18 +521,22 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 		WINDOWINFO wi;
 		real_GetWindowInfo(G->hWnd, &wi);
 
+		G->GAME_WINDOW_X_OFFSET = wi.rcWindow.left;
+		G->GAME_WINDOW_Y_OFFSET = wi.rcWindow.top;
 		G->GAME_WINDOW_WIDTH = actualWidth + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
 		G->GAME_WINDOW_HEIGHT = actualHeight + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
 
-		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left - wi.rcWindow.left;
-		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top - wi.rcWindow.top;
+		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left;
+		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top;
 
-		G->GAME_WINDOW_STYLE = wi.dwStyle;
-		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
-		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+		//G->GAME_WINDOW_STYLE = wi.dwStyle;
+		//G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 	}
 	else {
+		G->GAME_WINDOW_X_OFFSET = 0;
+		G->GAME_WINDOW_Y_OFFSET = 0;
 		G->GAME_WINDOW_WIDTH = actualWidth;
 		G->GAME_WINDOW_HEIGHT = actualHeight;
 		G->GAME_CLIENTRECT_X_OFFSET = 0;
@@ -590,18 +598,22 @@ static void override_factory2_swap_chain(
 		WINDOWINFO wi;
 		real_GetWindowInfo(G->hWnd, &wi);
 
+		G->GAME_WINDOW_X_OFFSET = wi.rcWindow.left;
+		G->GAME_WINDOW_Y_OFFSET = wi.rcWindow.top;
 		G->GAME_WINDOW_WIDTH = actualWidth + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
 		G->GAME_WINDOW_HEIGHT = actualHeight + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
 
-		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left - wi.rcWindow.left;
-		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top - wi.rcWindow.top;
-
-		G->GAME_WINDOW_STYLE = wi.dwStyle;
-		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
-		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+		G->GAME_CLIENTRECT_X_OFFSET = wi.rcClient.left;
+		G->GAME_CLIENTRECT_Y_OFFSET = wi.rcClient.top;
+		
+		//G->GAME_WINDOW_STYLE = wi.dwStyle;
+		//G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 	}
 	else {
+		G->GAME_WINDOW_X_OFFSET = 0;
+		G->GAME_WINDOW_Y_OFFSET = 0;
 		G->GAME_WINDOW_WIDTH = actualWidth;
 		G->GAME_WINDOW_HEIGHT = actualHeight;
 		G->GAME_CLIENTRECT_X_OFFSET = 0;
@@ -684,6 +696,12 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	else
 	{
 		get_tls()->bypass_orig_wndproc = true;
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
@@ -805,6 +823,12 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	}
 	else {
 		get_tls()->bypass_orig_wndproc = true;
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
@@ -1081,6 +1105,12 @@ static void wrap_factory2_swap_chain(
 	}
 	else {
 		get_tls()->bypass_orig_wndproc = true;
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
@@ -1195,6 +1225,12 @@ static void wrap_factory2_swap_chain(
 	}
 	else {
 		get_tls()->bypass_orig_wndproc = true;
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
 		LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
 		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 		SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
