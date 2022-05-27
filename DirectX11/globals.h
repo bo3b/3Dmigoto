@@ -520,12 +520,27 @@ struct Globals
 	bool upscaling_hooks_enabled;
 	int GAME_CLIENTRECT_WIDTH; // this variable stores the resolution width provided by the game (required for the upscaling feature)
 	int GAME_CLIENTRECT_HEIGHT; // this variable stores the resolution height provided by the game (required for the upscaling feature)
-	int GAME_CLIENTRECT_X_OFFSET;
-	int GAME_CLIENTRECT_Y_OFFSET;
-	int GAME_WINDOW_X_OFFSET;
-	int GAME_WINDOW_Y_OFFSET;
+	int GAME_CLIENTRECT_LEFT;
+	int GAME_CLIENTRECT_TOP;
+	int GAME_CLIENTRECT_RIGHT;
+	int GAME_CLIENTRECT_BOTTOM;
+	int GAME_WINDOW_LEFT;
+	int GAME_WINDOW_TOP;
 	int GAME_WINDOW_WIDTH;
 	int GAME_WINDOW_HEIGHT;
+
+	//int WINDOWED_GAME_CLIENTRECT_LEFT;
+	//int WINDOWED_GAME_CLIENTRECT_TOP;
+	//int WINDOWED_GAME_CLIENTRECT_RIGHT;
+	//int WINDOWED_GAME_CLIENTRECT_BOTTOM;
+	int WINDOWED_GAME_WINDOW_LEFT;
+	int WINDOWED_GAME_WINDOW_TOP;
+	DWORD WINDOWED_GAME_WINDOW_STYLE;
+	DWORD WINDOWED_GAME_WINDOW_STYLEEX;
+	DWORD FULLSCREEN_GAME_WINDOW_STYLE;
+	DWORD FULLSCREEN_GAME_WINDOW_STYLEEX;
+
+	//bool styles_updated;
 	DWORD GAME_WINDOW_STYLE;
 	DWORD GAME_WINDOW_STYLEEX;
 	DWORD GAME_WINDOW_STYLE_PREV;
@@ -540,8 +555,8 @@ struct Globals
 	int UPSCALE_MODE;
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
-	bool window_style_known;
-	bool window_styleex_known;
+	//bool window_style_known;
+	//bool window_styleex_known;
 	bool upscaling_command_list_using_explicit_bb_flip;
 	bool bb_is_upscaling_bb;
 	bool implicit_post_checktextureoverride_used;
@@ -857,16 +872,32 @@ struct Globals
 		check_foreground_window(false),
 
 		upscaling_hooks_enabled(false),
-		window_style_known(false),
-		window_styleex_known(false),
+		//window_style_known(false),
+		//window_styleex_known(false),
 		GAME_CLIENTRECT_WIDTH(-1), // it gonna be used by mouse pos hook in case of softwaremouse is on and it can be called before
 		GAME_CLIENTRECT_HEIGHT(-1),//  the swap chain is created and the proper data set to avoid errors in the hooked winapi functions
-		GAME_CLIENTRECT_X_OFFSET(-1),
-		GAME_CLIENTRECT_Y_OFFSET(-1),
-		GAME_WINDOW_X_OFFSET(-1),
-		GAME_WINDOW_Y_OFFSET(-1),
+		GAME_CLIENTRECT_LEFT(-1),
+		GAME_CLIENTRECT_TOP(-1),
+		GAME_CLIENTRECT_RIGHT(-1),
+		GAME_CLIENTRECT_BOTTOM(-1),
+		GAME_WINDOW_LEFT(-1),
+		GAME_WINDOW_TOP(-1),
 		GAME_WINDOW_WIDTH(-1),
 		GAME_WINDOW_HEIGHT(-1),
+
+		/*WINDOWED_GAME_CLIENTRECT_LEFT(-1),
+		WINDOWED_GAME_CLIENTRECT_TOP(-1),
+		WINDOWED_GAME_CLIENTRECT_RIGHT(-1),
+		WINDOWED_GAME_CLIENTRECT_BOTTOM(-1),*/
+		WINDOWED_GAME_WINDOW_LEFT(-1),
+		WINDOWED_GAME_WINDOW_TOP(-1),
+
+		WINDOWED_GAME_WINDOW_STYLE(0),
+		WINDOWED_GAME_WINDOW_STYLEEX(0),
+		FULLSCREEN_GAME_WINDOW_STYLE(0),
+		FULLSCREEN_GAME_WINDOW_STYLEEX(0),
+
+//		styles_updated(false),
 		GAME_WINDOW_STYLE(0),
 		GAME_WINDOW_STYLEEX(0),
 		GAME_WINDOW_STYLE_PREV(0),
@@ -1026,7 +1057,6 @@ struct TLS
 	// as the unhookable UnhookableCreateDevice).
 	bool hooking_quirk_protection;
 	bool upscaling_hooks_armed;
-	bool bypass_orig_wndproc;
 	bool calling_orig_wndproc;
 
 	LockStack locks_held;
@@ -1034,7 +1064,6 @@ struct TLS
 	TLS() :
 		hooking_quirk_protection(false),
 		upscaling_hooks_armed(true),
-		bypass_orig_wndproc(false),
 		calling_orig_wndproc(false)
 	{}
 };

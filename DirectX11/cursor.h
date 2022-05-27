@@ -2,6 +2,7 @@
 
 #include <windows.h>
 extern WNDPROC fOrigWndProc;
+//LRESULT CALLBACK fPassthroughWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi);
@@ -19,4 +20,4 @@ void Clip(bool fullscreen);
 void Clip();
 void UpdateClip();
 bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
-void UpdateWindowRect();
+//void UpdateWindowRect();
