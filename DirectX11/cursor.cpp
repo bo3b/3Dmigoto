@@ -1264,8 +1264,8 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				calling_orig_wndproc = get_tls()->calling_orig_wndproc;
 				get_tls()->upscaling_hooks_armed = true;
 				get_tls()->calling_orig_wndproc = true;
-				l = G->GAME_WINDOW_LEFT;
-				h = G->GAME_WINDOW_TOP;
+				l = G->GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
+				h = G->GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
 				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 				get_tls()->calling_orig_wndproc = calling_orig_wndproc;
@@ -1289,10 +1289,10 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			calling_orig_wndproc = get_tls()->calling_orig_wndproc;
 			get_tls()->upscaling_hooks_armed = true;
 			get_tls()->calling_orig_wndproc = true;
-			if (G->GAME_WINDOW_WIDTH > 0 && l != 0 && h != 0)
+			if (G->GAME_CLIENTRECT_WIDTH > 0 && l != 0 && h != 0)
 			{
-				l = G->GAME_WINDOW_WIDTH;
-				h = G->GAME_WINDOW_HEIGHT;
+				l = G->GAME_CLIENTRECT_WIDTH;
+				h = G->GAME_CLIENTRECT_HEIGHT;
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, MAKELPARAM(l, h));
 			}else
 				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
