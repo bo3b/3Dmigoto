@@ -3789,23 +3789,32 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC* pFakeSwa
 		// TODO: multiple buffers within one spaw chain
 		// ==> in this case upscale_mode = 1 should be used at the moment
 		D3D11_TEXTURE2D_DESC fake_buffer_desc;
-		std::memset(&fake_buffer_desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
-		fake_buffer_desc.ArraySize = 1;
-		fake_buffer_desc.MipLevels = 1;
-		fake_buffer_desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-		fake_buffer_desc.Usage = D3D11_USAGE_DEFAULT;
-		fake_buffer_desc.SampleDesc.Count = 1;
-		fake_buffer_desc.Format = pFakeSwapChainDesc->BufferDesc.Format;
-		fake_buffer_desc.MiscFlags = 0;
-		fake_buffer_desc.Width = pFakeSwapChainDesc->BufferDesc.Width;
-		fake_buffer_desc.Height = pFakeSwapChainDesc->BufferDesc.Height;
-		fake_buffer_desc.CPUAccessFlags = 0;
+		HRESULT hr = E_FAIL;
+		ID3D11Texture2D *back_buffer = nullptr;
+		hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+		if (FAILED(hr))
+			LogDebug(" failed to get back buffer \n");
+		else {
+			back_buffer->Release();
+			std::memset(&fake_buffer_desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
+			back_buffer->GetDesc(&fake_buffer_desc);
+			//fake_buffer_desc.ArraySize = 1;
+			//fake_buffer_desc.MipLevels = 1;
+			fake_buffer_desc.BindFlags |= (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+			//fake_buffer_desc.Usage = D3D11_USAGE_DEFAULT;
+			//fake_buffer_desc.SampleDesc.Count = 1;
+			//fake_buffer_desc.Format = pFakeSwapChainDesc->BufferDesc.Format;
+			//fake_buffer_desc.MiscFlags = 0;
+			fake_buffer_desc.Width = pFakeSwapChainDesc->BufferDesc.Width;
+			fake_buffer_desc.Height = pFakeSwapChainDesc->BufferDesc.Height;
+			//fake_buffer_desc.CPUAccessFlags = 0;
 
-		LockResourceCreationMode();
-		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
-		UnlockResourceCreationMode();
-		if (!FAILED(hr))
-			mHackerDevice->migotoResourceCount++;
+			LockResourceCreationMode();
+			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
+			UnlockResourceCreationMode();
+			if (!FAILED(hr))
+				mHackerDevice->migotoResourceCount++;
+		}
 	}
 	break;
 	case 1:
@@ -3933,24 +3942,45 @@ HRESULT HackerUpscalingSwapChain::CreateRenderTargetTexture(DXGI_SWAP_CHAIN_DESC
 	// TODO: multisampled swap chain
 	// TODO: multiple buffers within one spaw chain
 	// ==> in this case upscale_mode = 1 should be used at the moment
-	D3D11_TEXTURE2D_DESC fake_buffer_desc;
-	std::memset(&fake_buffer_desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
-	fake_buffer_desc.ArraySize = 1;
-	fake_buffer_desc.MipLevels = 1;
-	fake_buffer_desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-	fake_buffer_desc.Usage = D3D11_USAGE_DEFAULT;
-	fake_buffer_desc.SampleDesc.Count = 1;
-	fake_buffer_desc.Format = pFakeSwapChainDesc->Format;
-	fake_buffer_desc.MiscFlags = 0;
-	fake_buffer_desc.Width = pFakeSwapChainDesc->Width;
-	fake_buffer_desc.Height = pFakeSwapChainDesc->Height;
-	fake_buffer_desc.CPUAccessFlags = 0;
+	//D3D11_TEXTURE2D_DESC fake_buffer_desc;
+	//std::memset(&fake_buffer_desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
+	//fake_buffer_desc.ArraySize = 1;
+	//fake_buffer_desc.MipLevels = 1;
+	//fake_buffer_desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+	//fake_buffer_desc.Usage = D3D11_USAGE_DEFAULT;
+	//fake_buffer_desc.SampleDesc.Count = 1;
+	//fake_buffer_desc.Format = pFakeSwapChainDesc->Format;
+	//fake_buffer_desc.MiscFlags = 0;
+	//fake_buffer_desc.Width = pFakeSwapChainDesc->Width;
+	//fake_buffer_desc.Height = pFakeSwapChainDesc->Height;
+	//fake_buffer_desc.CPUAccessFlags = 0;
 
-	LockResourceCreationMode();
-	hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
-	UnlockResourceCreationMode();
-	if (!FAILED(hr))
-		mHackerDevice->migotoResourceCount++;
+	D3D11_TEXTURE2D_DESC fake_buffer_desc;
+	ID3D11Texture2D* back_buffer = nullptr;
+	hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+	if (FAILED(hr))
+		LogDebug(" failed to get back buffer \n");
+	else {
+		back_buffer->Release();
+		std::memset(&fake_buffer_desc, 0, sizeof(D3D11_TEXTURE2D_DESC));
+		back_buffer->GetDesc(&fake_buffer_desc);
+		//fake_buffer_desc.ArraySize = 1;
+		//fake_buffer_desc.MipLevels = 1;
+		fake_buffer_desc.BindFlags |= (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+		//fake_buffer_desc.Usage = D3D11_USAGE_DEFAULT;
+		//fake_buffer_desc.SampleDesc.Count = 1;
+		//fake_buffer_desc.Format = pFakeSwapChainDesc->BufferDesc.Format;
+		//fake_buffer_desc.MiscFlags = 0;
+		fake_buffer_desc.Width = pFakeSwapChainDesc->Width;
+		fake_buffer_desc.Height = pFakeSwapChainDesc->Height;
+		//fake_buffer_desc.CPUAccessFlags = 0;
+
+		LockResourceCreationMode();
+		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
+		UnlockResourceCreationMode();
+		if (!FAILED(hr))
+			mHackerDevice->migotoResourceCount++;
+	}
 	return hr;
 }
 
@@ -4301,20 +4331,34 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 		// should be possible without any issues (texture just like the swap chain should not be used at this time point)
 
 		D3D11_TEXTURE2D_DESC fd;
-		mFakeBackBuffer->GetDesc(&fd);
-
-		if (!(fd.Width == Width && fd.Height == Height))
-		{
-			mFakeBackBuffer->Release();
-
+		//mFakeBackBuffer->GetDesc(&fd);
+		ID3D11Texture2D* back_buffer = nullptr;
+		hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+		if (FAILED(hr))
+			LogDebug(" failed to get back buffer \n");
+		else {
+			back_buffer->Release();
+			back_buffer->GetDesc(&fd);
 			fd.Width = Width;
 			fd.Height = Height;
-			fd.Format = NewFormat;
-			// just recreate texture with new width and height
+			mFakeBackBuffer->Release();
 			LockResourceCreationMode();
 			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fd, nullptr, &mFakeBackBuffer);
 			UnlockResourceCreationMode();
 		}
+
+		//if (!(fd.Width == Width && fd.Height == Height))
+		//{
+		//	mFakeBackBuffer->Release();
+
+		//	fd.Width = Width;
+		//	fd.Height = Height;
+		//	fd.Format = NewFormat;
+		//	// just recreate texture with new width and height
+		//	LockResourceCreationMode();
+		//	hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fd, nullptr, &mFakeBackBuffer);
+		//	UnlockResourceCreationMode();
+		//}
 		//else  // nothing to resize
 			//hr = S_OK;
 	}
