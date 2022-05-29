@@ -115,10 +115,10 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ UINT uFlags)
 {
 	LogDebug("Hooked_SetWindowPos, x - %i, y - %i, width - %i, height - %i \n", X, Y, cx, cy);
-	int GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT;
-	int GAME_WINDOW_TOP = G->GAME_WINDOW_TOP;
-	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+	G->GAME_WINDOW_LEFT_PREV = G->GAME_WINDOW_LEFT;
+	G->GAME_WINDOW_TOP_PREV = G->GAME_WINDOW_TOP;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 	int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 	bool moved = false;
@@ -128,7 +128,7 @@ static BOOL WINAPI Hooked_SetWindowPos(
 		if (G->SCREEN_UPSCALING != 0) {
 			if (get_tls()->upscaling_hooks_armed)
 			{
-				LogDebug("GAME_WINDOW_LEFT - %i, GAME_WINDOW_TOP - %i, GAME_WINDOW_WIDTH - %i, GAME_WINDOW_HEIGHT - %i GAME_CLIENTRECT_WIDTH - %i, GAME_CLIENTRECT_HEIGHT - %i \n", GAME_WINDOW_LEFT, GAME_WINDOW_TOP, GAME_WINDOW_WIDTH, GAME_WINDOW_HEIGHT, GAME_CLIENTRECT_WIDTH, GAME_CLIENTRECT_HEIGHT);
+				LogDebug("GAME_WINDOW_LEFT - %i, GAME_WINDOW_TOP - %i, GAME_WINDOW_WIDTH - %i, GAME_WINDOW_HEIGHT - %i GAME_CLIENTRECT_WIDTH - %i, GAME_CLIENTRECT_HEIGHT - %i \n", G->GAME_WINDOW_LEFT_PREV, G->GAME_WINDOW_TOP_PREV, G->GAME_WINDOW_WIDTH_PREV, G->GAME_WINDOW_HEIGHT_PREV, GAME_CLIENTRECT_WIDTH, GAME_CLIENTRECT_HEIGHT);
 				if (!(uFlags & SWP_NOMOVE)) {
 					moved = true;
 					G->GAME_WINDOW_LEFT = X;
@@ -143,8 +143,8 @@ static BOOL WINAPI Hooked_SetWindowPos(
 
 				//G->GAME_CLIENTRECT_X_OFFSET += (G->GAME_WINDOW_X_OFFSET - GAME_WINDOW_X_OFFSET);
 				//G->GAME_CLIENTRECT_Y_OFFSET += (G->GAME_WINDOW_Y_OFFSET - GAME_WINDOW_Y_OFFSET);
-				G->GAME_CLIENTRECT_WIDTH += (G->GAME_WINDOW_WIDTH - GAME_WINDOW_WIDTH);
-				G->GAME_CLIENTRECT_HEIGHT += (G->GAME_WINDOW_HEIGHT - GAME_WINDOW_HEIGHT);
+				G->GAME_CLIENTRECT_WIDTH += (G->GAME_WINDOW_WIDTH - G->GAME_WINDOW_WIDTH_PREV);
+				G->GAME_CLIENTRECT_HEIGHT += (G->GAME_WINDOW_HEIGHT - G->GAME_WINDOW_HEIGHT_PREV);
 				InternalDimensionsSet();
 				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
 					UpdateClip();
@@ -168,13 +168,13 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	get_tls()->upscaling_hooks_armed = false;
 	BOOL ret = fnOrigSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
-	if ((moved && (GAME_WINDOW_LEFT != G->GAME_WINDOW_LEFT || GAME_WINDOW_TOP != G->GAME_WINDOW_TOP)) || (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)))
+	if ((moved && (G->GAME_WINDOW_LEFT_PREV != G->GAME_WINDOW_LEFT || G->GAME_WINDOW_TOP_PREV != G->GAME_WINDOW_TOP)) || (sized && (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)))
 	{
 		if (!(uFlags & SWP_FRAMECHANGED))
 		{
 			WINDOWPOS pos;
 			pos.hwnd = G->hWnd;
-			pos.hwndInsertAfter = NULL;
+			pos.hwndInsertAfter = hWndInsertAfter;
 			pos.flags = uFlags;
 			pos.x = G->GAME_WINDOW_LEFT;
 			pos.y = G->GAME_WINDOW_TOP;
@@ -186,23 +186,23 @@ static BOOL WINAPI Hooked_SetWindowPos(
 			params.rgrc[0].top = G->GAME_WINDOW_TOP;
 			params.rgrc[0].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH;
 			params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
-			params.rgrc[1].left = GAME_WINDOW_LEFT;
-			params.rgrc[1].top = GAME_WINDOW_TOP;
-			params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-			params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
-			params.rgrc[2].left = GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
-			params.rgrc[2].top = GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
+			params.rgrc[1].left = G->GAME_WINDOW_LEFT_PREV;
+			params.rgrc[1].top = G->GAME_WINDOW_TOP_PREV;
+			params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+			params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
+			params.rgrc[2].left = G->GAME_WINDOW_LEFT_PREV + G->GAME_CLIENTRECT_LEFT;
+			params.rgrc[2].top = G->GAME_WINDOW_TOP_PREV + G->GAME_CLIENTRECT_TOP;
 			params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
 			params.rgrc[2].bottom = params.rgrc[0].top + G->GAME_CLIENTRECT_HEIGHT;
 			params.lppos = &pos;
 			SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 			SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
 		}
-		if (moved && (GAME_WINDOW_LEFT != G->GAME_WINDOW_LEFT || GAME_WINDOW_TOP != G->GAME_WINDOW_TOP))
-			SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_LEFT, G->GAME_WINDOW_TOP));
+		//if (moved && (GAME_WINDOW_LEFT != G->GAME_WINDOW_LEFT || GAME_WINDOW_TOP != G->GAME_WINDOW_TOP))
+		//	SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_LEFT, G->GAME_WINDOW_TOP));
 
-		if (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
-			SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+		//if (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
+		//	SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 	}
 	
 	LogDebug("Hooked_SetWindowPos ret - %i, x - %i, y - %i, width - %i, height - %i \n", ret, X, Y, cx, cy);
@@ -219,10 +219,10 @@ static BOOL WINAPI Hooked_MoveWindow(
 	LogDebug("Hooked_MoveWindow, x - %i, y - %i, width - %i, height - %i \n", X, Y, nWidth, nHeight);
 	bool sized = false;
 	bool moved = false;
-	int GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT;
-	int GAME_WINDOW_TOP = G->GAME_WINDOW_TOP;
-	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+	G->GAME_WINDOW_LEFT_PREV = G->GAME_WINDOW_LEFT;
+	G->GAME_WINDOW_TOP_PREV = G->GAME_WINDOW_TOP;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 	int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 	if (G->hWnd && hWnd == G->hWnd)
@@ -243,8 +243,8 @@ static BOOL WINAPI Hooked_MoveWindow(
 					G->GAME_WINDOW_HEIGHT = nHeight;
 				}
 			
-				G->GAME_CLIENTRECT_WIDTH += (G->GAME_WINDOW_WIDTH - GAME_WINDOW_WIDTH);
-				G->GAME_CLIENTRECT_HEIGHT += (G->GAME_WINDOW_HEIGHT - GAME_WINDOW_HEIGHT);
+				G->GAME_CLIENTRECT_WIDTH += (G->GAME_WINDOW_WIDTH - G->GAME_WINDOW_WIDTH_PREV);
+				G->GAME_CLIENTRECT_HEIGHT += (G->GAME_WINDOW_HEIGHT - G->GAME_WINDOW_HEIGHT_PREV);
 
 				InternalDimensionsSet();
 				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
@@ -269,7 +269,7 @@ static BOOL WINAPI Hooked_MoveWindow(
 	get_tls()->upscaling_hooks_armed = false;
 	BOOL ret = fnOrigMoveWindow(hWnd, X, Y, nWidth, nHeight, bRepaint);
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
-	if (moved || (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)))
+	if (moved || (sized && (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)))
 	{
 		WINDOWPOS pos;
 		pos.hwnd = G->hWnd;
@@ -285,23 +285,23 @@ static BOOL WINAPI Hooked_MoveWindow(
 		params.rgrc[0].top = G->GAME_WINDOW_TOP;
 		params.rgrc[0].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH;
 		params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
-		params.rgrc[1].left = GAME_WINDOW_LEFT;
-		params.rgrc[1].top = GAME_WINDOW_TOP;
-		params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-		params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
-		params.rgrc[2].left = GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
-		params.rgrc[2].top = GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
+		params.rgrc[1].left = G->GAME_WINDOW_LEFT_PREV;
+		params.rgrc[1].top = G->GAME_WINDOW_TOP_PREV;
+		params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+		params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
+		params.rgrc[2].left = G->GAME_WINDOW_LEFT_PREV + G->GAME_CLIENTRECT_LEFT;
+		params.rgrc[2].top = G->GAME_WINDOW_TOP_PREV + G->GAME_CLIENTRECT_TOP;
 		params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
 		params.rgrc[2].bottom = params.rgrc[0].top + G->GAME_CLIENTRECT_HEIGHT;
 		params.lppos = &pos;
 		SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 		SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
 
-		if (moved)
-			SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_LEFT, G->GAME_WINDOW_TOP));
+		//if (moved)
+		//	SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_LEFT, G->GAME_WINDOW_TOP));
 
-		if (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
-			SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+		//if (sized && (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT))
+		//	SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 	}
 	LogDebug("Hooked_MoveWindow ret - %i, x - %i, y - %i, width - %i, height - %i \n", ret, X, Y, nWidth, nHeight);
 	return ret;
@@ -1732,8 +1732,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 	{
 		UINT actualWidth = Width > 0 ? Width : G->GAME_CLIENTRECT_WIDTH;
 		UINT actualHeight = Height > 0 ? Height : G->GAME_CLIENTRECT_HEIGHT;
-		int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-		int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+		G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+		G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 		int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 		int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 		if (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
@@ -1760,7 +1760,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				InternalDimensionsSet();
 				if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
 					UpdateClip();
-				if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+				if (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)
 				{
 					WINDOWPOS pos;
 					pos.hwnd = G->hWnd;
@@ -1778,8 +1778,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 					params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
 					params.rgrc[1].left = G->GAME_WINDOW_LEFT;
 					params.rgrc[1].top = G->GAME_WINDOW_TOP;
-					params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-					params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
+					params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+					params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
 					params.rgrc[2].left = G->GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
 					params.rgrc[2].top = G->GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
 					params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
@@ -1787,7 +1787,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 					params.lppos = &pos;
 					SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 					SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+					//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 				}
 			}
 			if (mFakeSwapChain1) {
@@ -1799,8 +1799,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				ReleaseFakeBackBufferResources();
 		}
 		else {
-			G->GAME_WINDOW_WIDTH = GAME_WINDOW_WIDTH;
-			G->GAME_WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
+			G->GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH_PREV;
+			G->GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT_PREV;
 			G->GAME_CLIENTRECT_WIDTH = GAME_CLIENTRECT_WIDTH;
 			G->GAME_CLIENTRECT_HEIGHT = GAME_CLIENTRECT_HEIGHT;
 		}
@@ -4053,10 +4053,10 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 
 	if (target)
 		target->Release();
-	int GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT;
-	int GAME_WINDOW_TOP = G->GAME_WINDOW_TOP;
-	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+	G->GAME_WINDOW_LEFT_PREV = G->GAME_WINDOW_LEFT;
+	G->GAME_WINDOW_TOP_PREV = G->GAME_WINDOW_TOP;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	int GAME_CLIENTRECT_LEFT = G->GAME_CLIENTRECT_LEFT;
 	int GAME_CLIENTRECT_TOP = G->GAME_CLIENTRECT_TOP;
 	int GAME_CLIENTRECT_RIGHT = G->GAME_CLIENTRECT_RIGHT;
@@ -4067,7 +4067,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	DWORD GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX_PREV;
 	if (fullscreen != previous_state)
 	{
-		LogDebug("GAME_WINDOW_LEFT - %i, GAME_WINDOW_TOP - %i, GAME_WINDOW_WIDTH - %i, GAME_WINDOW_HEIGHT - %i \n", GAME_WINDOW_LEFT, GAME_WINDOW_TOP, GAME_WINDOW_WIDTH, GAME_WINDOW_HEIGHT);
+		LogDebug("GAME_WINDOW_LEFT - %i, GAME_WINDOW_TOP - %i, GAME_WINDOW_WIDTH - %i, GAME_WINDOW_HEIGHT - %i \n", G->GAME_WINDOW_LEFT_PREV, G->GAME_WINDOW_TOP_PREV, G->GAME_WINDOW_WIDTH_PREV, G->GAME_WINDOW_HEIGHT_PREV);
 		
 		if (fullscreen)
 		{
@@ -4193,7 +4193,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 			//G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT - G->GAME_CLIENTRECT_TOP - G->GAME_CLIENTRECT_BOTTOM;
 			InternalDimensionsSet();
 
-			if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+			if (G->GAME_WINDOW_LEFT_PREV != G->GAME_WINDOW_LEFT || G->GAME_WINDOW_TOP_PREV != G->GAME_WINDOW_TOP || G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)
 			{
 				WINDOWPOS pos;
 				pos.hwnd = G->hWnd;
@@ -4211,8 +4211,8 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 				params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
 				params.rgrc[1].left = G->GAME_WINDOW_LEFT;
 				params.rgrc[1].top = G->GAME_WINDOW_TOP;
-				params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-				params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
+				params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+				params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
 				params.rgrc[2].left = G->GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
 				params.rgrc[2].top = G->GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
 				params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
@@ -4220,16 +4220,16 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 				params.lppos = &pos;
 				SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 				SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-				SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+				//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 			}
 			Clip(fullscreen);
 		}
 	}
 	else {
-		G->GAME_WINDOW_LEFT = GAME_WINDOW_LEFT;
-		G->GAME_WINDOW_TOP = GAME_WINDOW_TOP;
-		G->GAME_WINDOW_WIDTH = GAME_WINDOW_WIDTH;
-		G->GAME_WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
+		G->GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT_PREV;
+		G->GAME_WINDOW_TOP = G->GAME_WINDOW_TOP_PREV;
+		G->GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH_PREV;
+		G->GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT_PREV;
 		G->GAME_CLIENTRECT_LEFT = GAME_CLIENTRECT_LEFT;
 		G->GAME_CLIENTRECT_TOP = GAME_CLIENTRECT_TOP;
 		G->GAME_CLIENTRECT_RIGHT = GAME_CLIENTRECT_RIGHT;
@@ -4307,8 +4307,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 	UINT actualWidth = Width > 0 ? Width : G->GAME_CLIENTRECT_WIDTH;
 	UINT actualHeight = Height > 0 ? Height : G->GAME_CLIENTRECT_HEIGHT;
 
-	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 	int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 	if (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
@@ -4379,7 +4379,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 			InternalDimensionsSet();
 			if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
 				UpdateClip();
-			if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+			if (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)
 			{
 				WINDOWPOS pos;
 				pos.hwnd = G->hWnd;
@@ -4397,8 +4397,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 				params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
 				params.rgrc[1].left = G->GAME_WINDOW_LEFT;
 				params.rgrc[1].top = G->GAME_WINDOW_TOP;
-				params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-				params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
+				params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+				params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
 				params.rgrc[2].left = G->GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
 				params.rgrc[2].top = G->GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
 				params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
@@ -4406,7 +4406,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 				params.lppos = &pos;
 				SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 				SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-				SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+				//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 			}
 		}
 		ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
@@ -4414,8 +4414,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 			ProcessResolution(actualWidth, actualHeight);
 	}
 	else {
-		G->GAME_WINDOW_WIDTH = GAME_WINDOW_WIDTH;
-		G->GAME_WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
+		G->GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH_PREV;
+		G->GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT_PREV;
 		G->GAME_CLIENTRECT_WIDTH = GAME_CLIENTRECT_WIDTH;
 		G->GAME_CLIENTRECT_HEIGHT = GAME_CLIENTRECT_HEIGHT;
 	}
@@ -4429,8 +4429,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 	_In_  const DXGI_MODE_DESC *pNewTargetParameters)
 {
 	LogInfo("HackerUpscalingSwapChain::ResizeTarget(%s@%p) called\n", type_name(this), this);
-	int GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH;
-	int GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	int GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_WIDTH;
 	int GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_HEIGHT;
 
@@ -4493,7 +4493,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		InternalDimensionsSet();
 		if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
 			UpdateClip();
-		if (GAME_WINDOW_WIDTH != G->GAME_WINDOW_WIDTH || GAME_WINDOW_HEIGHT != G->GAME_WINDOW_HEIGHT)
+		if (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)
 		{
 			WINDOWPOS pos;
 			pos.hwnd = G->hWnd;
@@ -4511,8 +4511,8 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 			params.rgrc[0].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT;
 			params.rgrc[1].left = G->GAME_WINDOW_LEFT;
 			params.rgrc[1].top = G->GAME_WINDOW_TOP;
-			params.rgrc[1].right = params.rgrc[0].left + GAME_WINDOW_WIDTH;
-			params.rgrc[1].bottom = params.rgrc[0].top + GAME_WINDOW_HEIGHT;
+			params.rgrc[1].right = params.rgrc[0].left + G->GAME_WINDOW_WIDTH_PREV;
+			params.rgrc[1].bottom = params.rgrc[0].top + G->GAME_WINDOW_HEIGHT_PREV;
 			params.rgrc[2].left = G->GAME_WINDOW_LEFT + G->GAME_CLIENTRECT_LEFT;
 			params.rgrc[2].top = G->GAME_WINDOW_TOP + G->GAME_CLIENTRECT_TOP;
 			params.rgrc[2].right = params.rgrc[0].left + G->GAME_CLIENTRECT_WIDTH;
@@ -4520,12 +4520,12 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 			params.lppos = &pos;
 			SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 			SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-			SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+			//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 		}
 	}
 	else {
-		G->GAME_WINDOW_WIDTH = GAME_WINDOW_WIDTH;
-		G->GAME_WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
+		G->GAME_WINDOW_WIDTH = G->GAME_WINDOW_WIDTH_PREV;
+		G->GAME_WINDOW_HEIGHT = G->GAME_WINDOW_HEIGHT_PREV;
 		G->GAME_CLIENTRECT_WIDTH = GAME_CLIENTRECT_WIDTH;
 		G->GAME_CLIENTRECT_HEIGHT = GAME_CLIENTRECT_HEIGHT;
 	}

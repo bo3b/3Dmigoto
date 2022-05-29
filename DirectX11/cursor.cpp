@@ -932,8 +932,14 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 			get_tls()->upscaling_hooks_armed = false;
 			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)pPos);
 			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
-			if (get_tls()->calling_orig_wndproc)
+			if (get_tls()->calling_orig_wndproc) {
 				*pPos = prevPos;
+				if (!(pPos->flags & SWP_NOMOVE) && (G->GAME_WINDOW_LEFT_PREV != G->GAME_WINDOW_LEFT || G->GAME_WINDOW_TOP_PREV != G->GAME_WINDOW_TOP))
+					SendMessage(G->hWnd, WM_MOVE, 0, MAKELPARAM(G->GAME_WINDOW_LEFT, G->GAME_WINDOW_TOP));
+
+				if (!(pPos->flags & SWP_NOSIZE) && (G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT))
+					SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
+			}
 			return ret;
 		//case WM_NCHITTEST:
 		//	if (!DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
@@ -1048,10 +1054,13 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 					pParams->rgrc[0].top = G->GAME_WINDOW_TOP;
 					pParams->rgrc[0].bottom = G->GAME_WINDOW_TOP + G->GAME_WINDOW_HEIGHT;
 
-					//pParams->rgrc[1].left = 0;
-					//pParams->rgrc[1].right = G->GAME_WINDOW_WIDTH;
-					//pParams->rgrc[1].top = 0;
-					//pParams->rgrc[1].bottom = G->GAME_WINDOW_HEIGHT;
+					if (G->GAME_WINDOW_LEFT_PREV >= 0)
+					{
+						pParams->rgrc[1].left = G->GAME_WINDOW_LEFT_PREV;
+						pParams->rgrc[1].right = G->GAME_WINDOW_LEFT_PREV + G->GAME_WINDOW_WIDTH_PREV;
+						pParams->rgrc[1].top = G->GAME_WINDOW_TOP_PREV;
+						pParams->rgrc[1].bottom = G->GAME_WINDOW_TOP_PREV + G->GAME_WINDOW_HEIGHT_PREV;
+					}
 
 					pParams->rgrc[2].left = G->GAME_CLIENTRECT_LEFT;
 					pParams->rgrc[2].right = G->GAME_CLIENTRECT_LEFT + G->GAME_CLIENTRECT_WIDTH;
