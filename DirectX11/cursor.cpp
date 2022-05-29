@@ -126,6 +126,8 @@ void Clip(bool fullscreen)
 }
 void Clip()
 {
+	if (G->SCREEN_UPSCALING < 1)
+		return;
 	if (!G->upscaling_hooks_enabled) {
 		trampoline_ClipCursor(nullptr);
 		return;
@@ -188,7 +190,7 @@ static BOOL WINAPI Hooked_GetCursorInfo(
 	BOOL rc = HideCursor_GetCursorInfo(pci);
 	RECT client;
 
-	if (rc && G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !DisableCursorPosHooking())
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && rc && trampoline_GetClientRect(G->hWnd, &client) && client.right && client.bottom && !DisableCursorPosHooking())
 	{
 		pci->ptScreenPos.x = (pci->ptScreenPos.x * G->GAME_CLIENTRECT_WIDTH / client.right) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
 		pci->ptScreenPos.y = (pci->ptScreenPos.y * G->GAME_CLIENTRECT_HEIGHT / client.bottom) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
@@ -211,9 +213,9 @@ static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 {
 	BOOL rc;
 	RECT client;
-	bool translate = G->upscaling_hooks_enabled && lpPoint
+	bool translate = G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && lpPoint
 		&& trampoline_GetClientRect(G->hWnd, &client)
-		&& client.right && client.bottom && !DisableCursorPosHooking() && get_tls()->upscaling_hooks_armed 
+		&& client.right && client.bottom && !DisableCursorPosHooking() 
 		&& G->hWnd && G->hWnd == hWnd;
 
 	if (translate)
@@ -238,9 +240,9 @@ static BOOL WINAPI Hooked_ClientToScreen(_In_ HWND hWnd, LPPOINT lpPoint)
 {
 	BOOL rc;
 	RECT client;
-	bool translate = G->upscaling_hooks_enabled && lpPoint
+	bool translate = G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && lpPoint
 		&& trampoline_GetClientRect(G->hWnd, &client)
-		&& client.right && client.bottom && !DisableCursorPosHooking() && get_tls()->upscaling_hooks_armed
+		&& client.right && client.bottom && !DisableCursorPosHooking() 
 		&& G->hWnd && G->hWnd == hWnd;
 
 	if (translate)
@@ -265,7 +267,7 @@ static BOOL WINAPI Hooked_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 {
 	BOOL rc = trampoline_GetClientRect(hWnd, lpRect);
 
-	if (get_tls()->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && lpRect != NULL)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && rc && G->hWnd && hWnd == G->hWnd && lpRect != NULL)
 	{
 		lpRect->right = G->GAME_CLIENTRECT_WIDTH;
 		lpRect->bottom = G->GAME_CLIENTRECT_HEIGHT;
@@ -277,7 +279,7 @@ static BOOL WINAPI Hooked_GetWindowRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
 {
 	BOOL rc = trampoline_GetWindowRect(hWnd, lpRect);
 
-	if (get_tls()->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && lpRect != NULL) {
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && rc && G->hWnd && hWnd == G->hWnd && lpRect != NULL) {
 		lpRect->left = G->GAME_WINDOW_LEFT;
 		lpRect->top = G->GAME_WINDOW_TOP;
 		lpRect->right = lpRect->left + G->GAME_WINDOW_WIDTH;
@@ -291,7 +293,7 @@ static BOOL WINAPI Hooked_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi)
 	LogDebug("Hooked_GetWindowInfo \n");
 	BOOL rc = trampoline_GetWindowInfo(hWnd, pwi);
 
-	if (get_tls()->upscaling_hooks_armed && rc && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd && pwi != NULL) {
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && rc && G->hWnd && hWnd == G->hWnd && pwi != NULL) {
 		pwi->rcWindow.left = G->GAME_WINDOW_LEFT;
 		pwi->rcWindow.top = G->GAME_WINDOW_TOP;
 		pwi->rcWindow.right = pwi->rcWindow.left + G->GAME_WINDOW_WIDTH;
@@ -311,7 +313,7 @@ static BOOL WINAPI Hooked_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi)
 static int WINAPI Hooked_GetWindowRgn(_In_ HWND hWnd, _In_ HRGN hRgn)
 {
 	LogDebug("Hooked_GetWindowInfo \n");
-	if (get_tls()->upscaling_hooks_armed && G->upscaling_hooks_enabled && G->hWnd && hWnd == G->hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd && hWnd == G->hWnd)
 	{
 		hRgn = G->GAME_WINDOW_REGION;
 		return SIMPLEREGION;
@@ -380,7 +382,7 @@ WNDPROC fPrevOrigWndProc = DefWindowProc;
 static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongPtrA \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -425,7 +427,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG
 static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongPtrW \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -469,7 +471,7 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG
 static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongA \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -514,7 +516,7 @@ static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewL
 static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongW \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -559,7 +561,7 @@ static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewL
 static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongPtrA \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -581,7 +583,7 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
 static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongPtrW, upscaling_hooks_armed - %i \n", get_tls()->upscaling_hooks_armed);
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -604,7 +606,7 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
 static LONG WINAPI Hooked_GetWindowLongA(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongA \n");
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -627,7 +629,7 @@ static LONG WINAPI Hooked_GetWindowLongA(_In_ HWND hWnd, int nIndex)
 static LONG WINAPI Hooked_GetWindowLongW(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongW, upscaling_hooks_armed - %i \n", get_tls()->upscaling_hooks_armed);
-	if (get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4)
 		{
@@ -767,7 +769,7 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 		// Return false to allow children to set their class cursor:
 		return FALSE;
 	}
-	if (G->hWnd && G->hWnd == hWnd && G->SCREEN_UPSCALING != 0)
+	if (G->hWnd && G->hWnd == hWnd && G->SCREEN_UPSCALING > 0)
 	{
 		WINDOWPOS* pPos = nullptr;
 		STYLESTRUCT* pStyle = nullptr;
