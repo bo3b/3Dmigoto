@@ -952,7 +952,7 @@ struct Globals
 			dm_auto_convergence_compute(true),
 			dm_auto_convergence_post_present(false),
 			dm_nearest_w(0),
-		dm_hud_depth_max_offset_in(0.002),
+		dm_hud_depth_max_offset_in(0.002f),
 		//dm_scale_single_frame(true),
 		dm_min_convergence(0.1f),
 		dm_max_convergence_soft(11.0f),

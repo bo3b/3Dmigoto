@@ -1676,7 +1676,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 	HRESULT hr;
 	if (Buffer < mHackerBackBuffers.size())
 	{
-		LogDebug("mHackerBackBuffers.size() = %i \n", mHackerBackBuffers.size());
+		LogDebug("mHackerBackBuffers.size() = %llu \n", mHackerBackBuffers.size());
 		HackerBackBuffer *back_buffer = mHackerBackBuffers[Buffer];
 		if (riid == __uuidof(ID3D11Texture2D) || riid == __uuidof(ID3D11Resource))
 		{
@@ -2657,7 +2657,7 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 	//resizes fine if force_stereo == 0, but fails to resize the fake back buffer. I am wondering if its possibly something to do with the type of swapchain?
 	//perhaps it errors for our fake swapchain but throws a warning and auto-unbinds in the games usual swapchain?
 	//can of course set create_fake_swap_chain_if_possible to zero to avoid this entirely, as a fake swap chain isn't neccessary for this game
-	int i;
+	UINT i;
 	HackerDepthStencilView* dsv = nullptr;
 	HackerRenderTargetView* rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
 	mHackerContextDM->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, (ID3D11RenderTargetView**)rtvs, (ID3D11DepthStencilView**)&dsv);
@@ -3000,7 +3000,6 @@ void HackerSwapChainDirectMode::CreateFakeBackBufferResources(UINT BufferCount, 
 	if (_buffer_count == 0)
 		_buffer_count = (UINT)mHackerBackBuffers.size();
 	mHackerBackBuffers.clear();
-	HRESULT hr;
 	for (UINT i = 0; i < _buffer_count; i++)
 		dm_wrap_back_buffer(i, Width, Height);
 }
@@ -5314,6 +5313,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc(DXGI_SWAP_CHAIN_DESC * 
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
+    HRESULT hr = S_OK;
+
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
 	if (heuristic_could_be_possible_resolution(Width, Height))
 	{
@@ -5360,7 +5361,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			LogInfo("  new displaymode, Width=%d, Height=%d, Format=%d, RefreshRate=%d\n",
 				displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
 		}
-		HRESULT hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
+		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
 		if (!FAILED(hr)) {
 
 			if (BufferCount)
@@ -5396,8 +5397,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			CreateFakeBackBufferResources(BufferCount, Width, Height);
 			CreateRealBackBufferResources();
 		}
-		return hr;
 	}
+	return hr;
 }
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)

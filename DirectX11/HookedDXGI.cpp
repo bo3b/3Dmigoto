@@ -1170,6 +1170,8 @@ static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const
 	HackerSwapChain* pHackerSwapChain = nullptr;
 	wrap_factory2_swap_chain_hwd_d3d9(pHackerDevice, reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDescCopy, pOrigDescCopy, nullptr, pFactory, pRestrictToOutput, pCoreWindow, &pHackerSwapChain);
 	*ppSwapChain = pHackerSwapChain;
+
+    return hr;
 }
 // -----------------------------------------------------------------------------
 // Actual hook for any IDXGICreateSwapChainForHwnd calls the game makes.
@@ -1257,8 +1259,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	{
 		LogInfo("  Windowed = %i\n", pFullscreenDesc->Windowed);
 		LogInfo("  Scaling = %i\n", pFullscreenDesc->Scaling);
-		LogInfo("  RefreshRate.Denominator = %f\n", pFullscreenDesc->RefreshRate.Denominator);
-		LogInfo("  RefreshRate.Numerator = %f\n", pFullscreenDesc->RefreshRate.Numerator);
+		LogInfo("  RefreshRate.Denominator = %d\n", pFullscreenDesc->RefreshRate.Denominator);
+		LogInfo("  RefreshRate.Numerator = %d\n", pFullscreenDesc->RefreshRate.Numerator);
 	}
 
 	// Save window handle so we can translate mouse coordinates to the window:
@@ -1487,7 +1489,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		else
 		{
 			get_tls()->hooking_quirk_protection = true;
-			HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
+			hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
 
 			if (FAILED(hr))
@@ -1506,7 +1508,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		get_tls()->hooking_quirk_protection = true;
-		HRESULT hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
+		hr = fnOrigCreateSwapChainForCoreWindow(This, pDevice, pWindow, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
 		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
@@ -1594,7 +1596,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		else
 		{
 			get_tls()->hooking_quirk_protection = true;
-			HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
+			hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
 
 			if (FAILED(hr))
@@ -1613,7 +1615,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		get_tls()->hooking_quirk_protection = true;
-		HRESULT hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
+		hr = fnOrigCreateSwapChainForComposition(This, pDevice, pDesc ? &overrideDesc : nullptr, pRestrictToOutput, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
 		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
