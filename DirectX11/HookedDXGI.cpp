@@ -526,8 +526,8 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	WINDOWINFO wi;
 	real_GetWindowInfo(G->hWnd, &wi);
 
-	G->WINDOWED_GAME_WINDOW_LEFT = wi.rcWindow.left;
-	G->WINDOWED_GAME_WINDOW_TOP = wi.rcWindow.top;
+	//G->WINDOWED_GAME_WINDOW_LEFT = wi.rcWindow.left;
+	//G->WINDOWED_GAME_WINDOW_TOP = wi.rcWindow.top;
 
 	//G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
 	//G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
@@ -539,8 +539,8 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 
 	if (origSwapChainDesc->Windowed)
 	{
-		G->GAME_WINDOW_LEFT = G->WINDOWED_GAME_WINDOW_LEFT;
-		G->GAME_WINDOW_TOP = G->WINDOWED_GAME_WINDOW_TOP;
+		G->GAME_WINDOW_LEFT = wi.rcWindow.left;
+		G->GAME_WINDOW_TOP = wi.rcWindow.top;
 		G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
 		G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
 		//G->GAME_CLIENTRECT_LEFT = G->WINDOWED_GAME_CLIENTRECT_LEFT;
@@ -561,8 +561,8 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 		G->GAME_CLIENTRECT_RIGHT = 0;
 		G->GAME_CLIENTRECT_BOTTOM = 0;
 
-		G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
-		G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
+		//G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
 	}
 	InternalDimensionsSet();
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
@@ -625,8 +625,8 @@ static void override_factory2_swap_chain(
 	WINDOWINFO wi;
 	real_GetWindowInfo(G->hWnd, &wi);
 
-	G->WINDOWED_GAME_WINDOW_LEFT = wi.rcWindow.left;
-	G->WINDOWED_GAME_WINDOW_TOP = wi.rcWindow.top;
+	//G->WINDOWED_GAME_WINDOW_LEFT = wi.rcWindow.left;
+	//G->WINDOWED_GAME_WINDOW_TOP = wi.rcWindow.top;
 
 	//G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
 	//G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
@@ -638,8 +638,8 @@ static void override_factory2_swap_chain(
 
 	if (!fullscreenCopy || fullscreenCopy->Windowed)
 	{
-		G->GAME_WINDOW_LEFT = G->WINDOWED_GAME_WINDOW_LEFT;
-		G->GAME_WINDOW_TOP = G->WINDOWED_GAME_WINDOW_TOP;
+		G->GAME_WINDOW_LEFT = wi.rcWindow.left;
+		G->GAME_WINDOW_TOP = wi.rcWindow.top;
 		G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH + (wi.rcClient.left - wi.rcWindow.left) + (wi.rcWindow.right - wi.rcClient.right);
 		G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT + (wi.rcClient.top - wi.rcWindow.top) + (wi.rcWindow.bottom - wi.rcClient.bottom);
 		//G->GAME_CLIENTRECT_LEFT = G->WINDOWED_GAME_CLIENTRECT_LEFT;
@@ -660,8 +660,8 @@ static void override_factory2_swap_chain(
 		G->GAME_CLIENTRECT_RIGHT = 0;
 		G->GAME_CLIENTRECT_BOTTOM = 0;
 
-		G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
-		G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
+		//G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
 	}
 	InternalDimensionsSet();
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
@@ -732,114 +732,31 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, origSwapChain);
 	origSwapChainDesc->BufferDesc.Width = actualWidth;
 	origSwapChainDesc->BufferDesc.Height = actualHeight;
-	if (G->SCREEN_UPSCALING == 0)
-	{
-		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
-		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
-	}
-	else
-	{
-		//get_tls()->bypass_orig_wndproc = true;
-		//WINDOWINFO wi;
-		//real_GetWindowInfo(G->hWnd, &wi);
-		//G->GAME_WINDOW_STYLE = wi.dwStyle;
-		//G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-		//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
-		//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
-		//LONG_PTR lStyle = real_GetWindowLongPtrW(G->hWnd, GWL_STYLE);
-		//lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		//SetWindowLongPtr(G->hWnd, GWL_STYLE, lStyle);
-		//LONG_PTR lExStyle = real_GetWindowLongPtrW(G->hWnd, GWL_EXSTYLE);
-		//lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		//SetWindowLongPtr(G->hWnd, GWL_EXSTYLE, lExStyle);
-		//get_tls()->bypass_orig_wndproc = false;
-		//if (origSwapChainDesc->Windowed)
-		//{
-		//	WINDOWINFO wi;
-		//	real_GetWindowInfo(G->hWnd, &wi);
-		//	G->GAME_WINDOW_STYLE = wi.dwStyle;
-		//	G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-		//	G->WINDOWED_GAME_WINDOW_STYLE = wi.dwStyle;
-		//	G->WINDOWED_GAME_WINDOW_STYLEEX = wi.dwExStyle;
-		//	G->window_style_known = G->GAME_WINDOW_STYLE != 0;
-		//	G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
-		//	if (IsWindowVisible(G->hWnd))
-		//	{
-		//		G->styles_updated = true;
-		//		//get_tls()-z>bypass_orig_wndproc = true;
-		//		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
-		//		LONG_PTR lStyle = wi.dwStyle;
-		//		lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-		//		SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
-		//		LONG_PTR lExStyle = wi.dwExStyle;
-		//		lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-		//		SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
-		//		//get_tls()->bypass_orig_wndproc = false;
-		//		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-		//	}
-		//}
-	}
-	//else {
-	//	DXGI_MODE_DESC desc;
-	//	desc.Format = DXGI_FORMAT_UNKNOWN;
-	//	desc.RefreshRate = overrideSwapChainDesc->BufferDesc.RefreshRate;
-	//	desc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-	//	desc.ScanlineOrdering = overrideSwapChainDesc->BufferDesc.ScanlineOrdering;
-	//	desc.Height = G->SCREEN_HEIGHT;
-	//	desc.Width = G->SCREEN_WIDTH;
-	//	//G->upscaling_hooks_armed = false;
-	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-	//		NvAPIOverride();
-	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-	//			LogInfo("    failed to force stereo creation mode for direct mode.\n");
-	//	}
-	//	origSwapChain->ResizeTarget(&desc);
-	//	//G->upscaling_hooks_armed = true;
-	//	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-	//		NvAPIOverride();
-	//		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-	//			LogInfo("    failed to force mono creation mode for direct mode.\n");
-	//	}
-	//}
 	// Original swapchain has been successfully created. Now we want to
 	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
 	if (G->SCREEN_UPSCALING == 0)		// Normal case
 	{
+		overrideSwapChainDesc->BufferDesc.Width = actualWidth;
+		overrideSwapChainDesc->BufferDesc.Height = actualHeight;
 		swapchainWrap = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
 		LogInfo("  HackerSwapChain %p created to wrap %p\n", swapchainWrap, origSwapChain);
 	}
 	else								// Upscaling case
 	{
-		/*if (G->SCREEN_UPSCALING == 1) {
-			if (G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-			{
-				origSwapChain->SetFullscreenState(TRUE, nullptr);
-				origSwapChain->ResizeBuffers(0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-				overrideSwapChainDesc->BufferDesc.Width = G->SCREEN_WIDTH;
-				overrideSwapChainDesc->BufferDesc.Height = G->SCREEN_HEIGHT;
-				origSwapChain->SetFullscreenState(FALSE, nullptr);
-			}
-		}*/
+
 		swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
 			origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
 
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 		{
-			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-				NvAPIOverride();
-				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-					LogInfo("    failed to force stereo creation mode for direct mode.\n");
-			}
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-				NvAPIOverride();
-				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-					LogInfo("    failed to force mono creation mode for direct mode.\n");
-			}
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+
 		}
 	}
 	
@@ -964,12 +881,23 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->FULLSCREEN_GAME_WINDOW_STYLE = wi.dwStyle;
+		G->FULLSCREEN_GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+		//G->styles_updated = true;
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1283,10 +1211,21 @@ static void wrap_factory2_swap_chain(
 
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			WINDOWINFO wi;
+			real_GetWindowInfo(G->hWnd, &wi);
+			G->GAME_WINDOW_STYLE = wi.dwStyle;
+			G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+			G->FULLSCREEN_GAME_WINDOW_STYLE = wi.dwStyle;
+			G->FULLSCREEN_GAME_WINDOW_STYLEEX = wi.dwExStyle;
+			//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+			//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+			//G->styles_updated = true;
+			SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 		}
 	}
 	
@@ -1405,12 +1344,23 @@ static void wrap_factory2_swap_chain(
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		WINDOWINFO wi;
+		real_GetWindowInfo(G->hWnd, &wi);
+		G->GAME_WINDOW_STYLE = wi.dwStyle;
+		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		G->FULLSCREEN_GAME_WINDOW_STYLE = wi.dwStyle;
+		G->FULLSCREEN_GAME_WINDOW_STYLEEX = wi.dwExStyle;
+		//G->window_style_known = G->GAME_WINDOW_STYLE != 0;
+		//G->window_styleex_known = G->GAME_WINDOW_STYLEEX != 0;
+		//G->styles_updated = true;
+		SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		if (G->gDirectMode == DirectMode::NvidiaDX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
