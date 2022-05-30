@@ -1068,13 +1068,15 @@ struct TLS
 	bool hooking_quirk_protection;
 	bool upscaling_hooks_armed;
 	bool calling_orig_wndproc;
+	bool def_wndproc_called;
 
 	LockStack locks_held;
 
 	TLS() :
 		hooking_quirk_protection(false),
 		upscaling_hooks_armed(true),
-		calling_orig_wndproc(false)
+		calling_orig_wndproc(false), 
+		def_wndproc_called(false)
 	{}
 };
 extern DWORD tls_idx;
