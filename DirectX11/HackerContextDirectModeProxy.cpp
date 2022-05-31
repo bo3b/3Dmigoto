@@ -3937,10 +3937,15 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::CSGetUnorderedAccessViews(THIS
 			UINT x = 0;
 			for (UINT i = StartSlot; x < NumUAVs; i++)
 			{
-				SetUAV *pUAVs = &mHackerContext->cs_unordered_access_views[i];
-				if (pUAVs->pHackerUAV)
-					pUAVs->pHackerUAV->AddRef();
-				ppUnorderedAccessViews[x] = reinterpret_cast<ID3D11UnorderedAccessView*>(pUAVs->pHackerUAV);
+				if (i >= mHackerContext->cs_unordered_access_views.size())
+					ppUnorderedAccessViews[x] = nullptr;
+				else
+				{
+					SetUAV* pUAVs = &mHackerContext->cs_unordered_access_views[i];
+					if (pUAVs->pHackerUAV)
+						pUAVs->pHackerUAV->AddRef();
+					ppUnorderedAccessViews[x] = reinterpret_cast<ID3D11UnorderedAccessView*>(pUAVs->pHackerUAV);
+				}
 				x++;
 			}
 		}
