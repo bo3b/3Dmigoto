@@ -792,7 +792,7 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
 		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1098,7 +1098,7 @@ static void wrap_factory2_swap_chain(
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
 		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-		if (G->gDirectMode == DirectMode::NvidiaDX11) {
+		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
