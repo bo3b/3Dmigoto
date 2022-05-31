@@ -8,6 +8,7 @@ BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi);
 BOOL WINAPI real_ClipCursor(const RECT* lpRect);
 LONG_PTR WINAPI real_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex);
+LONG_PTR WINAPI real_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong);
 // These functions will bypass our hooks *if* the option to do so has been enabled:
 BOOL WINAPI CursorUpscalingBypass_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI CursorUpscalingBypass_GetCursorInfo(_Inout_ PCURSORINFO pci);

@@ -4065,47 +4065,11 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	int GAME_CLIENTRECT_TOP = G->GAME_CLIENTRECT_TOP;
 	int GAME_CLIENTRECT_RIGHT = G->GAME_CLIENTRECT_RIGHT;
 	int GAME_CLIENTRECT_BOTTOM = G->GAME_CLIENTRECT_BOTTOM;
-	DWORD GAME_WINDOW_STYLE = G->GAME_WINDOW_STYLE;
-	DWORD GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE_PREV;
-	//DWORD GAME_WINDOW_STYLEEX = G->GAME_WINDOW_STYLEEX;
-	//DWORD GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX_PREV;
 	if (fullscreen != previous_state)
 	{
 		LogDebug("GAME_WINDOW_LEFT - %i, GAME_WINDOW_TOP - %i, GAME_WINDOW_WIDTH - %i, GAME_WINDOW_HEIGHT - %i \n", G->GAME_WINDOW_LEFT_PREV, G->GAME_WINDOW_TOP_PREV, G->GAME_WINDOW_WIDTH_PREV, G->GAME_WINDOW_HEIGHT_PREV);
 		if (fullscreen)
 		{
-			/*if (G->GAME_WINDOW_STYLE == 0 || G->GAME_WINDOW_STYLEEX == 0)
-			{
-				WINDOWINFO wi;
-				real_GetWindowInfo(G->hWnd, &wi);
-				if (G->GAME_WINDOW_STYLE == 0)
-					G->GAME_WINDOW_STYLE = wi.dwStyle;
-				if (G->GAME_WINDOW_STYLEEX == 0)
-					G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-			}*/
-
-			//G->WINDOWED_GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT;
-			//G->WINDOWED_GAME_WINDOW_TOP = G->GAME_WINDOW_TOP;
-			//G->WINDOWED_GAME_WINDOW_STYLE = G->GAME_WINDOW_STYLE;
-			//G->WINDOWED_GAME_WINDOW_STYLEEX = G->GAME_WINDOW_STYLEEX;
-
-			if (G->FULLSCREEN_GAME_WINDOW_STYLE == 0)
-			{
-				WINDOWINFO wi;
-				real_GetWindowInfo(G->hWnd, &wi);
-				G->FULLSCREEN_GAME_WINDOW_STYLE = (wi.dwStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
-			}
-			if (G->FULLSCREEN_GAME_WINDOW_STYLEEX == 0)
-			{
-				WINDOWINFO wi;
-				real_GetWindowInfo(G->hWnd, &wi);
-				G->FULLSCREEN_GAME_WINDOW_STYLEEX = (wi.dwExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
-			}
-			G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
-			G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
-
-			G->GAME_WINDOW_STYLE = G->FULLSCREEN_GAME_WINDOW_STYLE;
-			G->GAME_WINDOW_STYLEEX = G->FULLSCREEN_GAME_WINDOW_STYLEEX;
 			G->GAME_WINDOW_LEFT = 0;
 			G->GAME_WINDOW_TOP = 0;
 			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH;
@@ -4116,94 +4080,48 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 			G->GAME_CLIENTRECT_BOTTOM = 0;
 		}
 		else {
-			if (G->GAME_WINDOW_STYLE == 0 || G->GAME_WINDOW_STYLEEX == 0)
+			WINDOWINFO wi;
+			real_GetWindowInfo(G->hWnd, &wi);
+			if (G->GAME_WINDOW_STYLE_MASK == 0 || G->GAME_WINDOW_STYLEEX_MASK == 0)
 			{
-				WINDOWINFO wi;
-				real_GetWindowInfo(G->hWnd, &wi);
-				if (G->GAME_WINDOW_STYLE == 0)
+				if (G->GAME_WINDOW_STYLE_MASK == 0)
 				{
-					G->GAME_WINDOW_STYLE = wi.dwStyle;
+					G->GAME_WINDOW_STYLE_MASK = (wi.dwStyle & (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
 					if ((wi.dwStyle & (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)))
 					{
-						SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
-						LONG_PTR lStyle = G->GAME_WINDOW_STYLE;
+						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+						LONG_PTR lStyle = wi.dwStyle;
 						lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-						SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
-						SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+						real_SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
+						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 					}
 				}
-				if (G->GAME_WINDOW_STYLEEX == 0)
+				if (G->GAME_WINDOW_STYLEEX_MASK == 0)
 				{
-					G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
+					G->GAME_WINDOW_STYLEEX_MASK = (wi.dwExStyle & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
 					if (wi.dwExStyle & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE))
 					{
-						SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
-						LONG_PTR lExStyle = G->GAME_WINDOW_STYLEEX;
+						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+						LONG_PTR lExStyle = wi.dwExStyle;
 						lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-						SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
-						SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+						real_SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
+						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 					}
 				}
 			}
 			RECT rc;
 			SetRectEmpty(&rc);
 			BOOL fRc = false;
-			fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
+			fRc = AdjustWindowRectEx(&rc, (wi.dwStyle |= G->GAME_WINDOW_STYLE_MASK), !!GetMenu(G->hWnd), (wi.dwExStyle |= G->GAME_WINDOW_STYLEEX_MASK));
 			if (fRc) {
 				G->GAME_CLIENTRECT_LEFT = -rc.left;
 				G->GAME_CLIENTRECT_TOP = -rc.top;
 				G->GAME_CLIENTRECT_RIGHT = rc.right;
 				G->GAME_CLIENTRECT_BOTTOM = rc.bottom;
 			}
-			//G->GAME_CLIENTRECT_WIDTH = G->GAME_CLIENTRECT_RIGHT - G->GAME_CLIENTRECT_LEFT;
-			//G->GAME_CLIENTRECT_HEIGHT = G->GAME_CLIENTRECT_BOTTOM - G->GAME_CLIENTRECT_TOP;
-			//WINDOWINFO wi;
-			//real_GetWindowInfo(G->hWnd, &wi);
-			//if (G->GAME_WINDOW_STYLE == 0 || G->GAME_WINDOW_STYLEEX == 0)
-			//{
-			//	if (G->GAME_WINDOW_STYLE == 0)
-			//		G->GAME_WINDOW_STYLE = wi.dwStyle;
-			//	if (G->GAME_WINDOW_STYLEEX == 0)
-			//		G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-			//}
-			//if (wi.dwStyle & (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU))
-			//{
-			//	SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
-			//	LONG_PTR lStyle = G->GAME_WINDOW_STYLE;
-			//	lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-			//	SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
-			//	SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-			//}
-			//if (wi.dwExStyle & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE))
-			//{
-			//	SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
-			//	LONG_PTR lExStyle = G->GAME_WINDOW_STYLEEX;
-			//	lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-			//	SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
-			//	SetWindowLongPtr(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-			//}
-			//RECT rc;
-			//SetRectEmpty(&rc);
-			//BOOL fRc = false;
-			//fRc = AdjustWindowRectEx(&rc, G->GAME_WINDOW_STYLE, !!GetMenu(G->hWnd), G->GAME_WINDOW_STYLEEX);
-			//if (fRc) {
-			//	G->GAME_CLIENTRECT_LEFT = -rc.left;
-			//	G->GAME_CLIENTRECT_TOP = -rc.top;
-			//	G->GAME_CLIENTRECT_RIGHT = rc.right;
-			//	G->GAME_CLIENTRECT_BOTTOM = rc.bottom;
-			//}
 
-			//G->GAME_WINDOW_STYLE_PREV = G->GAME_WINDOW_STYLE;
-			//G->GAME_WINDOW_STYLEEX_PREV = G->GAME_WINDOW_STYLEEX;
-
-			//G->GAME_WINDOW_STYLE = G->WINDOWED_GAME_WINDOW_STYLE;
-			//G->GAME_WINDOW_STYLEEX = G->WINDOWED_GAME_WINDOW_STYLEEX;
-			//G->GAME_WINDOW_LEFT = G->WINDOWED_GAME_WINDOW_LEFT;
-			//G->GAME_WINDOW_TOP = G->WINDOWED_GAME_WINDOW_TOP;
 			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_WIDTH + G->GAME_CLIENTRECT_LEFT + G->GAME_CLIENTRECT_RIGHT;
 			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_HEIGHT + G->GAME_CLIENTRECT_TOP + G->GAME_CLIENTRECT_BOTTOM;
-			//G->GAME_CLIENTRECT_LEFT = G->WINDOWED_GAME_CLIENTRECT_LEFT;
-			//G->GAME_CLIENTRECT_TOP = G->WINDOWED_GAME_CLIENTRECT_TOP;
 		}
 	}
 	if (G->SCREEN_UPSCALING == 2)
@@ -4215,31 +4133,11 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 		hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
 	if (!FAILED(hr))
 	{
-		if (fullscreen)
-		{
-			WINDOWINFO wi;
-			BOOL success = real_GetWindowInfo(G->hWnd, &wi);
-			if (success)
-			{
-				if (wi.dwStyle != 0) {
-					G->FULLSCREEN_GAME_WINDOW_STYLE = wi.dwStyle;
-					G->GAME_WINDOW_STYLE = wi.dwStyle;
-				}
-				if (wi.dwExStyle != 0) {
-					G->FULLSCREEN_GAME_WINDOW_STYLEEX = wi.dwExStyle;
-					G->GAME_WINDOW_STYLEEX = wi.dwExStyle;
-				}
-			}
-		}
-		else
-			LogDebug("blah \n");
 		if (fullscreen != previous_state)
 		{
 			G->GAME_WINDOW_WIDTH = G->GAME_CLIENTRECT_LEFT + G->GAME_CLIENTRECT_WIDTH + G->GAME_CLIENTRECT_RIGHT;
 			G->GAME_WINDOW_HEIGHT = G->GAME_CLIENTRECT_TOP + G->GAME_CLIENTRECT_HEIGHT + G->GAME_CLIENTRECT_BOTTOM;
 
-			//G->GAME_CLIENTRECT_WIDTH = G->GAME_WINDOW_WIDTH - G->GAME_CLIENTRECT_LEFT - G->GAME_CLIENTRECT_RIGHT;
-			//G->GAME_CLIENTRECT_HEIGHT = G->GAME_WINDOW_HEIGHT - G->GAME_CLIENTRECT_TOP - G->GAME_CLIENTRECT_BOTTOM;
 			InternalDimensionsSet();
 
 			if (G->GAME_WINDOW_LEFT_PREV != G->GAME_WINDOW_LEFT || G->GAME_WINDOW_TOP_PREV != G->GAME_WINDOW_TOP || G->GAME_WINDOW_WIDTH_PREV != G->GAME_WINDOW_WIDTH || G->GAME_WINDOW_HEIGHT_PREV != G->GAME_WINDOW_HEIGHT)
@@ -4269,10 +4167,9 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 				params.lppos = &pos;
 				SendMessage(G->hWnd, WM_NCCALCSIZE, 1, (LPARAM)&params);
 				SendMessage(G->hWnd, WM_WINDOWPOSCHANGED, 0, (LPARAM)&pos);
-				//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 			}
-			Clip(fullscreen);
 		}
+		Clip(fullscreen);
 	}
 	else {
 		G->GAME_WINDOW_LEFT = G->GAME_WINDOW_LEFT_PREV;
@@ -4283,10 +4180,6 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 		G->GAME_CLIENTRECT_TOP = GAME_CLIENTRECT_TOP;
 		G->GAME_CLIENTRECT_RIGHT = GAME_CLIENTRECT_RIGHT;
 		G->GAME_CLIENTRECT_BOTTOM = GAME_CLIENTRECT_BOTTOM;
-		G->GAME_WINDOW_STYLE = GAME_WINDOW_STYLE;
-		G->GAME_WINDOW_STYLE_PREV = GAME_WINDOW_STYLE_PREV;
-		//G->GAME_WINDOW_STYLEEX = GAME_WINDOW_STYLEEX;
-		//G->GAME_WINDOW_STYLEEX_PREV = GAME_WINDOW_STYLEEX_PREV;
 	}
 	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("  returns %x\n", hr);
