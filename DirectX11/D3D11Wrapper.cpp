@@ -1030,9 +1030,9 @@ HRESULT WINAPI D3D11CreateDevice(
 #if _DEBUG_LAYER
 	Flags = EnableDebugFlags(Flags);
 #endif
-	const D3D_FEATURE_LEVEL *p_feature_levels = pFeatureLevels;
-	D3D_FEATURE_LEVEL feature_level;
-	UINT feature_levels = FeatureLevels;
+	//const D3D_FEATURE_LEVEL *p_feature_levels = pFeatureLevels;
+	//D3D_FEATURE_LEVEL feature_level;
+	//UINT feature_levels = FeatureLevels;
 	/*if (G->gForceStereo == 2 && G->gDirectMode == 0)
 	{
 		if (!pFeatureLevels)
@@ -1055,8 +1055,8 @@ HRESULT WINAPI D3D11CreateDevice(
 	}*/
 	
 	get_tls()->hooking_quirk_protection = true;
-	HRESULT ret = (*_D3D11CreateDevice)(pAdapter, DriverType, Software, Flags, p_feature_levels,
-		feature_levels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
+	HRESULT ret = (*_D3D11CreateDevice)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
+		FeatureLevels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
 	get_tls()->hooking_quirk_protection = false;
 
 	if (FAILED(ret))
