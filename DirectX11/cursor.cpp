@@ -436,9 +436,9 @@ static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewL
 static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongW \n");
-	if (G->hWnd == hWnd && fOrigWndProc)
+	if (G->hWnd == hWnd)
 	{
-		if (nIndex == -4)
+		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			fPrevOrigWndProc = fOrigWndProc;
@@ -476,7 +476,7 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
 	LONG_PTR ret = trampoline_GetWindowLongPtrA(hWnd, nIndex);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
-		if (nIndex == -4)
+		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			return (LONG_PTR)fOrigWndProc;
@@ -499,7 +499,7 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
 	LONG_PTR ret = trampoline_GetWindowLongPtrW(hWnd, nIndex);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
-		if (nIndex == -4)
+		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			return (LONG_PTR)fOrigWndProc;
@@ -523,7 +523,7 @@ static LONG WINAPI Hooked_GetWindowLongA(_In_ HWND hWnd, int nIndex)
 	LONG ret = trampoline_GetWindowLongA(hWnd, nIndex);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
-		if (nIndex == -4)
+		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			return (LONG)fOrigWndProc;
@@ -547,7 +547,7 @@ static LONG WINAPI Hooked_GetWindowLongW(_In_ HWND hWnd, int nIndex)
 	LONG ret = trampoline_GetWindowLongW(hWnd, nIndex);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
-		if (nIndex == -4)
+		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			return (LONG)fOrigWndProc;
