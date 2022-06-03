@@ -38,7 +38,7 @@ static lpfnDefWindowProc trampoline_DefWindowProcW = DefWindowProcW;
 
 static BOOL(WINAPI* trampoline_ClipCursor)(const RECT* lpRect)                     = ClipCursor;
 static BOOL(WINAPI* trampoline_GetClipCursor)(_Out_ RECT* lpRect)				   = GetClipCursor;
-static BOOL(WINAPI* trampoline_ShowCursor)(BOOL bShow)                             = ShowCursor;
+static int(WINAPI* trampoline_ShowCursor)(BOOL bShow)                             = ShowCursor;
 static HCURSOR(WINAPI* trampoline_SetCursor)(_In_opt_ HCURSOR hCursor)             = SetCursor;
 static HCURSOR(WINAPI* trampoline_GetCursor)(void)                                 = GetCursor;
 static BOOL(WINAPI* trampoline_GetCursorInfo)(_Inout_ PCURSORINFO pci)             = GetCursorInfo;
