@@ -2091,23 +2091,35 @@ void RegWrittenByPossibleMatrixMad(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 		pAnalysis->emplace(analysis);
 	}
 }
-void _PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices)
+void _PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	std::set<std::set<uint32_t>, parsedMatricesSort>* pOffsets = &(*pMatrices)[bindPoint];
 	pOffsets->emplace(pAnalysis->offsets);
+	for (auto offsets : (*pOffsets))
+	{
+		if (offsets.size() >= 4)
+		{
+			for (auto component : pAnalysis->components)
+			{
+				std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg,  component });
+				if (it != pPossibleMatrices->end())
+					pPossibleMatrices->erase(it);
+			}
+		}
+	}
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices )
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
 	if (pAnalysis->offsets.size() >= 3)
-		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+		_PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPossibleMatrices, type, reg);
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding *pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding *pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
 	if (pAnalysis->offsets.size() >= 3)
 	{
-		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+		_PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPossibleMatrices, type, reg);
 		*pPosMatrixBinding = MatrixBinding(*(pAnalysis->offsets.begin()) * 16, bindPoint);
 		*pPosMatrixOffsets = pAnalysis->offsets;
 		*pPosMatrixStandardPattern = (pAnalysis->standardPattern && pAnalysis->components.size() == 4 && pAnalysis->offsets.size() == 4);
@@ -2116,40 +2128,40 @@ void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint
 	}
 	
 }
-static void _VPos(uint32_t *pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void _VPos(uint32_t *pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	if (*pMostComponents < pAnalysis->components.size())
 	{
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, type, reg);
 		*pMostComponents = pAnalysis->components.size();
 		if (*pMostOffsets < pAnalysis->offsets.size())
 			*pMostOffsets = pAnalysis->offsets.size();
 	}
 	else if (*pMostOffsets < pAnalysis->offsets.size()) {
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, type, reg);
 		*pMostOffsets = pAnalysis->offsets.size();
 		if (*pMostComponents < pAnalysis->components.size())
 			*pMostComponents = pAnalysis->components.size();
 	}
-	else PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+	else PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPossibleMatrices, type, reg);
 }
-static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pAnalysis))
 	{
 		//if (analysis.components.size() >= 2)
-			_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, type, reg);
 	}
 }
-static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, OPERAND_TYPE type, uint32_t reg)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pMapAnalysis)) {
 		for (auto anal : analysis.second)
-			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, type, reg);
 	}
 }
 static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
@@ -2224,13 +2236,13 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 			std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
 			RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
 			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-				VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+				VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 			else
 			{
 				for (auto analysis : mapAnalysis) {
 					for (auto anal : analysis.second) {
 						//if (anal.components.size() >= 2)
-						PossibleMatrix(analysis.first, &anal, pParsedMatrices);
+						PossibleMatrix(analysis.first, &anal, pParsedMatrices, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 					}
 				}
 			}
@@ -2278,12 +2290,12 @@ void ParseMatricesDP4(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 				std::unordered_set<MatrixAnalysis> analysis;
 				RegWrittenByPossibleMatrixDP4((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis);
 				if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-					VPos((*pInsOperands)[cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+					VPos((*pInsOperands)[cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 				else {
 					for (auto anal : analysis)
 					//{
 						//if (anal.components.size() >= 2)
-							PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
+							PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 					//}
 				}		
 			}
@@ -2423,7 +2435,7 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 						//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
 						if (anal.offsets.size() >= 3) {
 							if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 								/*if (mostComponents < anal.components.size())
 								{
 									PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
@@ -2437,7 +2449,7 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 		
 							//}
 							else
-								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
+								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 						}
 
 					//}
@@ -2623,10 +2635,10 @@ void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 									mostOffsets = anal.offsets.size();
 								}
 								else PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices);*/
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 						//	}
 							else
-								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
+								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPossibleMatrices, (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg);
 						}
 					//}
 				}
@@ -11411,7 +11423,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 								if (updated) {
 									std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
 									RegWrittenByPossibleMatrix(OPERAND_TYPE_OUTPUT, positionReg, &possibleMatrices, &mapAnalysis);
-									VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+									VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &possibleMatrices, OPERAND_TYPE_OUTPUT, positionReg);
 								}
 							}
 							else {
@@ -11438,7 +11450,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 										for (auto anal : analysis.second)
 											//{
 												//if (anal.components.size() >= 2)
-											PossibleMatrix(analysis.first, &anal, &parsedMatrices);
+											PossibleMatrix(analysis.first, &anal, &parsedMatrices, &possibleMatrices, insOperands[0].type, insOperands[0].operand_reg);
 										//}
 
 									}
