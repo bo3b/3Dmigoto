@@ -38,7 +38,7 @@ static lpfnDefWindowProc trampoline_DefWindowProcW = DefWindowProcW;
 
 static BOOL(WINAPI* trampoline_ClipCursor)(const RECT* lpRect)                     = ClipCursor;
 static BOOL(WINAPI* trampoline_GetClipCursor)(_Out_ RECT* lpRect)				   = GetClipCursor;
-static int(WINAPI* trampoline_ShowCursor)(BOOL bShow)                             = ShowCursor;
+static int(WINAPI* trampoline_ShowCursor)(_In_ BOOL bShow)                         = ShowCursor;
 static HCURSOR(WINAPI* trampoline_SetCursor)(_In_opt_ HCURSOR hCursor)             = SetCursor;
 static HCURSOR(WINAPI* trampoline_GetCursor)(void)                                 = GetCursor;
 static BOOL(WINAPI* trampoline_GetCursorInfo)(_Inout_ PCURSORINFO pci)             = GetCursorInfo;
@@ -1453,7 +1453,7 @@ static BOOL WINAPI Hooked_ClipCursor(
 	LogDebug("Hooked_ClipCursor right - %i, bottom - %i \n", lpRect ? lpRect->right : -1, lpRect ? lpRect->bottom : -1);
 	return rc;
 }
-int Hooked_ShowCursor(
+static int WINAPI Hooked_ShowCursor(
 	BOOL bShow
 )
 {
@@ -1557,17 +1557,19 @@ void InstallMouseHooks(bool hide)
 	fail |= InstallHookLate(hUser32, "GetWindowInfo", (void**)&trampoline_GetWindowInfo, Hooked_GetWindowInfo);
 	fail |= InstallHookLate(hUser32, "GetWindowRgn", (void**)&trampoline_GetWindowRgn, Hooked_GetWindowRgn);
 	
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
-
 	fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongA);
 	fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongW);
 
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
-
 	fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongA);
 	fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongW);
+
+#ifdef _WIN64
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
+
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
+#endif
 
 	//fail |= InstallHookLate(hUser32, "ShowWindow", (void**)&trampoline_ShowWindow, Hooked_ShowWindow);
 

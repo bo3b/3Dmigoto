@@ -3046,10 +3046,12 @@ void HackerSwapChainDirectMode::ReleaseRealBackBufferResources()
 	if (mHackerDeviceDM->mRealBackBufferRenderTargetView)
 	{
 		mHackerDeviceDM->mRealBackBufferRenderTargetView->Release();
+		mHackerDeviceDM->mRealBackBufferRenderTargetView = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	if (mHackerDeviceDM->mRealBackBufferUnorderedAccessView) {
 		mHackerDeviceDM->mRealBackBufferUnorderedAccessView->Release();
+		mHackerDeviceDM->mRealBackBufferUnorderedAccessView = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 }
@@ -3059,23 +3061,28 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 	if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
 	{
 		mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft->Release();
+		mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight) {
 		mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight->Release();
+		mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	if (mHackerDeviceDM->mFakeBackBufferShaderResourceView) {
 		mHackerDeviceDM->mFakeBackBufferShaderResourceView->Release();
+		mHackerDeviceDM->mFakeBackBufferShaderResourceView = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	if (mHackerDeviceDM->mFakeBackBufferRTVLeft)
 	{
 		mHackerDeviceDM->mFakeBackBufferRTVLeft->Release();
+		mHackerDeviceDM->mFakeBackBufferRTVLeft = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	if (mHackerDeviceDM->mFakeBackBufferRTVRight) {
 		mHackerDeviceDM->mFakeBackBufferRTVRight->Release();
+		mHackerDeviceDM->mFakeBackBufferRTVRight = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
