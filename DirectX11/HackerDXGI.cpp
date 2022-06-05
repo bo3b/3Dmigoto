@@ -844,6 +844,8 @@ void SetupSL3DFunctions()
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
 {
+    HRESULT hr;
+
 	//get_tls()->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
 	OMState state = OMState(mHackerContextDM->UAVSlotCount);
@@ -901,11 +903,15 @@ void HackerSwapChainDirectMode::FrameActions()
             IDirect3DTexture9* pTexture9   = nullptr;
             REFIID             textureID9  = __uuidof(IDirect3DTexture9);
 
-            HRESULT            hr          = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11, (IUnknown**)&pTexture11, NULL, 0, INFINITE);
+            hr                             = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11, (IUnknown**)&pTexture11, NULL, 0, INFINITE);
+            if (FAILED(hr))
+                LogInfo("mD3D11Consumer->Dequeue failed: %d\n", hr);
 
             if (!mHackerDeviceDM->mD3D11RTV)
             {
-                mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mHackerDeviceDM->mD3D11RTV);
+                hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mHackerDeviceDM->mD3D11RTV);
+                if (FAILED(hr))
+                    LogInfo("FrameActions()->CreateRenderTargetView failed: %d\n", hr);
                 mHackerDeviceDM->migotoResourceCount++;
             }
 
@@ -915,32 +921,52 @@ void HackerSwapChainDirectMode::FrameActions()
             mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
 
             hr = mHackerDeviceDM->mD3D11Producer->Enqueue(pTexture11, nullptr, 0, 0);
+            if (FAILED(hr))
+                LogInfo("mD3D11Producer->Enqueue failed: %d\n", hr);
             pTexture11->Release();
 
 			// Get the shared surface texture from the surface queue.  It is double width and was just
 			// filled by the dx11 side.
             hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9, (IUnknown**)&pTexture9, NULL, 0, INFINITE);
+            if (FAILED(hr))
+                LogInfo("mD3D9Consumer->Dequeue failed: %d\n", hr);
             hr = mHackerDeviceDM->mD3D9Device->SetTexture(0, pTexture9);
+            if (FAILED(hr))
+                LogInfo("mD3D9Device->SetTexture failed: %d\n", hr);
 
             // Draw Left and Right eyes from that pTexture9 shared surface into 3D Vision output.
             hr = mHackerDeviceDM->mD3D9Device->BeginScene();
+            if (FAILED(hr))
+                LogInfo("mD3D9Device->BeginScene failed: %d\n", hr);
             {
                 NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
                 hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleLeftPS);
+                if (FAILED(hr))
+                    LogInfo("mD3D9Device->SetPixelShader failed: %d\n", hr);
                 hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+                if (FAILED(hr))
+                    LogInfo("mD3D9Device->DrawPrimitive failed: %d\n", hr);
 
                 nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
                 hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
+                if (FAILED(hr))
+                    LogInfo("mD3D9Device->SetPixelShader failed: %d\n", hr);
                 hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+                if (FAILED(hr))
+                    LogInfo("mD3D9Device->DrawPrimitive failed: %d\n", hr);
             }
             hr = mHackerDeviceDM->mD3D9Device->EndScene();
+            if (FAILED(hr))
+                LogInfo("mD3D9Device->EndScene failed: %d\n", hr);
 
 			// Release the shared surface back to the queue to dx11 can fill it anew.
 			hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr, 0, 0);
+            if (FAILED(hr))
+                LogInfo("mD3D9Producer->Enqueue failed: %d\n", hr);
             pTexture9->Release();
 
 			// Now that the bits are copied to the DX9 output backbuffer, we can Present.
@@ -949,6 +975,8 @@ void HackerSwapChainDirectMode::FrameActions()
 			// The normal Present from the DX11 swapchain will also run after this, but
 			// since it's targeting an invisible child window it won't do anything visible.
 			hr = mHackerDeviceDM->mD3D9Device->PresentEx(nullptr, nullptr, nullptr, nullptr, D3DPRESENT_INTERVAL_DEFAULT);
+            if (FAILED(hr))
+                LogInfo("mHackerDeviceDM->mD3D9Device->PresentEx failed: %d\n", hr);
 						
 			// Restore game's GPU state
             mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
