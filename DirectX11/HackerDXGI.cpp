@@ -4133,11 +4133,11 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 					G->GAME_WINDOW_STYLE_MASK = (wi.dwStyle & (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU));
 					if ((wi.dwStyle & (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)))
 					{
-						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+						SetWndProc(DefWindowProc);
 						LONG_PTR lStyle = wi.dwStyle;
 						lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-						real_SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
-						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+						SetStyle(lStyle);
+						SetWndProc(fProxyWndProc);
 					}
 				}
 				if (G->GAME_WINDOW_STYLEEX_MASK == 0)
@@ -4145,11 +4145,11 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 					G->GAME_WINDOW_STYLEEX_MASK = (wi.dwExStyle & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
 					if (wi.dwExStyle & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE))
 					{
-						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+						SetWndProc(DefWindowProc);
 						LONG_PTR lExStyle = wi.dwExStyle;
 						lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
-						real_SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
-						real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+						SetExStyle(lExStyle);
+						SetWndProc(fProxyWndProc);
 					}
 				}
 			}

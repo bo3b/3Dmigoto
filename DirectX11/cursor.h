@@ -7,8 +7,8 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi);
 BOOL WINAPI real_ClipCursor(const RECT* lpRect);
-LONG_PTR WINAPI real_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex);
-LONG_PTR WINAPI real_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong);
+//LONG_PTR WINAPI real_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex);
+//LONG_PTR WINAPI real_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong);
 // These functions will bypass our hooks *if* the option to do so has been enabled:
 BOOL WINAPI CursorUpscalingBypass_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI CursorUpscalingBypass_GetCursorInfo(_Inout_ PCURSORINFO pci);
@@ -21,4 +21,9 @@ void Clip(bool fullscreen);
 void Clip();
 void UpdateClip();
 bool heuristic_could_be_possible_resolution(unsigned width, unsigned height);
+
+WNDPROC GetWndProc();
+void SetWndProc(WNDPROC wndproc);
+void SetStyle(DWORD style);
+void SetExStyle(DWORD exstyle);
 //void UpdateWindowRect();

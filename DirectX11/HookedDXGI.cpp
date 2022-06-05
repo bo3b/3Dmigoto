@@ -340,14 +340,14 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	if (G->SCREEN_UPSCALING > 0)
 	{
 		if (!fOrigWndProc)
-			fOrigWndProc = (WNDPROC)real_GetWindowLongPtrW(G->hWnd, GWLP_WNDPROC);
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+			fOrigWndProc = GetWndProc();
+		SetWndProc(DefWindowProc);
 		//get_tls()->bypass_orig_wndproc = true;
 		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		SetWindowRgn(G->hWnd, NULL, TRUE);
 		//get_tls()->bypass_orig_wndproc = false;
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		SetWndProc(fProxyWndProc);
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
@@ -403,14 +403,14 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 	if (G->SCREEN_UPSCALING > 0)
 	{
 		if (!fOrigWndProc)
-			fOrigWndProc = (WNDPROC)real_GetWindowLongPtrW(G->hWnd, GWLP_WNDPROC);
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+			fOrigWndProc = GetWndProc();
+		SetWndProc(DefWindowProc);
 		//get_tls()->bypass_orig_wndproc = true;
 		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
 		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		SetWindowRgn(G->hWnd, NULL, TRUE);
 		//get_tls()->bypass_orig_wndproc = false;
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		SetWndProc(fProxyWndProc);
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
 		// Unconfirmed, but possibly related to:
@@ -718,12 +718,12 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
 		{
-			real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+			SetWndProc(DefWindowProc);
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+			SetWndProc(fProxyWndProc);
 
 		}
 	}
@@ -788,13 +788,13 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+		SetWndProc(DefWindowProc);
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		SetWndProc(fProxyWndProc);
 		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
@@ -1033,12 +1033,12 @@ static void wrap_factory2_swap_chain(
 
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
-			real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+			SetWndProc(DefWindowProc);
 			// Some games react very strange (like render nothing) if set full screen state is called here)
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+			SetWndProc(fProxyWndProc);
 		}
 	}
 	
@@ -1094,13 +1094,13 @@ static void wrap_factory2_swap_chain(
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)DefWindowProc);
+		SetWndProc(DefWindowProc);
 		// Some games react very strange (like render nothing) if set full screen state is called here)
 		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-		real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
+		SetWndProc(fProxyWndProc);
 		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
