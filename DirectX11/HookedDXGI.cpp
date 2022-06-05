@@ -1782,10 +1782,18 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	{
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
-			D3DPRESENT_PARAMETERS d3dpp;
-			ZeroMemory(&d3dpp, sizeof(d3dpp));
-			D3DDISPLAYMODEEX d3ddm;
-			ZeroMemory(&d3ddm, sizeof(d3ddm));
+			// For NVidia_DX9 mode, we want the main game window to be showing the DX9 output.  It
+			// will be using SetActiveEye to make each eye the proper view, and then Present so that
+			// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
+			// targeted by that swapchain, and that child window will not be visible.
+			//
+			// We don't need fullscreen for the DX9 path. Once a profile is set as Stereo, the DX9
+			// output will work windowed and not require exclusive fullscreen.  TODO: Do we need to
+			// support exclusive fullscreen at all for DX9 output? Windowed is much more compatible
+			// with current Win10 and Win11 both deprecate exclusive fullscreen.
+
+			D3DPRESENT_PARAMETERS d3dpp = {};
+			D3DDISPLAYMODEEX d3ddm = {};
 			d3dpp.Windowed = pDesc->Windowed;
 			d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->BufferDesc.Format);
 			if (!pDesc->Windowed)
@@ -1799,49 +1807,79 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 				d3ddm.RefreshRate = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
 				d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
 			}
-			else
-				d3dpp.FullScreen_RefreshRateInHz = 0;
+			else  // windowed
+			{
+			    d3dpp.FullScreen_RefreshRateInHz = 0;
+			}
 			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
 				d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
 			else
-				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIP;
 
 			d3dpp.EnableAutoDepthStencil = false;
 			d3dpp.BackBufferCount = pDesc->BufferCount;
 			d3dpp.BackBufferHeight = pDesc->BufferDesc.Height;
-			d3dpp.BackBufferWidth = pDesc->BufferDesc.Width;// *2;
+			d3dpp.BackBufferWidth = pDesc->BufferDesc.Width;
 
+			// The key addition of making the DX9 device target the primary game window.
 			d3dpp.hDeviceWindow = G->hWnd;
 			d3dpp.MultiSampleQuality = 0;// pDesc->SampleDesc.Quality;
 			d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
 			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
 
+			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
 			hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
-
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);
 				goto out_release;
 			}
-			IDirect3DSwapChain9* pSwapChain = nullptr;
-			if (FAILED(hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->mD3D9Device->GetSwapChain(0, &pSwapChain)))
-			{
-				LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
-				goto out_release;
-			}
-			pSwapChain->Release();
 
-			IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
-			LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
-			analyse_iunknown(retChain);
+			// Now that we have a IDirect3DDevice9Ex device created, attached to the main game
+            // window, we want to finish setting up the DX11 SwapChain this call is requesting.
+            // However, we want this new DX11 SwapChain to target a child window of the main
+            // window, so let's set that up now.  We'll leave it invisible.
+            WCHAR class_name[512] = {};
+            int count = GetClassName(G->hWnd, class_name, _countof(class_name));
+            if (count == 0)
+            {
+                hr = GetLastError();
+                LogInfo("->Failed GetClassName %#x\n\n", hr);
+                goto out_release;
+            }
+			// One key part of creating a child window is that the ClassName must match the parent.
+            HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, class_name, nullptr, WS_CHILD, 0, 0, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height, G->hWnd, nullptr, nullptr, nullptr);
+            if (!child_hwnd)
+            {
+                hr = GetLastError();
+                LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
+                goto out_release;
+            }
+			// TODO: save and dispose the child_hwnd
+			// TODO: too much copy/paste here, lots of duplicate code.
 
-			HackerSwapChain* pHackerSwapChain = nullptr;
-			wrap_swap_chain_d3d9(This, reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDesc, &origSwapChainDesc, &pHackerSwapChain);
-			*ppSwapChain = pHackerSwapChain;
+            // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
+            pDesc->OutputWindow                 = child_hwnd;
+            get_tls()->hooking_quirk_protection = true;
+            hr                                  = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+            get_tls()->hooking_quirk_protection = false;
+            if (FAILED(hr))
+            {
+                LogInfo("->Failed result %#x\n\n", hr);
+                goto out_release;
+            }
+
+            IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+            LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+            analyse_iunknown(retChain);
+
+			wrap_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc, &origSwapChainDesc);
 		}
-		else {
-			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		else // not dx9
+		{
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) 
+			{
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
@@ -1849,7 +1887,8 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			get_tls()->hooking_quirk_protection = true;
 			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
 			get_tls()->hooking_quirk_protection = false;
-			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+			if (G->gDirectMode == DirectMode::Nvidia_DX11) 
+			{
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 					LogInfo("    failed to force mono creation mode for direct mode.\n");
@@ -1867,8 +1906,8 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			wrap_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc, &origSwapChainDesc);
 		}
 	}
-	else {
-	
+	else // not dm
+	{
 		get_tls()->hooking_quirk_protection = true;
 		hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
 		get_tls()->hooking_quirk_protection = false;
@@ -1883,14 +1922,15 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 		analyse_iunknown(retChain);
 
 		wrap_swap_chain(hackerDevice, ppSwapChain, pDesc, &origSwapChainDesc);
-
 	}
 	LogInfo("->IDXGIFactory::CreateSwapChain return result %#x\n\n", hr);
+
 out_release:
 	*pDesc = origSwapChainDesc;
 	if (hackerDevice)
 		hackerDevice->Release();
-	return hr;
+
+    return hr;
 }
 
 

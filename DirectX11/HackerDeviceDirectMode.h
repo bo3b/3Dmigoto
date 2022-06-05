@@ -358,9 +358,7 @@ public:
 	float mDMMappedConvergence;
 	float mDMMappedSeparation;
 	float mDMMappedNearestW;
-
-	NV_STEREO_ACTIVE_EYE activeEye;
-
+	
 	ID3D11VertexShader *mFullscreenQuadVS;
 	ID3D11PixelShader *mSamplePS;
 	//ID3D11VertexShader *mSbstnbinterlacedVS;

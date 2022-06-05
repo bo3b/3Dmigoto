@@ -440,7 +440,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
-		if (G->gDirectMode < 2)
+		if (G->gDirectMode == Nvidia_DX11)
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_left;
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_right;
@@ -474,7 +474,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
-		else {
+		else // other modes need double width ShaderResourceView.
+		{
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, nullptr, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 			if (FAILED(hr))
 				LogDebug(" error creating back buffer shader resource view : %i \n", hr);
@@ -482,7 +483,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				mHackerDeviceDM->migotoResourceCount++;
 		}
 
-		if (G->gDirectMode > 0)
+		if (G->gDirectMode != Nvidia_DX9)
 		{
 			D3D11_RENDER_TARGET_VIEW_DESC left_desc;
 			D3D11_RENDER_TARGET_VIEW_DESC right_desc;
@@ -847,128 +848,125 @@ void HackerSwapChainDirectMode::FrameActions()
 	LogDebug("FrameActions \n");
 	OMState state = OMState(mHackerContextDM->UAVSlotCount);
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
-		if (G->gDirectMode == DirectMode::Nvidia_DX9)
-		{
-			ID3D11ShaderResourceView *saved_tex = nullptr;
-			ID3D11VertexShader *saved_vertex = nullptr;
-			ID3D11PixelShader *saved_pixel = nullptr;
-			ID3D11RasterizerState *saved_rs_state = nullptr;
-			UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-			D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-			D3D11_PRIMITIVE_TOPOLOGY saved_topology;
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
+        if (G->gDirectMode == DirectMode::Nvidia_DX9)
+        {
+            // TODO: Is it better to use this shader copy approach for blit from
+            // DX11 shared surface to DX9 output surface, or is StretchRect better?
 
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+            ID3D11ShaderResourceView* saved_tex           = nullptr;
+            ID3D11VertexShader*       saved_vertex        = nullptr;
+            ID3D11PixelShader*        saved_pixel         = nullptr;
+            ID3D11RasterizerState*    saved_rs_state      = nullptr;
+            UINT                      num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+            D3D11_VIEWPORT            saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+            D3D11_PRIMITIVE_TOPOLOGY  saved_topology;
 
-			LogDebug("gDirectMode 0\n");
-			D3D11_VIEWPORT viewport;
-			viewport.Width = mActualBBWidth * 2;
-			viewport.Height = mActualBBHeight;
-			viewport.TopLeftX = 0;
-			viewport.TopLeftY = 0;
-			viewport.MinDepth = 0;
-			viewport.MaxDepth = 1;
-			mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-			LogDebug("viewport.Width - %f\n", viewport.Width);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
-			if (mHackerBackBuffers[0]->orig_desc.SampleDesc.Count > 1)
-			{
-				mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
-				LogDebug("mArrayToDoubleWidthMSPS\n");
-			}
-			else
-				mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
+            LogDebug("gDirectMode nvidia_dx9\n");
 
-			ID3D11Texture2D* pTexture11 = nullptr;
-			REFIID           textureID11 = __uuidof(ID3D11Texture2D);
+			// Save current GPU state that we will break.
+			// Could maybe use Overlay::Save/RestoreState
+            mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
 
-			IDirect3DTexture9* pTexture9 = nullptr;
-			REFIID           textureID9 = __uuidof(IDirect3DTexture9);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
-			HRESULT hr = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11,
-				(IUnknown**)&pTexture11,
-				NULL, 0, INFINITE);
+            D3D11_VIEWPORT viewport;
+            viewport.Width    = mActualBBWidth * 2;
+            viewport.Height   = mActualBBHeight;
+            viewport.TopLeftX = 0;
+            viewport.TopLeftY = 0;
+            viewport.MinDepth = 0;
+            viewport.MaxDepth = 1;
+            mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+            LogDebug("viewport.Width - %f\n", viewport.Width);
+            mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+            mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
+            if (mHackerBackBuffers[0]->orig_desc.SampleDesc.Count > 1)
+            {
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
+                LogDebug("mArrayToDoubleWidthMSPS\n");
+            }
+            else
+            {
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
+            }
 
-			if (!mHackerDeviceDM->mD3D11RTV)
-			{
-				mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mHackerDeviceDM->mD3D11RTV);
-				mHackerDeviceDM->migotoResourceCount++;
-			}
+            ID3D11Texture2D*   pTexture11  = nullptr;
+            REFIID             textureID11 = __uuidof(ID3D11Texture2D);
 
-			mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mD3D11RTV, nullptr);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
+            IDirect3DTexture9* pTexture9   = nullptr;
+            REFIID             textureID9  = __uuidof(IDirect3DTexture9);
 
-			hr = mHackerDeviceDM->mD3D11Producer->Enqueue(pTexture11, nullptr,
-				0,
-				0);
-			pTexture11->Release();
-			hr = mHackerDeviceDM->mD3D9Device->BeginScene();
+            HRESULT            hr          = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11, (IUnknown**)&pTexture11, NULL, 0, INFINITE);
 
-			if (mHackerDeviceDM->activeEye == NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT)
-				hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleLeftPS);
-			else
-				hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
+            if (!mHackerDeviceDM->mD3D11RTV)
+            {
+                mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mHackerDeviceDM->mD3D11RTV);
+                mHackerDeviceDM->migotoResourceCount++;
+            }
 
-			hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9,
-				(IUnknown**)&pTexture9,
-				NULL, 0, INFINITE);
+			// Draw the current stereo results into the shared pTexture11, so dx9 side will see it.
+            mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mD3D11RTV, nullptr);
+            mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+            mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
 
-			hr = mHackerDeviceDM->mD3D9Device->SetTexture(0, pTexture9);
+            hr = mHackerDeviceDM->mD3D11Producer->Enqueue(pTexture11, nullptr, 0, 0);
+            pTexture11->Release();
 
-			hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+			// Get the shared surface texture from the surface queue.  It is double width and was just
+			// filled by the dx11 side.
+            hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9, (IUnknown**)&pTexture9, NULL, 0, INFINITE);
+            hr = mHackerDeviceDM->mD3D9Device->SetTexture(0, pTexture9);
 
-			if (mHackerDeviceDM->activeEye == NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT)
-			{
-				NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
-				if (nvret != NVAPI_OK)
-					LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
-				else
-					mHackerDeviceDM->activeEye = NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT;
+            // Draw Left and Right eyes from that pTexture9 shared surface into 3D Vision output.
+            hr = mHackerDeviceDM->mD3D9Device->BeginScene();
+            {
+                NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
+                if (nvret != NVAPI_OK)
+                    LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
+                hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleLeftPS);
+                hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
 
-				hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
-			}
-			else {
-				NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
-				if (nvret != NVAPI_OK)
-					LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
-				else
-					mHackerDeviceDM->activeEye = NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT;
+                nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
+                if (nvret != NVAPI_OK)
+                    LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
+                hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
+                hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+            }
+            hr = mHackerDeviceDM->mD3D9Device->EndScene();
 
-				hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleLeftPS);
-			}
+			// Release the shared surface back to the queue to dx11 can fill it anew.
+			hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr, 0, 0);
+            pTexture9->Release();
 
-			hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+			// Now that the bits are copied to the DX9 output backbuffer, we can Present.
+			// This is the one the user will see, and it will use 3D Vision to swap eyes
+			// for monitor+glasses users.
+			// The normal Present from the DX11 swapchain will also run after this, but
+			// since it's targeting an invisible child window it won't do anything visible.
+			hr = mHackerDeviceDM->mD3D9Device->PresentEx(nullptr, nullptr, nullptr, nullptr, D3DPRESENT_INTERVAL_DEFAULT);
+						
+			// Restore game's GPU state
+            mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
+            mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
 
-			hr = mHackerDeviceDM->mD3D9Device->EndScene();
-
-			hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr,
-				0,
-				0);
-
-			pTexture9->Release();
-			mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
-
-			if (saved_vertex)
-				saved_vertex->Release();
-			if (saved_pixel)
-				saved_pixel->Release();
-			if (saved_tex)
-				saved_tex->Release();
-			if (saved_rs_state)
-				saved_rs_state->Release();
-		}
+            if (saved_vertex)
+                saved_vertex->Release();
+            if (saved_pixel)
+                saved_pixel->Release();
+            if (saved_tex)
+                saved_tex->Release();
+            if (saved_rs_state)
+                saved_rs_state->Release();
+        }
 		else if (G->gDirectMode == DirectMode::Nvidia_DX11)
 		{
 			ID3D11ShaderResourceView *saved_tex = nullptr;
@@ -982,6 +980,8 @@ void HackerSwapChainDirectMode::FrameActions()
 			ID3D11BlendState* pSavedBS;
 			float savedBlendFactor[4];
 			UINT savedSampleMask;
+
+			LogDebug("gDirectMode nvidia_dx11\n");
 
 			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
 			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
@@ -1046,7 +1046,7 @@ void HackerSwapChainDirectMode::FrameActions()
 			if (saved_rs_state)
 				saved_rs_state->Release();
 		}
-		else 
+		else // Not nvidia DM output
         {
 			if (mUAV)
 			{
@@ -1272,6 +1272,12 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 		LogInfo("  *** Failed to create Overlay. Exception caught.\n");
 		mOverlay = NULL;
 	}
+
+    if (G->gDirectMode == Nvidia_DX9)
+    {
+		// Create shared surface queues for transferring DX11->DX9 output.
+        CreateSharedResource();    
+    }
 
 	if (G->gDirectMode == Spatial_Labs)
 	{
@@ -3743,6 +3749,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, 
 
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+    mActualBBFormat = pFakeSwapChainDesc->BufferDesc.Format;
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
@@ -3754,6 +3761,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 * pSwapChain,
 
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+    mActualBBFormat = pFakeSwapChainDesc->Format;
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
@@ -3764,6 +3772,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, 
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+    mActualBBFormat = pFakeSwapChainDesc->BufferDesc.Format;
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
@@ -3774,6 +3783,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, 
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
+    mActualBBFormat = pFakeSwapChainDesc->Format;
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
@@ -4825,7 +4835,7 @@ IDirect3DSwapChain9 * HackerSwapChainDirectModeD3D9::GetOrigSwapChainD3D9()
 //
 //	return hr;
 //}
-HRESULT HackerSwapChainDirectModeD3D9::ReCreateSharedResource()
+HRESULT HackerSwapChainDirectMode::ReCreateSharedResource()
 {
 	//if (newWidth == mOrigDesc.BufferDesc.Width && newHeight == mOrigDesc.BufferDesc.Height && newFormat == mOrigDesc.BufferDesc.Format)
 		//return D3D_OK;
@@ -4846,19 +4856,22 @@ HRESULT HackerSwapChainDirectModeD3D9::ReCreateSharedResource()
 	mHackerDeviceDM->mD3D11Consumer = nullptr;
 	mHackerDeviceDM->m11to9Queue = nullptr;
 	mHackerDeviceDM->m9to11Queue = nullptr;
+
 	return CreateSharedResource();
 }
-HRESULT HackerSwapChainDirectModeD3D9::CreateSharedResource()
+HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 {
-	SURFACE_QUEUE_DESC Desc;
-	Desc.Width = mOrigDesc.BufferDesc.Width * 2;
-	Desc.Height = mOrigDesc.BufferDesc.Height;
-	Desc.Format = D3D11_D3D9_BackBufferSharedSurfaceFormat(mOrigDesc.BufferDesc.Format);
-	//mOrigDesc.BufferDesc.Format;
+	// This shared surface description needs to be the output size and format.
+	// This will be for the DX11 side, but already converted in size and format.
+	// It is transferred as a single double-width surface to DX9 side.
+    SURFACE_QUEUE_DESC Desc;
+    Desc.Width            = mActualBBWidth * 2;
+    Desc.Height           = mActualBBHeight;
+    Desc.Format           =  D3D11_D3D9_BackBufferSharedSurfaceFormat(mActualBBFormat);
 	Desc.NumSurfaces = 1;
 	Desc.MetaDataSize = 0;// sizeof(UINT);
 	Desc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
-	float viewportsize[4] = { mOrigDesc.BufferDesc.Width , mOrigDesc.BufferDesc.Height, 0, 0 };
+	float viewportsize[4] = { mActualBBWidth , mActualBBHeight, 0, 0 };
 	mHackerDeviceDM->mD3D9Device->SetVertexShaderConstantF(0, viewportsize, 1);
 
 	HRESULT hr = CreateSurfaceQueue(&Desc, mHackerDeviceDM->mD3D9Device, &mHackerDeviceDM->m11to9Queue);
@@ -4892,8 +4905,8 @@ HRESULT HackerSwapChainDirectModeD3D9::CreateSharedResource()
 			if (FAILED(hr))
 				LogInfo("  *** Failed to D3D9 OpenConsumer  - %i.\n", hr);
 
-			IDirect3DTexture9* pTexture9 = nullptr;
-			REFIID           textureID9 = __uuidof(IDirect3DTexture9);
+			IDirect3DTexture9* pTexture9  = nullptr;
+            REFIID             textureID9 = __uuidof(IDirect3DTexture9);
 			hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9,
 				(IUnknown**)&pTexture9,
 				NULL, 0, INFINITE);

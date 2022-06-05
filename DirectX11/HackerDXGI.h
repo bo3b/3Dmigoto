@@ -222,13 +222,16 @@ public:
 class HackerUpscalingSwapChain : public HackerSwapChain
 {
 protected:
-	ID3D11Texture2D *mFakeBackBuffer;
-	IDXGISwapChain1* mFakeSwapChain1;
-	UINT mActualBBWidth;
-	UINT mActualBBHeight;
-	void Delete();
-	//DWORD GAME_WINDOW_STYLE;
-	//DWORD GAME_WINDOW_STYLEEX;
+    ID3D11Texture2D* mFakeBackBuffer;
+    IDXGISwapChain1* mFakeSwapChain1;
+    UINT             mActualBBWidth;
+    UINT             mActualBBHeight;
+    DXGI_FORMAT      mActualBBFormat;
+    //DWORD GAME_WINDOW_STYLE;
+    //DWORD GAME_WINDOW_STYLEEX;
+
+    void Delete();
+
 public:
 	
 	HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
@@ -323,6 +326,11 @@ public:
 	void ReleaseRealBackBufferResources();
 	void ReleaseFakeBackBufferResources();
 //	void ReleaseScaledResources();
+
+	// Managing the surface sharing for DX9 output
+	HRESULT  ReCreateSharedResource();
+    HRESULT  CreateSharedResource();
+
 	
 	HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
 		DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
@@ -413,8 +421,6 @@ public:
 	//	/* [in] */ DXGI_FORMAT NewFormat,
 	//	/* [in] */ UINT SwapChainFlags);
 
-	HRESULT ReCreateSharedResource();
-	HRESULT CreateSharedResource();
 	//void UpdateStereoParams();
 	//void RunFrameActions();
 	//void AutoConvergence();

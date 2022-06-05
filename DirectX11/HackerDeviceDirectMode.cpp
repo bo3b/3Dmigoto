@@ -743,7 +743,6 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	auto_convergence_downscale4_rtv(nullptr),
 	auto_convergence_downscale2_rtv(nullptr),
 	auto_convergence_downscale1_rtv(nullptr),
-	activeEye(NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_MONO),
 	_depthFunc(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_LESS),
 		mStereoParamsBuf(nullptr),
 		mStereoParamsSRV(nullptr),
@@ -2398,6 +2397,7 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 	return hr;
 }
 //#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
+
 HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3dpp, D3DDISPLAYMODEEX *pd3dm)
 {
 	HRESULT hr = E_FAIL;
@@ -2405,16 +2405,21 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3
 	// Create the D3D object, which is needed to create the D3DDevice.
 	if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &mD3D9)))
 		return hr;
-	// Create the Direct3D device. 
-	if (FAILED(hr = mD3D9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hWnd,
-		D3DCREATE_PUREDEVICE | D3DCREATE_HARDWARE_VERTEXPROCESSING,
-		pd3dpp, pd3dm, &mD3D9Device)))
+	// Create the Direct3D device. Only doing windowed for now.
+	if (FAILED(hr = mD3D9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING,
+		pd3dpp, nullptr, &mD3D9Device)))
 		return hr;
 
 	HRSRC hResource;
 	HGLOBAL hMemory;
 	DWORD dwSize;
 	LPVOID lpAddress;
+
+	// TODO: Is it better to use this shader approach to copy the bits from the
+	// DX11 shared surface, or is better to use StretchRect?  I use StretchRect
+	// in HelixVision.
+	// TODO: Do we need full screen mode for DX9?  It should always work windowed,
+	// and adding fullscreen will be harder and complex.
 
 	hResource = FindResource(migoto_handle, MAKEINTRESOURCE(110), L"TEXT"); // substitute RESOURCE_ID and RESOURCE_TYPE.
 	hMemory = LoadResource(migoto_handle, hResource);
@@ -2586,15 +2591,11 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3
 		LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
 		//return nvret;
 	}
+
+	// TODO: Unnecessary I think for DirectMode.  But shouldn't hurt.
 	NvAPIOverride();
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 		LogInfo("    failed to force mono creation mode for direct mode.\n");
-
-	nvret = NvAPI_Stereo_SetActiveEye(mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
-	if (nvret != NVAPI_OK)
-		LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
-	else
-		activeEye = NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT;
 
 	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 
