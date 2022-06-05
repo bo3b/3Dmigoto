@@ -78,7 +78,7 @@ void HackerRenderTargetView::Delete()
 {
 	//if (!gLogDebug)
 	//HackerView::Delete();
-	LogInfo("HackerRenderTargetView::Delete this=%p\n", this);
+	LogDebug("HackerRenderTargetView::Delete this=%p\n", this);
 	if (mLeftWindow && mLeftWindow != mOrigRenderTargetView)
 	{
 		mLeftWindow->Release();
@@ -367,7 +367,7 @@ void STDMETHODCALLTYPE HackerRenderTargetView::GetResource(THIS_
 	}
 	else
 		mOrigRenderTargetView->GetResource(ppResource);
-	LogInfo("  returns %p\n", ppResource ? *ppResource : NULL);
+	LogDebug("  returns %p\n", ppResource ? *ppResource : NULL);
 }
 void STDMETHODCALLTYPE HackerRenderTargetView::GetDesc(THIS_
 	/* [annotation] */

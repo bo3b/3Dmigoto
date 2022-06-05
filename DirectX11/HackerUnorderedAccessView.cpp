@@ -407,7 +407,7 @@ void STDMETHODCALLTYPE HackerUnorderedAccessView::GetResource(THIS_
 	}
 	else
 		mOrigUnorderedAccessView->GetResource(ppResource);
-	LogInfo("  returns %p\n", ppResource ? *ppResource : NULL);
+	LogDebug("  returns %p\n", ppResource ? *ppResource : NULL);
 }
 void STDMETHODCALLTYPE HackerUnorderedAccessView::GetDesc(THIS_
 	/* [annotation] */

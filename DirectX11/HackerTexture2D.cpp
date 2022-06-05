@@ -13,7 +13,7 @@ void HackerTexture2D::Delete()
 	//				m_intermediate_resolve->Release();
 	//			if (m_resolved)
 	//				m_resolved->Release();*/
-	LogInfo("HackerTexture2D::Delete this=%p\n", this);
+	LogDebug("HackerTexture2D::Delete this=%p\n", this);
 	if (possibleDepthBuffer)
 	{
 		EnterCriticalSectionPretty(&mHackerDevice->csDepthSources);

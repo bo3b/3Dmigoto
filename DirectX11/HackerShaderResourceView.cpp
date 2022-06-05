@@ -2,7 +2,7 @@
 void HackerShaderResourceView::Delete()
 {
 	//HackerView::Delete();
-	LogInfo("HackerShaderResourceView::Delete this=%p\n", this);
+	LogDebug("HackerShaderResourceView::Delete this=%p\n", this);
 	//ULONG ulRef = mOrigShaderResourceView->Release();
 	//LogDebug("HackerShaderResourceView::Release counter=%d, this=%p\n", ulRef, this);
 
@@ -29,7 +29,7 @@ void HackerShaderResourceView::Delete()
 			}
 			mHackerResource->ReleaseGeo11();
 		}
-		LogInfo("  deleting self\n");
+		LogDebug("  deleting self\n");
 		delete this;
 		//return 0L;
 	//}
@@ -304,7 +304,7 @@ void STDMETHODCALLTYPE HackerShaderResourceView::GetResource(THIS_
 	}
 	else
 		mOrigShaderResourceView->GetResource(ppResource);
-	LogInfo("  returns %p\n", ppResource ? *ppResource : NULL);
+	LogDebug("  returns %p\n", ppResource ? *ppResource : NULL);
 }
 void STDMETHODCALLTYPE HackerShaderResourceView::GetDesc(THIS_
 	/* [annotation] */

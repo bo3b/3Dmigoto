@@ -11,7 +11,7 @@ void HackerDepthStencilView::Delete()
 //	if (!gLogDebug)
 //		LogInfo("HackerDepthStencilView::Release counter=%d, this=%p\n", ulRef, this);
 //	LogInfo("  deleting self\n");
-	LogInfo("HackerDepthStencilView::Delete this=%p\n", this);
+	LogDebug("HackerDepthStencilView::Delete this=%p\n", this);
 	/*mHackerDevice->depth_sources.erase(this);
 	if (mHackerDevice->depth_buffer == this)
 		mHackerDevice->depth_buffer = nullptr;
@@ -812,7 +812,7 @@ void STDMETHODCALLTYPE HackerDepthStencilView::GetResource(THIS_
 	}
 	else
 		mOrigDepthStencilView->GetResource(ppResource);
-	LogInfo("  returns %p\n", ppResource ? *ppResource : NULL);
+	LogDebug("  returns %p\n", ppResource ? *ppResource : NULL);
 }
 void STDMETHODCALLTYPE HackerDepthStencilView::GetDesc(THIS_
 	/* [annotation] */
