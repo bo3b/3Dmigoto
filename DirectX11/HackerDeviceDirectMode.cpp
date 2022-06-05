@@ -2398,19 +2398,36 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 }
 //#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
 
-HRESULT HackerDeviceDirectMode::InitD3D9Ex(HWND hWnd, D3DPRESENT_PARAMETERS *pd3dpp, D3DDISPLAYMODEEX *pd3dm)
+
+// The critical pd3dpp->hDeviceWindow must be setup before this is called.
+IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(
+    D3DPRESENT_PARAMETERS* pd3dpp)
 {
-	HRESULT hr = E_FAIL;
+    HRESULT             hr = E_FAIL;
+    IDirect3D9Ex*       d3d9;
+    IDirect3DDevice9Ex* device;
 
-	// Create the D3D object, which is needed to create the D3DDevice.
-	if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &mD3D9)))
-		return hr;
-	// Create the Direct3D device. Only doing windowed for now.
-	if (FAILED(hr = mD3D9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING,
-		pd3dpp, nullptr, &mD3D9Device)))
-		return hr;
+    // Create the D3D object, which is needed to create the D3DDevice.
+    if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
+        return nullptr;
 
-	HRSRC hResource;
+    // Create the Direct3D device. Only doing windowed for now.
+    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING,
+                                         pd3dpp, nullptr, &device)))
+        return nullptr;
+
+    return device;
+}
+
+HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
+{
+    HRESULT hr;
+
+	// Needs to be saved off so it can be used during FrameActions
+	// to copy to shared surfaces.
+	mD3D9Device = dx9_device;
+
+    HRSRC hResource;
 	HGLOBAL hMemory;
 	DWORD dwSize;
 	LPVOID lpAddress;
@@ -3142,7 +3159,7 @@ void HackerDeviceDirectMode::SetHackerSwapChain(HackerSwapChainDirectMode* pHack
 
 HackerContextDirectMode* HackerDeviceDirectMode::GetHackerContext()
 {
-	LogInfo("HackerDeviceDirectMode::GetHackerContext returns %p\n", mHackerContextDM);
+	LogDebug("HackerDeviceDirectMode::GetHackerContext returns %p\n", mHackerContextDM);
 	return mHackerContextDM;
 }
 

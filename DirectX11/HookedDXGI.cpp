@@ -671,6 +671,7 @@ static void override_factory2_swap_chain(
 	}
 }
 
+// This is the version for non-DM mode, regular 3Dmigoto use
 void wrap_swap_chain(HackerDevice *hackerDevice,
 		IDXGISwapChain **ppSwapChain,
 		DXGI_SWAP_CHAIN_DESC *overrideSwapChainDesc,
@@ -740,6 +741,8 @@ void wrap_swap_chain(HackerDevice *hackerDevice,
 	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
+
+// This version is used to wrap the swap chain for DM use.
 void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	IDXGISwapChain** ppSwapChain,
 	DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
@@ -1151,14 +1154,17 @@ static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const
 	d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
 
-	hr = pHackerDevice->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
-
+	IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+    if (dx9_device == nullptr)
+        return E_FAIL;
+	hr = pHackerDevice->InitD3D9Ex(dx9_device);
 	if (FAILED(hr))
 	{
 		LogInfo("->Failed result %#x\n\n", hr);
 		return hr;
 		//goto out_release;
 	}
+
 	IDirect3DSwapChain9* pSwapChain = nullptr;
 	if (FAILED(hr = pHackerDevice->mD3D9Device->GetSwapChain(0, &pSwapChain)))
 	{
@@ -1331,14 +1337,17 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
 
-			hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
-
+			IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+            if (dx9_device == nullptr)
+                return E_FAIL;
+        	hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
 			if (FAILED(hr))
 			{
 				LogInfo("->Failed result %#x\n\n", hr);
 				goto out_release;
 			}
-			IDirect3DSwapChain9* pSwapChain = nullptr;
+
+		    IDirect3DSwapChain9* pSwapChain = nullptr;
 			if (FAILED(hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->mD3D9Device->GetSwapChain(0, &pSwapChain)))
 			{
 				LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
@@ -1829,12 +1838,16 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
 
 			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
-			hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(G->hWnd, &d3dpp, d3dpp.Windowed ? nullptr : &d3ddm);
-			if (FAILED(hr))
-			{
-				LogInfo("->Failed result %#x\n\n", hr);
-				goto out_release;
-			}
+	        IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+            if (dx9_device == nullptr)
+                return E_FAIL;
+	        hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
+	        if (FAILED(hr))
+	        {
+		        LogInfo("->Failed result %#x\n\n", hr);
+		        return hr;
+		        //goto out_release;
+	        }
 
 			// Now that we have a IDirect3DDevice9Ex device created, attached to the main game
             // window, we want to finish setting up the DX11 SwapChain this call is requesting.
