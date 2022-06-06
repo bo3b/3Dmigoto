@@ -29,7 +29,7 @@
 
 #define VERSION_MAJOR               0
 #define VERSION_MINOR               5
-#define VERSION_REVISION            53
+#define VERSION_REVISION            54
  
 #define STRINGIZE2(s) #s
 #define STRINGIZE(s) STRINGIZE2(s)
