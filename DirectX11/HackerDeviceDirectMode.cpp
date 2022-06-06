@@ -6968,8 +6968,10 @@ static const DescType* process_texture_override(uint32_t hash,
 
 			if (textureOverride->stereoMode != -1)
 				*newMode = (NVAPI_STEREO_SURFACECREATEMODE) textureOverride->stereoMode;
-			if (pdm_game_3dvision_fix_stereo_sig && textureOverride->dm_game_3dvision_fix_stereo_sig)
+			if (pdm_game_3dvision_fix_stereo_sig && textureOverride->dm_game_3dvision_fix_stereo_sig) {
 				*pdm_game_3dvision_fix_stereo_sig = true;
+				*newMode = NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO;
+			}
 
 			override_resource_desc(newDesc, textureOverride);
 		}
