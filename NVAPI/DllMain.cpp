@@ -3,13 +3,11 @@
 #include <d3d11_1.h>
 
 #include <d3d9.h>
-
 #include "../util.h"
 #include "../nvapi.h"
 #include "../log.h"
 
 using namespace std;
-
 extern "C"
 {
 	typedef HRESULT(__stdcall *DllCanUnloadNowType)(void);
@@ -205,12 +203,38 @@ FILE *LogFile = 0;
 #define LogConvergence(fmt, ...) \
 	do { if (LogConvergence) LogInfo(fmt, __VA_ARGS__); } while (0)
 
-
+wchar_t iniFileDM[MAX_PATH];
 // -----------------------------------------------------------------------------------------------
+template <class T1, class T>
+T GetIniEnumClass(const wchar_t* section, const wchar_t* key, T def, bool* found,
+	struct EnumName_t<const wchar_t*, T>* enum_names)
+{
+	wchar_t val[MAX_PATH];
+	T ret = def;
+	bool tmp_found;
 
+	if (found)
+		*found = false;
+
+	if (GetPrivateProfileString(section, key, 0, val, MAX_PATH, iniFileDM)) {
+		ret = lookup_enum_val<const wchar_t*, T>(enum_names, val, def, &tmp_found);
+		if (tmp_found) {
+			if (found)
+				*found = tmp_found;
+		}
+	}
+
+	return ret;
+}
+template <class T>
+T GetIniEnumClass(const wchar_t* section, const wchar_t* key, T def, bool* found,
+	struct EnumName_t<const wchar_t*, T>* enum_names)
+{
+	return GetIniEnumClass<const wchar_t*, T>(section, key, def, found, enum_names);
+}
 static void LoadConfigFile()
 {
-	wchar_t iniFile[MAX_PATH], iniFileDM[MAX_PATH], logFilename[MAX_PATH];
+	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	HMODULE module = NULL;
 
 	// Get a handle to our own DLL for cases were we are not running from
@@ -293,8 +317,13 @@ static void LoadConfigFile()
 
 	// Stereo
 	ForceNoNvAPI = GetPrivateProfileInt(L"Stereo", L"force_no_nvapi", 0, iniFile) == 1;
+
+	bool found = false;
+	DirectMode direct_mode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+	if (!found)
+		direct_mode = (DirectMode)GetPrivateProfileInt(L"Device", L"direct_mode", 0, iniFileDM);
 	//bool NvDirectMode = GetPrivateProfileInt(L"Device", L"direct_mode", 0, iniFile) < 2;
-	if (GetPrivateProfileInt(L"Device", L"direct_mode", 0, iniFileDM) < 2)
+	if (direct_mode < 2)
 		NoStereoDisable = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) > 0;
 	else
 		NoStereoDisable = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) == 1;
@@ -302,7 +331,7 @@ static void LoadConfigFile()
 	if (GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) != 2)
 		ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
 	DMGame3DVisionFix = GetPrivateProfileInt(L"Stereo", L"dm_game_3dvision_fix", 0, iniFileDM) == 1;
-	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", GetPrivateProfileInt(L"Device", L"direct_mode", 0, iniFileDM) < 2 ? 0 : 1, iniFileDM) == 1;
+	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", direct_mode < 2 ? 0 : 1, iniFileDM) == 1;
 	
 	gSurfaceCreateMode = GetPrivateProfileInt(L"Stereo", L"surface_createmode", -1, iniFile);
 	UnlockSeparation = GetPrivateProfileInt(L"Stereo", L"unlock_separation", 0, iniFile) == 1;
@@ -312,6 +341,7 @@ static void LoadConfigFile()
 	LogInfo("[Stereo]\n");
 	LogInfo("  force_no_nvapi=%d\n", ForceNoNvAPI ? 1 : 0);
 	LogInfo("  force_stereo=%d\n", NoStereoDisable ? 1 : 0);
+	LogInfo("  force_stereo_enabled=%d\n", ForceStereoEnabled ? 1 : 0);
 	LogInfo("  automatic_mode=%d\n", ForceAutomaticStereo ? 1 : 0);
 	LogInfo("  unlock_separation=%d\n", UnlockSeparation ? 1 : 0);
 	LogInfo("  unlock_convergence=%d\n", UnlockConvergence ? 1 : 0);

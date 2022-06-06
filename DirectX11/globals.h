@@ -94,31 +94,31 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 	{NULL, ShaderHashType::INVALID} // End of list marker
 };
 
-enum DirectMode
-{
-    Invalid             = -1,
-    Nvidia_DX9          = 0,
-    Nvidia_DX11         = 1,
-    TAB                 = 2,
-    TAB_Reversed        = 3,
-    SBS                 = 4,
-    SBS_Reversed        = 5,
-    Interlaced          = 6,
-    Interlaced_Reversed = 7,
-    Spatial_Labs        = 8
-};
-static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
-    {L"nvidia_dx9", DirectMode::Nvidia_DX9},
-    {L"nvidia_dx11", DirectMode::Nvidia_DX11},
-    {L"tab", DirectMode::TAB},
-    {L"tab_reversed", DirectMode::TAB_Reversed},
-    {L"sbs", DirectMode::SBS},
-    {L"sbs_reversed", DirectMode::SBS_Reversed},
-    {L"interlaced", DirectMode::Interlaced},
-    {L"interlaced_reversed", DirectMode::Interlaced_Reversed},
-    {L"spatial_labs", DirectMode::Spatial_Labs},
-    {NULL, DirectMode::Invalid}  // End of list marker
-};
+//enum DirectMode
+//{
+//    Invalid             = -1,
+//    Nvidia_DX9          = 0,
+//    Nvidia_DX11         = 1,
+//    TAB                 = 2,
+//    TAB_Reversed        = 3,
+//    SBS                 = 4,
+//    SBS_Reversed        = 5,
+//    Interlaced          = 6,
+//    Interlaced_Reversed = 7,
+//    Spatial_Labs        = 8
+//};
+//static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
+//    {L"nvidia_dx9", DirectMode::Nvidia_DX9},
+//    {L"nvidia_dx11", DirectMode::Nvidia_DX11},
+//    {L"tab", DirectMode::TAB},
+//    {L"tab_reversed", DirectMode::TAB_Reversed},
+//    {L"sbs", DirectMode::SBS},
+//    {L"sbs_reversed", DirectMode::SBS_Reversed},
+//    {L"interlaced", DirectMode::Interlaced},
+//    {L"interlaced_reversed", DirectMode::Interlaced_Reversed},
+//    {L"spatial_labs", DirectMode::Spatial_Labs},
+//    {NULL, DirectMode::Invalid}  // End of list marker
+//};
 
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes

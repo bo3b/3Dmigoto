@@ -32,6 +32,31 @@
 #define INI_FILENAME_DM L"d3dxdm.ini"
 #endif // MIGOTO_DX
 
+enum DirectMode
+{
+	Invalid = -1,
+	Nvidia_DX9 = 0,
+	Nvidia_DX11 = 1,
+	TAB = 2,
+	TAB_Reversed = 3,
+	SBS = 4,
+	SBS_Reversed = 5,
+	Interlaced = 6,
+	Interlaced_Reversed = 7,
+	Spatial_Labs = 8
+};
+static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
+	{L"nvidia_dx9", DirectMode::Nvidia_DX9},
+	{L"nvidia_dx11", DirectMode::Nvidia_DX11},
+	{L"tab", DirectMode::TAB},
+	{L"tab_reversed", DirectMode::TAB_Reversed},
+	{L"sbs", DirectMode::SBS},
+	{L"sbs_reversed", DirectMode::SBS_Reversed},
+	{L"interlaced", DirectMode::Interlaced},
+	{L"interlaced_reversed", DirectMode::Interlaced_Reversed},
+	{L"spatial_labs", DirectMode::Spatial_Labs},
+	{NULL, DirectMode::Invalid}  // End of list marker
+};
 
 // Sets the threshold for warning about IniParams size. The larger IniParams is
 // the more CPU -> GPU bandwidth we will require to update it, so we want to

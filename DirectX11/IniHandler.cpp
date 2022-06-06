@@ -4794,7 +4794,10 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 			wstring dmNameSpace = L"DirectMode";
 			ParseIniStream(&f, &dmNameSpace);
 		}
-		G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
+		bool found     = false;
+		G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+		if (!found)
+			G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
 	}
 	
 
