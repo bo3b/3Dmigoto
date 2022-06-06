@@ -892,6 +892,11 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 		else
 			origDevice1 = static_cast<ID3D11Device1*>(retDevice);
 	}
+	if (retDevice && !retContext)
+	{
+		retDevice->GetImmediateContext(&retContext);
+		retContext->Release();
+	}
 	if (retContext != nullptr)
 	{
 		res = retContext->QueryInterface(IID_PPV_ARGS(&origContext1));
@@ -929,7 +934,7 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 			contextWrap = HackerContextFactoryDM(origDevice1, origContext1, UAVSlotCount);
 			if (G->enable_hooks & EnableHooks::IMMEDIATE_CONTEXT)
 				contextWrap->HookContext();
-			else
+			else if (ppImmediateContext)
 				*ppImmediateContext = contextWrap;
 			LogInfo("  HackerContextDM %p created to wrap %p\n", contextWrap, origContext1);
 		}
