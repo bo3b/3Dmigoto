@@ -1482,13 +1482,7 @@ static void copy_dependency(wchar_t* migoto_long_path, wchar_t* dependency, wcha
 static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 		wchar_t *migoto_short_path,
 		wchar_t *d3dcompiler_temp_path,
-	wchar_t *DimencoWeaving_temp_path,
-wchar_t *glog_temp_path,
-wchar_t *opencv_world343_temp_path,
-wchar_t *SimulatedRealityCore_temp_path,
-wchar_t *SimulatedRealityDirectX_temp_path,
-wchar_t *SimulatedRealityDisplays_temp_path,
-wchar_t *SimulatedRealityFaceTrackers_temp_path)
+	wchar_t * spatiallabs3D_temp_path)
 {
 	wchar_t tmp[MAX_PATH];
 
@@ -1498,13 +1492,7 @@ wchar_t *SimulatedRealityFaceTrackers_temp_path)
 	if (!GetTempFileName(d3dcompiler_temp_path, L"3DM", 0, migoto_short_path))
 		return -1;
 
-	wcscpy_s(DimencoWeaving_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(glog_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(opencv_world343_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(SimulatedRealityCore_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(SimulatedRealityDirectX_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(SimulatedRealityDisplays_temp_path, MAX_PATH, d3dcompiler_temp_path);
-	wcscpy_s(SimulatedRealityFaceTrackers_temp_path, MAX_PATH, d3dcompiler_temp_path);
+	wcscpy_s(spatiallabs3D_temp_path, MAX_PATH, d3dcompiler_temp_path);
 
 	LogInfo("Copying %S to %S\n", migoto_long_path, migoto_short_path);
 	if (!CopyFile(migoto_long_path, migoto_short_path, false)) {
@@ -1519,24 +1507,11 @@ wchar_t *SimulatedRealityFaceTrackers_temp_path)
 	// minimum:
 	wcscat_s(d3dcompiler_temp_path, MAX_PATH, L"d3dcompiler_47.dll");
 
-	wcscat_s(DimencoWeaving_temp_path, MAX_PATH, L"DimencoWeaving.dll");
-	wcscat_s(glog_temp_path, MAX_PATH, L"glog.dll");
-	wcscat_s(opencv_world343_temp_path, MAX_PATH, L"opencv_world343.dll");
-	wcscat_s(SimulatedRealityCore_temp_path, MAX_PATH, L"SimulatedRealityCore.dll");
-	wcscat_s(SimulatedRealityDirectX_temp_path, MAX_PATH, L"SimulatedRealityDirectX.dll");
-	wcscat_s(SimulatedRealityDisplays_temp_path, MAX_PATH, L"SimulatedRealityDisplays.dll");
-	wcscat_s(SimulatedRealityFaceTrackers_temp_path, MAX_PATH, L"SimulatedRealityFaceTrackers.dll");
-
+	wcscat_s(spatiallabs3D_temp_path, MAX_PATH, L"SpatialLabs3D.dll");
+	
 	copy_dependency(migoto_long_path, L"d3dcompiler_47.dll", d3dcompiler_temp_path);
 
-	copy_dependency(migoto_long_path, L"DimencoWeaving.dll", DimencoWeaving_temp_path);
-	copy_dependency(migoto_long_path, L"glog.dll", glog_temp_path);
-	copy_dependency(migoto_long_path, L"opencv_world343.dll", opencv_world343_temp_path);
-	copy_dependency(migoto_long_path, L"SimulatedRealityCore.dll", SimulatedRealityCore_temp_path);
-	copy_dependency(migoto_long_path, L"SimulatedRealityDirectX.dll", SimulatedRealityDirectX_temp_path);
-	copy_dependency(migoto_long_path, L"SimulatedRealityDisplays.dll", SimulatedRealityDisplays_temp_path);
-	copy_dependency(migoto_long_path, L"SimulatedRealityFaceTrackers.dll", SimulatedRealityFaceTrackers_temp_path);
-
+	copy_dependency(migoto_long_path, L"SpatialLabs3D.dll", spatiallabs3D_temp_path);
 	//wcscpy_s(tmp, MAX_PATH, migoto_long_path);
 	//wcsrchr(tmp, L'\\')[1] = 0;
 	//wcscat_s(tmp, MAX_PATH, L"d3dcompiler_47.dll");
@@ -1613,13 +1588,7 @@ static void spawn_privileged_profile_helper_task()
 	bool do_rm = false;
 
 	//definitely need to hanlde this differently at some point, but for now, copying all spatial labs dependencies too
-	wchar_t DimencoWeaving_temp_path[MAX_PATH];
-	wchar_t glog_temp_path[MAX_PATH];
-	wchar_t opencv_world343_temp_path[MAX_PATH];
-	wchar_t SimulatedRealityCore_temp_path[MAX_PATH];
-	wchar_t SimulatedRealityDirectX_temp_path[MAX_PATH];
-	wchar_t SimulatedRealityDisplays_temp_path[MAX_PATH];
-	wchar_t SimulatedRealityFaceTrackers_temp_path[MAX_PATH];
+	wchar_t spatiallabs3D_temp_path[MAX_PATH];
 
 	if (!GetSystemDirectory(rundll_path, MAX_PATH))
 		goto err;
@@ -1647,7 +1616,7 @@ static void spawn_privileged_profile_helper_task()
 	// copy the dll to a temporary location to increase the chance of
 	// success.
 	if (wcschr(migoto_short_path, L' ') || wcschr(migoto_short_path, L',')) {
-		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path, DimencoWeaving_temp_path, glog_temp_path, opencv_world343_temp_path, SimulatedRealityCore_temp_path, SimulatedRealityDirectX_temp_path, SimulatedRealityDisplays_temp_path, SimulatedRealityFaceTrackers_temp_path))
+		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path, spatiallabs3D_temp_path))
 			goto err;
 		do_rm = true;
 
@@ -1714,13 +1683,7 @@ static void spawn_privileged_profile_helper_task()
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
 
-		DeleteFile(DimencoWeaving_temp_path);
-		DeleteFile(glog_temp_path);
-		DeleteFile(opencv_world343_temp_path);
-		DeleteFile(SimulatedRealityCore_temp_path);
-		DeleteFile(SimulatedRealityDirectX_temp_path);
-		DeleteFile(SimulatedRealityDisplays_temp_path);
-		DeleteFile(SimulatedRealityFaceTrackers_temp_path);
+		DeleteFile(spatiallabs3D_temp_path);
 	}
 
 	CoUninitialize();
@@ -1737,13 +1700,7 @@ err:
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
 
-		DeleteFile(DimencoWeaving_temp_path);
-		DeleteFile(glog_temp_path);
-		DeleteFile(opencv_world343_temp_path);
-		DeleteFile(SimulatedRealityCore_temp_path);
-		DeleteFile(SimulatedRealityDirectX_temp_path);
-		DeleteFile(SimulatedRealityDisplays_temp_path);
-		DeleteFile(SimulatedRealityFaceTrackers_temp_path);
+		DeleteFile(spatiallabs3D_temp_path);
 	}
 }
 
@@ -1823,6 +1780,9 @@ static bool need_profile_update(NvDRSSessionHandle session, NvDRSProfileHandle p
 {
 	std::unordered_set<unsigned> *internal_settings = NULL;
 	ProfileSettings::iterator i;
+
+	if (G->gForceStereo == 2 && G->gDirectMode > 1)
+		return false;
 
 	if (profile_settings.empty())
 		return false;
