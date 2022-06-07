@@ -2399,13 +2399,57 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 //#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
 
 
-// The critical pd3dpp->hDeviceWindow must be setup before this is called.
-IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(
-    D3DPRESENT_PARAMETERS* pd3dpp)
+	// For NVidia_DX9 mode, we want the main game window to be showing the DX9 output.  It
+	// will be using SetActiveEye to make each eye the proper view, and then Present so that
+	// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
+	// targeted by that swapchain, and that child window will not be visible.
+	//
+	// We don't need fullscreen for the DX9 path. Once a profile is set as Stereo, the DX9
+	// output will work windowed and not require exclusive fullscreen.  TODO: Do we need to
+	// support exclusive fullscreen at all for DX9 output? Windowed is much more compatible
+	// with current Win10 and Win11 both deprecate exclusive fullscreen.
+
+IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC *pOrigDesc)
 {
     HRESULT             hr = E_FAIL;
     IDirect3D9Ex*       d3d9;
     IDirect3DDevice9Ex* device;
+
+	D3DPRESENT_PARAMETERS d3dpp = {};
+	D3DDISPLAYMODEEX d3ddm = {};
+	d3dpp.Windowed = 1;
+	d3dpp.BackBufferFormat = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
+	//if (!pOrigDesc->Windowed)
+	//{
+	//	d3dpp.FullScreen_RefreshRateInHz = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+
+	//	d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
+	//	d3ddm.Height = pDesc->BufferDesc.Height;
+	//	d3ddm.Width = pDesc->BufferDesc.Width;
+	//	d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+	//	d3ddm.RefreshRate = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+	//	d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+	//}
+	//else  // windowed
+	{
+		d3dpp.FullScreen_RefreshRateInHz = 0;
+	}
+	if (pOrigDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
+		d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+	else
+		d3dpp.SwapEffect = D3DSWAPEFFECT_FLIP;
+
+	d3dpp.EnableAutoDepthStencil = false;
+	d3dpp.BackBufferCount = pOrigDesc->BufferCount;
+	d3dpp.BackBufferHeight = pOrigDesc->BufferDesc.Height;
+	d3dpp.BackBufferWidth = pOrigDesc->BufferDesc.Width;
+
+	// The key addition of making the DX9 device target the primary game window.
+	d3dpp.hDeviceWindow = G->hWnd;
+	d3dpp.MultiSampleQuality = 0;// pDesc->SampleDesc.Quality;
+	d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+	d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+	d3dpp.Flags = D3D9PresentFlags(pOrigDesc->Flags);
 
     // Create the D3D object, which is needed to create the D3DDevice.
     if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
@@ -2413,10 +2457,26 @@ IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(
 
     // Create the Direct3D device. Only doing windowed for now.
     if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING,
-                                         pd3dpp, nullptr, &device)))
+                                         &d3dpp, nullptr, &device)))
         return nullptr;
 
+	LogInfo("direct_mode=nvidia_dx9 DX9 device created: %p", device);
+
     return device;
+}
+
+IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)
+{
+    DXGI_SWAP_CHAIN_DESC pDesc = {};
+    pDesc.BufferDesc.Width           = pOrigDesc1->Width;
+    pDesc.BufferDesc.Height          = pOrigDesc1->Height;
+    pDesc.BufferDesc.Format          = pOrigDesc1->Format;
+    pDesc.BufferUsage                = pOrigDesc1->BufferUsage;
+    pDesc.BufferCount                = pOrigDesc1->BufferCount;
+    pDesc.SwapEffect                 = pOrigDesc1->SwapEffect;
+    pDesc.Flags                      = pOrigDesc1->Flags;
+	
+	return CreateDX9Device(&pDesc);
 }
 
 HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)

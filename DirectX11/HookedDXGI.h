@@ -54,6 +54,8 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
 	DXGI_SWAP_CHAIN_DESC* origSwapChainDesc);
 
+HWND create_child_window();
+
 // Called from HookedDXGI
 
 extern "C" HRESULT __stdcall Hooked_CreateDXGIFactory(REFIID riid, void **ppFactory);

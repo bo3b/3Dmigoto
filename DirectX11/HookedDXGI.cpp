@@ -995,6 +995,8 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
 }
+
+// Normal version for 3Dmigoto, no direct mode.
 static void wrap_factory2_swap_chain(
 	_In_ HackerDevice *hackerDevice,
 	_Out_ IDXGISwapChain1 **ppSwapChain,
@@ -1056,6 +1058,8 @@ static void wrap_factory2_swap_chain(
 	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
 }
+
+// DM version of wrapping, creates HackerSwapChainDirectMode
 static void wrap_factory2_swap_chain(
 	_In_ HackerDeviceDirectMode* hackerDevice,
 	_Out_ IDXGISwapChain1** ppSwapChain,
@@ -1154,7 +1158,7 @@ static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const
 	d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
 
-	IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+	IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
     if (dx9_device == nullptr)
         return E_FAIL;
 	hr = pHackerDevice->InitD3D9Ex(dx9_device);
@@ -1289,93 +1293,40 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
+
 	HRESULT hr;
 	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
-			D3DPRESENT_PARAMETERS d3dpp;
-			ZeroMemory(&d3dpp, sizeof(d3dpp));
-			D3DDISPLAYMODEEX d3ddm;
-			ZeroMemory(&d3ddm, sizeof(d3ddm));
+		    IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
+		    if (dx9_device == nullptr)
+		        return E_FAIL;
+		    hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
+		    if (FAILED(hr))
+		    {
+		        LogInfo("->Failed result %#x\n\n", hr);
+		        goto out_release;
+		    }
 
-			d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->Format);
-			if (pFullscreenDesc)
-			{
-				d3dpp.Windowed = pFullscreenDesc->Windowed;
-				if (!d3dpp.Windowed)
-				{
-					d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
-					d3ddm.Height = pDesc->Height;
-					d3ddm.Width = pDesc->Width;
-					d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->Format);
-						//(D3DFORMAT)MFMapDXGIFormatToDX9Format(pDesc->Format);
-					d3ddm.RefreshRate = 120;// pFullscreenDesc->RefreshRate.Numerator / pFullscreenDesc->RefreshRate.Denominator;
-					d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-				}
-			}
-			else
-				d3dpp.Windowed = true;
-			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
-				d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
-			else
-				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+		    HWND child_hwnd = create_child_window();
+		    if (child_hwnd == nullptr)
+		    {
+		        LogInfo("->Failed create_child_window for nvidia_dx9\n\n");
+		        return E_FAIL;
+		    }
 
-			// (D3DFORMAT)MFMapDXGIFormatToDX9Format(pDesc->Format);
-			d3dpp.EnableAutoDepthStencil = false;
-			d3dpp.BackBufferCount = pDesc->BufferCount;
-			d3dpp.BackBufferHeight = pDesc->Height;
-			d3dpp.BackBufferWidth = pDesc->Width;// *2;
-			if (!d3dpp.Windowed)
-				d3dpp.FullScreen_RefreshRateInHz = 120;// pFullscreenDesc->RefreshRate.Numerator / pFullscreenDesc->RefreshRate.Denominator;
-			else
-				d3dpp.FullScreen_RefreshRateInHz = 0;
-			d3dpp.hDeviceWindow = G->hWnd;
-			d3dpp.MultiSampleQuality = 0;
-			//pDesc->SampleDesc.Quality;
-			d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
+		    // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
+		    get_tls()->hooking_quirk_protection = true;
+		    hr = fnOrigCreateSwapChainForHwnd(This, pDevice, child_hwnd, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+		    get_tls()->hooking_quirk_protection = false;
+		    if (FAILED(hr))
+		    {
+		        LogInfo("->Failed result %#x\n\n", hr);
+		        goto out_release;
+		    }
 
-			IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
-            if (dx9_device == nullptr)
-                return E_FAIL;
-        	hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
-			if (FAILED(hr))
-			{
-				LogInfo("->Failed result %#x\n\n", hr);
-				goto out_release;
-			}
-
-		    IDirect3DSwapChain9* pSwapChain = nullptr;
-			if (FAILED(hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->mD3D9Device->GetSwapChain(0, &pSwapChain)))
-			{
-				LogInfo("->Failed to get d3d9 swapchain, result %#x\n\n", hr);
-				goto out_release;
-			}
-			pSwapChain->Release();
-			HackerSwapChain* pHackerSwapChain = nullptr;
-			wrap_factory2_swap_chain_hwd_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), reinterpret_cast<IDirect3DSwapChain9Ex*>(pSwapChain), pDesc ? &overrideDesc : nullptr, &origDescCopy, pFullscreenDesc, This, pRestrictToOutput, nullptr, &pHackerSwapChain);
-			*ppSwapChain = pHackerSwapChain;
-			/*WNDCLASSEX wndClass;
-			LPCWSTR className = L"3Dmigoto";
-			wndClass.cbSize = sizeof(wndClass);
-			wndClass.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
-			wndClass.lpfnWndProc = (WNDPROC)GetWindowLong(G->hWnd, GWLP_WNDPROC);
-			wndClass.cbClsExtra = 0;
-			wndClass.cbWndExtra = 0;
-			wndClass.hInstance = GetModuleHandle(0);
-			wndClass.hIcon = 0;
-			wndClass.hCursor = NULL;
-			wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-			wndClass.lpszMenuName = NULL;
-			wndClass.lpszClassName = className;
-			wndClass.hIconSm = 0;
-			wndClass.hIconSm = 0;
-			HRESULT rhr = RegisterClassEx(&wndClass);
-			window = CreateWindow(className, L"3Dmigoto hidden", WS_OVERLAPPEDWINDOW, 0, 0, pDesc->Width,
-				pDesc->Height, GetDesktopWindow(), NULL, GetModuleHandle(0), NULL);
-			fullscreenCopy.Windowed = true;*/
+		    wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
 		}
 		else
 		{
@@ -1701,6 +1652,37 @@ static void HookFactory2CreateSwapChainMethods(IDXGIFactory2* dxgiFactory)
 
 // -----------------------------------------------------------------------------
 
+    // Once we have a IDirect3DDevice9Ex device created, attached to the main game
+    // window, we want to finish setting up the DX11 SwapChain this call is requesting.
+    // However, we want this new DX11 SwapChain to target a child window of the main
+    // window, so let's set that up now.  We'll leave it invisible.
+
+HWND create_child_window()
+{
+    HRESULT hr;
+    WCHAR class_name[512] = {};
+    int   count           = GetClassName(G->hWnd, class_name, _countof(class_name));
+    if (count == 0)
+    {
+        hr = GetLastError();
+        LogInfo("->Failed GetClassName %#x\n\n", hr);
+        return nullptr;
+    }
+    // One key part of creating a child window is that the ClassName must match the parent.
+    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, class_name, nullptr, WS_OVERLAPPED, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
+    if (!child_hwnd)
+    {
+        hr = GetLastError();
+        LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
+        return nullptr;
+    }
+
+	return child_hwnd;
+    // TODO: save and dispose the child_hwnd
+    // TODO: too much copy/paste here, lots of duplicate code.
+}
+
+
 static HRESULT(__stdcall *fnOrigCreateSwapChain)(
 	IDXGIFactory * This,
 	/* [annotation][in] */
@@ -1791,54 +1773,8 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	{
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
-			// For NVidia_DX9 mode, we want the main game window to be showing the DX9 output.  It
-			// will be using SetActiveEye to make each eye the proper view, and then Present so that
-			// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
-			// targeted by that swapchain, and that child window will not be visible.
-			//
-			// We don't need fullscreen for the DX9 path. Once a profile is set as Stereo, the DX9
-			// output will work windowed and not require exclusive fullscreen.  TODO: Do we need to
-			// support exclusive fullscreen at all for DX9 output? Windowed is much more compatible
-			// with current Win10 and Win11 both deprecate exclusive fullscreen.
-
-			D3DPRESENT_PARAMETERS d3dpp = {};
-			D3DDISPLAYMODEEX d3ddm = {};
-			d3dpp.Windowed = pDesc->Windowed;
-			d3dpp.BackBufferFormat = D3D9BackBufferFormat(pDesc->BufferDesc.Format);
-			if (!pDesc->Windowed)
-			{
-				d3dpp.FullScreen_RefreshRateInHz = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
-
-				d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
-				d3ddm.Height = pDesc->BufferDesc.Height;
-				d3ddm.Width = pDesc->BufferDesc.Width;
-				d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
-				d3ddm.RefreshRate = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
-				d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-			}
-			else  // windowed
-			{
-			    d3dpp.FullScreen_RefreshRateInHz = 0;
-			}
-			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
-				d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
-			else
-				d3dpp.SwapEffect = D3DSWAPEFFECT_FLIP;
-
-			d3dpp.EnableAutoDepthStencil = false;
-			d3dpp.BackBufferCount = pDesc->BufferCount;
-			d3dpp.BackBufferHeight = pDesc->BufferDesc.Height;
-			d3dpp.BackBufferWidth = pDesc->BufferDesc.Width;
-
-			// The key addition of making the DX9 device target the primary game window.
-			d3dpp.hDeviceWindow = G->hWnd;
-			d3dpp.MultiSampleQuality = 0;// pDesc->SampleDesc.Quality;
-			d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-			d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-			d3dpp.Flags = D3D9PresentFlags(pDesc->Flags);
-
 			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
-	        IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+	        IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
             if (dx9_device == nullptr)
                 return E_FAIL;
 	        hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
@@ -1849,28 +1785,12 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 		        //goto out_release;
 	        }
 
-			// Now that we have a IDirect3DDevice9Ex device created, attached to the main game
-            // window, we want to finish setting up the DX11 SwapChain this call is requesting.
-            // However, we want this new DX11 SwapChain to target a child window of the main
-            // window, so let's set that up now.  We'll leave it invisible.
-            WCHAR class_name[512] = {};
-            int count = GetClassName(G->hWnd, class_name, _countof(class_name));
-            if (count == 0)
+		    HWND child_hwnd = create_child_window();
+            if (child_hwnd == nullptr)
             {
-                hr = GetLastError();
-                LogInfo("->Failed GetClassName %#x\n\n", hr);
-                goto out_release;
+                LogInfo("->Failed create_child_window for nvidia_dx9\n\n");
+                return E_FAIL;
             }
-			// One key part of creating a child window is that the ClassName must match the parent.
-            HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, class_name, nullptr, WS_CHILD, 0, 0, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height, G->hWnd, nullptr, nullptr, nullptr);
-            if (!child_hwnd)
-            {
-                hr = GetLastError();
-                LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
-                goto out_release;
-            }
-			// TODO: save and dispose the child_hwnd
-			// TODO: too much copy/paste here, lots of duplicate code.
 
             // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
             pDesc->OutputWindow                 = child_hwnd;

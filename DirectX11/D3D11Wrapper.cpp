@@ -656,10 +656,10 @@ int WINAPI D3DKMTQueryResourceInfo(int a)
 
 static UINT EnableDebugFlags(UINT flags)
 {
-	flags |= D3D11_CREATE_DEVICE_DEBUG;
-	if (G->debugger_prevent_threading_optimizations)
-		flags |= D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
-	LogInfo("  D3D11CreateDevice _DEBUG_LAYER flags set: %#x\n", flags);
+    flags |= D3D11_CREATE_DEVICE_DEBUG;
+    if (G->debugger_prevent_threading_optimizations)
+        flags |= D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
+    LogInfo("  D3D11CreateDevice _DEBUG_LAYER flags set: %#x\n", flags);
 
 	return flags;
 }
@@ -1194,63 +1194,22 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	bool dm = (G->gForceStereo == 2 && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0 && pFeatureLevels[0] < 0xc000)));
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
 
-    // Copied from Hooked_CreateSwapChain in HookedDXGI.  Need to factor out the subroutines that are common
     if (G->gDirectMode == DirectMode::Nvidia_DX9)
     {
-        D3DPRESENT_PARAMETERS d3dpp      = {};
-        d3dpp.Windowed                   = true;
-        d3dpp.BackBufferFormat           = D3D9BackBufferFormat(pSwapChainDesc->BufferDesc.Format);
-
-        if (pSwapChainDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
-            d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
-        else
-            d3dpp.SwapEffect = D3DSWAPEFFECT_FLIP;
-
-        d3dpp.FullScreen_RefreshRateInHz = 0;
-        d3dpp.EnableAutoDepthStencil = false;
-        d3dpp.BackBufferCount        = pSwapChainDesc->BufferCount;
-        d3dpp.BackBufferHeight       = pSwapChainDesc->BufferDesc.Height;
-        d3dpp.BackBufferWidth        = pSwapChainDesc->BufferDesc.Width;
-
-        // The key addition of making the DX9 device target the primary game window.
-        d3dpp.hDeviceWindow          = G->hWnd;
-        d3dpp.MultiSampleQuality     = 0;                    // pDesc->SampleDesc.Quality;
-        d3dpp.MultiSampleType        = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-        d3dpp.PresentationInterval   = D3DPRESENT_INTERVAL_ONE;
-        d3dpp.Flags                  = D3D9PresentFlags(pSwapChainDesc->Flags);
-
-
-        // Set up the DX9 device to be used for output, and setup Nvidia 3D Vision.
-		// Because we don't yet have the DX11 device, we need to do this in two parts.
-		// First create the DX9 Device so that we can create the child window.
-		// Then finish setup when wrapping the swap chain.
-		dx9_device = HackerDeviceDirectMode::CreateDX9Device(&d3dpp);
+		dx9_device = HackerDeviceDirectMode::CreateDX9Device(pSwapChainDesc);
         if (dx9_device == nullptr)
         {
             LogInfo("->Failed CreateDX9Device\n\n");
             return E_FAIL;
         }
 
-        // Now that we have a IDirect3DDevice9Ex device created, attached to the main game
-        // window, we want to finish setting up the DX11 SwapChain this call is requesting.
-        // However, we want this new DX11 SwapChain to target a child window of the main
-        // window, so let's set that up now.  We'll leave it invisible.
-        WCHAR class_name[512] = {};
-        int   count           = GetClassName(G->hWnd, class_name, _countof(class_name));
-        if (count == 0)
+		HWND child_hwnd = create_child_window();
+		if (child_hwnd == nullptr)
         {
-            hr = GetLastError();
-            LogInfo("->Failed GetClassName %#x\n\n", hr);
-            return hr;
+            LogInfo("->Failed create_child_window\n\n");
+            return E_FAIL;
         }
-        // One key part of creating a child window is that the ClassName must match the parent.
-        HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, class_name, nullptr, WS_CHILD, 0, 0, pSwapChainDesc->BufferDesc.Width, pSwapChainDesc->BufferDesc.Height, G->hWnd, nullptr, nullptr, nullptr);
-        if (!child_hwnd)
-        {
-            hr = GetLastError();
-            LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
-            return hr;
-        }
+
         // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
         pSwapChainDesc->OutputWindow = child_hwnd;
     }

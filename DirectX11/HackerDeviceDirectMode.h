@@ -353,7 +353,8 @@ public:
 	IDirect3DVertexBuffer9 *mD3D9VertexBuffer;
 	IDirect3DVertexDeclaration9 *mD3D9VertexDeclaration;
 	HRESULT BindD3D9();
-    static IDirect3DDevice9Ex* CreateDX9Device(D3DPRESENT_PARAMETERS* pd3dpp);
+    static IDirect3DDevice9Ex*                             CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc);
+    static IDirect3DDevice9Ex*                             CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1* pOrigDesc1);
     HRESULT InitD3D9Ex(IDirect3DDevice9Ex* dx9_device);
 
 	float mDMMappedConvergence;
