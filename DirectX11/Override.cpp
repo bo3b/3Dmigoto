@@ -687,9 +687,25 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 		OverrideSave.Save(device, this);
 	}
 
+	float sep = FLT_MAX;
+	if (mOverrideSeparation)
+	{
+		sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
+		if (sep < 0)
+			sep = FLT_MAX;
+	}
+
+	float conv = FLT_MAX;
+	if (mOverrideConvergence)
+	{
+		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+			if (conv < 0)
+				conv = FLT_MAX;
+	}
+
 	CurrentTransition.ScheduleTransition(device,
-			mOverrideSeparation ? mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device) : FLT_MAX,
-			mOverrideConvergence ? mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device) : FLT_MAX,
+			sep,
+			conv,
 			&mOverrideParams,
 			&mOverrideVars,
 			transition,
