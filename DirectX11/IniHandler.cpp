@@ -4096,7 +4096,11 @@ static void ToggleFPS(HackerDevice *device, void *private_data)
 	G->show_fps_monitor = !G->show_fps_monitor;
 	LogInfo("> toggling fps monitor - %i \n", G->show_fps_monitor);
 }
-
+static void ToggleStereoParams(HackerDevice* device, void* private_data)
+{
+	G->show_stereo_params = !G->show_stereo_params;
+	LogInfo("> toggling stereo params - %i \n", G->show_stereo_params);
+}
 static void ForceFullScreen(HackerDevice *device, void *private_data)
 {
 	HackerSwapChain *mHackerSwapChain = device->GetHackerSwapChain();
@@ -4333,8 +4337,10 @@ void LoadConfigFile()
 	G->matrix_analyzer = GetIniBool(L"Device", L"matrix_analyzer", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
+	G->show_stereo_params = GetIniBool(L"Device", L"show_stereo_params", false, NULL);
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
 	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
+	RegisterIniKeyBinding(L"Device", L"stereo_params_show_hide", ToggleStereoParams, NULL, 0, NULL);
 	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 0, NULL);
 	G->create_fake_swap_chain_if_possible = GetIniBool(L"Device", L"create_fake_swap_chain_if_possible", true, NULL);
 	// [Stereo]

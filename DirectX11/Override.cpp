@@ -19,8 +19,8 @@ Override::Override()
 	// It's important for us to know if any are actively in use or not, so setting them
 	// to FloatMax by default allows us to know when they are unused or invalid.
 	// We are using FloatMax now instead of infinity, to avoid compiler warnings.
-	mOverrideSeparation = FLT_MAX;
-	mOverrideConvergence = FLT_MAX;
+	mOverrideSeparation = false;// FLT_MAX;
+	mOverrideConvergence = false;// FLT_MAX;
 
 	mUserSeparation = FLT_MAX;
 	mUserConvergence = FLT_MAX;
@@ -37,24 +37,42 @@ void Override::ParseIniSection(LPCWSTR section)
 	CommandListVariable *var = NULL;
 	float DirectX::XMFLOAT4::*param_component;
 	int param_idx;
-	float val;
+	CommandListExpression expression;
+	//float val;
 	wchar_t buf[MAX_PATH];
 	wstring ini_namespace;
+	wchar_t separation[MAX_PATH], convergence[MAX_PATH];
 
 	get_section_namespace(section, &ini_namespace);
 
-	mOverrideSeparation = GetIniFloat(section, L"separation", FLT_MAX, NULL);
-	mOverrideConvergence = GetIniFloat(section, L"convergence", FLT_MAX, NULL);
+	mOverrideSeparation = false;
+	if (GetIniStringAndLog(section, L"separation", 0, separation, MAX_PATH)) {
+		wstring sseparation(separation);
+		// Expressions are case insensitive:
+		std::transform(sseparation.begin(), sseparation.end(), sseparation.begin(), ::towlower);
+		if (mSeparation.parse(&sseparation, &ini_namespace, NULL))
+			mOverrideSeparation = true;
+	}
+	mOverrideConvergence = false;
+	if (GetIniStringAndLog(section, L"convergence", 0, convergence, MAX_PATH)) {
+		wstring sconvergence(convergence);
+		// Expressions are case insensitive:
+		std::transform(sconvergence.begin(), sconvergence.end(), sconvergence.begin(), ::towlower);
+		if (mConvergence.parse(&sconvergence, &ini_namespace, NULL))
+			mOverrideConvergence = true;
+	}
+
+	//mOverrideSeparation = GetIniFloat(section, L"separation", FLT_MAX, NULL);
+	//mOverrideConvergence = GetIniFloat(section, L"convergence", FLT_MAX, NULL);
 
 	GetIniSection(&section_vec, section);
 	for (entry = section_vec->begin(); entry < section_vec->end(); entry++) {
 		if (ParseIniParamName(entry->first.c_str(), &param_idx, &param_component)) {
-			val = GetIniFloat(section, entry->first.c_str(), FLT_MAX, NULL);
-			if (val != FLT_MAX) {
+			if (expression.parse(&entry->second, &entry->ini_namespace, nullptr)) {
 				// Reserve space in IniParams for this variable:
 				G->iniParamsReserved = max(G->iniParamsReserved, param_idx + 1);
 
-				mOverrideParams[OverrideParam(param_idx, param_component)] = val;
+				mOverrideParams[OverrideParam(param_idx, param_component)] = expression;
 			}
 		} else if (entry->first.c_str()[0] == L'$') {
 			if (!parse_command_list_var_name(entry->first.c_str(), &entry->ini_namespace, &var)) {
@@ -62,9 +80,8 @@ void Override::ParseIniSection(LPCWSTR section)
 				continue;
 			}
 
-			val = GetIniFloat(section, entry->first.c_str(), FLT_MAX, NULL);
-			if (val != FLT_MAX) {
-				mOverrideVars[var] = val;
+			if (expression.parse(&entry->second, &entry->ini_namespace, nullptr)) {
+				mOverrideVars[var] = expression;
 			}
 		}
 	}
@@ -261,7 +278,8 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 	CommandListVariable *var = NULL;
 	float DirectX::XMFLOAT4::*param_component;
 	int param_idx;
-	float val;
+	//float val;
+	CommandListExpression expression;
 
 	wrap = GetIniBool(section, L"wrap", true, NULL);
 	smart = GetIniBool(section, L"smart", true, NULL);
@@ -316,19 +334,19 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 		LogInfoNoNL("  Cycle %i:", i);
 		params.clear();
 		for (j = param_bufs.begin(); j != param_bufs.end(); j++) {
-			val = j->second.as_float(FLT_MAX);
-			if (val != FLT_MAX) {
+			if (j->second.as_expression(section, &expression))
+			{
 				StringCchPrintf(buf, 8, L"%c%.0i", j->first.chr(), j->first.idx);
 				j->second.log(buf);
-				params[j->first] = val;
+				params[j->first] = expression;
 			}
 		}
 		vars.clear();
 		for (k = var_bufs.begin(); k != var_bufs.end(); k++) {
-			val = k->second.as_float(FLT_MAX);
-			if (val != FLT_MAX) {
+			if (k->second.as_expression(section, &expression))
+			{
 				k->second.log(k->first->name.c_str());
-				vars[k->first] = val;
+				vars[k->first] = expression;
 			}
 		}
 
@@ -345,15 +363,21 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 		run.log(L"run");
 		LogInfo("\n");
 
-		presets.push_back(KeyOverride(KeyOverrideType::CYCLE, &params, &vars,
-			separation.as_float(FLT_MAX), convergence.as_float(FLT_MAX),
+		bool overrideSeparation = false;
+		bool overrideConvergence = false;
+		CommandListExpression _separation, _convergence;
+		if (separation.as_expression(section, &_separation))
+			overrideSeparation = true;
+		if (convergence.as_expression(section, &_convergence))
+			overrideConvergence = true;
+		presets.push_back(KeyOverride(KeyOverrideType::CYCLE, &params, &vars, overrideSeparation, overrideConvergence,
+			_separation, _convergence,
 			transition.as_int(0), release_transition.as_int(0),
 			transition_type.as_enum<const char *, TransitionType>(TransitionTypeNames, TransitionType::LINEAR),
 			release_transition_type.as_enum<const char *, TransitionType>(TransitionTypeNames, TransitionType::LINEAR),
 			is_conditional, condition_expression, activate_command_list, deactivate_command_list));
 	}
 }
-
 bool Override::MatchesCurrent(HackerDevice *device)
 {
 	OverrideParams::iterator i;
@@ -368,7 +392,7 @@ bool Override::MatchesCurrent(HackerDevice *device)
 		else
 			val = G->iniParams[i->first.idx].*i->first.component;
 
-		if (i->second != val)
+		if (i->second.evaluate<HackerDevice, HackerContext>(nullptr, device) != val)
 			return false;
 	}
 
@@ -379,18 +403,18 @@ bool Override::MatchesCurrent(HackerDevice *device)
 		else
 			val = j->first->fval;
 
-		if (j->second != val)
+		if (j->second.evaluate<HackerDevice, HackerContext>(nullptr, device) != val)
 			return false;
 	}
 
-	if (mOverrideSeparation != FLT_MAX) {
+	if (mOverrideSeparation) {
 		if (CurrentTransition.separation.time != -1) {
 			val = CurrentTransition.separation.target;
 		} else {
 			err = Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &val);
 			if (err != NVAPI_OK) {
 				LogDebug("    Stereo_GetSeparation failed: %i\n", err);
-				val = mOverrideSeparation;
+				val = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
 			}
 		}
 
@@ -398,35 +422,115 @@ bool Override::MatchesCurrent(HackerDevice *device)
 		// and 0 is special cased to 1% (unless StereoFullHKConfig is set,
 		// bizarrely), so compare within a small tollerance, special
 		// casing 0% (TODO: maybe search for closest match):
-		LogDebug("Comparing separation: %.9g nvapi: %.9g\n", mOverrideSeparation, val);
-		if (mOverrideSeparation == 0) {
-			if (abs(mOverrideSeparation - val) > 1.01)
+		float sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
+		LogDebug("Comparing separation: %.9g nvapi: %.9g\n", sep, val);
+		if (sep == 0) {
+			if (abs(sep - val) > 1.01)
 				return false;
-		} else if (abs(mOverrideSeparation - val) > 0.01)
+		} else if (abs(sep - val) > 0.01)
 			return false;
 	}
-	if (mOverrideConvergence != FLT_MAX) {
+	if (mOverrideConvergence) {
 		if (CurrentTransition.convergence.time != -1) {
 			val = CurrentTransition.convergence.target;
 		} else {
 			err = Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &val);
 			if (err != NVAPI_OK) {
 				LogDebug("    Stereo_GetConvergence failed: %i\n", err);
-				val = mOverrideConvergence;
+				val = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
 			}
 		}
 
 		// nvapi calls can alter the value we set (e.g. 0 -> 0.00100000005)
 		// and we can't rely on the entire 24 bits of precision, so compare
 		// within a small tollerance (TODO: maybe search for closest match):
-		LogDebug("Comparing convergence: %.9g nvapi: %.9g\n", mOverrideConvergence, val);
-		if (abs(mOverrideConvergence - val) > 0.01)
+		float conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+		LogDebug("Comparing convergence: %.9g nvapi: %.9g\n", conv, val);
+		if (abs(conv - val) > 0.01)
 			return false;
 	}
 
 	return true;
 }
+bool Override::MatchesCurrent(HackerDeviceDirectMode* device)
+{
+	OverrideParams::iterator i;
+	OverrideVars::iterator j;
+	NvAPI_Status err;
+	float val;
 
+	for (i = begin(mOverrideParams); i != end(mOverrideParams); i++) {
+		std::map<OverrideParam, OverrideTransitionParam>::iterator transition = CurrentTransition.params.find(i->first);
+		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
+			val = transition->second.target;
+		else
+			val = G->iniParams[i->first.idx].*i->first.component;
+
+		if (i->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device) != val)
+			return false;
+	}
+
+	for (j = begin(mOverrideVars); j != end(mOverrideVars); j++) {
+		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
+			val = transition->second.target;
+		else
+			val = j->first->fval;
+
+		if (j->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device) != val)
+			return false;
+	}
+
+	if (mOverrideSeparation) {
+		if (CurrentTransition.separation.time != -1) {
+			val = CurrentTransition.separation.target;
+		}
+		else {
+			val = G->dm_separation;
+			/*err = Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &val);
+			if (err != NVAPI_OK) {
+				LogDebug("    Stereo_GetSeparation failed: %i\n", err);
+				val = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
+			}*/
+		}
+
+		// nvapi calls can alter the value we set (e.g. 4 -> 3.99999952),
+		// and 0 is special cased to 1% (unless StereoFullHKConfig is set,
+		// bizarrely), so compare within a small tollerance, special
+		// casing 0% (TODO: maybe search for closest match):
+		float sep = mSeparation.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device);
+		LogDebug("Comparing separation: %.9g nvapi: %.9g\n", sep, val);
+		if (sep == 0) {
+			if (abs(sep - val) > 1.01)
+				return false;
+		}
+		else if (abs(sep - val) > 0.01)
+			return false;
+	}
+	if (mOverrideConvergence) {
+		if (CurrentTransition.convergence.time != -1) {
+			val = CurrentTransition.convergence.target;
+		}
+		else {
+			val = G->dm_convergence;
+			/*err = Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &val);
+			if (err != NVAPI_OK) {
+				LogDebug("    Stereo_GetConvergence failed: %i\n", err);
+				val = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+			}*/
+		}
+
+		// nvapi calls can alter the value we set (e.g. 0 -> 0.00100000005)
+		// and we can't rely on the entire 24 bits of precision, so compare
+		// within a small tollerance (TODO: maybe search for closest match):
+		float conv = mConvergence.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device);
+		LogDebug("Comparing convergence: %.9g nvapi: %.9g\n", conv, val);
+		if (abs(conv - val) > 0.01)
+			return false;
+	}
+
+	return true;
+}
 void KeyOverrideCycle::UpdateCurrent(HackerDevice *device)
 {
 	// If everything in the current preset matches reality or the current
@@ -444,7 +548,23 @@ void KeyOverrideCycle::UpdateCurrent(HackerDevice *device)
 		}
 	}
 }
+void KeyOverrideCycle::UpdateCurrent(HackerDeviceDirectMode* device)
+{
+	// If everything in the current preset matches reality or the current
+	// transition target we are good:
+	if (current >= 0 && (size_t)current < presets.size() && presets[current].MatchesCurrent(device))
+		return;
 
+	// The current preset doesn't match reality - we've got out of sync.
+	// Search for any other presets that do match:
+	for (unsigned i = 0; i < presets.size(); i++) {
+		if (i != current && presets[i].MatchesCurrent(device)) {
+			LogInfo("Resynced key cycle: %i -> %i\n", current, i);
+			current = i;
+			return;
+		}
+	}
+}
 void KeyOverrideCycle::DownEvent(HackerDevice *device)
 {
 	if (presets.empty())
@@ -568,8 +688,8 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 	}
 
 	CurrentTransition.ScheduleTransition(device,
-			mOverrideSeparation,
-			mOverrideConvergence,
+			mOverrideSeparation ? mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device) : FLT_MAX,
+			mOverrideConvergence ? mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device) : FLT_MAX,
 			&mOverrideParams,
 			&mOverrideVars,
 			transition,
@@ -673,11 +793,11 @@ void PresetOverride::Exclude()
 template<class HackerDevice, class HackerContext>
 void PresetOverride::Update(HackerDevice *wrapper)
 {
-	if (!active && triggered && !excluded)
+	if (triggered && !excluded && (!active || !MatchesCurrent(wrapper)))
 		Override::Activate<HackerDevice, HackerContext>(wrapper, true);
 	else if (active && (!triggered || excluded))
 		Override::Deactivate<HackerDevice>(wrapper);
-
+		
 	if (unique_triggers_required)
 		triggers_this_frame.clear();
 	triggered = false;
@@ -743,11 +863,11 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 	for (i = targets->begin(); i != targets->end(); i++) {
 		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
 		_ScheduleTransition(&params[i->first], buf, G->iniParams[i->first.idx].*i->first.component,
-				i->second, now, time, transition_type);
+				i->second.evaluate<HackerDevice, HackerContext>(nullptr, wrapper), now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
 		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
-				j->second, now, time, transition_type);
+				j->second.evaluate<HackerDevice, HackerContext>(nullptr, wrapper), now, time, transition_type);
 	}
 	LogInfo("\n");
 }
@@ -763,6 +883,88 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 	char buf[8];
 	OverrideParams::iterator i;
 	OverrideVars::iterator j;
+
+	LogInfoNoNL(" Override");
+	if (time) {
+		LogInfoNoNL(" transition: %ims", time);
+		LogInfoNoNL(" transition_type: %s",
+			lookup_enum_name<const char*, TransitionType>(TransitionTypeNames, transition_type));
+	}
+
+	if (target_separation != FLT_MAX) {
+		current = G->dm_separation;
+		_ScheduleTransition(&separation, "separation", current, target_separation, now, time, transition_type);
+	}
+	if (target_convergence != FLT_MAX) {
+		current = G->dm_convergence;
+		_ScheduleTransition(&convergence, "convergence", current, target_convergence, now, time, transition_type);
+	}
+	for (i = targets->begin(); i != targets->end(); i++) {
+		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
+		_ScheduleTransition(&params[i->first], buf, G->iniParams[i->first.idx].*i->first.component,
+			i->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, wrapper), now, time, transition_type);
+	}
+	for (j = var_targets->begin(); j != var_targets->end(); j++) {
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+			j->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, wrapper), now, time, transition_type);
+	}
+	LogInfo("\n");
+}
+void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
+		float target_separation, float target_convergence,
+		std::map<OverrideParam, float> *targets,
+		std::map<CommandListVariable*, float> *var_targets,
+		int time, TransitionType transition_type)
+{
+	ULONGLONG now = GetTickCount64();
+	NvAPI_Status err;
+	float current;
+	char buf[8];
+	std::map<OverrideParam, float>::iterator i;
+	std::map<CommandListVariable*, float>::iterator j;
+
+	LogInfoNoNL(" Override");
+	if (time) {
+		LogInfoNoNL(" transition: %ims", time);
+		LogInfoNoNL(" transition_type: %s",
+			lookup_enum_name<const char *, TransitionType>(TransitionTypeNames, transition_type));
+	}
+
+	if (target_separation != FLT_MAX) {
+		err = Profiling::NvAPI_Stereo_GetSeparation(wrapper->mStereoHandle, &current);
+		if (err != NVAPI_OK)
+			LogDebug("    Stereo_GetSeparation failed: %i\n", err);
+		_ScheduleTransition(&separation, "separation", current, target_separation, now, time, transition_type);
+	}
+	if (target_convergence != FLT_MAX) {
+		err = Profiling::NvAPI_Stereo_GetConvergence(wrapper->mStereoHandle, &current);
+		if (err != NVAPI_OK)
+			LogDebug("    Stereo_GetConvergence failed: %i\n", err);
+		_ScheduleTransition(&convergence, "convergence", current, target_convergence, now, time, transition_type);
+	}
+	for (i = targets->begin(); i != targets->end(); i++) {
+		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
+		_ScheduleTransition(&params[i->first], buf, G->iniParams[i->first.idx].*i->first.component,
+				i->second, now, time, transition_type);
+	}
+	for (j = var_targets->begin(); j != var_targets->end(); j++) {
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+				j->second, now, time, transition_type);
+	}
+	LogInfo("\n");
+}
+void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
+	float target_separation, float target_convergence,
+	std::map<OverrideParam, float>* targets,
+	std::map<CommandListVariable*, float>* var_targets,
+	int time, TransitionType transition_type)
+{
+	ULONGLONG now = GetTickCount64();
+	NvAPI_Status err;
+	float current;
+	char buf[8];
+	std::map<OverrideParam, float>::iterator i;
+	std::map<CommandListVariable*, float>::iterator j;
 
 	LogInfoNoNL(" Override");
 	if (time) {
@@ -1088,7 +1290,7 @@ void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
 	NvAPI_Status err;
 	float val;
 
-	if (preset->mOverrideSeparation != FLT_MAX) {
+	if (preset->mOverrideSeparation) {
 		if (CurrentTransition.separation.time != -1) {
 			val = CurrentTransition.separation.target;
 		}
@@ -1099,7 +1301,7 @@ void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
 		separation.Save(val);
 	}
 
-	if (preset->mOverrideConvergence != FLT_MAX) {
+	if (preset->mOverrideConvergence) {
 		if (CurrentTransition.convergence.time != -1) {
 			val = CurrentTransition.convergence.target;
 		}
@@ -1139,7 +1341,7 @@ void OverrideGlobalSave::Save(HackerDevice *wrapper, Override *preset)
 	NvAPI_Status err;
 	float val;
 
-	if (preset->mOverrideSeparation != FLT_MAX) {
+	if (preset->mOverrideSeparation) {
 		if (CurrentTransition.separation.time != -1) {
 			val = CurrentTransition.separation.target;
 		} else {
@@ -1153,7 +1355,7 @@ void OverrideGlobalSave::Save(HackerDevice *wrapper, Override *preset)
 		separation.Save(val);
 	}
 
-	if (preset->mOverrideConvergence != FLT_MAX) {
+	if (preset->mOverrideConvergence) {
 		if (CurrentTransition.convergence.time != -1) {
 			val = CurrentTransition.convergence.target;
 		} else {
@@ -1216,9 +1418,9 @@ void OverrideGlobalSave::Restore(Override *preset)
 	// value, even if keys were held and released in a bad order, or a
 	// local value was saved in the middle of a transition.
 
-	if (preset->mOverrideSeparation != FLT_MAX)
+	if (preset->mOverrideSeparation)
 		separation.Restore(&preset->mUserSeparation);
-	if (preset->mOverrideConvergence != FLT_MAX)
+	if (preset->mOverrideConvergence)
 		convergence.Restore(&preset->mUserConvergence);
 
 	for (auto next = begin(params), i = next; i != end(params); i = next) {

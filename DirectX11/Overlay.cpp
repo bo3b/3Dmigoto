@@ -263,7 +263,7 @@ void BaseOverlay::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (!G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -513,6 +513,24 @@ void OverlayD3D9::_Draw(void)
 		DrawOutlinedString(mFont.get(), c, textPosition, Gdiplus::Color::LimeGreen);
 	drawing_end:
 		mFont->EndDrawing();
+	}
+	else if (G->show_stereo_params)
+	{
+		hr = mFont->BeginDrawing();
+		if (FAILED(hr))
+			return;
+		// Bottom of screen
+		char c[MAX_PATH];
+		_CreateStereoInfoString(osdString);
+		wcstombs(c, osdString, MAX_PATH);
+		hr = mFont->GetTextExtent(c, &strSize);
+		if (FAILED(hr))
+			mFont->EndDrawing();
+		else
+		{
+			textPosition = Vector2(float(mResolution.x - strSize.cx) / 2, float(mResolution.y - strSize.cy - 10));
+			DrawOutlinedString(mFont.get(), c, textPosition, Gdiplus::Color::LimeGreen);
+		}
 	}
 
 	if (has_notice) {

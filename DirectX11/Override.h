@@ -65,8 +65,8 @@ static inline bool operator<(const OverrideParam &lhs, const OverrideParam &rhs)
 	return ((uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(lhs.component)) <
 	        (uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(rhs.component)));
 }
-typedef std::map<OverrideParam, float> OverrideParams;
-typedef std::map<CommandListVariable*, float> OverrideVars;
+typedef std::map<OverrideParam, CommandListExpression> OverrideParams;
+typedef std::map<CommandListVariable*, CommandListExpression> OverrideVars;
 
 class OverrideBase
 {
@@ -92,23 +92,27 @@ protected:
 public:
 	OverrideParams mOverrideParams;
 	OverrideVars mOverrideVars;
-	float mOverrideSeparation;
-	float mOverrideConvergence;
+	bool mOverrideSeparation;
+	bool mOverrideConvergence;
+	CommandListExpression mSeparation;
+	CommandListExpression mConvergence;
 
-	OverrideParams mSavedParams;
-	OverrideVars mSavedVars;
+	std::map<OverrideParam, float> mSavedParams;
+	std::map<CommandListVariable*, float> mSavedVars;
 	float mUserSeparation;
 	float mUserConvergence;
 
 	Override();
-	Override(OverrideParams *params, OverrideVars *vars, float separation,
-		 float convergence, int transition, int release_transition,
+	Override(OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence, CommandListExpression separation,
+		 CommandListExpression convergence, int transition, int release_transition,
 		 TransitionType transition_type,
 		 TransitionType release_transition_type,
 		 bool is_conditional, CommandListExpression condition,
 		 CommandList activate_command_list, CommandList deactivate_command_list) :
-		mOverrideSeparation(separation),
-		mOverrideConvergence(convergence),
+		mOverrideSeparation(overrideSeparation),
+		mOverrideConvergence(overrideConvergence),
+		mSeparation(separation),
+		mConvergence(convergence),
 		transition(transition),
 		release_transition(release_transition),
 		transition_type(transition_type),
@@ -130,6 +134,7 @@ public:
 	template<class HackerDevice, class HackerContext>
 	void Toggle(HackerDevice *device);
 	bool MatchesCurrent(HackerDevice *device);
+	bool MatchesCurrent(HackerDeviceDirectMode* device);
 };
 
 class KeyOverrideBase : public virtual OverrideBase, public InputListener
@@ -146,14 +151,14 @@ public:
 		Override(),
 		type(type)
 	{}
-	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars,
-			float separation, float convergence,
+	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence,
+			CommandListExpression separation, CommandListExpression convergence,
 			int transition, int release_transition,
 			TransitionType transition_type,
 			TransitionType release_transition_type,
 			bool is_conditional, CommandListExpression condition,
 			CommandList activate_command_list, CommandList deactivate_command_list) :
-		Override(params, vars, separation, convergence,
+		Override(params, vars, overrideSeparation, overrideConvergence, separation, convergence,
 				transition, release_transition,
 				transition_type, release_transition_type,
 				is_conditional, condition,
@@ -188,6 +193,7 @@ public:
 	void BackEvent(HackerDevice *device);
 	void BackEvent(HackerDeviceDirectMode* device);
 	void UpdateCurrent(HackerDevice *device);
+	void UpdateCurrent(HackerDeviceDirectMode* device);
 };
 
 class KeyOverrideCycleBack : public InputListener
@@ -261,6 +267,14 @@ public:
 	void ScheduleTransition(HackerDeviceDirectMode* wrapper,
 		float target_separation, float target_convergence,
 		OverrideParams* targets, OverrideVars* vars,
+		int time, TransitionType transition_type);
+	void ScheduleTransition(HackerDevice* wrapper,
+		float target_separation, float target_convergence,
+		std::map<OverrideParam, float>* targets, std::map<CommandListVariable*, float>* vars,
+		int time, TransitionType transition_type);
+	void ScheduleTransition(HackerDeviceDirectMode* wrapper,
+		float target_separation, float target_convergence,
+		std::map<OverrideParam, float>* targets, std::map<CommandListVariable*, float>* vars,
 		int time, TransitionType transition_type);
 	void UpdatePresets(HackerDevice *wrapper);
 	void UpdatePresets(HackerDeviceDirectMode* wrapper);

@@ -577,7 +577,7 @@ struct Globals
 	bool matrix_analyzer;
 	INT64 fps_monitor_interval;
 	bool show_fps_monitor;
-
+	bool show_stereo_params;
 
 	UINT hunting;
 	bool fix_enabled;
@@ -925,6 +925,7 @@ struct Globals
 		matrix_analyzer(false),
 		fps_monitor_interval(1),
 		show_fps_monitor(false),
+		show_stereo_params(false),
 
 		load_library_redirect(2),
 		enable_hooks(EnableHooks::INVALID),

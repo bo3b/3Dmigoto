@@ -1495,6 +1495,16 @@ public:
 	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 };
 
+class ShowOverlayStereoParamsCommand : public CommandListCommand {
+public:
+	CommandListExpression expression;
+	ShowOverlayStereoParamsCommand() :
+		expression(CommandListExpression())
+	{}
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+};
+
 void RunCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list, DrawCallInfo *call_info,

@@ -948,6 +948,21 @@ bail:
 	delete operation;
 	return false;
 }
+static bool ParseShowOverlayStereoParamsCommand(const wchar_t* section,
+	const wchar_t* key, wstring* val,
+	CommandList* explicit_command_list,
+	CommandList* pre_command_list,
+	CommandList* post_command_list, 
+	const wstring* ini_namespace)
+{
+	ShowOverlayStereoParamsCommand* operation = new ShowOverlayStereoParamsCommand();
+	if (operation->expression.parse(val, ini_namespace, pre_command_list->scope))
+		return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	goto bail;
+bail:
+	delete operation;
+	return false;
+}
 
 static bool ParsePerDrawStereoOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val,
@@ -1114,6 +1129,9 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 
 	if (!wcscmp(key, L"dump"))
 		return ParseFrameAnalysisDump(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+
+	if (!wcscmp(key, L"show_stereo_params"))
+		return ParseShowOverlayStereoParamsCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"special")) {
 		if (!wcscmp(val->c_str(), L"upscaling_switch_bb"))
@@ -4079,7 +4097,7 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 	case ParamOverrideType::VALUE:
 		return val;
 	case ParamOverrideType::INI_PARAM:
-		if (state->mHackerDevice->GetHackerContext() == state->mHackerContext)
+		if (!state || (state->mHackerDevice->GetHackerContext() == state->mHackerContext))
 			return G->iniParams[param_idx].*param_component;
 		else
 		{
@@ -9861,3 +9879,15 @@ bool StagedResourceEvaluatable::optimise(HackerDeviceDirectMode* device, std::sh
 //{
 //	return !G->dm_stereo_enabled;
 //}
+
+void ShowOverlayStereoParamsCommand::run(CommandListState<HackerDevice, HackerContext>*state)
+{
+	float val = expression.evaluate(state);
+	G->show_stereo_params = (bool)val;
+
+}
+void ShowOverlayStereoParamsCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	float val = expression.evaluate(state);
+	G->show_stereo_params = (bool)val;
+}

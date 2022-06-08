@@ -248,6 +248,14 @@ inline void Overlay::__DrawOverlay(void)
 			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
 			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 		}
+		else if (G->show_stereo_params)
+		{
+			// Bottom of screen
+			reinterpret_cast<_Overlay*>(this)->CreateStereoInfoString(osdString);
+			strSize = mFont->MeasureString(osdString);
+			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
+		}
 
 		if (has_notice)
 			DrawNotices<Overlay>(&y);
