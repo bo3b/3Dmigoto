@@ -34,6 +34,7 @@ public:
 	//void Bound();
 	//void Unbound();
 	bool possibleGameResolution;
+	bool typeless_back_buffer;
 
 	//RenderTargetStereoMode m_rt_stereo_mode;
 	//bool mStereoRecreate;

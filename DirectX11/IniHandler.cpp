@@ -4342,7 +4342,7 @@ void LoadConfigFile()
 	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"stereo_params_show_hide", ToggleStereoParams, NULL, 0, NULL);
 	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 0, NULL);
-	G->create_fake_swap_chain_if_possible = GetIniBool(L"Device", L"create_fake_swap_chain_if_possible", true, NULL);
+	G->fake_back_buffer_mode = GetIniInt(L"Device", L"fake_back_buffer_mode", 1, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll

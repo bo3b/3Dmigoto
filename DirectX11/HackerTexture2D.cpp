@@ -609,7 +609,8 @@ HackerTexture2D::HackerTexture2D(ID3D11Texture2D * pOrigTexture2D, HackerDeviceD
 	multiple_depth_funcs_next_frame(false),
 	last_calculated_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS),
 	_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS),
-	_last_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS)//,
+	_last_depth_func(D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS), 
+	typeless_back_buffer(false)
 	//mCreateMode(createMode)
 {
 	orig_desc.MipLevels = mip_levels;
@@ -720,38 +721,7 @@ HRESULT HackerTexture2D::CreateUnorderedAccessView(const D3D11_UNORDERED_ACCESS_
 	HRESULT hr = S_OK;
 	D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
 	const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
-	mHackerDevice->uav_desc(&orig_desc, pDesc, pOrigDesc, &pNewDesc, &newDesc);
-	//D3D11_UNORDERED_ACCESS_VIEW_DESC newDesc;
-	//const D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc = pDesc;
-	//if (pDesc)
-	//	*pOrigDesc = *pDesc;
-	//else
-	//{
-	//	if (orig_desc.ArraySize == 1)
-	//	{
-	//		pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-	//		pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
-	//		pOrigDesc->Texture2D.MipSlice = 0;
-	//	}
-	//	else {
-	//		pOrigDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-	//		pOrigDesc->Format = MakeNonDSVFormat(orig_desc.Format);
-	//		pOrigDesc->Texture2DArray.MipSlice = 0;
-	//		pOrigDesc->Texture2DArray.ArraySize = orig_desc.ArraySize;
-	//		pOrigDesc->Texture1DArray.FirstArraySlice = 0;
-	//	}
-	//}
-	//if ((!pDesc && orig_desc.ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
-	//	newDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-	//	//if (m_is_back_buffer)
-	//	//	newDesc.Format = orig_desc.Format;
-	//	//else
-	//		newDesc.Format = pDesc ? pDesc->Format : MakeNonDSVFormat(orig_desc.Format);
-	//	newDesc.Texture2DArray.ArraySize = 1;
-	//	newDesc.Texture2DArray.FirstArraySlice = 0;
-	//	newDesc.Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
-	//	pNewDesc = &newDesc;
-	//}
+	mHackerDevice->uav_desc(&orig_desc, pDesc, pOrigDesc, &pNewDesc, &newDesc, typeless_back_buffer);
 	hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mOrigTexture2D, pNewDesc, ppUAV);
 	if (FAILED(hr)) {
 		LogDebug(" failed to create uav %i \n", hr);
@@ -852,10 +822,30 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 	if (m_rt_stereo_mode == RenderTargetStereoMode::Array) {
 		D3D11_RENDER_TARGET_VIEW_DESC leftDesc;
 		D3D11_RENDER_TARGET_VIEW_DESC rightDesc;
-		if (*ppDesc) {
-			*pNewDesc = mHackerDevice->rtv_desc(*ppDesc, this);
-			//if (m_is_back_buffer)
-				//pNewDesc->Format = orig_desc.Format;
+		if ((!(*ppDesc) && typeless_back_buffer) || (*ppDesc))
+		{
+			if ((!(*ppDesc) && typeless_back_buffer))
+			{
+				if (orig_desc.SampleDesc.Count > 1)
+				{
+					pNewDesc->ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
+					pNewDesc->Texture2DMSArray.ArraySize = 2;
+					pNewDesc->Texture2DMSArray.FirstArraySlice = 0;
+				}
+				else {
+					pNewDesc->ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+					pNewDesc->Texture2DArray.ArraySize = 2;
+					pNewDesc->Texture2DArray.FirstArraySlice = 0;
+					pNewDesc->Texture2DArray.MipSlice = 0;
+				}
+				pNewDesc->Format = orig_desc.Format;
+			}
+			else {
+				*pNewDesc = mHackerDevice->rtv_desc(*ppDesc, this);
+				if ((*ppDesc)->Format == DXGI_FORMAT_UNKNOWN && typeless_back_buffer)
+					pNewDesc->Format = orig_desc.Format;
+
+			}
 			*ppDesc = pNewDesc;
 			leftDesc = **ppDesc;
 			rightDesc = **ppDesc;
@@ -880,7 +870,7 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 			LogDebug(" failed to create rtv %i \n", hr);
 			return hr;
 		}
-		if (!(*ppDesc))
+		if (!(*ppDesc) && !typeless_back_buffer)
 		{
 			(*ppRTV)->GetDesc(&leftDesc);
 			rightDesc = leftDesc;
@@ -1029,8 +1019,8 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 		if (*ppDesc)
 		{
 			*pNewDesc = **ppDesc;
-			//if (m_is_back_buffer)
-				//pNewDesc->Format = orig_desc.Format;
+			if ((*ppDesc)->Format == DXGI_FORMAT_UNKNOWN && typeless_back_buffer)
+				pNewDesc->Format = orig_desc.Format;
 			switch ((*ppDesc)->ViewDimension)
 			{
 			case D3D11_SRV_DIMENSION_TEXTURE2D:
@@ -1452,6 +1442,7 @@ HackerBackBuffer::HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDevice
 {
 	pOrigTexture2D->AddRef();
 	geo11Ref = pOrigTexture2D->Release();
+	typeless_back_buffer = (G->fake_back_buffer_mode == 1);
 }
 
 HRESULT __stdcall HackerBackBuffer::QueryInterface(REFIID riid, void** ppvObject)

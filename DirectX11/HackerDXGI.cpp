@@ -427,6 +427,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	}
 	else {
+		new_desc.Format = MakeTypeless(bb_desc.Format);
 		new_desc.ArraySize *= 2;
 		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
@@ -476,7 +477,22 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		}
 		else // other modes need double width ShaderResourceView.
 		{
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, nullptr, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc;
+			srv_desc.Format = bb_desc.Format;
+			if (bb_desc.SampleDesc.Count == 1)
+			{
+				srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+				srv_desc.Texture2DArray.ArraySize = 2;
+				srv_desc.Texture2DArray.FirstArraySlice = 0;
+				srv_desc.Texture2DArray.MipLevels = 1;
+				srv_desc.Texture2DArray.MostDetailedMip = 0;
+			}
+			else {
+				srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
+				srv_desc.Texture2DMSArray.ArraySize = 2;
+				srv_desc.Texture2DMSArray.FirstArraySlice = 0;
+			}
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 			if (FAILED(hr))
 				LogDebug(" error creating back buffer shader resource view : %i \n", hr);
 			else
@@ -1343,7 +1359,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->create_fake_swap_chain_if_possible && G->gDirectMode > 1)
+	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
@@ -1424,7 +1440,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 {
 	Init(pSwapChain, pHackerDevice, pHackerContext);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->create_fake_swap_chain_if_possible && G->gDirectMode > 1)
+	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));

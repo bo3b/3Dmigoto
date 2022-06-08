@@ -3838,7 +3838,7 @@ void HackerDeviceDirectMode::cacheBytecode(char * pCode, SIZE_T & pCodeSize, wch
 	else
 		LogInfo("    error writing compiled shader to %S\n", fullpath);
 }
-void HackerDeviceDirectMode::uav_desc(D3D11_TEXTURE2D_DESC* pOrigResDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC** ppNewDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc)
+void HackerDeviceDirectMode::uav_desc(D3D11_TEXTURE2D_DESC* pOrigResDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pOrigDesc, const D3D11_UNORDERED_ACCESS_VIEW_DESC** ppNewDesc, D3D11_UNORDERED_ACCESS_VIEW_DESC* pNewDesc, bool typeless_back_buffer)
 {
 	if (pDesc)
 		*pOrigDesc = *pDesc;
@@ -3858,9 +3858,12 @@ void HackerDeviceDirectMode::uav_desc(D3D11_TEXTURE2D_DESC* pOrigResDesc, const 
 			pOrigDesc->Texture1DArray.FirstArraySlice = 0;
 		}
 	}
-	if ((!pDesc && pOrigResDesc->ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
+	if ((typeless_back_buffer && (!pDesc || pDesc && pDesc->Format == DXGI_FORMAT_UNKNOWN)) || (!pDesc && pOrigResDesc->ArraySize == 1) || (pDesc && pDesc->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2D)) {
 		pNewDesc->ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-		pNewDesc->Format = pDesc ? pDesc->Format : MakeNonDSVFormat(pOrigResDesc->Format);
+		if (typeless_back_buffer && (!pDesc || pDesc && pDesc->Format == DXGI_FORMAT_UNKNOWN))
+			pNewDesc->Format = MakeNonDSVFormat(pOrigResDesc->Format);
+		else
+			pNewDesc->Format = pDesc ? pDesc->Format : MakeNonDSVFormat(pOrigResDesc->Format);
 		pNewDesc->Texture2DArray.ArraySize = 1;
 		pNewDesc->Texture2DArray.FirstArraySlice = 0;
 		pNewDesc->Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;

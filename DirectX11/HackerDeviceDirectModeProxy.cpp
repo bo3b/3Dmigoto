@@ -989,7 +989,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateUnorderedAccessView(THIS_
 		if (type == D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE2D) {
 			D3D11_TEXTURE2D_DESC tex2DDesc;
 			reinterpret_cast<ID3D11Texture2D*>(pOrigResource)->GetDesc(&tex2DDesc);
-			mHackerDevice->uav_desc(&tex2DDesc, pDesc, &orig_desc, &pNewDesc, &newDesc);
+			mHackerDevice->uav_desc(&tex2DDesc, pDesc, &orig_desc, &pNewDesc, &newDesc, false);
 		}
 		hr = mOrigDevice1->CreateUnorderedAccessView(pOrigResource, pNewDesc, &pUAVView);
 		if (FAILED(hr))
