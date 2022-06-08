@@ -427,7 +427,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
 	}
 	else {
-		new_desc.Format = MakeTypeless(bb_desc.Format);
+		if (G->fake_back_buffer_mode != 0)
+			new_desc.Format = MakeTypeless(bb_desc.Format);
 		new_desc.ArraySize *= 2;
 		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);

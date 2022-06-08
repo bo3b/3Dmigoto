@@ -1442,7 +1442,7 @@ HackerBackBuffer::HackerBackBuffer(ID3D11Texture2D* pOrigTexture2D, HackerDevice
 {
 	pOrigTexture2D->AddRef();
 	geo11Ref = pOrigTexture2D->Release();
-	typeless_back_buffer = (G->fake_back_buffer_mode == 1);
+	typeless_back_buffer = (G->fake_back_buffer_mode == 1 || (G->fake_back_buffer_mode == 2 && !mHackerDevice->GetHackerSwapChain()->mFakeSwapChain1));
 }
 
 HRESULT __stdcall HackerBackBuffer::QueryInterface(REFIID riid, void** ppvObject)

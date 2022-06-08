@@ -223,7 +223,6 @@ class HackerUpscalingSwapChain : public HackerSwapChain
 {
 protected:
     ID3D11Texture2D* mFakeBackBuffer;
-    IDXGISwapChain1* mFakeSwapChain1;
     UINT             mActualBBWidth;
     UINT             mActualBBHeight;
     DXGI_FORMAT      mActualBBFormat;
@@ -233,7 +232,7 @@ protected:
     void Delete();
 
 public:
-	
+	IDXGISwapChain1* mFakeSwapChain1;
 	HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
 		DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight);
 	HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
