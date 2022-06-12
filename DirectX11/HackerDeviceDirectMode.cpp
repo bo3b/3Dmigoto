@@ -2404,65 +2404,68 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 	// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
 	// targeted by that swapchain, and that child window will not be visible.
 	//
-	// We don't need fullscreen for the DX9 path. Once a profile is set as Stereo, the DX9
-	// output will work windowed and not require exclusive fullscreen.  TODO: Do we need to
-	// support exclusive fullscreen at all for DX9 output? Windowed is much more compatible
-	// with current Win10 and Win11 both deprecate exclusive fullscreen.
+	// We don't always need fullscreen for the DX9 path. Once a profile is set as Stereo, the 
+	// DX9 output will work windowed and not require exclusive fullscreen.  However, it appears
+    // that for driver 5xx that only fullscreen will work, so we'll support it also.
 
-IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC *pOrigDesc)
+IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc)
 {
-    HRESULT             hr = E_FAIL;
-    IDirect3D9Ex*       d3d9;
-    IDirect3DDevice9Ex* device;
+    HRESULT               hr = E_FAIL;
+    IDirect3D9Ex*         d3d9;
+    IDirect3DDevice9Ex*   device9Ex;
+    D3DPRESENT_PARAMETERS d3d_pp    = {};
+    D3DDISPLAYMODEEX      d3dd_full = {};
 
-	D3DPRESENT_PARAMETERS d3dpp = {};
-	D3DDISPLAYMODEEX d3ddm = {};
-	d3dpp.Windowed = 1;
-	d3dpp.BackBufferFormat = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
-	//if (!pOrigDesc->Windowed)
-	//{
-	//	d3dpp.FullScreen_RefreshRateInHz = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+    // The key addition of making the DX9 device target the primary game window.
+    d3d_pp.hDeviceWindow            = G->hWnd;
 
-	//	d3ddm.Size = sizeof(D3DDISPLAYMODEEX);
-	//	d3ddm.Height = pDesc->BufferDesc.Height;
-	//	d3ddm.Width = pDesc->BufferDesc.Width;
-	//	d3ddm.Format = d3dpp.BackBufferFormat;// D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
-	//	d3ddm.RefreshRate = 120;// pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
-	//	d3ddm.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-	//}
-	//else  // windowed
-	{
-		d3dpp.FullScreen_RefreshRateInHz = 0;
-	}
-	if (pOrigDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD)
-		d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
-	else
-		d3dpp.SwapEffect = D3DSWAPEFFECT_FLIP;
+    d3d_pp.BackBufferCount          = pOrigDesc->BufferCount;
+    d3d_pp.BackBufferWidth          = pOrigDesc->BufferDesc.Width;
+    d3d_pp.BackBufferHeight         = pOrigDesc->BufferDesc.Height;
+    d3d_pp.BackBufferFormat         = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
 
-	d3dpp.EnableAutoDepthStencil = false;
-	d3dpp.BackBufferCount = pOrigDesc->BufferCount;
-	d3dpp.BackBufferHeight = pOrigDesc->BufferDesc.Height;
-	d3dpp.BackBufferWidth = pOrigDesc->BufferDesc.Width;
+    d3d_pp.MultiSampleQuality       = 0;                    // pDesc->SampleDesc.Quality;
+    d3d_pp.MultiSampleType          = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+    d3d_pp.EnableAutoDepthStencil   = false;
+    d3d_pp.PresentationInterval     = D3DPRESENT_INTERVAL_DEFAULT;
+    d3d_pp.Flags                    = D3D9PresentFlags(pOrigDesc->Flags);
 
-	// The key addition of making the DX9 device target the primary game window.
-	d3dpp.hDeviceWindow = G->hWnd;
-	d3dpp.MultiSampleQuality = 0;// pDesc->SampleDesc.Quality;
-	d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;// (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-	d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-	d3dpp.Flags = D3D9PresentFlags(pOrigDesc->Flags);
+    // There doesn't appear to be any reason to use flip effects, the games
+    // will always draw a new frame regardless.  Some flip modes also make
+    // the dx11 child window fail, so let's always use DISCARD.
+    d3d_pp.SwapEffect               = D3DSWAPEFFECT_DISCARD;
+
+    if (pOrigDesc->Windowed)
+    {
+        d3d_pp.Windowed                   = true;
+        d3d_pp.FullScreen_RefreshRateInHz = 0;  // Must be zero for windowed.
+    }
+    else
+    {
+        d3d_pp.Windowed                   = false;
+        d3d_pp.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
+
+        d3dd_full.Size                    = sizeof(D3DDISPLAYMODEEX);
+        d3dd_full.Width                   = d3d_pp.BackBufferWidth;
+        d3dd_full.Height                  = d3d_pp.BackBufferHeight;
+        d3dd_full.Format                  = d3d_pp.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+        d3dd_full.RefreshRate             = 120;                      // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+        d3dd_full.ScanLineOrdering        = D3DSCANLINEORDERING_UNKNOWN;
+    }
 
     // Create the D3D object, which is needed to create the D3DDevice.
     if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
         return nullptr;
 
     // Create the Direct3D device. Only doing windowed for now.
-    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING,
-                                         &d3dpp, nullptr, &device)))
+    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
         return nullptr;
 
-	LogInfo("direct_mode=nvidia_dx9 DX9 device created: %p", device);
+    d3d9->Release();
 
-    return device;
+    LogInfo("direct_mode=nvidia_dx9 DX9 device created: %p\n", device9Ex);
+
+    return device9Ex;
 }
 
 IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)

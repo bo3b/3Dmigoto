@@ -1677,7 +1677,9 @@ HWND create_child_window()
         return nullptr;
     }
 
-	return child_hwnd;
+    LogInfo("->Created child window for dx11: %#x\n\n", child_hwnd);
+
+    return child_hwnd;
     // TODO: save and dispose the child_hwnd
     // TODO: too much copy/paste here, lots of duplicate code.
 }
@@ -1793,7 +1795,12 @@ HRESULT __stdcall Hooked_CreateSwapChain(
             }
 
             // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
+			// We also force the swap mode to be DISCARD, because the window is a child,
+			// and the flip modes kick out errors in debug layer.
             pDesc->OutputWindow                 = child_hwnd;
+            pDesc->Windowed                     = true;	// DX11 swap chain is never full screen.
+            pDesc->SwapEffect                   = DXGI_SWAP_EFFECT_DISCARD;
+            pDesc->Flags                        = 0;	// Not allowing mode switch for this swap chain in dx9 mode.
             get_tls()->hooking_quirk_protection = true;
             hr                                  = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
             get_tls()->hooking_quirk_protection = false;
