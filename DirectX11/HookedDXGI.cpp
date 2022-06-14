@@ -814,69 +814,72 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 	get_tls()->upscaling_hooks_armed = true;
 	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, origSwapChain);
 }
-void wrap_swap_chain_d3d9(
-	IDXGIFactory *pFactory,
-	HackerDeviceDirectMode *hackerDevice,
-	IDirect3DSwapChain9Ex *pSwapChain,
-	DXGI_SWAP_CHAIN_DESC *overrideSwapChainDesc,
-	DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, 
-	HackerSwapChain **ppHackerSwapChain)
+
+    // Called from CreateSwapChain path. DX9 mode only.
+// It seems like this should just be part of the constructor.
+
+HRESULT wrap_swap_chain_d3d9(
+    IDXGIFactory*                   pFactory,
+    HackerDeviceDirectMode*         hackerDevice,
+    IDirect3DDevice9Ex*             pDevice9Ex,
+    DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
+    DXGI_SWAP_CHAIN_DESC*           origSwapChainDesc,
+    IDXGISwapChain*                 pDX11SwapChain,     // __in Original DX11 swapchain
+    HackerSwapChainDirectModeD3D9** ppHackerSwapChain)  // __out wrapped swapchain
 {
-	HackerContextDirectMode *hackerContext = NULL;
-	HackerSwapChain *swapchainWrap = NULL;
-	//IDXGISwapChain1 *origSwapChain = NULL;
+    HackerSwapChainDirectModeD3D9* swapchainWrap = NULL;
+    IDXGISwapChain1*               pDX11SwapChain1;
 
-	if (!hackerDevice || !pSwapChain || !ppHackerSwapChain)
-		return;
+    if (!hackerDevice || !pDX11SwapChain || !ppHackerSwapChain)
+        return E_INVALIDARG;
 
-	//// Always upcast to IDXGISwapChain1 whenever possible.
-	//// If the upcast fails, that means we have a normal IDXGISwapChain,
-	//// but we'll still store it as an IDXGISwapChain1.  It's a little
-	//// weird to reinterpret this way, but should cause no problems in
-	//// the Win7 no platform_udpate case.
-	//if (SUCCEEDED((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&origSwapChain))))
-	//	(*ppSwapChain)->Release();
-	//else
-	//	origSwapChain = reinterpret_cast<IDXGISwapChain1*>(*ppSwapChain);
+    // Original swapchain has been successfully created. Now we want to
+    // wrap the returned swapchain as HackerSwapChainDirectModeD3D9.
 
-	hackerContext = hackerDevice->GetHackerContext();
+    // TODO: Not sure we'll need upscaling for DX9 output.  The dx11 chain
+    // will be whatever the game wants, and it's surface copied over to the
+    // dx9 chain, where it can be stretched to fit fullscreen of whatever
+    // monitor is set to.
+    //if (G->SCREEN_UPSCALING == 0)		// Normal case
+    //{
 
-	// Original swapchain has been successfully created. Now we want to
-	// wrap the returned swapchain as either HackerSwapChain or HackerUpscalingSwapChain.
+    // Always upcast to IDXGISwapChain1 whenever possible.
+    // If the upcast fails, that means we have a normal IDXGISwapChain,
+    // but we'll still store it as an IDXGISwapChain1.  It's a little
+    // weird to reinterpret this way, but should cause no problems in
+    // the Win7 no platform_udpate case.
+    if (SUCCEEDED((pDX11SwapChain)->QueryInterface(IID_PPV_ARGS(&pDX11SwapChain1))))
+        (pDX11SwapChain)->Release();
+    else
+        pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(pDX11SwapChain);
 
-	//if (G->SCREEN_UPSCALING == 0)		// Normal case
-	//{
-		swapchainWrap = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
-		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", swapchainWrap, pSwapChain);
-	//}
-	//else								// Upscaling case
-	//{
-		//TO DO
-		//swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
-		//	origSwapChainDesc, origSwapChainDesc->SwapEffect, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
-		//LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
+    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(pFactory, hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, pDX11SwapChain1, overrideSwapChainDesc);
 
-		//if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
-		//{
-		//	// Some games react very strange (like render nothing) if set full screen state is called here)
-		//	// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-		//	// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-		//	origSwapChain->SetFullscreenState(TRUE, nullptr);
-		//}
-	//}
+    //}
+    //else								// Upscaling case
+    //{
+    //TO DO
+    //swapchainWrap = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
+    //	origSwapChainDesc, origSwapChainDesc->SwapEffect, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
+    //LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swapchainWrap, origSwapChain);
 
-	//// For 3DMigoto's crash handler emergency switch to windowed mode function:
-	//if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
-	//	last_fullscreen_swap_chain = origSwapChain;
+    // TODO: possibly want this, but it would need to ResetEx instead.
+    //// For 3DMigoto's crash handler emergency switch to windowed mode function:
+    //if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
+    //	last_fullscreen_swap_chain = origSwapChain;
 
-	// When creating a new swapchain, we can assume this is the game creating
-	// the most important object. Return the wrapped swapchain to the game so it
-	// will call our Present.
-	*ppHackerSwapChain = swapchainWrap;
-	Clip(!origSwapChainDesc->Windowed);
-	get_tls()->upscaling_hooks_armed = true;
-	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pSwapChain);
+    // TODO: not sure about these cursor handling for fullscreen.
+    //Clip(!origSwapChainDesc->Windowed);
+    // TODO: not sure we need upscaling hook protection.
+    get_tls()->upscaling_hooks_armed = true;
+
+    // When creating a new swapchain, we can assume this is the game creating
+    // the most important object. Return the wrapped swapchain to the game so it
+    // will call our Present.
+    *ppHackerSwapChain               = swapchainWrap;
+    LogInfo("-> HackerSwapChainDirectModeD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pDX11SwapChain);
 }
+
 //static void wrap_factory2_swap_chain(
 //		_In_ HackerDevice *hackerDevice,
 //		_Out_ IDXGISwapChain1 **ppSwapChain,
@@ -964,7 +967,8 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	//hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
 	//if (G->SCREEN_UPSCALING == 0)		// Normal case
 	//{
-		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
+
+//		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", hackerSwapChain, pSwapChain);
 	//}
 	//else								// Upscaling case
@@ -1741,7 +1745,9 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	/* [annotation][out] */
 	_Out_  IDXGISwapChain **ppSwapChain)
 {
-	if (get_tls()->hooking_quirk_protection) {
+	HRESULT hr;
+
+    if (get_tls()->hooking_quirk_protection) {
 		LogInfo("Hooking Quirk: Unexpected call back into IDXGIFactory::CreateSwapChain, passing through\n");
 		// Known case: DirectX implements D3D11CreateDeviceAndSwapChain
 		//             by calling DXGIFactory::CreateSwapChain (if
@@ -1770,16 +1776,21 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
 
 	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
-	HRESULT hr;
+
 	if (dm)
 	{
+        HackerDeviceDirectMode* hacker_device_direct_mode = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice);
+
+	    // Direct Mode using DX9 output for 5xx drivers.
+		// 3D Vision only works in fullscreen mode.
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
+
 			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
 	        IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
             if (dx9_device == nullptr)
                 return E_FAIL;
-	        hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
+	        hr = hacker_device_direct_mode->InitD3D9Ex(dx9_device);
 	        if (FAILED(hr))
 	        {
 		        LogInfo("->Failed result %#x\n\n", hr);
@@ -1787,6 +1798,8 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 		        //goto out_release;
 	        }
 
+			// Create the child window that will be the output target for the DX11 swapchain.
+			// We need a window as both apis in the same window doesn't work.
 		    HWND child_hwnd = create_child_window();
             if (child_hwnd == nullptr)
             {
@@ -1795,14 +1808,17 @@ HRESULT __stdcall Hooked_CreateSwapChain(
             }
 
             // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
-			// We also force the swap mode to be DISCARD, because the window is a child,
-			// and the flip modes kick out errors in debug layer.
+            // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
+            // and this seems best from testing.
             pDesc->OutputWindow                 = child_hwnd;
-            pDesc->Windowed                     = true;	// DX11 swap chain is never full screen.
-            pDesc->SwapEffect                   = DXGI_SWAP_EFFECT_DISCARD;
-            pDesc->Flags                        = 0;	// Not allowing mode switch for this swap chain in dx9 mode.
+            pDesc->Windowed                     = true;  // DX11 swap chain is never full screen.
+            pDesc->SwapEffect                   = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            pDesc->BufferCount                  = 2;  // TODO: are we sure we want to override game values?
+            pDesc->Flags                        = 0;  // Not allowing mode switch for this swap chain in dx9 mode.
             get_tls()->hooking_quirk_protection = true;
-            hr                                  = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+            {
+                hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+            }
             get_tls()->hooking_quirk_protection = false;
             if (FAILED(hr))
             {
@@ -1812,9 +1828,19 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
             IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
             LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+
             analyse_iunknown(retChain);
 
-			wrap_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc, &origSwapChainDesc);
+			HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+			hr = wrap_swap_chain_d3d9(This, hacker_device_direct_mode, dx9_device, pDesc, &origSwapChainDesc, retChain, &wrapped_swap_chain);
+            if (FAILED(hr))
+            {
+                LogInfo("->Failed result %#x\n\n", hr);
+                goto out_release;
+            }
+
+			// Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+            *ppSwapChain = wrapped_swap_chain;
 		}
 		else // not dx9
 		{
@@ -1863,12 +1889,13 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 		wrap_swap_chain(hackerDevice, ppSwapChain, pDesc, &origSwapChainDesc);
 	}
-	LogInfo("->IDXGIFactory::CreateSwapChain return result %#x\n\n", hr);
 
 out_release:
-	*pDesc = origSwapChainDesc;
+    *pDesc = origSwapChainDesc;
 	if (hackerDevice)
 		hackerDevice->Release();
+
+	LogInfo("->IDXGIFactory::CreateSwapChain return result %#x\n\n", hr);
 
     return hr;
 }

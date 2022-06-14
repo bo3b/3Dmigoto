@@ -67,6 +67,8 @@
 #include "HackerDXGI.h"
 #include <d3d11_4.h>
 
+    // Map DXGI flags to closest D3DPRESENT variants
+
 DWORD D3D9PresentFlags(UINT D3D11Flags)
 {
 	DWORD D3D9Flags = 0;
@@ -80,6 +82,11 @@ DWORD D3D9PresentFlags(UINT D3D11Flags)
 		D3D9Flags |= D3DPRESENTFLAG_VIDEO;
 	return D3D9Flags;
 }
+
+    // Convert from DXGI/DX11 formats to DX9/D3DFormats
+    // TODO: Some formats are not directly mappable.
+    // Revisit when we find games that don't map.
+
 D3DFORMAT D3D9BackBufferFormat(DXGI_FORMAT format)
 {
 	switch (format)
@@ -2349,9 +2356,9 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 	if (FAILED(hr = pSwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &mD3D9BackBuffer)))
 		return hr;
 	pSwapChain->Release();
-	mD3D9BackBuffer->Release();
 	if (FAILED(hr = mD3D9Device->SetRenderTarget(0, mD3D9BackBuffer)))
 		return hr;
+	mD3D9BackBuffer->Release();
 	if (FAILED(hr = mD3D9Device->SetVertexShader(mFullScreenQuadD3D9VS)))
 		return hr;
 	if (FAILED(hr = mD3D9Device->SetVertexDeclaration(mD3D9VertexDeclaration)))
@@ -2404,9 +2411,9 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 	// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
 	// targeted by that swapchain, and that child window will not be visible.
 	//
-	// We don't always need fullscreen for the DX9 path. Once a profile is set as Stereo, the 
-	// DX9 output will work windowed and not require exclusive fullscreen.  However, it appears
-    // that for driver 5xx that only fullscreen will work, so we'll support it also.
+	// We do always need fullscreen for the DX9 path. It appears that for driver 5xx
+	// that only fullscreen will work, so we'll support it mainly.  As part of this,
+    // we only make the DX9 swapchain fullscreen with ResetEx, leaving the DX11 as is.
 
 IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc)
 {
@@ -2432,9 +2439,12 @@ IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC
 
     // There doesn't appear to be any reason to use flip effects, the games
     // will always draw a new frame regardless.  Some flip modes also make
-    // the dx11 child window fail, so let's always use DISCARD.
+    // the dx11 child window fail, so let's always use DISCARD. ???
+	// Test app suggests using FLIPEX is best for 3D Vision on 5xx.
+	// However DISCARD also seems to work, and FLIP doesn't matter for fullscreen.
     d3d_pp.SwapEffect               = D3DSWAPEFFECT_DISCARD;
 
+	// We might want to force always fullscreen here.
     if (pOrigDesc->Windowed)
     {
         d3d_pp.Windowed                   = true;
@@ -2457,13 +2467,13 @@ IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC
     if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
         return nullptr;
 
-    // Create the Direct3D device. Only doing windowed for now.
+    // Create the Direct3D device.
     if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
         return nullptr;
 
     d3d9->Release();
 
-    LogInfo("direct_mode=nvidia_dx9 DX9 device created: %p\n", device9Ex);
+    LogInfo("  direct_mode=nvidia_dx9 DX9 device created: %p\n", device9Ex);
 
     return device9Ex;
 }
@@ -2681,6 +2691,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 
 	return BindD3D9();
 }
+
 HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 {
 	HRESULT hr;

@@ -151,6 +151,7 @@ D3DFORMAT D3D9BackBufferFormat(DXGI_FORMAT format);
 //D3DFORMAT D3D9DisplayModeFormat(DXGI_FORMAT format);
 DXGI_FORMAT D3D11_D3D9_BackBufferSharedSurfaceFormat(DXGI_FORMAT format);
 //D3DSCANLINEORDERING D3D9ScanlineOrdering(DXGI_MODE_SCANLINE_ORDER ScanlineOrdering);
+
 class HackerDeviceDirectMode : public HackerDevice
 {
 private:
@@ -295,8 +296,7 @@ public:
 
 	template <class ID3D11Shader,
 		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)
-	>
+			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType,
 			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
 

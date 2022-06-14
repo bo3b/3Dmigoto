@@ -244,6 +244,7 @@ public:
 	HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext,
 		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc,
 		UINT newWidth, UINT newHeight);
+
 	//~HackerUpscalingSwapChain();
 
 private:
@@ -337,6 +338,8 @@ public:
 		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
 		UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc);
 
+    HackerSwapChainDirectMode(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height);
+
 	void DrawOverlay();
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
@@ -391,6 +394,7 @@ public:
 		/* [annotation][in] */
 		_In_  const DXGI_PRESENT_PARAMETERS* pPresentParameters);
 };
+
 class HackerSwapChainDirectModeD3D9 : public HackerSwapChainDirectMode
 {
 //private:
@@ -409,8 +413,11 @@ public:
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
 	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
-	HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput,  IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
-	HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode*pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC *pDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
+
+	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput,  IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
+	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode*pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC *pDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
+    HackerSwapChainDirectModeD3D9(IDXGIFactory* pFactory, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
+
 	void DrawOverlay();
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
 
