@@ -21,6 +21,9 @@ class BaseOverlay;
 
 void InstallWindowPosHooks();
 void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain);
+
+void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc);
+
 // -----------------------------------------------------------------------------
 // Hierarchy:
 //	HackerSwapChain -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown
@@ -41,7 +44,7 @@ public:
 	std::vector<HackerTexture2D*> mHackerBackBuffers;*/
 	HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
 	HackerSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext);
-	HackerSwapChain() : mOrigSwapChain1(nullptr) {};
+	HackerSwapChain() : mOrigSwapChain1(nullptr), mOverlay(nullptr) {};
 
 	void DrawOverlay();
 	//~HackerSwapChain() {};
@@ -412,7 +415,6 @@ public:
 	DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
-	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
 
 	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput,  IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
 	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode*pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC *pDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
@@ -434,52 +436,52 @@ public:
 
 	//HRESULT CreateScaledResources(D3D11_TEXTURE2D_DESC *pDesc);
 	/** IUnknown **/
-	HRESULT STDMETHODCALLTYPE QueryInterface(
-		/* [in] */ REFIID riid,
-		/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject);
+	//HRESULT STDMETHODCALLTYPE QueryInterface(
+	//	/* [in] */ REFIID riid,
+	//	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject);
 
-	ULONG STDMETHODCALLTYPE AddRef(void);
+	//ULONG STDMETHODCALLTYPE AddRef(void);
 
 	ULONG STDMETHODCALLTYPE Release(void);
 
 
 	/** IDXGIObject **/
 
-	HRESULT STDMETHODCALLTYPE SetPrivateData(
-		/* [annotation][in] */
-		_In_  REFGUID Name,
-		/* [in] */ UINT DataSize,
-		/* [annotation][in] */
-		_In_reads_bytes_(DataSize)  const void *pData);
+	//HRESULT STDMETHODCALLTYPE SetPrivateData(
+	//	/* [annotation][in] */
+	//	_In_  REFGUID Name,
+	//	/* [in] */ UINT DataSize,
+	//	/* [annotation][in] */
+	//	_In_reads_bytes_(DataSize)  const void *pData);
 
-	HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(
-		/* [annotation][in] */
-		_In_  REFGUID Name,
-		/* [annotation][in] */
-		_In_  const IUnknown *pUnknown);
+	//HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(
+	//	/* [annotation][in] */
+	//	_In_  REFGUID Name,
+	//	/* [annotation][in] */
+	//	_In_  const IUnknown *pUnknown);
 
-	HRESULT STDMETHODCALLTYPE GetPrivateData(
-		/* [annotation][in] */
-		_In_  REFGUID Name,
-		/* [annotation][out][in] */
-		_Inout_  UINT *pDataSize,
-		/* [annotation][out] */
-		_Out_writes_bytes_(*pDataSize)  void *pData);
+	//HRESULT STDMETHODCALLTYPE GetPrivateData(
+	//	/* [annotation][in] */
+	//	_In_  REFGUID Name,
+	//	/* [annotation][out][in] */
+	//	_Inout_  UINT *pDataSize,
+	//	/* [annotation][out] */
+	//	_Out_writes_bytes_(*pDataSize)  void *pData);
 
-	HRESULT STDMETHODCALLTYPE GetParent(
-		/* [annotation][in] */
-		_In_  REFIID riid,
-		/* [annotation][retval][out] */
-		_Out_  void **ppParent);
+	//HRESULT STDMETHODCALLTYPE GetParent(
+	//	/* [annotation][in] */
+	//	_In_  REFIID riid,
+	//	/* [annotation][retval][out] */
+	//	_Out_  void **ppParent);
 
 
 	/** IDXGIDeviceSubObject **/
 
-	HRESULT STDMETHODCALLTYPE GetDevice(
-		/* [annotation][in] */
-		_In_  REFIID riid,
-		/* [annotation][retval][out] */
-		_Out_  void **ppDevice);
+	//HRESULT STDMETHODCALLTYPE GetDevice(
+	//	/* [annotation][in] */
+	//	_In_  REFIID riid,
+	//	/* [annotation][retval][out] */
+	//	_Out_  void **ppDevice);
 
 
 	/** IDXGISwapChain **/
@@ -488,12 +490,12 @@ public:
 		/* [in] */ UINT SyncInterval,
 		/* [in] */ UINT Flags);
 
-	HRESULT STDMETHODCALLTYPE GetBuffer(
-		/* [in] */ UINT Buffer,
-		/* [annotation][in] */
-		_In_  REFIID riid,
-		/* [annotation][out][in] */
-		_Out_  void **ppSurface);
+	//HRESULT STDMETHODCALLTYPE GetBuffer(
+	//	/* [in] */ UINT Buffer,
+	//	/* [annotation][in] */
+	//	_In_  REFIID riid,
+	//	/* [annotation][out][in] */
+	//	_Out_  void **ppSurface);
 
 	HRESULT STDMETHODCALLTYPE SetFullscreenState(
 		/* [in] */ BOOL Fullscreen,
@@ -506,9 +508,9 @@ public:
 		/* [annotation][out] */
 		_Out_opt_  IDXGIOutput **ppTarget);
 
-	HRESULT STDMETHODCALLTYPE GetDesc(
-		/* [annotation][out] */
-		_Out_  DXGI_SWAP_CHAIN_DESC *pDesc);
+	//HRESULT STDMETHODCALLTYPE GetDesc(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_SWAP_CHAIN_DESC *pDesc);
 
 	HRESULT STDMETHODCALLTYPE ResizeBuffers(
 		/* [in] */ UINT BufferCount,
@@ -521,38 +523,38 @@ public:
 		/* [annotation][in] */
 		_In_  const DXGI_MODE_DESC *pNewTargetParameters);
 
-	HRESULT STDMETHODCALLTYPE GetContainingOutput(
-		/* [annotation][out] */
-		_Out_  IDXGIOutput **ppOutput);
+	//HRESULT STDMETHODCALLTYPE GetContainingOutput(
+	//	/* [annotation][out] */
+	//	_Out_  IDXGIOutput **ppOutput);
 
-	HRESULT STDMETHODCALLTYPE GetFrameStatistics(
-		/* [annotation][out] */
-		_Out_  DXGI_FRAME_STATISTICS *pStats);
+	//HRESULT STDMETHODCALLTYPE GetFrameStatistics(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_FRAME_STATISTICS *pStats);
 
-	HRESULT STDMETHODCALLTYPE GetLastPresentCount(
-		/* [annotation][out] */
-		_Out_  UINT *pLastPresentCount);
+	//HRESULT STDMETHODCALLTYPE GetLastPresentCount(
+	//	/* [annotation][out] */
+	//	_Out_  UINT *pLastPresentCount);
 
 
 	/** IDXGISwapChain1 **/
 
-	HRESULT STDMETHODCALLTYPE GetDesc1(
-		/* [annotation][out] */
-		_Out_  DXGI_SWAP_CHAIN_DESC1 *pDesc);
+	//HRESULT STDMETHODCALLTYPE GetDesc1(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_SWAP_CHAIN_DESC1 *pDesc);
 
-	HRESULT STDMETHODCALLTYPE GetFullscreenDesc(
-		/* [annotation][out] */
-		_Out_  DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pDesc);
+	//HRESULT STDMETHODCALLTYPE GetFullscreenDesc(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pDesc);
 
-	HRESULT STDMETHODCALLTYPE GetHwnd(
-		/* [annotation][out] */
-		_Out_  HWND *pHwnd);
+	//HRESULT STDMETHODCALLTYPE GetHwnd(
+	//	/* [annotation][out] */
+	//	_Out_  HWND *pHwnd);
 
-	HRESULT STDMETHODCALLTYPE GetCoreWindow(
-		/* [annotation][in] */
-		_In_  REFIID refiid,
-		/* [annotation][out] */
-		_Out_  void **ppUnk);
+	//HRESULT STDMETHODCALLTYPE GetCoreWindow(
+	//	/* [annotation][in] */
+	//	_In_  REFIID refiid,
+	//	/* [annotation][out] */
+	//	_Out_  void **ppUnk);
 
 	HRESULT STDMETHODCALLTYPE Present1(
 		/* [in] */ UINT SyncInterval,
@@ -560,26 +562,25 @@ public:
 		/* [annotation][in] */
 		_In_  const DXGI_PRESENT_PARAMETERS *pPresentParameters);
 
-	BOOL STDMETHODCALLTYPE IsTemporaryMonoSupported(void);
+	//BOOL STDMETHODCALLTYPE IsTemporaryMonoSupported(void);
 
-	HRESULT STDMETHODCALLTYPE GetRestrictToOutput(
-		/* [annotation][out] */
-		_Out_  IDXGIOutput **ppRestrictToOutput);
+	//HRESULT STDMETHODCALLTYPE GetRestrictToOutput(
+	//	/* [annotation][out] */
+	//	_Out_  IDXGIOutput **ppRestrictToOutput);
 
-	HRESULT STDMETHODCALLTYPE SetBackgroundColor(
-		/* [annotation][in] */
-		_In_  const DXGI_RGBA *pColor);
+	//HRESULT STDMETHODCALLTYPE SetBackgroundColor(
+	//	/* [annotation][in] */
+	//	_In_  const DXGI_RGBA *pColor);
 
-	HRESULT STDMETHODCALLTYPE GetBackgroundColor(
-		/* [annotation][out] */
-		_Out_  DXGI_RGBA *pColor);
+	//HRESULT STDMETHODCALLTYPE GetBackgroundColor(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_RGBA *pColor);
 
-	HRESULT STDMETHODCALLTYPE SetRotation(
-		/* [annotation][in] */
-		_In_  DXGI_MODE_ROTATION Rotation);
+	//HRESULT STDMETHODCALLTYPE SetRotation(
+	//	/* [annotation][in] */
+	//	_In_  DXGI_MODE_ROTATION Rotation);
 
-	HRESULT STDMETHODCALLTYPE GetRotation(
-		/* [annotation][out] */
-		_Out_  DXGI_MODE_ROTATION *pRotation);
+	//HRESULT STDMETHODCALLTYPE GetRotation(
+	//	/* [annotation][out] */
+	//	_Out_  DXGI_MODE_ROTATION *pRotation);
 };
-void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc);

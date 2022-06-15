@@ -385,6 +385,44 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1
 		//}
 	}
 }
+
+DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc)
+{
+	DXGI_SWAP_CHAIN_DESC mOrigDesc;
+	mOrigDesc.BufferCount = pDesc->BufferCount;
+	mOrigDesc.BufferDesc.Format = pDesc->Format;
+	if (pDesc->Width == 0 || pDesc->Height == 0)
+	{
+		RECT rect;
+		GetClientRect(G->hWnd, &rect);
+		if (pDesc->Width == 0)
+			mOrigDesc.BufferDesc.Width = rect.right - rect.left;
+		if (pDesc->Height == 0)
+			mOrigDesc.BufferDesc.Height = rect.bottom - rect.top;
+	}
+	else {
+		mOrigDesc.BufferDesc.Width = pDesc->Width;
+		mOrigDesc.BufferDesc.Height = pDesc->Height;
+	}
+	mOrigDesc.BufferUsage = pDesc->BufferUsage;
+	mOrigDesc.Flags = pDesc->Flags;
+	mOrigDesc.OutputWindow = G->hWnd;
+	mOrigDesc.SampleDesc = pDesc->SampleDesc;
+	mOrigDesc.SwapEffect = pDesc->SwapEffect;
+	if (pFullscreenDesc)
+	{
+		//mOrigFullScreenDesc = *pFullscreenDesc;
+		mOrigDesc.BufferDesc.RefreshRate = pFullscreenDesc->RefreshRate;
+		mOrigDesc.BufferDesc.ScanlineOrdering = pFullscreenDesc->ScanlineOrdering;
+		mOrigDesc.BufferDesc.Scaling = pFullscreenDesc->Scaling;
+		mOrigDesc.Windowed = pFullscreenDesc->Windowed;
+	}
+	else
+		mOrigDesc.Windowed = true;
+
+	return mOrigDesc;
+}
+
 // -----------------------------------------------------------------------------
 
 // In the Elite Dangerous case, they Release the HackerContext objects before creating the 
@@ -442,7 +480,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
-		if (G->gDirectMode == Nvidia_DX11)
+		if (G->gDirectMode == Nvidia_DX9 || G->gDirectMode == Nvidia_DX11)
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_left;
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_right;
@@ -500,7 +538,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				mHackerDeviceDM->migotoResourceCount++;
 		}
 
-		if (G->gDirectMode != Nvidia_DX9)
+		//if (G->gDirectMode != Nvidia_DX9)
 		{
 			D3D11_RENDER_TARGET_VIEW_DESC left_desc;
 			D3D11_RENDER_TARGET_VIEW_DESC right_desc;
@@ -1516,7 +1554,10 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
     UINT                     height)
     : HackerUpscalingSwapChain(pSwapChain, pDevice, pContext, pDesc, width, height)
 {
-    //   	Init(pSwapChain, pHackerDevice, pHackerContext);
+	Init(pSwapChain, pDevice, pContext);
+
+	CreateFakeBackBufferResources(pDesc->BufferCount, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height);
+	CreateRealBackBufferResources();
 }
 
 void HackerSwapChainDirectMode::DrawOverlay()
@@ -4741,24 +4782,25 @@ HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory* pFact
     // Create shared surface queues for transferring DX11->DX9 output.
     CreateSharedResource();
 
-	// TODO: Maybe necessary for shared surface draw? Check FrameActions
+    // TODO: Maybe necessary for shared surface draw? Check FrameActions
     //D3D11_RASTERIZER_DESC rsDesc = {};
     //rsDesc.ScissorEnable = false;
     //mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRasterizerState(&rsDesc, &mHackerDeviceDM->mD3D11RSState);
     //mHackerDeviceDM->migotoResourceCount++;
-	
-    try
-    {
-        // Create Overlay class that will be responsible for drawing any text
-        // info over the game. Using the Hacker Device and Context we gave the game.
-		// TODO: Dualing overlays?  DX11 will have one too?
-        mOverlay = new OverlayD3D9(mHackerDeviceDM, mHackerContextDM, mOrigSwapChainD3D9);
-    }
-    catch (...)
-    {
-        LogInfo("  *** Failed to create Overlay. Exception caught.\n");
-        mOverlay = NULL;
-    }
+
+    //try
+    //{
+    //    // Create Overlay class that will be responsible for drawing any text
+    //    // info over the game. Using the Hacker Device and Context we gave the game.
+    //    // TODO: Dualing overlays?  DX11 will have one too?
+    //    mOverlay = new OverlayD3D9(mHackerDeviceDM, mHackerContextDM, mOrigSwapChainD3D9);
+    //}
+    //catch (...)
+    //{
+    //    LogInfo("  *** Failed to create Overlay. Exception caught.\n");
+    //    mOverlay = NULL;
+    //}
+    mOverlay = nullptr;
 }
 
 void HackerSwapChainDirectModeD3D9::DrawOverlay()
@@ -4932,189 +4974,157 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 	}
 	return hr;
 }
-void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
-{
-	LogDebug("HackerSwapChain::WrapBackBuffers(%s@%p) \n", type_name(this), this);
 
-	//RECT rect;
-	//GetClientRect(G->hWnd, &rect);
-	//G->WINDOW_WIDTH = rect.right - rect.left;
-	//G->WINDOW_HEIGHT = rect.bottom - rect.top;
-	
-	HackerBackBuffer* pHackerBackBuffer = nullptr;
-	D3D11_TEXTURE2D_DESC orig_desc;
-	D3D11_TEXTURE2D_DESC new_desc;
-	orig_desc.CPUAccessFlags = 0;
-	orig_desc.Format = mOrigDesc.BufferDesc.Format;
-	/*if (mOrigDesc.BufferDesc.Height == 0)
-		new_desc.Height = G->WINDOW_HEIGHT;
-	else*/
-	orig_desc.Height = mOrigDesc.BufferDesc.Height;
-	/*if (mOrigDesc.BufferDesc.Width == 0)
-		new_desc.Width = G->WINDOW_WIDTH;
-	else*/
-	orig_desc.Width = mOrigDesc.BufferDesc.Width;
-	orig_desc.MipLevels = 1;
-	orig_desc.SampleDesc = mOrigDesc.SampleDesc;
-	orig_desc.Usage = D3D11_USAGE_DEFAULT;
-	orig_desc.ArraySize = 1;
-	orig_desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-	if (mOrigDesc.Flags & DXGI_USAGE_SHADER_INPUT)
-		orig_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
-	orig_desc.MiscFlags = 0;
-	new_desc = orig_desc;
+//void HackerSwapChainDirectModeD3D9::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
+//{
+//	LogDebug("HackerSwapChain::WrapBackBuffers(%s@%p) \n", type_name(this), this);
+//
+//	//RECT rect;
+//	//GetClientRect(G->hWnd, &rect);
+//	//G->WINDOW_WIDTH = rect.right - rect.left;
+//	//G->WINDOW_HEIGHT = rect.bottom - rect.top;
+//	
+//	HackerBackBuffer* pHackerBackBuffer = nullptr;
+//	D3D11_TEXTURE2D_DESC orig_desc;
+//	D3D11_TEXTURE2D_DESC new_desc;
+//	orig_desc.CPUAccessFlags = 0;
+//	orig_desc.Format = mOrigDesc.BufferDesc.Format;
+//	/*if (mOrigDesc.BufferDesc.Height == 0)
+//		new_desc.Height = G->WINDOW_HEIGHT;
+//	else*/
+//	orig_desc.Height = mOrigDesc.BufferDesc.Height;
+//	/*if (mOrigDesc.BufferDesc.Width == 0)
+//		new_desc.Width = G->WINDOW_WIDTH;
+//	else*/
+//	orig_desc.Width = mOrigDesc.BufferDesc.Width;
+//	orig_desc.MipLevels = 1;
+//	orig_desc.SampleDesc = mOrigDesc.SampleDesc;
+//	orig_desc.Usage = D3D11_USAGE_DEFAULT;
+//	orig_desc.ArraySize = 1;
+//	orig_desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+//	if (mOrigDesc.Flags & DXGI_USAGE_SHADER_INPUT)
+//		orig_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
+//	orig_desc.MiscFlags = 0;
+//	new_desc = orig_desc;
+//
+//	LogDebug(" orig_desc, width - %i, height - %i, format - %i \n", orig_desc.Width, orig_desc.Height, orig_desc.Format);
+//	new_desc.Width = Width;
+//	new_desc.Height = Height;
+//	new_desc.ArraySize = 2;
+//	new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
+//
+//	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &mFakeBackBuffer);
+//	if (FAILED(hr))
+//		LogDebug(" failed to create fake back buffer \n");
+//	else
+//		mHackerDeviceDM->migotoResourceCount++;
+//
+//	pHackerBackBuffer = new HackerBackBuffer(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc);
+//	if (i == 0)
+//	{
+//		//IDirect3DSurface9 *back_buffer = nullptr;
+//		//mOrigSwapChainD3D9->GetBackBuffer(i, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
+//		//mHackerDeviceDM->mD3D9BackBuffer = back_buffer;	
+//		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(mFakeBackBuffer, nullptr, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+//		if (FAILED(hr))
+//			LogDebug(" error creating back buffer shader resource view : %i \n", hr);
+//		else
+//			mHackerDeviceDM->migotoResourceCount++;
+//		//back_buffer->Release();
+//	}
+//	mHackerBackBuffers.push_back(pHackerBackBuffer);
+//}
 
-	LogDebug(" orig_desc, width - %i, height - %i, format - %i \n", orig_desc.Width, orig_desc.Height, orig_desc.Format);
-	new_desc.Width = Width;
-	new_desc.Height = Height;
-	new_desc.ArraySize = 2;
-	new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 
-	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &mFakeBackBuffer);
-	if (FAILED(hr))
-		LogDebug(" failed to create fake back buffer \n");
-	else
-		mHackerDeviceDM->migotoResourceCount++;
+//HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput, IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight)
+//	: HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, pDevice, pContext, &desc1ToDesc(pDesc, pFullscreenDesc), OrigBufferCount, newWidth, newHeight)//pDesc->BufferCount, pDesc->Width, pDesc->Height, pDesc->Format)//, pFullscreenDesc, pFullscreenDesc ? pFullscreenDesc->Scaling : DXGI_MODE_SCALING_UNSPECIFIED, pFullscreenDesc ? pFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED, pFullscreenDesc ? pFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 })
+//{
+//	mOrigDesc1 = *pDesc;
+//	if (mOrigDesc1.Width == 0 || mOrigDesc1.Height == 0)
+//	{
+//		RECT rect;
+//		GetClientRect(G->hWnd, &rect);
+//		if (mOrigDesc1.Width == 0)
+//			mOrigDesc1.Width = rect.right - rect.left;
+//		if (mOrigDesc1.Height == 0)
+//			mOrigDesc1.Height = rect.bottom - rect.top;
+//	}
+//	if (pFullscreenDesc)
+//		mOrigFullScreenDesc = *pFullscreenDesc;
+//	/*mOrigDesc.BufferCount = pDesc->BufferCount;
+//	mOrigDesc.BufferDesc.Format = pDesc->Format;
+//	mOrigDesc.BufferDesc.Height = pDesc->Height;
+//	mOrigDesc.BufferDesc.Width = pDesc->Width;
+//	mOrigDesc.BufferUsage = pDesc->BufferUsage;
+//	mOrigDesc.Flags = pDesc->Flags;
+//	mOrigDesc.OutputWindow = G->hWnd;
+//	mOrigDesc.SampleDesc = pDesc->SampleDesc;
+//	mOrigDesc.SwapEffect = pDesc->SwapEffect;
+//	if (pFullscreenDesc)
+//	{
+//		mOrigFullScreenDesc = *pFullscreenDesc;
+//		mOrigDesc.BufferDesc.RefreshRate = pFullscreenDesc->RefreshRate;
+//		mOrigDesc.BufferDesc.ScanlineOrdering = pFullscreenDesc->ScanlineOrdering;
+//		mOrigDesc.BufferDesc.Scaling = pFullscreenDesc->Scaling;
+//		mOrigDesc.Windowed = pFullscreenDesc->Windowed;
+//	}
+//	else
+//		mOrigDesc.Windowed = true;*/
+//
+//	mRestrictToOutput = pRestrictToOutput;
+//	mCoreWindow = pWindow;
+//}
 
-	pHackerBackBuffer = new HackerBackBuffer(mFakeBackBuffer, mHackerDeviceDM, &orig_desc, &new_desc);
-	if (i == 0)
-	{
-		//IDirect3DSurface9 *back_buffer = nullptr;
-		//mOrigSwapChainD3D9->GetBackBuffer(i, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
-		//mHackerDeviceDM->mD3D9BackBuffer = back_buffer;	
-		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(mFakeBackBuffer, nullptr, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-		if (FAILED(hr))
-			LogDebug(" error creating back buffer shader resource view : %i \n", hr);
-		else
-			mHackerDeviceDM->migotoResourceCount++;
-		//back_buffer->Release();
-	}
-	mHackerBackBuffers.push_back(pHackerBackBuffer);
-}
-DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc)
-{
-	DXGI_SWAP_CHAIN_DESC mOrigDesc;
-	mOrigDesc.BufferCount = pDesc->BufferCount;
-	mOrigDesc.BufferDesc.Format = pDesc->Format;
-	if (pDesc->Width == 0 || pDesc->Height == 0)
-	{
-		RECT rect;
-		GetClientRect(G->hWnd, &rect);
-		if (pDesc->Width == 0)
-			mOrigDesc.BufferDesc.Width = rect.right - rect.left;
-		if (pDesc->Height == 0)
-			mOrigDesc.BufferDesc.Height = rect.bottom - rect.top;
-	}
-	else {
-		mOrigDesc.BufferDesc.Width = pDesc->Width;
-		mOrigDesc.BufferDesc.Height = pDesc->Height;
-	}
-	mOrigDesc.BufferUsage = pDesc->BufferUsage;
-	mOrigDesc.Flags = pDesc->Flags;
-	mOrigDesc.OutputWindow = G->hWnd;
-	mOrigDesc.SampleDesc = pDesc->SampleDesc;
-	mOrigDesc.SwapEffect = pDesc->SwapEffect;
-	if (pFullscreenDesc)
-	{
-		//mOrigFullScreenDesc = *pFullscreenDesc;
-		mOrigDesc.BufferDesc.RefreshRate = pFullscreenDesc->RefreshRate;
-		mOrigDesc.BufferDesc.ScanlineOrdering = pFullscreenDesc->ScanlineOrdering;
-		mOrigDesc.BufferDesc.Scaling = pFullscreenDesc->Scaling;
-		mOrigDesc.Windowed = pFullscreenDesc->Windowed;
-	}
-	else
-		mOrigDesc.Windowed = true;
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::QueryInterface(REFIID riid, void ** ppvObject)
+//{
+//	LogInfo("HackerSwapChain::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+//
+//	HRESULT hr = E_NOINTERFACE;
+//	if (riid == __uuidof(IDXGISwapChain) || riid == __uuidof(IDXGISwapChain1))
+//	{
+//		hr = D3D_OK;
+//		mOrigSwapChainD3D9->AddRef();
+//		*ppvObject = this;
+//		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChainD3D9);
+//		return hr;
+//	}
+//	// For TheDivision, only upon Win10, it will request these.  Even though the object
+//	// we would return is the exact same pointer in memory, it still calls into the object
+//	// with a vtable entry that does not match what they expected. Somehow they decide
+//	// they are on Win10, and know these APIs ought to exist.  Does not crash on Win7.
+//	//
+//	// Returning an E_NOINTERFACE here seems to work, but this does call into question our 
+//	// entire wrapping strategy.  If the object we've wrapped is a superclass of the
+//	// object they desire, the vtable is not going to match.
+//	
+//	if (riid == __uuidof(IDXGISwapChain2))
+//	{
+//		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
+//		*ppvObject = NULL;
+//		return hr;
+//	}
+//	if (riid == __uuidof(IDXGISwapChain3))
+//	{
+//		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain3.\n");
+//		*ppvObject = NULL;
+//		return hr;
+//	}
+//	if (riid == __uuidof(IDXGISwapChain4))
+//	{
+//		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain4.\n");
+//		*ppvObject = NULL;
+//		return hr;
+//	}
+//	return hr;
+//}
 
-	return mOrigDesc;
-}
-HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput, IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight)
-	: HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, pDevice, pContext, &desc1ToDesc(pDesc, pFullscreenDesc), OrigBufferCount, newWidth, newHeight)//pDesc->BufferCount, pDesc->Width, pDesc->Height, pDesc->Format)//, pFullscreenDesc, pFullscreenDesc ? pFullscreenDesc->Scaling : DXGI_MODE_SCALING_UNSPECIFIED, pFullscreenDesc ? pFullscreenDesc->ScanlineOrdering : DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED, pFullscreenDesc ? pFullscreenDesc->RefreshRate : DXGI_RATIONAL{ 0, 0 })
-{
-	mOrigDesc1 = *pDesc;
-	if (mOrigDesc1.Width == 0 || mOrigDesc1.Height == 0)
-	{
-		RECT rect;
-		GetClientRect(G->hWnd, &rect);
-		if (mOrigDesc1.Width == 0)
-			mOrigDesc1.Width = rect.right - rect.left;
-		if (mOrigDesc1.Height == 0)
-			mOrigDesc1.Height = rect.bottom - rect.top;
-	}
-	if (pFullscreenDesc)
-		mOrigFullScreenDesc = *pFullscreenDesc;
-	/*mOrigDesc.BufferCount = pDesc->BufferCount;
-	mOrigDesc.BufferDesc.Format = pDesc->Format;
-	mOrigDesc.BufferDesc.Height = pDesc->Height;
-	mOrigDesc.BufferDesc.Width = pDesc->Width;
-	mOrigDesc.BufferUsage = pDesc->BufferUsage;
-	mOrigDesc.Flags = pDesc->Flags;
-	mOrigDesc.OutputWindow = G->hWnd;
-	mOrigDesc.SampleDesc = pDesc->SampleDesc;
-	mOrigDesc.SwapEffect = pDesc->SwapEffect;
-	if (pFullscreenDesc)
-	{
-		mOrigFullScreenDesc = *pFullscreenDesc;
-		mOrigDesc.BufferDesc.RefreshRate = pFullscreenDesc->RefreshRate;
-		mOrigDesc.BufferDesc.ScanlineOrdering = pFullscreenDesc->ScanlineOrdering;
-		mOrigDesc.BufferDesc.Scaling = pFullscreenDesc->Scaling;
-		mOrigDesc.Windowed = pFullscreenDesc->Windowed;
-	}
-	else
-		mOrigDesc.Windowed = true;*/
+//ULONG __stdcall HackerSwapChainDirectModeD3D9::AddRef(void)
+//{
+//	LogInfo("HackerSwapChainD3D9::AddRef(%s@%p) called\n", type_name(this), this);
+//	return mOrigSwapChainD3D9->AddRef();
+//}
 
-	mRestrictToOutput = pRestrictToOutput;
-	mCoreWindow = pWindow;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::QueryInterface(REFIID riid, void ** ppvObject)
-{
-	LogInfo("HackerSwapChain::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
-
-	HRESULT hr = E_NOINTERFACE;
-	if (riid == __uuidof(IDXGISwapChain) || riid == __uuidof(IDXGISwapChain1))
-	{
-		hr = D3D_OK;
-		mOrigSwapChainD3D9->AddRef();
-		*ppvObject = this;
-		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChainD3D9);
-		return hr;
-	}
-	// For TheDivision, only upon Win10, it will request these.  Even though the object
-	// we would return is the exact same pointer in memory, it still calls into the object
-	// with a vtable entry that does not match what they expected. Somehow they decide
-	// they are on Win10, and know these APIs ought to exist.  Does not crash on Win7.
-	//
-	// Returning an E_NOINTERFACE here seems to work, but this does call into question our 
-	// entire wrapping strategy.  If the object we've wrapped is a superclass of the
-	// object they desire, the vtable is not going to match.
-	
-	if (riid == __uuidof(IDXGISwapChain2))
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
-		*ppvObject = NULL;
-		return hr;
-	}
-	if (riid == __uuidof(IDXGISwapChain3))
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain3.\n");
-		*ppvObject = NULL;
-		return hr;
-	}
-	if (riid == __uuidof(IDXGISwapChain4))
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain4.\n");
-		*ppvObject = NULL;
-		return hr;
-	}
-	return hr;
-}
-
-ULONG __stdcall HackerSwapChainDirectModeD3D9::AddRef(void)
-{
-	LogInfo("HackerSwapChainD3D9::AddRef(%s@%p) called\n", type_name(this), this);
-	return mOrigSwapChainD3D9->AddRef();
-}
-
+// TODO: Release shared surfaces, dx9 device, or destructor?
 ULONG __stdcall HackerSwapChainDirectModeD3D9::Release(void)
 {
 	ULONG ulRef = mOrigSwapChainD3D9->Release();
@@ -5133,56 +5143,57 @@ ULONG __stdcall HackerSwapChainDirectModeD3D9::Release(void)
 	return ulRef;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetPrivateData(REFGUID Name, UINT DataSize, const void * pData)
-{
-	LogInfo("HackerSwapChainD3D9::SetPrivateData(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->SetPrivateData(Name, DataSize, pData);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetPrivateData(REFGUID Name, UINT DataSize, const void * pData)
+//{
+//	LogInfo("HackerSwapChainD3D9::SetPrivateData(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->SetPrivateData(Name, DataSize, pData);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetPrivateDataInterface(REFGUID Name, const IUnknown * pUnknown)
-{
-	LogInfo("HackerSwapChainD3D9::SetPrivateDataInterface(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->SetPrivateDataInterface(Name, pUnknown);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetPrivateDataInterface(REFGUID Name, const IUnknown * pUnknown)
+//{
+//	LogInfo("HackerSwapChainD3D9::SetPrivateDataInterface(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->SetPrivateDataInterface(Name, pUnknown);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetPrivateData(REFGUID Name, UINT * pDataSize, void * pData)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetPrivateData(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->GetPrivateData(Name, pDataSize, pData);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetPrivateData(REFGUID Name, UINT * pDataSize, void * pData)
-{
-	LogInfo("HackerSwapChainD3D9::GetPrivateData(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->GetPrivateData(Name, pDataSize, pData);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetParent(REFIID riid, void ** ppParent)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetParent(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mFactory->QueryInterface(riid, ppParent);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetParent(REFIID riid, void ** ppParent)
-{
-	LogInfo("HackerSwapChainD3D9::GetParent(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mFactory->QueryInterface(riid, ppParent);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDevice(REFIID riid, void ** ppDevice)
+//{
+//	HRESULT hr = D3DERR_INVALIDCALL;
+//	LogDebug("HackerSwapChain::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+//	if (ppDevice)
+//	{
+//		if (riid == __uuidof(ID3D11Device) || riid == __uuidof(ID3D11Device1))
+//		{
+//			hr = D3D_OK;
+//			mHackerDeviceDM->GetPassThroughOrigDevice1()->AddRef();
+//			*ppDevice = mHackerDevice;
+//		}
+//		else
+//			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->QueryInterface(riid, ppDevice);
+//	} 
+//	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
+//	return hr;
+//}
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDevice(REFIID riid, void ** ppDevice)
-{
-	HRESULT hr = D3DERR_INVALIDCALL;
-	LogDebug("HackerSwapChain::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
-	if (ppDevice)
-	{
-		if (riid == __uuidof(ID3D11Device) || riid == __uuidof(ID3D11Device1))
-		{
-			hr = D3D_OK;
-			mHackerDeviceDM->GetPassThroughOrigDevice1()->AddRef();
-			*ppDevice = mHackerDevice;
-		}
-		else
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->QueryInterface(riid, ppDevice);
-	} 
-	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
-	return hr;
-}
     // Once we get here, this will draw the two stereo buffers for the frame to the
     // DX9 SwapChain via SetActiveEye.  Then we will call the DX11 swapchain so that
     // any hooked code can run, including overlays like Steam. Lastly, we'll Present
@@ -5263,86 +5274,98 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 	//});
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetBuffer(UINT Buffer, REFIID riid, void ** ppSurface)
-{
-	return HackerSwapChainDirectMode::GetBuffer(Buffer, riid, ppSurface);
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetBuffer(UINT Buffer, REFIID riid, void ** ppSurface)
+//{
+//	return HackerSwapChainDirectMode::GetBuffer(Buffer, riid, ppSurface);
+//}
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscreen, IDXGIOutput * pTarget)
+    // When called by game to fullscreen, we want to ignore that for dx11,
+    // but set the dx9 to fullscreen.
+    //
+    // This crashes at exit in Flame In the Flood, and I think the reason is because we are
+    // called here from a different thread than where the mD3D9Device is created. The
+    // documentation says the call will fail in that case, and I get an Invalid_Params
+    // result for identical code that works in the test sample.
+
+HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
 {
 	LogInfo("HackerSwapChainD3D9::SetFullscreenState(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = D3D_OK;
-	D3DPRESENT_PARAMETERS params;
+    HRESULT               hr = D3D_OK;
+    D3DPRESENT_PARAMETERS wind;
 
-	mOrigSwapChainD3D9->GetPresentParameters(&params);
-	if (Fullscreen == params.Windowed)
-	{
-		LogInfo("  changing fullscreen state = %i\n", Fullscreen);
+    hr = mOrigSwapChainD3D9->GetPresentParameters(&wind);
 
-		LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
-			params.BackBufferWidth, params.BackBufferHeight, params.BackBufferFormat, params.BackBufferCount, params.SwapEffect, params.FullScreen_RefreshRateInHz);
-		D3DDISPLAYMODEEX *pdisplaymode = nullptr;
-		D3DDISPLAYMODEEX displaymode;
-		if (Fullscreen)
-		{
-			displaymode.Size = sizeof(D3DDISPLAYMODEEX);
-			displaymode.Format = params.BackBufferFormat;// D3D9Format(mDisplayMode.Format);
-			displaymode.Height = G->SCREEN_HEIGHT;
-			displaymode.Width = G->SCREEN_WIDTH;
-			displaymode.RefreshRate = 120;// ceil(mDisplayMode.RefreshRate.Numerator / mDisplayMode.RefreshRate.Denominator);
-			displaymode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-			pdisplaymode = &displaymode;
+    if (Fullscreen == wind.Windowed)  // If mode is changing
+    {
+        LogInfo("  changing fullscreen state = %i\n", Fullscreen);
+        LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
+                wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
 
-			LogInfo("  new dipslay mode Width=%d, Height=%d, RefreshRate=%d, Format=%d\n",
-				displaymode.Width, displaymode.Height, displaymode.RefreshRate, displaymode.Format);
+        wind.Windowed = !Fullscreen;
 
-			params.FullScreen_RefreshRateInHz = 120;// displaymode.RefreshRate;
-			//params.BackBufferFormat = displaymode.Format;
-			//if (params.SwapEffect = D3DSWAPEFFECT_FLIPEX)
-				//params.SwapEffect = D3DSWAPEFFECT_FLIP;
-		}
-		params.Windowed = !Fullscreen;
-		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-		if (!FAILED(hr))
-		{
-			mOrigDesc.Windowed = !Fullscreen;
-			mOrigFullScreenDesc.Windowed = !Fullscreen;
-			mHackerDeviceDM->BindD3D9();
-		}
-	}
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
+        if (wind.Windowed)
+        {
+            wind.FullScreen_RefreshRateInHz = 0;
+            wind.BackBufferFormat           = D3DFMT_UNKNOWN;
+        }
+        else
+        {
+            wind.FullScreen_RefreshRateInHz = 120;
+        }
+
+        D3DDISPLAYMODEEX full = {};
+        full.Size             = sizeof(D3DDISPLAYMODEEX);
+        full.Width            = G->SCREEN_WIDTH;
+        full.Height           = G->SCREEN_HEIGHT;
+        full.RefreshRate      = wind.FullScreen_RefreshRateInHz;
+        full.Format           = wind.BackBufferFormat;
+        full.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+
+        hr                    = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, Fullscreen ? &full : nullptr);
+        if (!FAILED(hr))
+        {
+            mOrigDesc.Windowed           = !Fullscreen;
+            mOrigFullScreenDesc.Windowed = !Fullscreen;
+            mHackerDeviceDM->BindD3D9();
+        }
+    }
+
+    LogInfo("  returns result = %x\n", hr);
+    return hr;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenState(BOOL * pFullscreen, IDXGIOutput ** ppTarget)
+HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
 {
-	LogInfo("HackerSwapChainD3D9::GetFullscreenState(%s@%p) called\n", type_name(this), this);
-	if (pFullscreen)
-	{
-		D3DPRESENT_PARAMETERS params;
-		mOrigSwapChainD3D9->GetPresentParameters(&params);
-		if (params.Windowed)
-			*pFullscreen = false;
-		else
-		{
-			*pFullscreen = true;
-			if (ppTarget)
-				*ppTarget = mOutput;
-		}
-		LogInfo("  returns result = %x\n", *pFullscreen);
-	}
-	
-	return D3D_OK;
+    LogInfo("HackerSwapChainD3D9::GetFullscreenState(%s@%p) called\n", type_name(this), this);
+    LogInfo("  pFullscreen: %p, ppTarget: %p\n", pFullscreen, ppTarget);
+
+    HRESULT hr;
+	hr = mOrigSwapChain1->GetFullscreenState(pFullscreen, ppTarget);
+
+    D3DPRESENT_PARAMETERS params;
+    mOrigSwapChainD3D9->GetPresentParameters(&params);
+
+    if (pFullscreen)
+    {
+        if (params.Windowed)
+            *pFullscreen = false;
+        else
+            *pFullscreen = true;
+    }
+
+    LogInfo("  returns FullScreen: %d, pFullScreen: %p, *ppTarget = %p\n", !params.Windowed, pFullscreen ? pFullscreen : nullptr, ppTarget ? *ppTarget : nullptr);
+
+    return hr;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc(DXGI_SWAP_CHAIN_DESC * pDesc)
-{
-	LogInfo("HackerSwapChainD3D9::GetDesc(%s@%p) called\n", type_name(this), this);
-	if (pDesc)
-		*pDesc = mOrigDesc;
-	return D3D_OK;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc(DXGI_SWAP_CHAIN_DESC * pDesc)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetDesc(%s@%p) called\n", type_name(this), this);
+//	if (pDesc)
+//		*pDesc = mOrigDesc;
+//	return D3D_OK;
+//}
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
@@ -5562,61 +5585,61 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 	//return hr;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetContainingOutput(IDXGIOutput ** ppOutput)
-{
-	LogInfo("HackerSwapChainD3D9::GetContainingOutput(%s@%p) called\n", type_name(this), this);
-	if (ppOutput)
-		*ppOutput = mOutput;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFrameStatistics(DXGI_FRAME_STATISTICS * pStats)
-{
-	LogInfo("HackerSwapChainD3D9::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChainD3D9->GetPresentStats((D3DPRESENTSTATS*)pStats);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetLastPresentCount(UINT * pLastPresentCount)
-{
-	LogInfo("HackerSwapChainD3D9::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChainD3D9->GetLastPresentCount(pLastPresentCount);
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc1(DXGI_SWAP_CHAIN_DESC1 * pDesc)
-{
-	LogInfo("HackerSwapChainD3D9::GetDesc1(%s@%p) called\n", type_name(this), this);
-	if (pDesc)
-		*pDesc = mOrigDesc1;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC * pDesc)
-{
-	LogInfo("HackerSwapChainD3D9::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
-	if (pDesc)
-		*pDesc = mOrigFullScreenDesc;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetHwnd(HWND * pHwnd)
-{
-	LogInfo("HackerSwapChainD3D9::GetHwnd(%s@%p) called\n", type_name(this), this);
-	if (pHwnd)
-		*pHwnd = G->hWnd;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetCoreWindow(REFIID refiid, void ** ppUnk)
-{
-	LogInfo("HackerSwapChainD3D9::GetCoreWindow(%s@%p) called\n", type_name(this), this);
-	if (mCoreWindow)
-		return mCoreWindow->QueryInterface(refiid, ppUnk);
-	return E_NOINTERFACE;
-}
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetContainingOutput(IDXGIOutput ** ppOutput)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetContainingOutput(%s@%p) called\n", type_name(this), this);
+//	if (ppOutput)
+//		*ppOutput = mOutput;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFrameStatistics(DXGI_FRAME_STATISTICS * pStats)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mOrigSwapChainD3D9->GetPresentStats((D3DPRESENTSTATS*)pStats);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetLastPresentCount(UINT * pLastPresentCount)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = mOrigSwapChainD3D9->GetLastPresentCount(pLastPresentCount);
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetDesc1(DXGI_SWAP_CHAIN_DESC1 * pDesc)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetDesc1(%s@%p) called\n", type_name(this), this);
+//	if (pDesc)
+//		*pDesc = mOrigDesc1;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC * pDesc)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
+//	if (pDesc)
+//		*pDesc = mOrigFullScreenDesc;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetHwnd(HWND * pHwnd)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetHwnd(%s@%p) called\n", type_name(this), this);
+//	if (pHwnd)
+//		*pHwnd = G->hWnd;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetCoreWindow(REFIID refiid, void ** ppUnk)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetCoreWindow(%s@%p) called\n", type_name(this), this);
+//	if (mCoreWindow)
+//		return mCoreWindow->QueryInterface(refiid, ppUnk);
+//	return E_NOINTERFACE;
+//}
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS * pPresentParameters)
 {
@@ -5692,53 +5715,53 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UIN
 	//});
 }
 
-BOOL __stdcall HackerSwapChainDirectModeD3D9::IsTemporaryMonoSupported(void)
-{
-	LogInfo("HackerSwapChainD3D9::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
-	return false;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetRestrictToOutput(IDXGIOutput ** ppRestrictToOutput)
-{
-	LogInfo("HackerSwapChainD3D9::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
-	if (ppRestrictToOutput)
-		*ppRestrictToOutput = mRestrictToOutput;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetBackgroundColor(const DXGI_RGBA * pColor)
-{
-	LogInfo("HackerSwapChainD3D9::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	if (pColor)
-		mBackgroundColor = *pColor;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetBackgroundColor(DXGI_RGBA * pColor)
-{
-	LogInfo("HackerSwapChainD3D9::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	if (pColor)
-		*pColor = mBackgroundColor;
-	return D3D_OK;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetRotation(DXGI_MODE_ROTATION Rotation)
-{
-	LogInfo("HackerSwapChainD3D9::SetRotation(%s@%p) called\n", type_name(this), this);
-	return E_NOTIMPL;
-}
-
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetRotation(DXGI_MODE_ROTATION * pRotation)
-{
-	LogInfo("HackerSwapChainD3D9::GetRotation(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = E_INVALIDARG;
-	if (pRotation)
-	{
-		D3DDISPLAYMODEEX displaymode;
-		D3DDISPLAYROTATION rotation;
-		hr = mOrigSwapChainD3D9->GetDisplayModeEx(&displaymode, &rotation);
-		*pRotation = (DXGI_MODE_ROTATION)rotation;
-	}
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
-}
+//BOOL __stdcall HackerSwapChainDirectModeD3D9::IsTemporaryMonoSupported(void)
+//{
+//	LogInfo("HackerSwapChainD3D9::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
+//	return false;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetRestrictToOutput(IDXGIOutput ** ppRestrictToOutput)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
+//	if (ppRestrictToOutput)
+//		*ppRestrictToOutput = mRestrictToOutput;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetBackgroundColor(const DXGI_RGBA * pColor)
+//{
+//	LogInfo("HackerSwapChainD3D9::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
+//	if (pColor)
+//		mBackgroundColor = *pColor;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetBackgroundColor(DXGI_RGBA * pColor)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
+//	if (pColor)
+//		*pColor = mBackgroundColor;
+//	return D3D_OK;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetRotation(DXGI_MODE_ROTATION Rotation)
+//{
+//	LogInfo("HackerSwapChainD3D9::SetRotation(%s@%p) called\n", type_name(this), this);
+//	return E_NOTIMPL;
+//}
+//
+//HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetRotation(DXGI_MODE_ROTATION * pRotation)
+//{
+//	LogInfo("HackerSwapChainD3D9::GetRotation(%s@%p) called\n", type_name(this), this);
+//	HRESULT hr = E_INVALIDARG;
+//	if (pRotation)
+//	{
+//		D3DDISPLAYMODEEX displaymode;
+//		D3DDISPLAYROTATION rotation;
+//		hr = mOrigSwapChainD3D9->GetDisplayModeEx(&displaymode, &rotation);
+//		*pRotation = (DXGI_MODE_ROTATION)rotation;
+//	}
+//	LogInfo("  returns result = %x\n", hr);
+//	return hr;
+//}

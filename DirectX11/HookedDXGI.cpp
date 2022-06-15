@@ -1834,10 +1834,10 @@ HRESULT __stdcall Hooked_CreateSwapChain(
             // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
             // and this seems best from testing.
             pDesc->OutputWindow                 = child_hwnd;
-            pDesc->Windowed                     = true;  // DX11 swap chain is never full screen.
-            pDesc->SwapEffect                   = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-            pDesc->BufferCount                  = 2;  // TODO: are we sure we want to override game values?
-            pDesc->Flags                        = 0;  // Not allowing mode switch for this swap chain in dx9 mode.
+            //pDesc->Windowed                     = true;  // DX11 swap chain is never full screen.
+            //pDesc->SwapEffect                   = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            //pDesc->BufferCount                  = 2;  // TODO: are we sure we want to override game values?
+            //pDesc->Flags                        = 0;  // Not allowing mode switch for this swap chain in dx9 mode.
             get_tls()->hooking_quirk_protection = true;
             {
                 hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
