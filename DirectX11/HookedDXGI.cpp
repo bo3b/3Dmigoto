@@ -1664,16 +1664,39 @@ static void HookFactory2CreateSwapChainMethods(IDXGIFactory2* dxgiFactory)
 HWND create_child_window()
 {
     HRESULT hr;
-    WCHAR class_name[512] = {};
-    int   count           = GetClassName(G->hWnd, class_name, _countof(class_name));
+    WCHAR   class_name[512] = {};
+    int     count           = GetClassName(G->hWnd, class_name, _countof(class_name));
     if (count == 0)
     {
         hr = GetLastError();
         LogInfo("->Failed GetClassName %#x\n\n", hr);
         return nullptr;
     }
+    WNDCLASSEX wnd_classx_info;
+    if (!GetClassInfoEx(GetModuleHandle(nullptr), class_name, &wnd_classx_info))
+    {
+        DWORD err = GetLastError();
+        LogInfo("->Failed GetClassInfoEx %#x\n\n", err);
+    }
+
+    // Make a new window class for the child window.  It does not have to match
+    // the parent window, and shouldn't, because we don't know their WndProc.
+	// This needs to be done, otherwise we crash for bad WndProc.
+
+    WNDCLASSEX wc = {};
+	wc.cbSize        = sizeof(WNDCLASSEX);
+    wc.style         = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc   = DefWindowProc;
+    wc.hInstance     = GetModuleHandle(nullptr);
+    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)COLOR_WINDOW;
+    wc.lpszClassName = L"ChildWindow";
+
+    // register the window class
+    RegisterClassEx(&wc);
+
     // One key part of creating a child window is that the ClassName must match the parent.
-    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, class_name, nullptr, WS_OVERLAPPED, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
+    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_CHILD, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
     if (!child_hwnd)
     {
         hr = GetLastError();
