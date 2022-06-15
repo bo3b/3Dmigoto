@@ -1400,7 +1400,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 		{
 			HWND fakeHwnd;
 			// this struct holds information for the window class
@@ -1455,7 +1455,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			get_tls()->hooking_quirk_protection = true;
 			hr = pFactory->CreateSwapChainForHwnd(mHackerDevice->GetPossiblyHookedOrigDevice1(), fakeHwnd, &fakeDesc, nullptr, NULL, &mFakeSwapChain1);
 			get_tls()->hooking_quirk_protection = false;
-			if (!FAILED(hr))
+			if (SUCCEEDED(hr))
 				mHackerDevice->migotoResourceCount++;
 			LogInfo("HackerSwapChainDirectMode::CreateFakeSwapChain(): result %d\n", hr);
 			pFactory->Release();
@@ -1481,7 +1481,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 		{
 			// the handle for the window, filled by a function
 			HWND fakeHwnd;
@@ -1531,7 +1531,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			get_tls()->hooking_quirk_protection = true;
 			hr = pFactory->CreateSwapChainForHwnd(mHackerDevice->GetPossiblyHookedOrigDevice1(), fakeHwnd, &fakeDesc, nullptr, NULL, &mFakeSwapChain1);
 			get_tls()->hooking_quirk_protection = false;
-			if (!FAILED(hr))
+			if (SUCCEEDED(hr))
 				mHackerDevice->migotoResourceCount++;
 			LogInfo("HackerSwapChainDirectMode::CreateFakeSwapChain(): result %d\n", hr);
 			pFactory->Release();
@@ -1856,7 +1856,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		}
 		get_tls()->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 		{
 			if (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
 			{
@@ -1913,7 +1913,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
 		}
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 		{
 			//UINT actualWidth = Width;
 			//UINT actualHeight = Height;
@@ -1942,7 +1942,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 		{
 			if (mFakeSwapChain1) {
 				hr = ResizeFakeSwapChain(BufferCount, actualWidth, actualHeight, NewFormat, SwapChainFlags);
@@ -1957,7 +1957,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
 				LogInfo("    failed to force mono creation mode for direct mode.\n");
 		}
-		if (!FAILED(hr)) {
+		if (SUCCEEDED(hr)) {
 			//UINT actualWidth = Width;
 			//UINT actualHeight = Height;
 			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
@@ -3929,7 +3929,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC* pFakeSwa
 			LockResourceCreationMode();
 			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
 			UnlockResourceCreationMode();
-			if (!FAILED(hr))
+			if (SUCCEEDED(hr))
 				mHackerDevice->migotoResourceCount++;
 		}
 	}
@@ -3955,7 +3955,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC* pFakeSwa
 		get_tls()->hooking_quirk_protection = true;
 		hr = pFactory->CreateSwapChain(mHackerDevice->GetPossiblyHookedOrigDevice1(), pFakeSwapChainDesc, &swapChain);
 		get_tls()->hooking_quirk_protection = false;
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 			mHackerDevice->migotoResourceCount++;
 		pFactory->Release();
 
@@ -4022,7 +4022,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC1* pFakeSw
 		get_tls()->hooking_quirk_protection = true;
 		hr = pFactory->CreateSwapChainForHwnd(mHackerDevice->GetPossiblyHookedOrigDevice1(), G->hWnd, pFakeSwapChainDesc, pFakeFullscreenDesc, NULL, &mFakeSwapChain1);
 		get_tls()->hooking_quirk_protection = false;
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 			mHackerDevice->migotoResourceCount++;
 		LogInfo("HackerUpscalingSwapChain::HackerUpscalingSwapChain(): result %d\n", hr);
 		pFactory->Release();
@@ -4095,7 +4095,7 @@ HRESULT HackerUpscalingSwapChain::CreateRenderTargetTexture(DXGI_SWAP_CHAIN_DESC
 		LockResourceCreationMode();
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&fake_buffer_desc, nullptr, &mFakeBackBuffer);
 		UnlockResourceCreationMode();
-		if (!FAILED(hr))
+		if (SUCCEEDED(hr))
 			mHackerDevice->migotoResourceCount++;
 	}
 	return hr;
@@ -4244,7 +4244,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	else
 		hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
-	if (!FAILED(hr))
+	if (SUCCEEDED(hr))
 	{
 		if (fullscreen != previous_state)
 		{
@@ -4427,7 +4427,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 		LogInfo("BUG: HackerUpscalingSwapChain::ResizeBuffers(): Missing upscaling object\n");
 		DoubleBeepExit();
 	}
-	if (!FAILED(hr))
+	if (SUCCEEDED(hr))
 	{
 		if (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
 		{
@@ -4543,7 +4543,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		hr = mOrigSwapChain1->ResizeTarget(&md);
 		get_tls()->upscaling_hooks_armed = true;
 	}
-	if (!FAILED(hr))
+	if (SUCCEEDED(hr))
 	{
 		InternalDimensionsSet();
 		if (G->GAME_CLIENTRECT_HEIGHT != GAME_CLIENTRECT_HEIGHT || G->GAME_CLIENTRECT_WIDTH != GAME_CLIENTRECT_WIDTH)
@@ -4853,7 +4853,7 @@ IDirect3DSwapChain9 * HackerSwapChainDirectModeD3D9::GetOrigSwapChainD3D9()
 //	}
 //	//mHackerDeviceDM->mD3D9Device->SetRenderTarget(0, nullptr);
 //	HRESULT hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-//	if (!FAILED(hr)) {
+//	if (SUCCEEDED(hr)) {
 //
 //		if (BufferCount)
 //			mOrigDesc.BufferCount = BufferCount;
@@ -5290,6 +5290,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
 {
 	LogInfo("HackerSwapChainD3D9::SetFullscreenState(%s@%p) called\n", type_name(this), this);
+	LogInfo("  Fullscreen: %d, pTarget: %p\n", Fullscreen, pTarget);
 
     HRESULT               hr = D3D_OK;
     D3DPRESENT_PARAMETERS wind;
@@ -5299,8 +5300,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscr
     if (Fullscreen == wind.Windowed)  // If mode is changing
     {
         LogInfo("  changing fullscreen state = %i\n", Fullscreen);
-        LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
-                wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
+        LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%s, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
+                wind.BackBufferWidth, wind.BackBufferHeight, TexFormatStr(wind.BackBufferFormat), wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
 
         wind.Windowed = !Fullscreen;
 
@@ -5372,7 +5373,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
     HRESULT hr = S_OK;
 
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
-	if (heuristic_could_be_possible_resolution(Width, Height))
+    LogInfo("  BufferCount: %d, Width: %d, Height: %d, NewFormat: %s, SwapChainFlags: %x\n", BufferCount, Width, Height,TexFormatStr(NewFormat), SwapChainFlags);
+
+    if (heuristic_could_be_possible_resolution(Width, Height))
 	{
 		//G->GAME_CLIENTRECT_WIDTH = Width;
 		//G->GAME_CLIENTRECT_HEIGHT = Height;
@@ -5385,7 +5388,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 		ReleaseFakeBackBufferResources();
 		CreateFakeBackBufferResources(BufferCount, Width, Height);
 	}
-	else {
+	else 
+	{
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 		D3DPRESENT_PARAMETERS params;
@@ -5418,7 +5422,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 				displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
 		}
 		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-		if (!FAILED(hr)) {
+		if (SUCCEEDED(hr)) 
+		{
 
 			if (BufferCount)
 				mOrigDesc.BufferCount = BufferCount;
@@ -5449,7 +5454,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 
 			mHackerDeviceDM->BindD3D9();
 		}
-		if (!FAILED(hr)) {
+		if (SUCCEEDED(hr)) {
 			CreateFakeBackBufferResources(BufferCount, Width, Height);
 			CreateRealBackBufferResources();
 		}
@@ -5507,7 +5512,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 	//mHackerDeviceDM->mD3D9Device->SetStreamSource(0, nullptr, 0, 0);
 
 	HRESULT hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-	if (!FAILED(hr)) {
+	if (SUCCEEDED(hr)) {
 		//mDisplayModeDesc = *pNewTargetParameters;
 		mDisplayMode = *pNewTargetParameters;
 		mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
@@ -5548,7 +5553,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 	//		//if (newFormat != displaymode.Format || displaymode.Width)
 	//		//{
 	//			hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	//			if (!FAILED(hr))
+	//			if (SUCCEEDED(hr))
 	//				mHackerDeviceDM->BindD3D9();
 	//		//}			
 	//	//}
@@ -5564,12 +5569,12 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 	////	if (displaymode.Format != newFormat || displaymode.RefreshRate != (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator))
 	////	{
 	////		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	////		if (!FAILED(hr))
+	////		if (SUCCEEDED(hr))
 	////			mHackerDeviceDM->BindD3D9();
 	////	}
 	////	//displaymode.RefreshRate = pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
 	////	//hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	////	//if (!FAILED(hr))
+	////	//if (SUCCEEDED(hr))
 	////	//{
 	////	//	mOrigDesc.BufferDesc.Format = pNewTargetParameters->Format;
 	////	//	mOrigDesc.BufferDesc.RefreshRate.Numerator = pNewTargetParameters->RefreshRate.Numerator;

@@ -71,7 +71,7 @@ void HackerUnorderedAccessView::Delete()
 	//if (!gLogDebug)
 		//LogInfo("HackerUnorderedAccessView::Release counter=%d, this=%p\n", ulRef, this);
 	//HackerView::Delete();
-	LogInfo("HackerUnorderedAccessView::Delete this=%p\n", this);
+	LogDebug("HackerUnorderedAccessView::Delete this=%p\n", this);
 	if (mRightUnorderedAccessView) {
 		mRightUnorderedAccessView->Release();
 		mHackerDevice->migotoResourceCount--;
