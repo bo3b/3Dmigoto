@@ -480,7 +480,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
-		if (G->gDirectMode == Nvidia_DX9 || G->gDirectMode == Nvidia_DX11)
+		if (G->gDirectMode == Nvidia_DX11)
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_left;
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_right;
@@ -514,7 +514,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
-		else // other modes need double width ShaderResourceView.
+		else // other modes need double width ShaderResourceView including nvidia_dx9
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc;
 			srv_desc.Format = bb_desc.Format;
@@ -5230,8 +5230,14 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
 
 	//get_tls()->upscaling_hooks_armed = false;
-	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	//get_tls()->upscaling_hooks_armed = true;
+
+	// TODO:Already drawn in FrameActions
+	//HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+	HRESULT hr = mOrigSwapChain1->Present(1, Flags);
+    if (hr == DXGI_STATUS_OCCLUDED)
+        hr = S_OK;
+
+    //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -5324,7 +5330,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscr
         full.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
 
         hr                    = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, Fullscreen ? &full : nullptr);
-        if (!FAILED(hr))
+        if (SUCCEEDED(hr))
         {
             mOrigDesc.Windowed           = !Fullscreen;
             mOrigFullScreenDesc.Windowed = !Fullscreen;
@@ -5367,6 +5373,10 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenState(BOOL* pFulls
 //		*pDesc = mOrigDesc;
 //	return D3D_OK;
 //}
+
+	// When game calls ResizeBuffers for DX11, we want to allow that to go through to 
+	// the dx11 swapchain like usual, so that it can change internal resolutions.
+	// We also want to pass this along to the dx9 output swap chain and resize to fit.
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
@@ -5450,21 +5460,40 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			mOrigDesc1.Format = NewFormat;
 			mOrigDesc1.Flags = SwapChainFlags;
 
-			ReCreateSharedResource();
-
 			mHackerDeviceDM->BindD3D9();
-		}
-		if (SUCCEEDED(hr)) {
-			CreateFakeBackBufferResources(BufferCount, Width, Height);
-			CreateRealBackBufferResources();
+
 		}
 	}
+
+#if _DEBUG_LAYER
+    // Report on any leftovers as Resize fails if anything is still bound.
+    ID3D11Debug* d3dDebug = nullptr;
+    hr                    = mHackerDevice->QueryInterface(__uuidof(ID3D11Debug), (void**)&d3dDebug);
+//    hr                    = d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
+    d3dDebug->Release();
+#endif
+	
+	mHackerContextDM->ClearState();
+    mHackerContextDM->Flush();
+
+	hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+
+	ReCreateSharedResource();
+    CreateFakeBackBufferResources(BufferCount, Width, Height);
+    CreateRealBackBufferResources();
+
+	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
+
+    // For ResizeTarget, we also want to pass this through to the dX11 swap chain,
+    // because it can make a more accurate match of window size to what the game
+    // wants.  We'll also resize the actual output of dx9 swap chain.
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
 	LogInfo("HackerSwapChainD3D9::ResizeTarget(%s@%p) called\n", type_name(this), this);
+
 	//HRESULT hr = D3D_OK;
 	D3DPRESENT_PARAMETERS params;
 	mOrigSwapChainD3D9->GetPresentParameters(&params);
@@ -5512,7 +5541,8 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 	//mHackerDeviceDM->mD3D9Device->SetStreamSource(0, nullptr, 0, 0);
 
 	HRESULT hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-	if (SUCCEEDED(hr)) {
+	if (SUCCEEDED(hr)) 
+	{
 		//mDisplayModeDesc = *pNewTargetParameters;
 		mDisplayMode = *pNewTargetParameters;
 		mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
@@ -5526,6 +5556,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 		}
 		mHackerDeviceDM->BindD3D9();
 	}
+
+	hr = mOrigSwapChain1->ResizeTarget(pNewTargetParameters);
+
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 
