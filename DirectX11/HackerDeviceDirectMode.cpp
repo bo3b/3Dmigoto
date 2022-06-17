@@ -2467,8 +2467,11 @@ IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC
     if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
         return nullptr;
 
-    // Create the Direct3D device.
-    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
+    // Create the Direct3D device for drawing the stereo to 3D Vision.
+	// Worth noting that the hFocusWindow parameter is critical to have
+	// here.  Without it, resolutions below native monitor will not go
+	// into fullscreen mode, and will just move to top left corner.
+    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, G->hWnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
         return nullptr;
 
     d3d9->Release();
