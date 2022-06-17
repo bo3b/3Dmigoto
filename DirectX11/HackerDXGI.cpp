@@ -5209,15 +5209,18 @@ void HackerSwapChainDirectModeD3D9::CopyToOutput()
 
 HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT Flags)
 {
+	HRESULT hr = S_OK;
+
     LogDebug("HackerSwapChainD3D9::Present(%s@%p) called with\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
 
-	Profiling::State profiling_state = { 0 };
+	Profiling::State profiling_state = {};
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
-	if (!(Flags & DXGI_PRESENT_TEST)) {
+	if (!(Flags & DXGI_PRESENT_TEST)) 
+	{
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
 		if (profiling)
@@ -5225,25 +5228,36 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 
 		if (G->auto_detect_depth_buffer)
 			mHackerDeviceDM->DetectDepthBuffer(&depth_buffer_detect_run, &depth_buffer_changed);
+
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-
 		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectModeD3D9, OverlayD3D9>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 
+	//get_tls()->upscaling_hooks_armed = false;
+
+	//HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+    // The normal Present from the DX11 swapchain will also run after this, but
+    // since it's targeting an invisible child window it won't do anything visible.
+	hr = mOrigSwapChain1->Present(1, Flags);
+    if (hr == DXGI_STATUS_OCCLUDED)
+        hr = S_OK;
+
+	// DX11 is finalized, copy frame across to DX9 swapchain.
+	CopyToOutput();
+
+    // Now that the bits are copied to the DX9 output backbuffer, we can Present.
+    // This is the one the user will see, and it will use 3D Vision to swap eyes
+    // for monitor+glasses users.
 	DWORD d3d9Flags = 0;
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
 
-	//get_tls()->upscaling_hooks_armed = false;
-
-	// TODO:Already drawn in FrameActions
-	//HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	HRESULT hr = mOrigSwapChain1->Present(1, Flags);
-    if (hr == DXGI_STATUS_OCCLUDED)
-        hr = S_OK;
+    hr = mHackerDeviceDM->mD3D9Device->PresentEx(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+    if (FAILED(hr))
+        LogInfo("mHackerDeviceDM->mD3D9Device->PresentEx failed: %d\n", hr);
 
     //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
@@ -5293,6 +5307,40 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 //	return HackerSwapChainDirectMode::GetBuffer(Buffer, riid, ppSurface);
 //}
 
+    // Utility routine to setup the D3DPRESENT state in a consistent
+    // way.  This routine is a bit tricky, any misplaced settings
+    // causes it to fail with Invalid_Parameters.
+    // Also worth noting that GetDisplayModeEx fails in unclear
+    // circumstances, so it cannot be used to setup D3DDISPLAYMODEEX.
+    // After some fairly painstaking debugging with sample app, this
+    // is the most correct parameter setup.
+
+void SetupResetState(
+    BOOL                   windowed,
+    D3DPRESENT_PARAMETERS& wind,
+    D3DDISPLAYMODEEX&      full)
+{
+    wind.Windowed = windowed;
+
+    if (windowed)
+    {
+        wind.FullScreen_RefreshRateInHz = 0;
+        wind.BackBufferFormat           = D3DFMT_UNKNOWN;
+    }
+    else
+    {
+        wind.FullScreen_RefreshRateInHz = 120;
+    }
+
+    full = {};
+    full.Size             = sizeof(D3DDISPLAYMODEEX);
+    full.Width            = wind.BackBufferWidth;
+    full.Height           = wind.BackBufferHeight;
+    full.RefreshRate      = wind.FullScreen_RefreshRateInHz;
+    full.Format           = wind.BackBufferFormat;
+    full.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
+}
+
     // When called by game to fullscreen, we want to ignore that for dx11,
     // but set the dx9 to fullscreen.
     //
@@ -5301,15 +5349,20 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
     // documentation says the call will fail in that case, and I get an Invalid_Params
     // result for identical code that works in the test sample.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
+HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(
+    BOOL         Fullscreen,
+    IDXGIOutput* pTarget)
 {
-	LogInfo("HackerSwapChainD3D9::SetFullscreenState(%s@%p) called\n", type_name(this), this);
-	LogInfo("  Fullscreen: %d, pTarget: %p\n", Fullscreen, pTarget);
+    LogInfo("HackerSwapChainD3D9::SetFullscreenState(%s@%p) called\n", type_name(this), this);
+    LogInfo("  Fullscreen: %d, pTarget: %p\n", Fullscreen, pTarget);
 
     HRESULT               hr = D3D_OK;
-    D3DPRESENT_PARAMETERS wind;
+    D3DPRESENT_PARAMETERS wind = {};
+    D3DDISPLAYMODEEX      full = {};
 
-    hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    if (FAILED(hr))
+        LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
 
     if (Fullscreen == wind.Windowed)  // If mode is changing
     {
@@ -5317,27 +5370,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(BOOL Fullscr
         LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
                 wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
 
-        wind.Windowed = !Fullscreen;
+        SetupResetState(!wind.Windowed, wind, full);
 
-        if (wind.Windowed)
-        {
-            wind.FullScreen_RefreshRateInHz = 0;
-            wind.BackBufferFormat           = D3DFMT_UNKNOWN;
-        }
-        else
-        {
-            wind.FullScreen_RefreshRateInHz = 120;
-        }
-
-        D3DDISPLAYMODEEX full = {};
-        full.Size             = sizeof(D3DDISPLAYMODEEX);
-        full.Width            = G->SCREEN_WIDTH;
-        full.Height           = G->SCREEN_HEIGHT;
-        full.RefreshRate      = wind.FullScreen_RefreshRateInHz;
-        full.Format           = wind.BackBufferFormat;
-        full.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-
-        hr                    = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, Fullscreen ? &full : nullptr);
+        hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, Fullscreen ? &full : nullptr);
         if (SUCCEEDED(hr))
         {
             mOrigDesc.Windowed           = !Fullscreen;
@@ -5411,36 +5446,43 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 
-		D3DPRESENT_PARAMETERS params;
-		mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
+
+        D3DPRESENT_PARAMETERS wind = {};
+        D3DDISPLAYMODEEX      full = {};
+
+        hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+        if (FAILED(hr))
+            LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+
 		if (BufferCount)
-			params.BackBufferCount = BufferCount;
-		params.BackBufferWidth = Width;
-		params.BackBufferHeight = Height;
-		params.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
-		params.Flags = D3D9PresentFlags(SwapChainFlags);
-		D3DDISPLAYMODEEX displaymode;
-		D3DDISPLAYMODEEX* pdisplaymode = nullptr;
+			wind.BackBufferCount = BufferCount;
+		wind.BackBufferWidth = Width;
+		wind.BackBufferHeight = Height;
+		wind.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
+		wind.Flags = D3D9PresentFlags(SwapChainFlags);
 
-		LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
-			params.Windowed, params.BackBufferCount, params.BackBufferWidth, params.BackBufferHeight, params.BackBufferFormat, params.FullScreen_RefreshRateInHz, params.Flags);
+		SetupResetState(wind.Windowed, wind, full);
 
-		if (!params.Windowed)
-		{
-			LogInfo("  _ResizeBuffers fullscreen \n");
-			pdisplaymode = &displaymode;
 
-			displaymode.Size = sizeof(D3DDISPLAYMODEEX);
-			displaymode.RefreshRate = 120;
-			displaymode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-			displaymode.Format = params.BackBufferFormat;
-			displaymode.Height = Height;
-			displaymode.Width = Width;
+		//if (!wind.Windowed)
+		//{
+		//	LogInfo("  _ResizeBuffers fullscreen \n");
 
-			LogInfo("  new displaymode, Width=%d, Height=%d, Format=%d, RefreshRate=%d\n",
-				displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
-		}
-		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
+		//	displaymode.Size = sizeof(D3DDISPLAYMODEEX);
+		//	displaymode.RefreshRate = 120;
+		//	displaymode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+		//	displaymode.Format = wind.BackBufferFormat;
+		//	displaymode.Height = Height;
+		//	displaymode.Width = Width;
+
+		//	LogInfo("  new displaymode, Width=%d, Height=%d, Format=%d, RefreshRate=%d\n",
+		//		displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
+		//}
+
+	    LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
+			wind.Windowed, wind.BackBufferCount, wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.FullScreen_RefreshRateInHz, wind.Flags);
+
+		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, wind.Windowed ? nullptr : &full);
 		if (SUCCEEDED(hr)) 
 		{
 			if (BufferCount)
@@ -5469,26 +5511,29 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			mOrigDesc1.Flags = SwapChainFlags;
 
 			mHackerDeviceDM->BindD3D9();
-
 		}
 	}
 
 #if _DEBUG_LAYER
-    // Report on any leftovers as Resize fails if anything is still bound.
+    // Report on any leftovers as ResizeBuffers fails if anything is still bound.
     ID3D11Debug* d3dDebug = nullptr;
     hr                    = mHackerDevice->QueryInterface(__uuidof(ID3D11Debug), (void**)&d3dDebug);
 //    hr                    = d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
     d3dDebug->Release();
 #endif
 	
-	mHackerContextDM->ClearState();
-    mHackerContextDM->Flush();
-
 	hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    if (SUCCEEDED(hr))
+    {
+        mActualBBWidth  = Width;
+        mActualBBHeight = Height;
+        LogDebug("  mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 
 	    ReCreateSharedResource();
+
         CreateFakeBackBufferResources(BufferCount, Width, Height);
         CreateRealBackBufferResources();
+    }
 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -5498,36 +5543,34 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
     // because it can make a more accurate match of window size to what the game
     // wants.  We'll also resize the actual output of dx9 swap chain.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
+HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
 {
-	LogInfo("HackerSwapChainD3D9::ResizeTarget(%s@%p) called\n", type_name(this), this);
+    LogInfo("HackerSwapChainD3D9::ResizeTarget(%s@%p) called\n", type_name(this), this);
+    LogInfo("  Width: %d, Height: %d, RefreshRate: %d/%d, ScanLineOrdering: %d, Scaling: %d\n",
+            pNewTargetParameters->Width, pNewTargetParameters->Height,
+            pNewTargetParameters->RefreshRate.Numerator, pNewTargetParameters->RefreshRate.Denominator,
+            pNewTargetParameters->ScanlineOrdering, pNewTargetParameters->Scaling);
 
-	HRESULT hr = D3D_OK;
-	D3DPRESENT_PARAMETERS params;
+    HRESULT               hr;
+    D3DPRESENT_PARAMETERS wind = {};
+    D3DDISPLAYMODEEX      full = {};
 
-	hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
-	LogInfo("  current Windowed = %d\n", params.Windowed);
-	LogInfo("  current Width = %d\n", params.BackBufferWidth);
-	LogInfo("  current Height = %d\n", params.BackBufferHeight);
-	LogInfo("  current Refresh rate = %f\n", (float)params.FullScreen_RefreshRateInHz);
+    hr                         = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    if (FAILED(hr))
+        LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+    LogInfo("  current Windowed = %d\n", wind.Windowed);
+    LogInfo("  current Width = %d\n", wind.BackBufferWidth);
+    LogInfo("  current Height = %d\n", wind.BackBufferHeight);
+    LogInfo("  current Refresh rate = %f\n", (float)wind.FullScreen_RefreshRateInHz);
 
-	D3DDISPLAYMODEEX displaymode;
-	D3DDISPLAYMODEEX *pdisplaymode = nullptr;
-	if (!params.Windowed)
-	{
-		hr = mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
-		pdisplaymode = &displaymode;
- 		LogInfo("  hr=%x, current, Width=%d, Height=%d, RefreshRate=%d, Format=%d\n",
-			hr, displaymode.Width, displaymode.Height, displaymode.RefreshRate, displaymode.Format);
+    wind.BackBufferWidth            = pNewTargetParameters->Width;
+    wind.BackBufferHeight           = pNewTargetParameters->Height;
+    wind.FullScreen_RefreshRateInHz = pNewTargetParameters->RefreshRate.Denominator ? (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator) : 0;
+    wind.BackBufferFormat           = D3D9BackBufferFormat(pNewTargetParameters->Format);
 
-		displaymode.Format = D3D9BackBufferFormat(pNewTargetParameters->Format);
-		displaymode.Height = pNewTargetParameters->Height;
-		displaymode.RefreshRate = 120;// ceil(pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator);
+    SetupResetState(wind.Windowed, wind, full);
 
-		params.BackBufferFormat = displaymode.Format;
-		params.FullScreen_RefreshRateInHz = 120;// displaymode.RefreshRate;
-	}
-	/*else {
+    /*else {
 		if (pNewTargetParameters)
 		{
 			if (pNewTargetParameters->Width)
@@ -5537,100 +5580,100 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
 		}
 	}*/
 
-	//if (params.Windowed)
-	//	displaymode.Format = D3DFMT_UNKNOWN;
-	//else
-	//	displaymode.Format = D3D9DisplayModeFormat(pNewTargetParameters->Format);
-	//displaymode.Width = pNewTargetParameters->Width;
-	//displaymode.Height = pNewTargetParameters->Height;
-	//displaymode.RefreshRate = 120;// pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
-	
-	//mHackerDeviceDM->mD3D9Device->SetRenderTarget(0, nullptr);
-	//mHackerDeviceDM->mD3D9Device->SetVertexShader(nullptr);
-	//mHackerDeviceDM->mD3D9Device->SetVertexDeclaration(nullptr);
-	//mHackerDeviceDM->mD3D9Device->SetStreamSource(0, nullptr, 0, 0);
+    //if (params.Windowed)
+    //	displaymode.Format = D3DFMT_UNKNOWN;
+    //else
+    //	displaymode.Format = D3D9DisplayModeFormat(pNewTargetParameters->Format);
+    //displaymode.Width = pNewTargetParameters->Width;
+    //displaymode.Height = pNewTargetParameters->Height;
+    //displaymode.RefreshRate = 120;// pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
 
-	 //hr= mHackerDeviceDM->mD3D9Device->ResetEx(&params, pdisplaymode);
-	//if (SUCCEEDED(hr)) 
-	{
-		//mDisplayModeDesc = *pNewTargetParameters;
-		mDisplayMode = *pNewTargetParameters;
-		mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
-		mOrigFullScreenDesc.Scaling = pNewTargetParameters->Scaling;
-		if (!mOrigDesc.Windowed)
-		{
-			mOrigDesc.BufferDesc.RefreshRate = pNewTargetParameters->RefreshRate;
-			mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
-			mOrigFullScreenDesc.RefreshRate = pNewTargetParameters->RefreshRate;
-			mOrigFullScreenDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
-		}
-		mHackerDeviceDM->BindD3D9();
-	}
+    //mHackerDeviceDM->mD3D9Device->SetRenderTarget(0, nullptr);
+    //mHackerDeviceDM->mD3D9Device->SetVertexShader(nullptr);
+    //mHackerDeviceDM->mD3D9Device->SetVertexDeclaration(nullptr);
+    //mHackerDeviceDM->mD3D9Device->SetStreamSource(0, nullptr, 0, 0);
 
-	//hr = mOrigSwapChain1->ResizeTarget(pNewTargetParameters);
+    hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, wind.Windowed ? nullptr : &full);
+    if (SUCCEEDED(hr))
+    {
+        //mDisplayModeDesc = *pNewTargetParameters;
+        mDisplayMode                 = *pNewTargetParameters;
+        mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
+        mOrigFullScreenDesc.Scaling  = pNewTargetParameters->Scaling;
+        if (!mOrigDesc.Windowed)
+        {
+            mOrigDesc.BufferDesc.RefreshRate      = pNewTargetParameters->RefreshRate;
+            mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
+            mOrigFullScreenDesc.RefreshRate       = pNewTargetParameters->RefreshRate;
+            mOrigFullScreenDesc.ScanlineOrdering  = pNewTargetParameters->ScanlineOrdering;
+        }
+        mHackerDeviceDM->BindD3D9();
+    }
 
-	LogInfo("  returns result = %x\n", hr);
-	return hr;
+    hr = mOrigSwapChain1->ResizeTarget(pNewTargetParameters);
 
-	//HRESULT hr = D3D_OK;
-	//D3DPRESENT_PARAMETERS params;
-	//mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
-	////if (params.Windowed)
-	////{
-	//	/*RECT rect;
-	//	GetWindowRect(G->hWnd, &rect);
-	//	if (((rect.right - rect.left) != pNewTargetParameters->Width) || ((rect.bottom - rect.top) != pNewTargetParameters->Height))
-	//		SetWindowPos(G->hWnd, 0, 0, 0, pNewTargetParameters->Width, pNewTargetParameters->Height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);*/
-	//	//if (mDisplayModeDesc.Format != pNewTargetParameters->Format || mDisplayModeDesc.Width != pNewTargetParameters->Width != mDisplayModeDesc.Height != pNewTargetParameters->Height)
-	//	//{
+    LogInfo("  returns result = %x\n", hr);
+    return hr;
 
-	//		/*mDisplayModeDesc.Format = pNewTargetParameters->Format;
-	//		mDisplayModeDesc.Width = pNewTargetParameters->Width;
-	//		mDisplayModeDesc.Height = pNewTargetParameters->Height;
-	//		mDisplayModeDesc.RefreshRate = pNewTargetParameters->RefreshRate*/
-	//		D3DDISPLAYMODEEX displaymode;
-	//		mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
-	//		displaymode.Format = D3D9DisplayModeFormat(pNewTargetParameters->Format);
-	//		displaymode.Width = pNewTargetParameters->Width;
-	//		displaymode.Height = pNewTargetParameters->Height;
-	//		//if (newFormat != displaymode.Format || displaymode.Width)
-	//		//{
-	//			hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	//			if (SUCCEEDED(hr))
-	//				mHackerDeviceDM->BindD3D9();
-	//		//}			
-	//	//}
-	////}else if (mDisplayModeDesc.RefreshRate.Numerator != pNewTargetParameters->RefreshRate.Numerator || mDisplayModeDesc.RefreshRate.Denominator != pNewTargetParameters->RefreshRate.Denominator || mDisplayModeDesc.Format != pNewTargetParameters->Format)
-	////{
-	////	mDisplayModeDesc.Format = pNewTargetParameters->Format;
-	////	mDisplayModeDesc.RefreshRate.Numerator = pNewTargetParameters->RefreshRate.Numerator;
-	////	mDisplayModeDesc.RefreshRate.Denominator = pNewTargetParameters->RefreshRate.Denominator;
+    //HRESULT hr = D3D_OK;
+    //D3DPRESENT_PARAMETERS params;
+    //mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
+    ////if (params.Windowed)
+    ////{
+    //	/*RECT rect;
+    //	GetWindowRect(G->hWnd, &rect);
+    //	if (((rect.right - rect.left) != pNewTargetParameters->Width) || ((rect.bottom - rect.top) != pNewTargetParameters->Height))
+    //		SetWindowPos(G->hWnd, 0, 0, 0, pNewTargetParameters->Width, pNewTargetParameters->Height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);*/
+    //	//if (mDisplayModeDesc.Format != pNewTargetParameters->Format || mDisplayModeDesc.Width != pNewTargetParameters->Width != mDisplayModeDesc.Height != pNewTargetParameters->Height)
+    //	//{
 
-	////	D3DDISPLAYMODEEX displaymode;
-	////	mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
-	////	D3DFORMAT newFormat = D3D9DisplayModeFormat(pNewTargetParameters->Format);
-	////	if (displaymode.Format != newFormat || displaymode.RefreshRate != (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator))
-	////	{
-	////		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	////		if (SUCCEEDED(hr))
-	////			mHackerDeviceDM->BindD3D9();
-	////	}
-	////	//displaymode.RefreshRate = pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
-	////	//hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
-	////	//if (SUCCEEDED(hr))
-	////	//{
-	////	//	mOrigDesc.BufferDesc.Format = pNewTargetParameters->Format;
-	////	//	mOrigDesc.BufferDesc.RefreshRate.Numerator = pNewTargetParameters->RefreshRate.Numerator;
-	////	//	mOrigDesc.BufferDesc.RefreshRate.Denominator = pNewTargetParameters->RefreshRate.Denominator;
+    //		/*mDisplayModeDesc.Format = pNewTargetParameters->Format;
+    //		mDisplayModeDesc.Width = pNewTargetParameters->Width;
+    //		mDisplayModeDesc.Height = pNewTargetParameters->Height;
+    //		mDisplayModeDesc.RefreshRate = pNewTargetParameters->RefreshRate*/
+    //		D3DDISPLAYMODEEX displaymode;
+    //		mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
+    //		displaymode.Format = D3D9DisplayModeFormat(pNewTargetParameters->Format);
+    //		displaymode.Width = pNewTargetParameters->Width;
+    //		displaymode.Height = pNewTargetParameters->Height;
+    //		//if (newFormat != displaymode.Format || displaymode.Width)
+    //		//{
+    //			hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    //			if (SUCCEEDED(hr))
+    //				mHackerDeviceDM->BindD3D9();
+    //		//}
+    //	//}
+    ////}else if (mDisplayModeDesc.RefreshRate.Numerator != pNewTargetParameters->RefreshRate.Numerator || mDisplayModeDesc.RefreshRate.Denominator != pNewTargetParameters->RefreshRate.Denominator || mDisplayModeDesc.Format != pNewTargetParameters->Format)
+    ////{
+    ////	mDisplayModeDesc.Format = pNewTargetParameters->Format;
+    ////	mDisplayModeDesc.RefreshRate.Numerator = pNewTargetParameters->RefreshRate.Numerator;
+    ////	mDisplayModeDesc.RefreshRate.Denominator = pNewTargetParameters->RefreshRate.Denominator;
 
-	////	//	mOrigDesc1.Format = pNewTargetParameters->Format;
+    ////	D3DDISPLAYMODEEX displaymode;
+    ////	mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
+    ////	D3DFORMAT newFormat = D3D9DisplayModeFormat(pNewTargetParameters->Format);
+    ////	if (displaymode.Format != newFormat || displaymode.RefreshRate != (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator))
+    ////	{
+    ////		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    ////		if (SUCCEEDED(hr))
+    ////			mHackerDeviceDM->BindD3D9();
+    ////	}
+    ////	//displaymode.RefreshRate = pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
+    ////	//hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    ////	//if (SUCCEEDED(hr))
+    ////	//{
+    ////	//	mOrigDesc.BufferDesc.Format = pNewTargetParameters->Format;
+    ////	//	mOrigDesc.BufferDesc.RefreshRate.Numerator = pNewTargetParameters->RefreshRate.Numerator;
+    ////	//	mOrigDesc.BufferDesc.RefreshRate.Denominator = pNewTargetParameters->RefreshRate.Denominator;
 
-	////	//	mOrigFullScreenDesc.RefreshRate = pNewTargetParameters->RefreshRate;
+    ////	//	mOrigDesc1.Format = pNewTargetParameters->Format;
 
-	////	//	mHackerDeviceDM->BindD3D9();
-	////	//}
-	////}
-	//return hr;
+    ////	//	mOrigFullScreenDesc.RefreshRate = pNewTargetParameters->RefreshRate;
+
+    ////	//	mHackerDeviceDM->BindD3D9();
+    ////	//}
+    ////}
+    //return hr;
 }
 
 //HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetContainingOutput(IDXGIOutput ** ppOutput)
