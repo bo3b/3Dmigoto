@@ -404,6 +404,7 @@ class HackerSwapChainDirectModeD3D9 : public HackerSwapChainDirectMode
 	//HackerSwapChainD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDevice *pDevice, HackerContext *pContext, DXGI_SWAP_CHAIN_DESC *pDesc);// , bool fullscreen, DXGI_MODE_SCALING scaling, DXGI_MODE_SCANLINE_ORDER scanlineOrdering, DXGI_RATIONAL refreshrate);
 protected:
 	IDirect3DSwapChain9Ex *mOrigSwapChainD3D9Ex;
+    void CopyToOutput();
 public:
 	DXGI_RGBA mBackgroundColor;
 	IDXGIOutput *mOutput;
