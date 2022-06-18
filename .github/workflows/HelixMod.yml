@@ -3,7 +3,7 @@
 # This is a basic workflow that will only be manually triggered, but will
 # call through to the main Release workflow.
 
-name: Manual workflow
+name: HelixMod Manual Build
 
 # Controls when the action will run. Workflow runs when manually triggered using the UI
 # or API.
@@ -19,16 +19,19 @@ on:
         # Input has to be provided for the workflow to run
         required: true
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+# Single job, needs to be sequential
 jobs:
-  # Start with the main msbuild.yml Release build.
+
   zip_release:
+
     # The type of runner that the job will run on
     runs-on: windows-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Runs a single command using the runners shell
+      - name: Fetch msbuild.yml job file
+        uses: actions/checkout@v2
+
+      # Run the standard ZipRelease full build as a sub-job
       - name: Zip Release msbuild.yml
         uses: ./.github/workflows/msbuild.yml
 
