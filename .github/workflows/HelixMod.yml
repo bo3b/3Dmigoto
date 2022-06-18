@@ -28,21 +28,22 @@ jobs:
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-    # Runs a single command using the runners shell
-    - name: Zip Release msbuild.yml
-    - uses: ./.github/workflows/msbuild.yml
+      # Runs a single command using the runners shell
+      - name: Zip Release msbuild.yml
+        uses: ./.github/workflows/msbuild.yml
 
 # Assuming that was successful, we now have a directory of built components
 # under path Zip Release\ that we can upload.  
 
-# First, remove the SpatialLabs3D.dll for this build.
-    - name: Delete SpatialLabs3D.dll
-      shell: pwsh
-      run: |
-        remove-item ".\Zip Release\x64\SpatialLabs3D.dll"
+      # First, remove the SpatialLabs3D.dll for this build.
+      - name: Delete SpatialLabs3D.dll
+        shell: pwsh
+        run: |
+          remove-item ".\Zip Release\x64\SpatialLabs3D.dll"
 
-# Now we can upload the remaining artifacts as a HelixMod version.
-    - uses: actions/upload-artifact@v2
-      with:
-        name: geo-11 v${{env.BUILD_VERSION}}
-        path: Zip Release\
+      # Now we can upload the remaining artifacts as a HelixMod version.
+      - name: Upload HelixMod build
+        uses: actions/upload-artifact@v2
+        with:
+          name: geo-11 v${{env.BUILD_VERSION}}
+          path: Zip Release\
