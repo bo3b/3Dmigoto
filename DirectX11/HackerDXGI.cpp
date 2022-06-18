@@ -1686,7 +1686,8 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc(DXGI_SWAP_CH
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-	LogDebug("HackerSwapChainDirectMode::ResizeBuffers(%s@%p) BufferCount - %i, Width - %i, Height - %i, Format - %i, Flags - %i \n", type_name(this), this, BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    LogInfo("HackerSwapChainDirectMode::ResizeBuffers(%s@%p)\n", type_name(this), this);
+    LogInfo("  BufferCount - %i, Width - %i, Height - %i, Format - %s, Flags - %i \n", BufferCount, Width, Height, TexFormatStr(NewFormat), SwapChainFlags);
 	//UINT currentWidth = mHackerBackBuffers[0]->orig_desc.Width;
 	//UINT currentHeight = mHackerBackBuffers[0]->orig_desc.Height;
 	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
@@ -1833,6 +1834,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
+	LogInfo("HackerSwapChainDirectMode::ResizeTarget(%s@%p) \n", type_name(this), this);
 	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 		NvAPIOverride();
 		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
@@ -3433,10 +3435,8 @@ STDMETHODIMP HackerSwapChain::ResizeTarget(THIS_
 
 	LogInfo("HackerSwapChain::ResizeTarget(%s@%p) called\n", type_name(this), this);
 	LogInfo("  Width: %d, Height: %d\n", pNewTargetParameters->Width, pNewTargetParameters->Height);
-	LogInfo("  Format: %i, Scaling: %i, ScanlineOrdering: %i\n", pNewTargetParameters->Format, pNewTargetParameters->Scaling, pNewTargetParameters->ScanlineOrdering);
-	LogInfo("  RefreshRate.Numerator: %f, RefreshRate.Denominator: %f\n", (float)pNewTargetParameters->RefreshRate.Numerator, (float)pNewTargetParameters->RefreshRate.Denominator);
-	LogInfo("     Refresh rate = %f\n",
-		(float)pNewTargetParameters->RefreshRate.Numerator / (float)pNewTargetParameters->RefreshRate.Denominator);
+	LogInfo("  Format: %s, Scaling: %i, ScanlineOrdering: %i\n", TexFormatStr(pNewTargetParameters->Format), pNewTargetParameters->Scaling, pNewTargetParameters->ScanlineOrdering);
+	LogInfo("  RefreshRate.N/D: %d/%d\n", pNewTargetParameters->RefreshRate.Numerator, pNewTargetParameters->RefreshRate.Denominator);
 
 	// Historically we have only forced the refresh rate when full-screen.
 	// I don't know if we ever had a good reason for that, but it
@@ -5238,7 +5238,6 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 
 	//get_tls()->upscaling_hooks_armed = false;
 
-	//HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
     // The normal Present from the DX11 swapchain will also run after this, but
     // since it's targeting an invisible child window it won't do anything visible.
 	hr = mOrigSwapChain1->Present(1, Flags);

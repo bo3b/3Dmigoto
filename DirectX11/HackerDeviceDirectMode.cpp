@@ -390,8 +390,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 			hr = GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, &depthBuffer->depth_buffer_shader_resource);
 			if (FAILED(hr))
 			{
-				LogDebug("Failed to create depth buffer texture! HRESULT is=%d \n",
-					hr);
+				LogDebug("Failed to create depth buffer texture! HRESULT is=%x \n",	hr);
 				goto failed;
 			}
 			migotoResourceCount++;
