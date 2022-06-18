@@ -9,9 +9,10 @@
 name: Release Build 
 
 on: 
-  push:
-    branches: 
-      - master
+  workflow_call:
+#  push:
+#    branches: 
+#      - master
 
 env:
   # Path to the solution file relative to the root of the project.
