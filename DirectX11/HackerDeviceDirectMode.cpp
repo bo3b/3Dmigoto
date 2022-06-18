@@ -2684,11 +2684,6 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 		//return nvret;
 	}
 
-	// TODO: Unnecessary I think for DirectMode.  But shouldn't hurt.
-	NvAPIOverride();
-	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-		LogInfo("    failed to force mono creation mode for direct mode.\n");
-
 	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 
 	return BindD3D9();

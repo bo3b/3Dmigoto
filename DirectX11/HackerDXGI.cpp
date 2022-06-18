@@ -5175,6 +5175,28 @@ void HackerSwapChainDirectModeD3D9::CopyToOutput()
             if (FAILED(hr))
                 LogInfo("mD3D9Device->EndScene failed: %d\n", hr);
 
+
+#if _DEBUG_LAYER
+            // StretchRect the stereo snapshot back onto the backbuffer so we can see what we got.
+            // Keep aspect ratio intact, because we want to see if it's a stretched image.
+            IDirect3DSurface9* backBuffer;
+            HRESULT            hr;
+            hr = (mHackerDeviceDM->mD3D9Device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer));
+            {
+                D3DSURFACE_DESC bufferDesc;
+                hr                                 = backBuffer->GetDesc(&bufferDesc);
+                RECT               stereoImageRect = {0, 0, bufferDesc.Width * 2, bufferDesc.Height};
+
+                int                insetW          = 300;
+                int                insetH          = 300.0 * stereoImageRect.bottom / stereoImageRect.right;
+                RECT               topScreen       = {5, 5, insetW, insetH};
+                IDirect3DSurface9* surface;
+                hr = pTexture9->GetSurfaceLevel(0, &surface);
+                hr = (mHackerDeviceDM->mD3D9Device->StretchRect(surface, &stereoImageRect, backBuffer, &topScreen, D3DTEXF_NONE));
+            }
+            backBuffer->Release();
+#endif
+
             // Release the shared surface back to the queue to dx11 can fill it anew.
             hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr, 0, 0);
             if (FAILED(hr))
@@ -5240,7 +5262,9 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT
 
     // The normal Present from the DX11 swapchain will also run after this, but
     // since it's targeting an invisible child window it won't do anything visible.
-	hr = mOrigSwapChain1->Present(1, Flags);
+	// Getting status Occluded is expected.
+    SyncInterval = std::min(SyncInterval, static_cast<UINT>(1));
+	hr = mOrigSwapChain1->Present(SyncInterval, Flags);
     if (hr == DXGI_STATUS_OCCLUDED)
         hr = S_OK;
 
