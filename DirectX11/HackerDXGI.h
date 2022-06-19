@@ -23,6 +23,7 @@ void InstallWindowPosHooks();
 void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain);
 
 void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc);
+DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1* pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc);
 
 // -----------------------------------------------------------------------------
 // Hierarchy:

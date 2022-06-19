@@ -879,6 +879,37 @@ HRESULT wrap_swap_chain_d3d9(
     LogInfo("-> HackerSwapChainDirectModeD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pDX11SwapChain);
 }
 
+HRESULT wrap_swap_chain1_d3d9(
+    HackerDeviceDirectMode*         hackerDevice,
+    IDirect3DDevice9Ex*             pDevice9Ex,
+    DXGI_SWAP_CHAIN_DESC1*          overrideSwapChainDesc,
+    DXGI_SWAP_CHAIN_DESC1*          origSwapChainDesc,
+    IDXGISwapChain1**               ppDX11SwapChain,     // __in Original DX11 swapchain
+    HackerSwapChainDirectModeD3D9** ppHackerSwapChain)  // __out wrapped swapchain
+{
+    HackerSwapChainDirectModeD3D9* swapchainWrap = NULL;
+
+    if (!hackerDevice || !ppDX11SwapChain || !ppHackerSwapChain)
+        return E_INVALIDARG;
+
+    // Original swapchain has been successfully created. Now we want to
+    // wrap the returned swapchain as HackerSwapChainDirectModeD3D9.
+
+    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, *ppDX11SwapChain, &desc1ToDesc(overrideSwapChainDesc, nullptr));
+
+    // TODO: possibly want this, but it would need to ResetEx instead.
+    //// For 3DMigoto's crash handler emergency switch to windowed mode function:
+    //if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
+    //	last_fullscreen_swap_chain = origSwapChain;
+
+
+    // When creating a new swapchain, we can assume this is the game creating
+    // the most important object. Return the wrapped swapchain to the game so it
+    // will call our Present.
+    *ppHackerSwapChain               = swapchainWrap;
+    LogInfo("-> HackerSwapChainDirectModeD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, *ppDX11SwapChain);
+}
+
 //static void wrap_factory2_swap_chain(
 //		_In_ HackerDevice *hackerDevice,
 //		_Out_ IDXGISwapChain1 **ppSwapChain,
@@ -1300,8 +1331,11 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HRESULT hr;
 	if (dm)
 	{
+	    // Direct Mode using DX9 output for 5xx drivers.
+		// 3D Vision only works in fullscreen mode.
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
+			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
 		    IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
 		    if (dx9_device == nullptr)
 		        return E_FAIL;
@@ -1320,8 +1354,16 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		    }
 
 		    // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
+            // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
+            // and this seems best from testing.
+            overrideDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
+		    // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
+			// We clear pFullScreenDesc to skip fullscreen for this subwindow.
 		    get_tls()->hooking_quirk_protection = true;
-		    hr = fnOrigCreateSwapChainForHwnd(This, pDevice, child_hwnd, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+		    {
+		        hr = fnOrigCreateSwapChainForHwnd(This, pDevice, child_hwnd, pDesc ? &overrideDesc : nullptr, nullptr, pRestrictToOutput, ppSwapChain);
+		    }
 		    get_tls()->hooking_quirk_protection = false;
 		    if (FAILED(hr))
 		    {
@@ -1329,7 +1371,16 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		        goto out_release;
 		    }
 
-		    wrap_factory2_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), ppSwapChain, pDesc ? &overrideDesc : nullptr, &origDescCopy, &fullscreenCopy, pFullscreenDesc);
+			HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+            wrap_swap_chain1_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), dx9_device, &overrideDesc, &origDescCopy, ppSwapChain, &wrapped_swap_chain);
+            if (FAILED(hr))
+            {
+                LogInfo("->Failed result %#x\n\n", hr);
+                goto out_release;
+            }
+
+		    // Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+            *ppSwapChain = wrapped_swap_chain;
 		}
 		else
 		{
