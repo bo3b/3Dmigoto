@@ -852,7 +852,7 @@ HRESULT wrap_swap_chain_d3d9(
     else
         pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(pDX11SwapChain);
 
-    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(pFactory, hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, pDX11SwapChain1, overrideSwapChainDesc);
+    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, pDX11SwapChain1, overrideSwapChainDesc);
 
     //}
     //else								// Upscaling case
