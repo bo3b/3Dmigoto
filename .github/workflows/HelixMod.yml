@@ -25,6 +25,8 @@ jobs:
   zip_release_workflow:
     runs-on: windows-latest
     steps:
+      - name: checkout, to fetch msbuild.yml
+        uses: actions/checkout@v2
 
       # Run the standard ZipRelease full build as a sub-job
       - name: Zip Release msbuild.yml
