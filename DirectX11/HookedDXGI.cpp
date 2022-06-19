@@ -1235,9 +1235,9 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	}
 
 	HackerDevice *hackerDevice = NULL;
-	DXGI_SWAP_CHAIN_DESC1 overrideDesc = { 0 };
-	DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreenCopy = { 0 };
-	DXGI_SWAP_CHAIN_DESC1 origDescCopy = { 0 };
+	DXGI_SWAP_CHAIN_DESC1 overrideDesc = {};
+	DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreenCopy = {};
+	DXGI_SWAP_CHAIN_DESC1 origDescCopy = {};
 	
 	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForHwnd(%p) called\n", This);
 	LogInfo("  Device = %p\n", pDevice);
@@ -1818,7 +1818,6 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	        {
 		        LogInfo("->Failed result %#x\n\n", hr);
 		        return hr;
-		        //goto out_release;
 	        }
 
 			// Create the child window that will be the output target for the DX11 swapchain.

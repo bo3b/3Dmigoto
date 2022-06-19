@@ -432,19 +432,19 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_C
 // this case, which will save the reference for their GetImmediateContext call.
 void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
 {
-	LogDebug("dm_wrap_back_buffer \n");
+	LogInfo("dm_wrap_back_buffer \n");
 	ID3D11Texture2D *back_buffer = nullptr;
 	//ID3D11Texture2D *back_buffer_right = nullptr;
 	HRESULT hr = E_FAIL;
 	hr = mOrigSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr)) {
-		LogDebug(" failed to get back buffer \n");
+		LogInfo(" failed to get back buffer \n");
 		return;
 	}
 	HackerBackBuffer* pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC bb_desc;
 	back_buffer->GetDesc(&bb_desc);
-	LogDebug("back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
+	LogInfo("back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
 	bb_desc.Width = Width;
 	bb_desc.Height = Height;
 	if (!mOrigUAV)
@@ -453,12 +453,12 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		bb_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 	D3D11_TEXTURE2D_DESC new_desc = bb_desc;
 	ID3D11Texture2D *fake_back_buffer = nullptr;
-	LogDebug("HackerSwapChain::WrapBackBuffers(%s@%p) back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", type_name(this), this, back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
+	LogInfo("HackerSwapChain::dm_wrap_back_buffer(%s@%p) back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", type_name(this), this, back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
 	if (mFakeSwapChain1)
 	{
 		hr = mFakeSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&fake_back_buffer);
 		if (FAILED(hr)) {
-			LogDebug(" failed to get fake back buffer \n");
+			LogInfo(" failed to get fake back buffer \n");
 			return;
 		}
 		fake_back_buffer->GetDesc(&new_desc);
@@ -471,7 +471,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
 		if (FAILED(hr)) {
-			LogDebug(" failed to create fake back buffer \n");
+			LogInfo(" failed to create fake back buffer \n");
 			return;
 		}
 		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
@@ -504,13 +504,13 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			}
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc_left, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
 			if (FAILED(hr))
-				LogDebug(" error creating back buffer shader resource view left: %i \n", hr);
+				LogInfo(" error creating back buffer shader resource view left: %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc_right, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
 			if (FAILED(hr))
-				LogDebug(" error creating back buffer shader resource view right: %i \n", hr);
+				LogInfo(" error creating back buffer shader resource view right: %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
@@ -533,7 +533,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			}
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 			if (FAILED(hr))
-				LogDebug(" error creating back buffer shader resource view : %i \n", hr);
+				LogInfo(" error creating back buffer shader resource view : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
@@ -564,13 +564,13 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &left_desc, &mHackerDeviceDM->mFakeBackBufferRTVLeft);
 			if (FAILED(hr))
-				LogDebug(" error creating fake back buffer left rtv : %i \n", hr);
+				LogInfo(" error creating fake back buffer left rtv : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &right_desc, &mHackerDeviceDM->mFakeBackBufferRTVRight);
 			if (FAILED(hr))
-				LogDebug(" error creating fake back buffer right rtv : %i \n", hr);
+				LogInfo(" error creating fake back buffer right rtv : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
@@ -4550,9 +4550,9 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 
 
     // Create a HackerSwapChain wrap specifically for D3D9 use.
-// As a DXGISwapChain it will call Present and all other calls like a normal
-// DX11 SwapChain, but we'll route them for our use in drawing stereo to the
-// DX9 output.
+    // As a DXGISwapChain it will call Present and all other calls like a normal
+    // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
+    // DX9 output.
 
 HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory* pFactory, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
     : HackerSwapChainDirectMode(pDX11SwapChain1, pDevice, pContext, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
