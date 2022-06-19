@@ -819,7 +819,6 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 // It seems like this should just be part of the constructor.
 
 HRESULT wrap_swap_chain_d3d9(
-    IDXGIFactory*                   pFactory,
     HackerDeviceDirectMode*         hackerDevice,
     IDirect3DDevice9Ex*             pDevice9Ex,
     DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
@@ -1854,7 +1853,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
             analyse_iunknown(retChain);
 
 			HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
-			hr = wrap_swap_chain_d3d9(This, hacker_device_direct_mode, dx9_device, pDesc, &origSwapChainDesc, retChain, &wrapped_swap_chain);
+			hr = wrap_swap_chain_d3d9(hacker_device_direct_mode, dx9_device, pDesc, &origSwapChainDesc, retChain, &wrapped_swap_chain);
             if (FAILED(hr))
             {
                 LogInfo("->Failed result %#x\n\n", hr);

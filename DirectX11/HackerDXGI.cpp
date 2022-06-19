@@ -4554,7 +4554,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
     // DX9 output.
 
-HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory* pFactory, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
+HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
     : HackerSwapChainDirectMode(pDX11SwapChain1, pDevice, pContext, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
 {
     mOrigDesc = *pOverrideSwapChainDesc;
@@ -4583,11 +4583,7 @@ HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(IDXGIFactory* pFact
     mOrigSwapChainD3D9Ex = pDX9SwapChainEx;
     mHackerDeviceDM      = pDevice;
     mHackerContextDM     = pContext;
-    mFactory             = pFactory;
 
-    IDXGIAdapter* pAdaptor;
-    mFactory->EnumAdapters(0, &pAdaptor);
-    pAdaptor->EnumOutputs(0, &mOutput);
     mBackgroundColor = DXGI_RGBA{0, 0, 0, 1};
     mDisplayMode     = mOrigDesc.BufferDesc;
 

@@ -407,8 +407,6 @@ protected:
     void CopyToOutput();
 public:
 	DXGI_RGBA mBackgroundColor;
-	IDXGIOutput *mOutput;
-	IDXGIFactory *mFactory;
 	DXGI_SWAP_CHAIN_DESC mOrigDesc;
 	DXGI_SWAP_CHAIN_DESC1 mOrigDesc1;
 	DXGI_MODE_DESC mDisplayMode;
@@ -419,7 +417,7 @@ public:
 
 	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc, IDXGIOutput *pRestrictToOutput,  IUnknown *pWindow, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
 	//HackerSwapChainDirectModeD3D9(IDXGIFactory *pFactory, IDirect3DSwapChain9Ex *pSwapChain, HackerDeviceDirectMode*pDevice, HackerContextDirectMode *pContext, DXGI_SWAP_CHAIN_DESC *pDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight);
-    HackerSwapChainDirectModeD3D9(IDXGIFactory* pFactory, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
+    HackerSwapChainDirectModeD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
 
 	void DrawOverlay();
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
