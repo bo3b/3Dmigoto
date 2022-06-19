@@ -21,19 +21,19 @@ on:
 
 # Single job, needs to be sequential
 jobs:
-
   zip_release_workflow:
+
+    # Run the standard ZipRelease full build as a sub-job
+    name: Zip Release msbuild.yml
+    uses: ./.github/workflows/msbuild.yml
+
+  # Assuming that was successful, we now have a directory of built components
+  # under path Zip Release\ that we can upload.  
+
+  helixmod_workflow:
     runs-on: windows-latest
+    needs: zip_release_workflow
     steps:
-      - name: checkout, to fetch msbuild.yml
-        uses: actions/checkout@v2
-
-      # Run the standard ZipRelease full build as a sub-job
-      - name: Zip Release msbuild.yml
-        uses: ./.github/workflows/msbuild.yml
-
-      # Assuming that was successful, we now have a directory of built components
-      # under path Zip Release\ that we can upload.  
 
       # First, remove the SpatialLabs3D.dll for this build.
       - name: Delete SpatialLabs3D.dll
