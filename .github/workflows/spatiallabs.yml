@@ -6,13 +6,13 @@
 
 # 7zip, Git, and VS are preinstalled on regular windows build servers here.
 
-name: Release Build 
+name: Spatial Labs Build 
 
 on: 
   workflow_call:
-#  push:
-#    branches: 
-#      - master
+  push:
+    branches: 
+      - master
 
 env:
   # Path to the solution file relative to the root of the project.
@@ -56,6 +56,6 @@ jobs:
 
     - uses: actions/upload-artifact@v2
       with:
-        name: SL geo-11 v${{env.BUILD_VERSION}}
+        name: SL-geo-11 v${{env.BUILD_VERSION}}
         path: Zip Release\
         
