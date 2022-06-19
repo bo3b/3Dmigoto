@@ -22,21 +22,16 @@ on:
 # Single job, needs to be sequential
 jobs:
 
-  zip_release:
-
-    # The type of runner that the job will run on
+  zip_release_workflow:
     runs-on: windows-latest
-
     steps:
-      - name: Fetch msbuild.yml job file
-        uses: actions/checkout@v2
 
       # Run the standard ZipRelease full build as a sub-job
       - name: Zip Release msbuild.yml
         uses: ./.github/workflows/msbuild.yml
 
-# Assuming that was successful, we now have a directory of built components
-# under path Zip Release\ that we can upload.  
+      # Assuming that was successful, we now have a directory of built components
+      # under path Zip Release\ that we can upload.  
 
       # First, remove the SpatialLabs3D.dll for this build.
       - name: Delete SpatialLabs3D.dll
