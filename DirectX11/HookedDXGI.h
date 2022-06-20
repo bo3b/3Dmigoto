@@ -25,6 +25,8 @@
 
 // Called from DLLMainHook
 
+class HackerSwapChainDirectModeD3D9;
+
 extern "C" HRESULT (__stdcall *fnOrigCreateDXGIFactory)(
 	REFIID riid,
 	_Out_ void   **ppFactory
@@ -45,14 +47,21 @@ extern "C" HRESULT(__stdcall *fnOrigCreateDXGIFactory2)(
 // Called from d3d11Wrapper for CreateDeviceAndSwapChain
 
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm);
-void wrap_swap_chain(HackerDevice *hackerDevice,
-		IDXGISwapChain **ppSwapChain,
-		DXGI_SWAP_CHAIN_DESC *overrideSwapChainDesc,
-		DXGI_SWAP_CHAIN_DESC *origSwapChainDesc);
-void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
-	IDXGISwapChain** ppSwapChain,
-	DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
-	DXGI_SWAP_CHAIN_DESC* origSwapChainDesc);
+
+void    wrap_swap_chain(HackerDevice*         hackerDevice,
+                        IDXGISwapChain**      ppSwapChain,
+                        DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc,
+                        DXGI_SWAP_CHAIN_DESC* origSwapChainDesc);
+void    wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
+                        IDXGISwapChain**        ppSwapChain,
+                        DXGI_SWAP_CHAIN_DESC*   overrideSwapChainDesc,
+                        DXGI_SWAP_CHAIN_DESC*   origSwapChainDesc);
+HRESULT wrap_swap_chain_d3d9(HackerDeviceDirectMode*         hackerDevice,
+                             IDirect3DDevice9Ex*             pDevice9Ex,
+                             DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
+                             DXGI_SWAP_CHAIN_DESC*           origSwapChainDesc,
+                             IDXGISwapChain*                 pDX11SwapChain,      // __in Original DX11 swapchain
+                             HackerSwapChainDirectModeD3D9** ppHackerSwapChain);  // __out wrapped swapchain
 
 HWND create_child_window();
 

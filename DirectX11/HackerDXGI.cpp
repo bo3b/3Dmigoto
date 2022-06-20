@@ -5478,8 +5478,11 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
         if (FAILED(hr))
             LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
 
+		// TODO: Not sure this is right to have DX9 side match the DX11
+		// side in BufferCount.  But there is a chance this helps
+		// performance so we'll leave this for now.
 		if (BufferCount)
-		wind.BackBufferCount = BufferCount;
+    		wind.BackBufferCount = BufferCount;
 		wind.BackBufferWidth = Width;
 		wind.BackBufferHeight = Height;
 		wind.BackBufferFormat = D3D9BackBufferFormat(NewFormat);

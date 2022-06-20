@@ -6,6 +6,7 @@
 #include "HookedDXGI.h"
 #include "HackerContextDirectMode.h"
 #include "FrameAnalysis.h"
+#include "HackerDXGI.h"
 //#include "OldNvAPI.h"
 
 //#include <dxgidebug.h>
@@ -1212,6 +1213,8 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
         // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
         pSwapChainDesc->OutputWindow = child_hwnd;
+        pSwapChainDesc->SwapEffect   = DXGI_SWAP_EFFECT_SEQUENTIAL;
+        pSwapChainDesc->Windowed     = true;  // DX11 swap chain is never full screen.
     }
 
 	get_tls()->hooking_quirk_protection = true;
@@ -1245,8 +1248,24 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	if (dm)
 	{
 		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
-        if (G->gDirectMode == Nvidia_DX9)
-    	    deviceWrap->InitD3D9Ex(dx9_device);
+        if (G->gDirectMode == Nvidia_DX9 && retSwapChain)
+        {
+            hr = deviceWrap->InitD3D9Ex(dx9_device);
+            if (FAILED(hr))
+				LogInfo("  failed InitD3D9Ex = %x\n", hr);
+
+            HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+            hr = wrap_swap_chain_d3d9(deviceWrap, dx9_device, pSwapChainDesc, &origSwapChainDesc, retSwapChain, &wrapped_swap_chain);
+            if (FAILED(hr))
+            {
+                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed = %x\n", hr);
+                return hr;
+            }
+			// Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+            *ppSwapChain = wrapped_swap_chain;
+        }
+        else
+        {
             wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
         }
 	}

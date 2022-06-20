@@ -39,18 +39,22 @@ REM xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\Project CARS\" /F /Y /S
 
 REM Works with hooking
 xcopy /C "%1*.*" "W:\Games\INSIDE\" /F /Y /S
-REM CreateSwapChain
-xcopy /C "%1*.*" "W:\Games\The Witcher 3 Wild Hunt\bin\x64\" /F /Y /S
 xcopy /C "%1*.*" "W:\Games\Obduction\"  /F /Y /S
 
 REM xcopy /C "%1*.*" "G:\uPlay\Tom Clancy's The Division\" /F /Y /S
 
-xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Control\" /F /Y /S
 xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\ShadowOfMordor\x64\" /F /Y /S
-xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\HeadLander\" /F /Y /S
 xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\NieRAutomata\" /F /Y /S
+
+REM CreateDeviceAndSwapChain
+xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\HeadLander\" /F /Y /S
+xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Control\" /F /Y /S
+
+REM CreateSwapChainForHwnd
 xcopy /C "%1*.*" "W:\Games\Batman - The Telltale Series\" /F /Y /S
 
-REM CreateSwapChain - UE4
+REM dxgi->CreateSwapChain - UE4
 xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Little Nightmares\Atlas\Binaries\Win64\" /F /Y /S
 xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\FlameInTheFlood\RiverGame\Binaries\Win64\" /F /Y /S
+REM dxgi->CreateSwapChain
+xcopy /C "%1*.*" "W:\Games\The Witcher 3 Wild Hunt\bin\x64\" /F /Y /S
