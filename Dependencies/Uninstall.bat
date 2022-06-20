@@ -127,28 +127,4 @@ rmdir /s /q DMAutoPatchFailures
 rmdir /s /q ShaderCacheDM
 rmdir /s /q ShaderFixesDM
 
-REM Remove any possible SL Reshade/SD3D files
-del dxgi.log
-del Overwatch.fxh
-del ReShade.ini
-del ReShade.json
-del ReShade_override.json
-del ReShade64.json
-del ReShade64_override.json
-del ReShadePreset.ini
-del SpatialLabs.addon
-del SpatialLabs_Depth3D.fxh
-del SR_Weaver.fxh
-
-REM Remove possible SR dlls temporarily used during development
-del DimencoWeaving.dll
-del glog.dll
-del opencv_world343.dll
-del SimulatedRealityCore.dll
-del SimulatedRealityDirectX.dll
-del SimulatedRealityDisplays.dll
-del SimulatedRealityFaceTrackers.dll
-
-del SpatialLabs3D.dll
-
 del uninstall.bat
