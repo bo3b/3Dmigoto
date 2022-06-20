@@ -432,7 +432,10 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_C
 // this case, which will save the reference for their GetImmediateContext call.
 void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Height)
 {
-	LogInfo("dm_wrap_back_buffer \n");
+	LogInfo("HackerSwapChain::dm_wrap_back_buffer(%s@%p)\n", type_name(this), this);
+	LogInfo("  i: %i, Width: %i, Height: %i \n", i, Width, Height);
+
+    LogInfo("dm_wrap_back_buffer \n");
 	ID3D11Texture2D *back_buffer = nullptr;
 	//ID3D11Texture2D *back_buffer_right = nullptr;
 	HRESULT hr = E_FAIL;
@@ -444,16 +447,18 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	HackerBackBuffer* pHackerBackBuffer = nullptr;
 	D3D11_TEXTURE2D_DESC bb_desc;
 	back_buffer->GetDesc(&bb_desc);
-	LogInfo("back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
+	LogInfo("  back buffer width - %i, height - %i \n", bb_desc.Width, bb_desc.Height);
 	bb_desc.Width = Width;
 	bb_desc.Height = Height;
 	if (!mOrigUAV)
 		bb_desc.BindFlags &= ~D3D11_BIND_UNORDERED_ACCESS;
 	if (mOrigSRV)
 		bb_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
+
+	LogInfo("  back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
+
 	D3D11_TEXTURE2D_DESC new_desc = bb_desc;
 	ID3D11Texture2D *fake_back_buffer = nullptr;
-	LogInfo("HackerSwapChain::dm_wrap_back_buffer(%s@%p) back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", type_name(this), this, back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
 	if (mFakeSwapChain1)
 	{
 		hr = mFakeSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&fake_back_buffer);
@@ -5444,7 +5449,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 {
     HRESULT hr = S_OK;
 
-	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called\n", type_name(this), this);
+	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called on thread: %d\n", type_name(this), this, GetThreadId(GetCurrentThread()));
     LogInfo("  BufferCount: %d, Width: %d, Height: %d, NewFormat: %s, SwapChainFlags: %x\n", BufferCount, Width, Height,TexFormatStr(NewFormat), SwapChainFlags);
 
     if (heuristic_could_be_possible_resolution(Width, Height))
@@ -5474,7 +5479,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
             LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
 
 		if (BufferCount)
-			wind.BackBufferCount = BufferCount;
+		wind.BackBufferCount = BufferCount;
 		wind.BackBufferWidth = Width;
 		wind.BackBufferHeight = Height;
 		wind.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
@@ -5502,35 +5507,35 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 			wind.Windowed, wind.BackBufferCount, wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.FullScreen_RefreshRateInHz, wind.Flags);
 
 		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, wind.Windowed ? nullptr : &full);
-		if (SUCCEEDED(hr)) 
+        if (FAILED(hr))	
+			LogInfo("  mD3D9Device->ResetEx failed = %x\n", hr);
+
+	    if (BufferCount)
+			mOrigDesc.BufferCount = BufferCount;
+		UINT _Width = Width;
+		UINT _Height = Height;
+		if (Width == 0 || Height == 0)
 		{
-			if (BufferCount)
-				mOrigDesc.BufferCount = BufferCount;
-			UINT _Width = Width;
-			UINT _Height = Height;
-			if (Width == 0 || Height == 0)
-			{
-				RECT rect;
-				GetClientRect(G->hWnd, &rect);
-				if (Width == 0)
-					_Width = rect.right - rect.left;
-				if (Height == 0)
-					_Height = rect.bottom - rect.top;
-			}
-			mOrigDesc.BufferDesc.Width = _Width;
-			mOrigDesc.BufferDesc.Height = _Height;
-			mOrigDesc.BufferDesc.Format = NewFormat;
-			mOrigDesc.Flags = SwapChainFlags;
-
-			if (BufferCount)
-				mOrigDesc1.BufferCount = BufferCount;
-			mOrigDesc1.Width = _Width;
-			mOrigDesc1.Height = _Height;
-			mOrigDesc1.Format = NewFormat;
-			mOrigDesc1.Flags = SwapChainFlags;
-
-			mHackerDeviceDM->BindD3D9();
+			RECT rect;
+			GetClientRect(G->hWnd, &rect);
+			if (Width == 0)
+				_Width = rect.right - rect.left;
+			if (Height == 0)
+				_Height = rect.bottom - rect.top;
 		}
+		mOrigDesc.BufferDesc.Width = _Width;
+		mOrigDesc.BufferDesc.Height = _Height;
+		mOrigDesc.BufferDesc.Format = NewFormat;
+		mOrigDesc.Flags = SwapChainFlags;
+
+		if (BufferCount)
+			mOrigDesc1.BufferCount = BufferCount;
+		mOrigDesc1.Width = _Width;
+		mOrigDesc1.Height = _Height;
+		mOrigDesc1.Format = NewFormat;
+		mOrigDesc1.Flags = SwapChainFlags;
+
+		mHackerDeviceDM->BindD3D9();
 	}
 
 #if _DEBUG_LAYER
@@ -5542,17 +5547,17 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
 #endif
 	
 	hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-    if (SUCCEEDED(hr))
-    {
-        mActualBBWidth  = Width;
-        mActualBBHeight = Height;
-        LogDebug("  mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
+    if (FAILED(hr))
+        LogInfo("  ResizeBuffers failed = %x\n", hr);
 
-	    ReCreateSharedResource();
+    mActualBBWidth  = Width;
+    mActualBBHeight = Height;
+    LogDebug("  mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 
-        CreateFakeBackBufferResources(BufferCount, Width, Height);
-        CreateRealBackBufferResources();
-    }
+	ReCreateSharedResource();
+
+    CreateFakeBackBufferResources(BufferCount, Width, Height);
+    CreateRealBackBufferResources();
 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;

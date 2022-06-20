@@ -1215,14 +1215,16 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
     }
 
 	get_tls()->hooking_quirk_protection = true;
-	  HRESULT ret = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
-		    FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
+    {
+        hr = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
+              FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
+    }
 	get_tls()->hooking_quirk_protection = false;
-	if (FAILED(ret))
+	if (FAILED(hr))
 	{
-		LogInfo("->failed with HRESULT=%x\n", ret);
+		LogInfo("->failed with HRESULT=%x\n", hr);
 		*pSwapChainDesc = origSwapChainDesc;
-		return ret;
+		return hr;
 	}
 
 	// Optional parameters means these might be null.
@@ -1239,12 +1241,14 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #if _DEBUG_LAYER
 	ShowDebugInfo(retDevice);
 #endif
+
 	if (dm)
 	{
 		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
         if (G->gDirectMode == Nvidia_DX9)
     	    deviceWrap->InitD3D9Ex(dx9_device);
-		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+            wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+        }
 	}
 	else
 	{
@@ -1254,11 +1258,11 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
 	if (pSwapChainDesc != nullptr)
 	{
-	    LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", ret);
+	    LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", hr);
 	    *pSwapChainDesc = origSwapChainDesc;
 	}
 
-	return ret;
+	return hr;
 }
 
 // -----------------------------------------------------------------------------------------------

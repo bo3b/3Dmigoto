@@ -2413,9 +2413,14 @@ HRESULT HackerDeviceDirectMode::BindD3D9()
 	// We do always need fullscreen for the DX9 path. It appears that for driver 5xx
 	// that only fullscreen will work, so we'll support it mainly.  As part of this,
     // we only make the DX9 swapchain fullscreen with ResetEx, leaving the DX11 as is.
+    //
+    // There are some weird problems that can happen if the thread calling ResetEx is
+    // different than the one creating the device here, so let's log these.
 
 IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc)
 {
+	LogInfo("HackerDeviceDirectMode::CreateDX9Device called on thread: %d\n", GetThreadId(GetCurrentThread()));
+
     HRESULT               hr = E_FAIL;
     IDirect3D9Ex*         d3d9;
     IDirect3DDevice9Ex*   device9Ex;
@@ -2538,7 +2543,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 	if (FAILED(hr))
 	{
 		LogOverlay(LOG_WARNING, "Error compiling direct mode SampleLeftPS shader\n");
-		LogDebug(" Error compiling direct mode SampleLeftPS shader\n");
+		LogInfo(" Error compiling direct mode SampleLeftPS shader\n");
 		return hr;
 	}
 	else
@@ -2547,7 +2552,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleLeftPS shader\n");
-			LogDebug(" Failed to create direct mode mSampleLeftPS shader\n");
+			LogInfo(" Failed to create direct mode mSampleLeftPS shader\n");
 			return hr;
 		}
 		else {
@@ -2571,7 +2576,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 	if (FAILED(hr))
 	{
 		LogOverlay(LOG_WARNING, "Error compiling direct mode SampleRightPS shader\n");
-		LogDebug(" Error compiling direct mode SampleRightPS shader\n");
+		LogInfo(" Error compiling direct mode SampleRightPS shader\n");
 		return hr;
 	}
 	else
@@ -2580,7 +2585,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleRightPS shader\n");
-			LogDebug(" Failed to create direct mode mSampleRightPS shader\n");
+			LogInfo(" Failed to create direct mode mSampleRightPS shader\n");
 			return hr;
 		}
 		else {
@@ -2604,7 +2609,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 	if (FAILED(hr))
 	{
 		LogOverlay(LOG_WARNING, "Error compiling direct mode FullScreenQuadD3D9 shader\n");
-		LogDebug(" Error compiling direct mode FullScreenQuadD3D9 shader\n");
+		LogInfo(" Error compiling direct mode FullScreenQuadD3D9 shader\n");
 		return hr;
 	}
 	else
@@ -2613,7 +2618,7 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
-			LogDebug(" Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
+			LogInfo(" Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
 			return hr;
 		}
 		else {
