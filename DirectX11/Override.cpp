@@ -676,7 +676,7 @@ template<class HackerDevice, class HackerContext>
 void Override::Activate(HackerDevice *device, bool override_has_deactivate_condition)
 {
 	if (is_conditional && condition.evaluate<HackerDevice, HackerContext>(NULL, device) == 0) {
-		LogInfo("Skipping override activation: condition not met\n");
+		LogDebug("Skipping override activation: condition not met\n");
 		return;
 	}
 
