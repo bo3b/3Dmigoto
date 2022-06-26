@@ -47,6 +47,7 @@
     <ClCompile Include="..\D3D_Shaders\Assembler.cpp" />
     <ClCompile Include="..\D3D_Shaders\SignatureParser.cpp" />
     <ClCompile Include="..\HLSLDecompiler\DecompileHLSL.cpp" />
+    <ClCompile Include="..\vr.cpp" />
     <ClCompile Include="CommandList.cpp" />
     <ClCompile Include="..\iid.cpp" />
     <ClCompile Include="..\ini_parser_lite.cpp" />
@@ -103,6 +104,7 @@
     <ClCompile Include="ShutterGlasses.cpp" />
     <ClCompile Include="StereoTexture2D.cpp" />
     <ClCompile Include="usb_libusb.cpp" />
+    <ClCompile Include="vr_d3d11.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\arial.spritefont" />
@@ -134,6 +136,7 @@
     <ClInclude Include="..\shader.h" />
     <ClInclude Include="..\util.h" />
     <ClInclude Include="..\version.h" />
+    <ClInclude Include="..\vr.hpp" />
     <ClInclude Include="cursor.h" />
     <ClInclude Include="D3D11Wrapper.h" />
     <ClInclude Include="DirectModeShaderPatch.h" />
@@ -189,6 +192,7 @@
     <ClInclude Include="ShutterGlasses.h" />
     <ClInclude Include="StereoTexture2D.h" />
     <ClInclude Include="usb.h" />
+    <ClInclude Include="vr_d3d11.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />

@@ -74,6 +74,12 @@
     </ClCompile>
     <ClCompile Include="HackerContextDirectModeBufferEx.cpp" />
     <ClCompile Include="HackerContextDirectModeProxyBufferEx.cpp" />
+    <ClCompile Include="vr_d3d11.cpp">
+      <Filter>katangaVR</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vr.cpp">
+      <Filter>katangaVR</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -166,6 +172,12 @@
     </ClInclude>
     <ClInclude Include="HackerContextDirectModeBufferEx.h" />
     <ClInclude Include="HackerContextDirectModeProxyBufferEx.h" />
+    <ClInclude Include="vr_d3d11.hpp">
+      <Filter>katangaVR</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vr.hpp">
+      <Filter>katangaVR</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
@@ -197,6 +209,9 @@
   <ItemGroup>
     <Filter Include="SurfaceQueue">
       <UniqueIdentifier>{88a50533-b8bb-4005-a88b-45e76476ef81}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="katangaVR">
+      <UniqueIdentifier>{8e5d581b-e53a-4602-b482-d643439883a9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>
