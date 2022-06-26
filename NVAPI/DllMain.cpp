@@ -338,9 +338,10 @@ static void LoadConfigFile()
 	UnlockConvergence = GetPrivateProfileInt(L"Stereo", L"unlock_convergence", 0, iniFile) == 1;
 	//CacheSettings = GetPrivateProfileInt(L"Stereo", L"cache_settings", 0, iniFile) == 1;
 
+	LogInfo("[Device]\n");
+	LogInfo("  force_stereo=%d\n", NoStereoDisable ? 1 : 0);
 	LogInfo("[Stereo]\n");
 	LogInfo("  force_no_nvapi=%d\n", ForceNoNvAPI ? 1 : 0);
-	LogInfo("  force_stereo=%d\n", NoStereoDisable ? 1 : 0);
 	LogInfo("  force_stereo_enabled=%d\n", ForceStereoEnabled ? 1 : 0);
 	LogInfo("  automatic_mode=%d\n", ForceAutomaticStereo ? 1 : 0);
 	LogInfo("  unlock_separation=%d\n", UnlockSeparation ? 1 : 0);
