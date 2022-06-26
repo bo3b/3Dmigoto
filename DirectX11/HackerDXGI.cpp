@@ -886,6 +886,7 @@ static fnStartSRWeaver StartSRWeaver = nullptr;
 static fnGetRTV        GetRTV        = nullptr;
 static fnRender        Render        = nullptr;
 
+#ifdef SPATIAL_LABS
 void SetupSL3DFunctions()
 {
     HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
@@ -900,6 +901,7 @@ void SetupSL3DFunctions()
 
     LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
 }
+#endif
 
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
@@ -1221,6 +1223,7 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 		mOverlay = NULL;
 	}
 
+#ifdef SPATIAL_LABS
 	if (G->gDirectMode == Spatial_Labs)
 	{
     	// Try to load the SpatialLabs3D.dll.  It's OK if it is missing.
@@ -1246,6 +1249,7 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 	    LogInfo("SpatialLabs Weaver started successfully.\n");
         LogInfo("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
 	}
+#endif
 }
 
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
