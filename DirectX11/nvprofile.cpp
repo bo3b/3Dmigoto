@@ -1484,8 +1484,6 @@ static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 		wchar_t *d3dcompiler_temp_path,
 	wchar_t * spatiallabs3D_temp_path)
 {
-	wchar_t tmp[MAX_PATH];
-
 	if (!GetTempPath(MAX_PATH, d3dcompiler_temp_path))
 		return -1;
 
@@ -1506,13 +1504,14 @@ static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 	// once we ship our own helper, as we can keep it's dependencies to a
 	// minimum:
 	wcscat_s(d3dcompiler_temp_path, MAX_PATH, L"d3dcompiler_47.dll");
-
-	wcscat_s(spatiallabs3D_temp_path, MAX_PATH, L"SpatialLabs3D.dll");
-	
 	copy_dependency(migoto_long_path, L"d3dcompiler_47.dll", d3dcompiler_temp_path);
 
+#ifdef SPATIAL_LABS
+	wcscat_s(spatiallabs3D_temp_path, MAX_PATH, L"SpatialLabs3D.dll");
 	copy_dependency(migoto_long_path, L"SpatialLabs3D.dll", spatiallabs3D_temp_path);
-	//wcscpy_s(tmp, MAX_PATH, migoto_long_path);
+#endif
+
+    //wcscpy_s(tmp, MAX_PATH, migoto_long_path);
 	//wcsrchr(tmp, L'\\')[1] = 0;
 	//wcscat_s(tmp, MAX_PATH, L"d3dcompiler_47.dll");
 

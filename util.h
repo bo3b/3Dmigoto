@@ -55,8 +55,11 @@ static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
 	{L"sbs_reversed", DirectMode::SBS_Reversed},
 	{L"interlaced", DirectMode::Interlaced},
 	{L"interlaced_reversed", DirectMode::Interlaced_Reversed},
+#ifdef SPATIAL_LABS
 	{L"spatial_labs", DirectMode::Spatial_Labs},
-	{NULL, DirectMode::Invalid}  // End of list marker
+#endif
+    {L"katanga_vr", DirectMode::Katanga_VR},
+    {NULL, DirectMode::Invalid}  // End of list marker
 };
 
 // Sets the threshold for warning about IniParams size. The larger IniParams is
