@@ -2430,7 +2430,7 @@ IDirect3DDevice9Ex* HackerDeviceDirectMode::CreateDX9Device(DXGI_SWAP_CHAIN_DESC
     // The key addition of making the DX9 device target the primary game window.
     d3d_pp.hDeviceWindow            = G->hWnd;
 
-    d3d_pp.BackBufferCount          = pOrigDesc->BufferCount;
+    d3d_pp.BackBufferCount          = 3;  // pOrigDesc->BufferCount;  Let's force 3 for now.
     d3d_pp.BackBufferWidth          = pOrigDesc->BufferDesc.Width;
     d3d_pp.BackBufferHeight         = pOrigDesc->BufferDesc.Height;
     d3d_pp.BackBufferFormat         = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
