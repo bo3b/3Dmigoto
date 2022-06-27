@@ -78,6 +78,7 @@
     <ClCompile Include="HackerSamplerState.cpp" />
     <ClCompile Include="HackerShader.cpp" />
     <ClCompile Include="HackerShaderResourceView.cpp" />
+    <ClCompile Include="HackerSwapChainOutput.cpp" />
     <ClCompile Include="HackerTexture.cpp" />
     <ClCompile Include="HackerTexture1D.cpp" />
     <ClCompile Include="HackerTexture2D.cpp" />
@@ -164,6 +165,7 @@
     <ClInclude Include="HackerSamplerState.h" />
     <ClInclude Include="HackerShader.h" />
     <ClInclude Include="HackerShaderResourceView.h" />
+    <ClInclude Include="HackerSwapChainOutput.h" />
     <ClInclude Include="HackerTexture.h" />
     <ClInclude Include="HackerTexture1D.h" />
     <ClInclude Include="HackerTexture2D.h" />

@@ -80,6 +80,7 @@
     <ClCompile Include="..\vr.cpp">
       <Filter>katangaVR</Filter>
     </ClCompile>
+    <ClCompile Include="HackerSwapChainOutput.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -178,6 +179,7 @@
     <ClInclude Include="..\vr.hpp">
       <Filter>katangaVR</Filter>
     </ClInclude>
+    <ClInclude Include="HackerSwapChainOutput.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />

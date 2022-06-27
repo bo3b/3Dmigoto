@@ -26,6 +26,7 @@
 #include "FrameAnalysis.h"
 
 #include "cursor.h"
+#include "HackerSwapChainOutput.h"
 //#include <mfapi.h>
 
 

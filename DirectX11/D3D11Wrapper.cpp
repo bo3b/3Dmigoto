@@ -7,6 +7,7 @@
 #include "HackerContextDirectMode.h"
 #include "FrameAnalysis.h"
 #include "HackerDXGI.h"
+#include "HackerSwapChainOutput.h"
 //#include "OldNvAPI.h"
 
 //#include <dxgidebug.h>
