@@ -168,7 +168,7 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
     Desc.Width            = mActualBBWidth * 2;
     Desc.Height           = mActualBBHeight;
     Desc.Format           =  D3D11_D3D9_BackBufferSharedSurfaceFormat(mActualBBFormat);
-	Desc.NumSurfaces = 3;   // Allows for some overlap? TODO
+	Desc.NumSurfaces = 1;   // Not sure why, but anything bigger than 1 flickers
 	Desc.MetaDataSize = 0;// sizeof(UINT);
 	Desc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
 	float viewportsize[4] = { mActualBBWidth , mActualBBHeight, 0, 0 };
