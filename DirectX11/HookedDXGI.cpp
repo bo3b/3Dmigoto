@@ -825,16 +825,16 @@ HRESULT wrap_swap_chain_d3d9(
     DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
     DXGI_SWAP_CHAIN_DESC*           origSwapChainDesc,
     IDXGISwapChain*                 pDX11SwapChain,     // __in Original DX11 swapchain
-    HackerSwapChainDirectModeD3D9** ppHackerSwapChain)  // __out wrapped swapchain
+    HackerSwapChainD3D9** ppHackerSwapChain)  // __out wrapped swapchain
 {
-    HackerSwapChainDirectModeD3D9* swapchainWrap = NULL;
+    HackerSwapChainD3D9* swapchainWrap = NULL;
     IDXGISwapChain1*               pDX11SwapChain1;
 
     if (!hackerDevice || !pDX11SwapChain || !ppHackerSwapChain)
         return E_INVALIDARG;
 
     // Original swapchain has been successfully created. Now we want to
-    // wrap the returned swapchain as HackerSwapChainDirectModeD3D9.
+    // wrap the returned swapchain as HackerSwapChainD3D9.
 
     // TODO: Not sure we'll need upscaling for DX9 output.  The dx11 chain
     // will be whatever the game wants, and it's surface copied over to the
@@ -853,7 +853,7 @@ HRESULT wrap_swap_chain_d3d9(
     else
         pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(pDX11SwapChain);
 
-    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, pDX11SwapChain1, overrideSwapChainDesc);
+    swapchainWrap                    = new HackerSwapChainD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, pDX11SwapChain1, overrideSwapChainDesc);
 
     //}
     //else								// Upscaling case
@@ -877,7 +877,7 @@ HRESULT wrap_swap_chain_d3d9(
     // the most important object. Return the wrapped swapchain to the game so it
     // will call our Present.
     *ppHackerSwapChain               = swapchainWrap;
-    LogInfo("-> HackerSwapChainDirectModeD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pDX11SwapChain);
+    LogInfo("-> HackerSwapChainD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, pDX11SwapChain);
 }
 
 HRESULT wrap_swap_chain1_d3d9(
@@ -886,17 +886,17 @@ HRESULT wrap_swap_chain1_d3d9(
     DXGI_SWAP_CHAIN_DESC1*          overrideSwapChainDesc,
     DXGI_SWAP_CHAIN_DESC1*          origSwapChainDesc,
     IDXGISwapChain1**               ppDX11SwapChain,     // __in Original DX11 swapchain
-    HackerSwapChainDirectModeD3D9** ppHackerSwapChain)  // __out wrapped swapchain
+    HackerSwapChainD3D9** ppHackerSwapChain)  // __out wrapped swapchain
 {
-    HackerSwapChainDirectModeD3D9* swapchainWrap = NULL;
+    HackerSwapChainD3D9* swapchainWrap = NULL;
 
     if (!hackerDevice || !ppDX11SwapChain || !ppHackerSwapChain)
         return E_INVALIDARG;
 
     // Original swapchain has been successfully created. Now we want to
-    // wrap the returned swapchain as HackerSwapChainDirectModeD3D9.
+    // wrap the returned swapchain as HackerSwapChainD3D9.
 
-    swapchainWrap                    = new HackerSwapChainDirectModeD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, *ppDX11SwapChain, &desc1ToDesc(overrideSwapChainDesc, nullptr));
+    swapchainWrap                    = new HackerSwapChainD3D9(hackerDevice, hackerDevice->GetHackerContext(), pDevice9Ex, *ppDX11SwapChain, &desc1ToDesc(overrideSwapChainDesc, nullptr));
 
     // TODO: possibly want this, but it would need to ResetEx instead.
     //// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -908,7 +908,7 @@ HRESULT wrap_swap_chain1_d3d9(
     // the most important object. Return the wrapped swapchain to the game so it
     // will call our Present.
     *ppHackerSwapChain               = swapchainWrap;
-    LogInfo("-> HackerSwapChainDirectModeD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, *ppDX11SwapChain);
+    LogInfo("-> HackerSwapChainD3D9 = %p wrapper of ppSwapChain = %p\n", swapchainWrap, *ppDX11SwapChain);
 }
 
 //static void wrap_factory2_swap_chain(
@@ -999,7 +999,7 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	//if (G->SCREEN_UPSCALING == 0)		// Normal case
 	//{
 
-//		hackerSwapChain = new HackerSwapChainDirectModeD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
+//		hackerSwapChain = new HackerSwapChainD3D9(pFactory, pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, pRestrictToOutput, pCoreWindow, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerSwapChainD3D9 %p created to wrap %p\n", hackerSwapChain, pSwapChain);
 	//}
 	//else								// Upscaling case
@@ -1372,7 +1372,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		        goto out_release;
 		    }
 
-			HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+			HackerSwapChainD3D9* wrapped_swap_chain;
             wrap_swap_chain1_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), dx9_device, &overrideDesc, &origDescCopy, ppSwapChain, &wrapped_swap_chain);
             if (FAILED(hr))
             {
@@ -1380,7 +1380,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
                 goto out_release;
             }
 
-		    // Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+		    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
 		}
 		else
@@ -1902,7 +1902,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
             analyse_iunknown(retChain);
 
-			HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+			HackerSwapChainD3D9* wrapped_swap_chain;
 			hr = wrap_swap_chain_d3d9(hacker_device_direct_mode, dx9_device, pDesc, &origSwapChainDesc, retChain, &wrapped_swap_chain);
             if (FAILED(hr))
             {
@@ -1910,7 +1910,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
                 goto out_release;
             }
 
-			// Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
 		}
 		else // not dx9

@@ -25,7 +25,7 @@
 
 // Called from DLLMainHook
 
-class HackerSwapChainDirectModeD3D9;
+class HackerSwapChainD3D9;
 
 extern "C" HRESULT (__stdcall *fnOrigCreateDXGIFactory)(
 	REFIID riid,
@@ -61,7 +61,7 @@ HRESULT wrap_swap_chain_d3d9(HackerDeviceDirectMode*         hackerDevice,
                              DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
                              DXGI_SWAP_CHAIN_DESC*           origSwapChainDesc,
                              IDXGISwapChain*                 pDX11SwapChain,      // __in Original DX11 swapchain
-                             HackerSwapChainDirectModeD3D9** ppHackerSwapChain);  // __out wrapped swapchain
+                             HackerSwapChainD3D9** ppHackerSwapChain);  // __out wrapped swapchain
 
 HWND create_child_window();
 

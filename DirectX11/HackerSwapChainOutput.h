@@ -10,7 +10,7 @@
 #include <d3d9.h>
 #include <Windows.h>
 
-class HackerSwapChainDirectModeD3D9 : public HackerSwapChainDirectMode
+class HackerSwapChainD3D9 : public HackerSwapChainDirectMode
 {
 protected:
 	IDirect3DSwapChain9Ex *mOrigSwapChainD3D9Ex;
@@ -25,7 +25,7 @@ public:
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
 
-    HackerSwapChainDirectModeD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
+    HackerSwapChainD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
 
 	void DrawOverlay();
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();

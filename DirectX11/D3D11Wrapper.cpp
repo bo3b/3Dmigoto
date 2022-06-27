@@ -1255,14 +1255,14 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
             if (FAILED(hr))
 				LogInfo("  failed InitD3D9Ex = %x\n", hr);
 
-            HackerSwapChainDirectModeD3D9* wrapped_swap_chain;
+            HackerSwapChainD3D9* wrapped_swap_chain;
             hr = wrap_swap_chain_d3d9(deviceWrap, dx9_device, pSwapChainDesc, &origSwapChainDesc, retSwapChain, &wrapped_swap_chain);
             if (FAILED(hr))
             {
                 LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed = %x\n", hr);
                 return hr;
             }
-			// Successfully created a HackerSwapChainDirectModeD3D9 wrap.  Return this to the game.
+			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
         }
         else

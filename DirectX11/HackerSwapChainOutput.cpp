@@ -22,7 +22,7 @@
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
     // DX9 output.
 
-HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
+HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
     : HackerSwapChainDirectMode(pDX11SwapChain1, pDevice, pContext, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
 {
     mOrigDesc = *pOverrideSwapChainDesc;
@@ -125,11 +125,11 @@ HackerSwapChainDirectModeD3D9::HackerSwapChainDirectModeD3D9(HackerDeviceDirectM
     mOverlay = nullptr;
 }
 
-void HackerSwapChainDirectModeD3D9::DrawOverlay()
+void HackerSwapChainD3D9::DrawOverlay()
 {
 	reinterpret_cast<OverlayD3D9*>(mOverlay)->DrawOverlay();
 }
-IDirect3DSwapChain9 * HackerSwapChainDirectModeD3D9::GetOrigSwapChainD3D9()
+IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
 {
 	return mOrigSwapChainD3D9Ex;
 }
@@ -223,10 +223,10 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 }
 
 // TODO: Release shared surfaces, dx9 device, or destructor?
-ULONG __stdcall HackerSwapChainDirectModeD3D9::Release(void)
+ULONG __stdcall HackerSwapChainD3D9::Release(void)
 {
 	ULONG ulRef = mOrigSwapChainD3D9Ex->Release();
-	LogInfo("HackerSwapChainDirectModeD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
+	LogInfo("HackerSwapChainD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 
 	if (ulRef <= 0)
 	{
@@ -250,7 +250,7 @@ ULONG __stdcall HackerSwapChainDirectModeD3D9::Release(void)
     // Leaving as Draw commands for now, because it might be helpful for
     // format conversions.
 
-void HackerSwapChainDirectModeD3D9::CopyToOutput()
+void HackerSwapChainD3D9::CopyToOutput()
 {
     HRESULT                   hr;
     ID3D11ShaderResourceView* saved_tex           = nullptr;
@@ -418,7 +418,7 @@ void HackerSwapChainDirectModeD3D9::CopyToOutput()
     // for the frame to the DX9 SwapChain and draw using SetActiveEye.
     // Lastly, we'll Present via our DX9 SwapChain.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present(UINT SyncInterval, UINT Flags)
+HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 {
 	HRESULT hr = S_OK;
 
@@ -556,7 +556,7 @@ void SetupResetState(
     // documentation says the call will fail in that case, and I get an Invalid_Params
     // result for identical code that works in the test sample.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(
+HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     BOOL         Fullscreen,
     IDXGIOutput* pTarget)
 {
@@ -592,7 +592,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::SetFullscreenState(
     return hr;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
+HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
 {
     LogInfo("HackerSwapChainD3D9::GetFullscreenState(%s@%p) called\n", type_name(this), this);
     LogInfo("  pFullscreen: %p, ppTarget: %p\n", pFullscreen, ppTarget);
@@ -620,7 +620,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::GetFullscreenState(BOOL* pFulls
 	// the dx11 swapchain like usual, so that it can change internal resolutions.
 	// We also want to pass this along to the dx9 output swap chain and resize to fit.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
+HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
     HRESULT hr = S_OK;
 
@@ -745,7 +745,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeBuffers(UINT BufferCount,
     // because it can make a more accurate match of window size to what the game
     // wants.  We'll also resize the actual output of dx9 swap chain.
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
+HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
 {
     LogInfo("HackerSwapChainD3D9::ResizeTarget(%s@%p) called\n", type_name(this), this);
     LogInfo("  Width: %d, Height: %d, RefreshRate: %d/%d, ScanLineOrdering: %d, Scaling: %d\n",
@@ -878,7 +878,7 @@ HRESULT __stdcall HackerSwapChainDirectModeD3D9::ResizeTarget(const DXGI_MODE_DE
     //return hr;
 }
 
-HRESULT __stdcall HackerSwapChainDirectModeD3D9::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS * pPresentParameters)
+HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS * pPresentParameters)
 {
 	LogDebug("HackerSwapChainD3D9::Present1(%s@%p) called with\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);

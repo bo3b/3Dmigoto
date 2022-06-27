@@ -915,7 +915,7 @@ void HackerSwapChainDirectMode::FrameActions()
 
         if (G->gDirectMode == DirectMode::Nvidia_DX9)
         {
-            // Now done as part of HackerSwapChainDirectModeD3D9::Present
+            // Now done as part of HackerSwapChainD3D9::Present
         }
 		else if (G->gDirectMode == DirectMode::Nvidia_DX11)
 		{
