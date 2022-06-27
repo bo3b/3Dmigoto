@@ -336,13 +336,10 @@ public:
     HRESULT  CreateSharedResource();
 
 	
-	HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
-		DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
-	HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode*pHackerDevice, HackerContextDirectMode*pHackerContext,
-		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
-		UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc);
+	HackerSwapChainDirectMode(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
+    HackerSwapChainDirectMode(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc);
 
-    HackerSwapChainDirectMode(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height);
+    HackerSwapChainDirectMode(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height);
 
 	void DrawOverlay();
 

@@ -22,8 +22,8 @@
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
     // DX9 output.
 
-HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
-    : HackerSwapChainDirectMode(pDX11SwapChain1, pDevice, pContext, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
+HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
+    : HackerSwapChainDirectMode(pDX11SwapChain1, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
 {
     mOrigDesc = *pOverrideSwapChainDesc;
 
@@ -49,8 +49,8 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pDevice, Hacker
         LogInfo("  Failed to QueryInterface(IDirect3DSwapChain9Ex): %x\n", hr);
 
     mOrigSwapChainD3D9Ex = pDX9SwapChainEx;
-    mHackerDeviceDM      = pDevice;
-    mHackerContextDM     = pContext;
+    mHackerDeviceDM      = pHackerDeviceDM;
+    mHackerContextDM     = pHackerContextDM;
 
     mBackgroundColor = DXGI_RGBA{0, 0, 0, 1};
     mDisplayMode     = mOrigDesc.BufferDesc;

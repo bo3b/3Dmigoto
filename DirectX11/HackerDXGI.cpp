@@ -1252,14 +1252,14 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 #endif
 }
 
-HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
+HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
-	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, newWidth, newHeight)
+	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
 {
-	Init(pSwapChain, pHackerDevice, pHackerContext);
+	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
@@ -1332,15 +1332,15 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	CreateFakeBackBufferResources(OrigBufferCount, pFakeSwapChainDesc->BufferDesc.Width, pFakeSwapChainDesc->BufferDesc.Height);
 	CreateRealBackBufferResources();
 }
-HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDevice, HackerContextDirectMode *pHackerContext,
+HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
 	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc)
-	: HackerUpscalingSwapChain(pSwapChain, pHackerDevice, pHackerContext, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
+	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
 {
-	Init(pSwapChain, pHackerDevice, pHackerContext);
+	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
@@ -1414,14 +1414,14 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(
     IDXGISwapChain1*         pSwapChain,
-    HackerDeviceDirectMode*  pDevice,
-    HackerContextDirectMode* pContext,
+    HackerDeviceDirectMode*  pHackerDeviceDM,
+    HackerContextDirectMode* pHackerContextDM,
     DXGI_SWAP_CHAIN_DESC*    pDesc,
     UINT                     width,
     UINT                     height)
-    : HackerUpscalingSwapChain(pSwapChain, pDevice, pContext, pDesc, width, height)
+    : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height)
 {
-	Init(pSwapChain, pDevice, pContext);
+	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
 
 	CreateFakeBackBufferResources(pDesc->BufferCount, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height);
 	CreateRealBackBufferResources();
