@@ -9,6 +9,7 @@
 
 #include "HackerDXGI.h"
 #include "HackerTexture2D.h"
+#include "vr_d3d11.hpp"
 
 #include <d3d11_1.h>
 #include <d3d9.h>
@@ -430,6 +431,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+
 	if (!(Flags & DXGI_PRESENT_TEST)) 
 	{
 		// Profiling::mode may change below, so make a copy
@@ -481,9 +483,11 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		if (G->dm_auto_convergence_post_present)
 		{
 			OMState state = OMState(mHackerContextDM->UAVSlotCount);
-			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-			Autoconvergence();
-			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
+		    save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
+		    {
+			    Autoconvergence();
+		    }
+		    restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 		}
 		UpdateStereoParams();
 
@@ -500,6 +504,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+
 	LogDebug("  returns %x\n", hr);
 	return hr;
 	//return HackerSwapChain::Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
@@ -950,4 +955,57 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
 	//	//mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
 	//	return hr;
 	//});
+}
+
+// -----------------------------------------------------------------------------
+
+    // Create an object for Katanga VR output.  This will use the katangaVR of
+    // vr_d3d11.cpp to implement the IPC for the katanga app that is part of
+    // HelixVision. There is no general solution for VR outside of SBS, and
+    // this will be full-SBS.
+
+HackerSwapChainKatanga::HackerSwapChainKatanga(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc)
+    : HackerSwapChainDirectMode(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height)
+{
+    mVR = new vr_d3d11(pSwapChain);
+}
+
+HRESULT HackerSwapChainKatanga::Present(UINT SyncInterval, UINT Flags)
+{
+    HRESULT hr = S_OK;
+
+    LogDebug("HackerSwapChainKatanga::Present(%s@%p) called with\n", type_name(this), this);
+    LogDebug("  SyncInterval = %d\n", SyncInterval);
+    LogDebug("  Flags = %d\n", Flags);
+
+    // The superclass needs to do some work we'd rather not copy, so let it run,
+    // and it will also do the actual dx11 Present call, and show the game
+    // display in TAB mode in game window. That seems OK, and shows that it is
+    // working.
+    hr = HackerSwapChainDirectMode::Present(SyncInterval, Flags);
+    if (FAILED(hr))
+    {
+        LogInfo("  HackerSwapChainDirectMode::Present failed: %x\n", hr);
+        return hr;
+    }
+
+    // DX11 is finalized, copy frame across to VR output surface.  We can't use the
+    // backbuffer for this part, because it's already been drawn as TAB.  We use
+    // the full width geo-11 buffers.
+    mVR->CaptureVRFrame(mHackerBackBuffers[0]);
+
+	LogDebug("  returns %x\n", hr);
+	return hr;
+}
+
+HRESULT HackerSwapChainKatanga::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
+{
+    mVR->DestroySharedTexture();
+
+    return HackerSwapChainDirectMode::ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+}
+
+HRESULT HackerSwapChainKatanga::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
+{
+    return HackerSwapChainDirectMode::ResizeTarget(pNewTargetParameters);
 }

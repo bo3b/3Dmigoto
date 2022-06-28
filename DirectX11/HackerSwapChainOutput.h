@@ -5,6 +5,7 @@
 // HackerSwapChainDirectMode.
 
 #include "HackerDXGI.h"
+#include "vr_d3d11.hpp"
 
 #include <d3d11_1.h>
 #include <d3d9.h>
@@ -71,4 +72,31 @@ public:
 		/* [in] */ UINT PresentFlags,
 		/* [annotation][in] */
 		_In_  const DXGI_PRESENT_PARAMETERS *pPresentParameters);
+};
+
+    // Output mode for VR using the HelixVision Katanga Unity app
+    // Katanga requires a shared texture passed via IPC with a
+    // double-width stereo texture, R/L to match 3D Vision.
+
+class HackerSwapChainKatanga : public HackerSwapChainDirectMode
+{
+    vr_d3d11* mVR;
+
+public:
+    HackerSwapChainKatanga(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc);
+
+	HRESULT STDMETHODCALLTYPE Present(
+		/* [in] */ UINT SyncInterval,
+		/* [in] */ UINT Flags);
+
+	HRESULT STDMETHODCALLTYPE ResizeBuffers(
+		/* [in] */ UINT BufferCount,
+		/* [in] */ UINT Width,
+		/* [in] */ UINT Height,
+		/* [in] */ DXGI_FORMAT NewFormat,
+		/* [in] */ UINT SwapChainFlags);
+
+	HRESULT STDMETHODCALLTYPE ResizeTarget(
+		/* [annotation][in] */
+		_In_  const DXGI_MODE_DESC *pNewTargetParameters);
 };

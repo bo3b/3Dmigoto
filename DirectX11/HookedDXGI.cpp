@@ -817,18 +817,19 @@ void wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 }
 
     // Called from CreateSwapChain path. DX9 mode only.
-// It seems like this should just be part of the constructor.
+    // It seems like this should just be part of the constructor,
+    // but then requires IDXGISwapChain1 as input.
 
 HRESULT wrap_swap_chain_d3d9(
-    HackerDeviceDirectMode*         hackerDevice,
-    IDirect3DDevice9Ex*             pDevice9Ex,
-    DXGI_SWAP_CHAIN_DESC*           overrideSwapChainDesc,
-    DXGI_SWAP_CHAIN_DESC*           origSwapChainDesc,
-    IDXGISwapChain*                 pDX11SwapChain,     // __in Original DX11 swapchain
-    HackerSwapChainD3D9** ppHackerSwapChain)  // __out wrapped swapchain
+    HackerDeviceDirectMode* hackerDevice,
+    IDirect3DDevice9Ex*     pDevice9Ex,
+    DXGI_SWAP_CHAIN_DESC*   overrideSwapChainDesc,
+    DXGI_SWAP_CHAIN_DESC*   origSwapChainDesc,
+    IDXGISwapChain*         pDX11SwapChain,   // __in Original DX11 swapchain
+    HackerSwapChainD3D9**   ppHackerSwapChain)  // __out wrapped swapchain
 {
     HackerSwapChainD3D9* swapchainWrap = NULL;
-    IDXGISwapChain1*               pDX11SwapChain1;
+    IDXGISwapChain1*     pDX11SwapChain1;
 
     if (!hackerDevice || !pDX11SwapChain || !ppHackerSwapChain)
         return E_INVALIDARG;
@@ -1715,20 +1716,6 @@ static void HookFactory2CreateSwapChainMethods(IDXGIFactory2* dxgiFactory)
 HWND create_child_window()
 {
     HRESULT hr;
-    WCHAR   class_name[512] = {};
-    int     count           = GetClassName(G->hWnd, class_name, _countof(class_name));
-    if (count == 0)
-    {
-        hr = GetLastError();
-        LogInfo("->Failed GetClassName %#x\n\n", hr);
-        return nullptr;
-    }
-    WNDCLASSEX wnd_classx_info;
-    if (!GetClassInfoEx(GetModuleHandle(nullptr), class_name, &wnd_classx_info))
-    {
-        DWORD err = GetLastError();
-        LogInfo("->Failed GetClassInfoEx %#x\n\n", err);
-    }
 
     // Make a new window class for the child window.  It does not have to match
     // the parent window, and shouldn't, because we don't know their WndProc.
@@ -1746,7 +1733,6 @@ HWND create_child_window()
     // register the window class
     RegisterClassEx(&wc);
 
-    // One key part of creating a child window is that the ClassName must match the parent.
     HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_CHILD, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
     if (!child_hwnd)
     {
@@ -1913,7 +1899,40 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
 		}
-		else // not dx9
+        else if (G->gDirectMode == DirectMode::Katanga_VR)
+        {
+            get_tls()->hooking_quirk_protection = true;
+            {
+                hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+            }
+            get_tls()->hooking_quirk_protection = false;
+            if (FAILED(hr))
+            {
+                LogInfo("->Failed result %#x\n\n", hr);
+                goto out_release;
+            }
+            IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+            LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+            analyse_iunknown(retChain);
+
+			if (retChain)
+			{
+                IDXGISwapChain1* pDX11SwapChain1;
+
+                if (SUCCEEDED((retChain)->QueryInterface(IID_PPV_ARGS(&pDX11SwapChain1))))
+                    (retChain)->Release();
+                else
+                    pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(retChain);
+
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(pDX11SwapChain1, hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc);
+
+			    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
+                *ppSwapChain = katanga;
+
+    		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);
+			}
+        }
+		else // not dx9 or VR
 		{
 			if (G->gDirectMode == DirectMode::Nvidia_DX11) 
 			{
@@ -1921,10 +1940,14 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 					LogInfo("    failed to force stereo creation mode for direct mode.\n");
 			}
+
 			get_tls()->hooking_quirk_protection = true;
-			hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
-			get_tls()->hooking_quirk_protection = false;
-			if (G->gDirectMode == DirectMode::Nvidia_DX11) 
+		    {
+		        hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+		    }
+		    get_tls()->hooking_quirk_protection = false;
+
+		    if (G->gDirectMode == DirectMode::Nvidia_DX11) 
 			{
 				NvAPIOverride();
 				if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
@@ -1946,8 +1969,10 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	else // not dm
 	{
 		get_tls()->hooking_quirk_protection = true;
-		hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
-		get_tls()->hooking_quirk_protection = false;
+	    {
+	        hr = fnOrigCreateSwapChain(This, pDevice, pDesc, ppSwapChain);
+	    }
+	    get_tls()->hooking_quirk_protection = false;
 		if (FAILED(hr))
 		{
 			LogInfo("->Failed result %#x\n\n", hr);
