@@ -16,7 +16,7 @@ public:
     void         CaptureSetupMutex();
     void         ReleaseSetupMutex();
 
-    virtual void CreateSharedTexture(IUnknown* game_texture) = 0;
+    virtual void CreateSharedTexture() = 0;
     void         DestroySharedTexture();
 
 protected:

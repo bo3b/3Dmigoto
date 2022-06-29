@@ -992,7 +992,7 @@ HRESULT HackerSwapChainKatanga::Present(UINT SyncInterval, UINT Flags)
     // DX11 is finalized, copy frame across to VR output surface.  We can't use the
     // backbuffer for this part, because it's already been drawn as TAB.  We use
     // the full width geo-11 buffers.
-    mVR->CaptureVRFrame(mHackerBackBuffers[0]);
+    mVR->CaptureVRFrame(mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 
 	LogDebug("  returns %x\n", hr);
 	return hr;

@@ -25,7 +25,7 @@
 
 vr_d3d11::vr_d3d11(IDXGISwapChain* swapchain)
 {
-    swapChain = swapchain;
+    mSwapChain = swapchain;
     CreateFileMappedIPC();
 }
 vr_d3d11::~vr_d3d11()
@@ -52,27 +52,35 @@ vr_d3d11::~vr_d3d11()
 // although using a TriggerEvent with some C# interop might work.  We'll only
 // do that work if this proves to be a problem.
 
-void vr_d3d11::CreateSharedTexture(IUnknown* gameDoubleTex)
+void vr_d3d11::CreateSharedTexture()
 {
-    HRESULT              hr;
-    D3D11_TEXTURE2D_DESC desc           = {};
-    IUnknown*            oldGameTexture = sharedTexture;
-    ID3D11Device*        pDevice        = nullptr;
-
-    reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDesc(&desc);
-    reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDevice(&pDevice);
+    HRESULT       hr;
+    IUnknown*     oldGameTexture = sharedTexture;
+    ID3D11Device* pDevice        = nullptr;
+    DXGI_FORMAT   format         = DXGI_FORMAT_UNKNOWN;
+    UINT          width;
+    UINT          height;
 
     LogInfo("vr::CreateSharedTexture called. _shared_texture: %p, gameSharedHandle: %p, _mapped_view: %p\n", sharedTexture, gameSharedHandle, mappedView);
 
+    DXGI_SWAP_CHAIN_DESC chain_desc;
+    mSwapChain->GetDesc(&chain_desc);
+    width  = chain_desc.BufferDesc.Width * 2;
+    height = chain_desc.BufferDesc.Height;
+    format = chain_desc.BufferDesc.Format;
+
+    //reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDesc(&desc);
+    //reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDevice(&pDevice);
+
     LogInfo("  | DoubleTex                               |                                         |");
     LogInfo("  +-----------------------------------------+-----------------------------------------+");
-    LogInfo("  | Width                                   | %s%d |\n", std::setw(39), desc.Width);
-    LogInfo("  | Height                                  | %s%d |\n", std::setw(39), desc.Height);
-    const char* format_string = TexFormatStr(desc.Format);
+    LogInfo("  | Width                                   | %s%d |\n", std::setw(39), width);
+    LogInfo("  | Height                                  | %s%d |\n", std::setw(39), height);
+    const char* format_string = TexFormatStr(format);
     if (format_string != "UNKNOWN")
         LogInfo("  | Format                                  | %s%S |\n", std::setw(39), format_string);
     else
-        LogInfo("  | Format                                  | %s%d |\n", std::setw(39), desc.Format);
+        LogInfo("  | Format                                  | %s%d |\n", std::setw(39), format);
     LogInfo("  +-----------------------------------------+-----------------------------------------+");
 
     // Some games like TheSurge and Dishonored2 will specify a DXGI_FORMAT_R8G8B8A8_UNORM_SRGB
@@ -83,23 +91,34 @@ void vr_d3d11::CreateSharedTexture(IUnknown* gameDoubleTex)
     // version instead, so that we avoid this problem.  This allows us to use Gamma for the Unity
     // app itself, which matches 90% of the games, and still handle these oddball games automatically.
 
-    if (desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
-        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
-        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    if (format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+        format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    if (format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+        format = DXGI_FORMAT_B8G8R8A8_UNORM;
 
-    LogInfo("  | Final Format                            | %s | %s\n", std::setw(39), TexFormatStr(desc.Format));
+    LogInfo("  | Final Format                            | %s | %s\n", std::setw(39), TexFormatStr(format));
 
     // This texture needs to use the Shared flag, so that we can share it to
     // another Device.  Because these are all DX11 objects, the share will work.
 
-    desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;  // Must add bind flag, so SRV can be created in Unity.
-    desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;   // To be shared. maybe D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX is better
-                                                   // But we never seem to see any contention between game and Katanga.
+    D3D11_TEXTURE2D_DESC texture_2d_desc = {};
+    texture_2d_desc.Width                = width;
+    texture_2d_desc.Height               = height;
+    texture_2d_desc.Format               = format;
+    texture_2d_desc.ArraySize            = 1;
+    texture_2d_desc.SampleDesc.Count     = 1;
+    texture_2d_desc.SampleDesc.Quality   = 0;
+    texture_2d_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;         // Must add bind flag, so SRV can be created in Unity.
+    texture_2d_desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;          // To be shared. maybe D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX is better
+    texture_2d_desc.MiscFlags |= D3D11_RESOURCE_MISC_GENERATE_MIPS;  // But we never seem to see any contention between game and Katanga.
 
-    hr             = pDevice->CreateTexture2D(&desc, NULL, reinterpret_cast<ID3D11Texture2D**>(&sharedTexture));
+    hr = mSwapChain->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&pDevice));
     if (FAILED(hr))
-        LogInfo("Fail to create shared stereo Texture", hr);
+        LogInfo("Fail to mSwapChain->GetDevice: %x\n", hr);
+
+    hr = pDevice->CreateTexture2D(&texture_2d_desc, NULL, reinterpret_cast<ID3D11Texture2D**>(&sharedTexture));
+    if (FAILED(hr))
+        LogInfo("Fail to create shared stereo Texture: %x\n", hr);
 
     // Now create the HANDLE which is used to share surfaces.  This follows the model from:
     // https://docs.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11device-opensharedresource
@@ -142,35 +161,37 @@ void vr_d3d11::CreateSharedTexture(IUnknown* gameDoubleTex)
 // approach for the sharing of the data, which is more reliable.  This is called for every
 // Present call.
 
-void vr_d3d11::CaptureVRFrame(ID3D11Texture2D* doubleTex)
+void vr_d3d11::CaptureVRFrame(ID3D11ShaderResourceView* res_view_array)
 {
     D3D11_TEXTURE2D_DESC desc;
     ID3D11Device*        pDevice    = nullptr;
     ID3D11DeviceContext* pContext   = nullptr;
     ID3D11Texture2D*     backBuffer = nullptr;
+    ID3D11Resource*      pSrcResource;
     HRESULT              hr;
 
     // Create the shared texture at first Present, or whenever the gameSharedHandle is
     // zeroed out as part of a ResizeBuffers.
     if (gameSharedHandle == NULL)
-        CreateSharedTexture(doubleTex);
+        CreateSharedTexture();
 
     // Copy the current frame data from doubleTex texture into our shared texture.
-    if (doubleTex != nullptr && sharedTexture != nullptr)
+    if (res_view_array != nullptr && sharedTexture != nullptr)
     {
-        doubleTex->GetDesc(&desc);
-        doubleTex->GetDevice(&pDevice);
+        reinterpret_cast<ID3D11Texture2D*>(sharedTexture)->GetDesc(&desc);
+        res_view_array->GetDevice(&pDevice);
         pDevice->GetImmediateContext(&pContext);
-        {
-            D3D11_BOX rightEye = {desc.Width / 2, 0, 0, desc.Width, desc.Height, 1};
-            D3D11_BOX leftEye  = {0, 0, 0, desc.Width / 2, desc.Height, 1};
+        res_view_array->GetResource(&pSrcResource);
 
-            // SBS needs eye swap to match 3D Vision R/L cross-eyed format of Katanga
-            pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, 0, 0, 0, doubleTex, 0, &rightEye);
-            pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, desc.Width / 2, 0, 0, doubleTex, 0, &leftEye);
+        //D3D11_BOX leftEye  = {desc.Width / 2, 0, 0, desc.Width, desc.Height, 1};
+        //D3D11_BOX rightEye = {0, 0, 0, desc.Width / 2, desc.Height, 1};
 
-            pContext->Release();
-            pDevice->Release();
-        }
+        // SBS needs eye swap to match 3D Vision R/L cross-eyed format of Katanga
+        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, 0, 0, 0, pSrcResource, 1, nullptr);
+        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, desc.Width / 2, 0, 0, pSrcResource, 0, nullptr);
+
+        pSrcResource->Release();
+        pContext->Release();
+        pDevice->Release();
     }
 }

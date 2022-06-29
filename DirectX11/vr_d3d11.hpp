@@ -10,9 +10,9 @@ public:
     vr_d3d11(IDXGISwapChain* swapchain);
     ~vr_d3d11();
 
-    void CreateSharedTexture(IUnknown* gameDoubleTex);
-    void CaptureVRFrame(ID3D11Texture2D* doubleTex);
+    void CreateSharedTexture();
+    void CaptureVRFrame(ID3D11ShaderResourceView* doubleTex);
 
 private:
-    IDXGISwapChain* swapChain = nullptr;
+    IDXGISwapChain* mSwapChain = nullptr;
 };
