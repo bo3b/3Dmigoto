@@ -1358,7 +1358,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			// Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
             // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
             // and this seems best from testing.
-            overrideDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            overrideDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+            overrideDesc.BufferCount            = 3;
 
 		    // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
 			// We clear pFullScreenDesc to skip fullscreen for this subwindow.
@@ -1410,7 +1411,9 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	}
 	else {
 		get_tls()->hooking_quirk_protection = true;
-		hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+	    {
+	        hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+	    }
 		get_tls()->hooking_quirk_protection = false;
 
 		if (FAILED(hr))
