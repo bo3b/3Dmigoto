@@ -888,73 +888,10 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
 	LogDebug("HackerSwapChainD3D9::Present1(%s@%p) called with\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
-	Profiling::State profiling_state = { 0 };
-	bool profiling = false;
-	bool depth_buffer_detect_run;
-	bool depth_buffer_changed;
-	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
-		// Profiling::mode may change below, so make a copy
-		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
-		if (profiling)
-			Profiling::start(&profiling_state);
 
-		if (G->auto_detect_depth_buffer)
-			mHackerDeviceDM->DetectDepthBuffer(&depth_buffer_detect_run, &depth_buffer_changed);
-		// Every presented frame, we want to take some CPU time to run our actions,
-		// which enables hunting, and snapshots, and aiming overrides and other inputs
+    MessageBox(NULL, L"HackerSwapChainD3D9::Present1 Not implemented.", L"fatal", 0);
 
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode, OverlayDM>();
-		if (profiling)
-			Profiling::end(&profiling_state, &Profiling::present_overhead);
-	}
-	DWORD d3d9Flags = 0;
-	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
-		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	//get_tls()->upscaling_hooks_armed = false;
-	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	//get_tls()->upscaling_hooks_armed = true;
-	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
-		if (profiling)
-			Profiling::start(&profiling_state);
-
-		// Update the stereo params texture just after the present so that 
-		// shaders get the new values for the current frame:
-		if (G->dm_auto_convergence_post_present)
-		{
-			OMState state = OMState(mHackerContextDM->UAVSlotCount);
-			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-			Autoconvergence();
-			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-		}
-		UpdateStereoParams();
-
-		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
-
-		// Run the post present command list now, which can be used to restore
-		// state changed in the pre-present command list, or to perform some
-		// action at the start of a frame:
-		RunCommandList(mHackerDeviceDM, mHackerContextDM, &G->post_present_command_list, NULL, true);
-		if (G->auto_detect_depth_buffer)
-			mHackerDeviceDM->DepthBufferPostCommandList(depth_buffer_detect_run, depth_buffer_changed);
-		if (G->matrix_analyzer)
-			mHackerDeviceDM->matrix_buffer_copied_this_frame = false;
-
-		if (profiling)
-			Profiling::end(&profiling_state, &Profiling::present_overhead);
-	}
-	LogDebug("  returns %x\n", hr);
-	return hr;
-	//return HackerSwapChain::Present(PresentFlags, [this, SyncInterval, PresentFlags]()->HRESULT {
-	//	DWORD d3d9Flags = 0;
-	//	if (PresentFlags & DXGI_PRESENT_DO_NOT_WAIT)
-	//		d3d9Flags |= D3DPRESENT_DONOTWAIT;
-	//	HRESULT hr = GetOrigSwapChainD3D9()->Present(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
-	//	LogInfo("  returns result = %x\n", hr);
-
-	//	//D3DDISPLAYMODEEX displaymode;
-	//	//mOrigSwapChainD3D9Ex->GetDisplayModeEx(&displaymode, nullptr);
-	//	return hr;
-	//});
+    DoubleBeepExit();
 }
 
 // -----------------------------------------------------------------------------

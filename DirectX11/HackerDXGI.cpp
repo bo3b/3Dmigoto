@@ -435,10 +435,10 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	LogInfo("HackerSwapChain::dm_wrap_back_buffer(%s@%p)\n", type_name(this), this);
 	LogInfo("  i: %i, Width: %i, Height: %i \n", i, Width, Height);
 
-    LogInfo("dm_wrap_back_buffer \n");
 	ID3D11Texture2D *back_buffer = nullptr;
 	//ID3D11Texture2D *back_buffer_right = nullptr;
 	HRESULT hr = E_FAIL;
+
 	hr = mOrigSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr)) {
 		LogInfo(" failed to get back buffer \n");
@@ -1574,11 +1574,14 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	LogDebug("HackerSwapChainDirectMode::Present(%s@%p) called with\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
-	Profiling::State profiling_state = { 0 };
+
+	Profiling::State profiling_state = {};
 	get_tls()->upscaling_hooks_armed = false;
 	bool profiling = false;
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
+    HRESULT hr;
+
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -1595,8 +1598,10 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	//get_tls()->upscaling_hooks_armed = false;
-	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
-	//get_tls()->upscaling_hooks_armed = true;
+    {
+        hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+    }
+    //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -1607,8 +1612,10 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		{
 			OMState state = OMState(mHackerContextDM->UAVSlotCount);
 			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-			Autoconvergence();
-			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
+		    {
+		        Autoconvergence();
+		    }
+		    restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 		}
 		UpdateStereoParams();
 
@@ -1633,6 +1640,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+
 	LogDebug("  returns %x\n", hr);
 	get_tls()->upscaling_hooks_armed = true;
 	return hr;
