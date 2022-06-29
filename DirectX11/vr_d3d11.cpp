@@ -106,12 +106,14 @@ void vr_d3d11::CreateSharedTexture()
     texture_2d_desc.Height               = height;
     texture_2d_desc.Format               = format;
     texture_2d_desc.ArraySize            = 1;
+    texture_2d_desc.MipLevels            = 1;  // Not sure why but we need at least one level here.
     texture_2d_desc.SampleDesc.Count     = 1;
     texture_2d_desc.SampleDesc.Quality   = 0;
-    texture_2d_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;         // Must add bind flag, so SRV can be created in Unity.
-    texture_2d_desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;          // To be shared. maybe D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX is better
-    texture_2d_desc.MiscFlags |= D3D11_RESOURCE_MISC_GENERATE_MIPS;  // But we never seem to see any contention between game and Katanga.
-
+    texture_2d_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;  // Must add bind flag, so SRV can be created in Unity.
+    texture_2d_desc.BindFlags |= D3D11_BIND_RENDER_TARGET;    // Required when generating mips
+    texture_2d_desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+    texture_2d_desc.MiscFlags |= D3D11_RESOURCE_MISC_SHARED;  // To be shared. maybe D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX is better
+                                                              // But we never seem to see any contention between game and Katanga.
     hr = mSwapChain->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&pDevice));
     if (FAILED(hr))
         LogInfo("Fail to mSwapChain->GetDevice: %x\n", hr);
@@ -187,8 +189,8 @@ void vr_d3d11::CaptureVRFrame(ID3D11ShaderResourceView* res_view_array)
         //D3D11_BOX rightEye = {0, 0, 0, desc.Width / 2, desc.Height, 1};
 
         // SBS needs eye swap to match 3D Vision R/L cross-eyed format of Katanga
-        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, 0, 0, 0, pSrcResource, 1, nullptr);
-        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, desc.Width / 2, 0, 0, pSrcResource, 0, nullptr);
+        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, 0, 0, 0, pSrcResource, 1, nullptr);               // right, uses subresource 1
+        pContext->CopySubresourceRegion(reinterpret_cast<ID3D11Texture2D*>(sharedTexture), 0, desc.Width / 2, 0, 0, pSrcResource, 0, nullptr);  // left
 
         pSrcResource->Release();
         pContext->Release();
