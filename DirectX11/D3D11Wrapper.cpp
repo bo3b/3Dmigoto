@@ -1249,6 +1249,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	if (dm)
 	{
 		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
+
         if (G->gDirectMode == Nvidia_DX9 && retSwapChain)
         {
             hr = deviceWrap->InitD3D9Ex(dx9_device);
@@ -1264,6 +1265,21 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
             }
 			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
+        }
+        else if (G->gDirectMode == DirectMode::Katanga_VR && retSwapChain)
+        {
+            IDXGISwapChain1* pDX11SwapChain1;
+            if (SUCCEEDED((retSwapChain)->QueryInterface(IID_PPV_ARGS(&pDX11SwapChain1))))
+                (retSwapChain)->Release();
+            else
+                pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(retSwapChain);
+
+            HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(pDX11SwapChain1, deviceWrap, deviceWrap->GetHackerContext(), pSwapChainDesc);
+
+		    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
+            *ppSwapChain = katanga;
+
+    	    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retSwapChain);
         }
         else
         {

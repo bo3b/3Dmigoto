@@ -1314,6 +1314,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	HWND window = G->hWnd;
 
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
+    HackerDeviceDirectMode* hacker_device_direct_mode = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice);
 
 	// The game may pass in NULL for pFullscreenDesc, but we may still want
 	// to override it. To keep things simpler we always use our own full
@@ -1341,7 +1342,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		    IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
 		    if (dx9_device == nullptr)
 		        return E_FAIL;
-		    hr = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice)->InitD3D9Ex(dx9_device);
+		    hr = hacker_device_direct_mode->InitD3D9Ex(dx9_device);
 		    if (FAILED(hr))
 		    {
 		        LogInfo("->Failed result %#x\n\n", hr);
@@ -1375,7 +1376,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		    }
 
 			HackerSwapChainD3D9* wrapped_swap_chain;
-            wrap_swap_chain1_d3d9(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), dx9_device, &overrideDesc, &origDescCopy, ppSwapChain, &wrapped_swap_chain);
+            wrap_swap_chain1_d3d9(hacker_device_direct_mode, dx9_device, &overrideDesc, &origDescCopy, ppSwapChain, &wrapped_swap_chain);
             if (FAILED(hr))
             {
                 LogInfo("->Failed result %#x\n\n", hr);
@@ -1385,6 +1386,34 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
 		}
+        else if (G->gDirectMode == DirectMode::Katanga_VR)
+        {
+            get_tls()->hooking_quirk_protection = true;
+            {
+    			hr = fnOrigCreateSwapChainForHwnd(This, pDevice, window, pDesc ? &overrideDesc : nullptr, &fullscreenCopy, pRestrictToOutput, ppSwapChain);
+            }
+            get_tls()->hooking_quirk_protection = false;
+            if (FAILED(hr))
+            {
+                LogInfo("->Failed result %#x\n\n", hr);
+                goto out_release;
+            }
+            IDXGISwapChain1* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+            LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+            analyse_iunknown(retChain);
+
+			if (retChain)
+			{
+                DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(const_cast<DXGI_SWAP_CHAIN_DESC1*>(pDesc), nullptr);
+
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(retChain, hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc);
+
+			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
+                *ppSwapChain = katanga;
+
+    		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);
+			}
+        }
 		else
 		{
 			if (G->gDirectMode == DirectMode::Nvidia_DX11) {
@@ -1929,7 +1958,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
                 HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(pDX11SwapChain1, hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc);
 
-			    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
+			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;
 
     		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);

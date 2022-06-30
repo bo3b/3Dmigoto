@@ -72,16 +72,16 @@ void vr_d3d11::CreateSharedTexture()
     //reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDesc(&desc);
     //reinterpret_cast<ID3D11Texture2D*>(gameDoubleTex)->GetDevice(&pDevice);
 
-    LogInfo("  | DoubleTex                               |                                         |");
-    LogInfo("  +-----------------------------------------+-----------------------------------------+");
-    LogInfo("  | Width                                   | %s%d |\n", std::setw(39), width);
-    LogInfo("  | Height                                  | %s%d |\n", std::setw(39), height);
+    LogInfo("  | DoubleTex                               |                                         |\n");
+    LogInfo("  +-----------------------------------------+-----------------------------------------+\n");
+    LogInfo("  | Width                                   | %d |\n", width);
+    LogInfo("  | Height                                  | %d |\n", height);
     const char* format_string = TexFormatStr(format);
     if (format_string != "UNKNOWN")
-        LogInfo("  | Format                                  | %s%S |\n", std::setw(39), format_string);
+        LogInfo("  | Format                                  | %s |\n", format_string);
     else
-        LogInfo("  | Format                                  | %s%d |\n", std::setw(39), format);
-    LogInfo("  +-----------------------------------------+-----------------------------------------+");
+        LogInfo("  | Format                                  | %d |\n", format);
+    LogInfo("  +-----------------------------------------+-----------------------------------------+\n");
 
     // Some games like TheSurge and Dishonored2 will specify a DXGI_FORMAT_R8G8B8A8_UNORM_SRGB
     // as their backbuffer.  This doesn't work for us because our output is going to the VR HMD,
@@ -96,7 +96,7 @@ void vr_d3d11::CreateSharedTexture()
     if (format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
         format = DXGI_FORMAT_B8G8R8A8_UNORM;
 
-    LogInfo("  | Final Format                            | %s | %s\n", std::setw(39), TexFormatStr(format));
+    LogInfo("  | Final Format                            | %s |\n", TexFormatStr(format));
 
     // This texture needs to use the Shared flag, so that we can share it to
     // another Device.  Because these are all DX11 objects, the share will work.
