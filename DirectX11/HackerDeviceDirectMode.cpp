@@ -2678,6 +2678,9 @@ HRESULT HackerDeviceDirectMode::InitD3D9Ex(IDirect3DDevice9Ex* dx9_device)
 		mStereoHandle = 0;
 		LogInfo("HackerDeviceDirectMode::CreateStereoParamResources NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
 
+		BeepFailure2();
+        LogOverlay(LogLevel::LOG_DIRE, "3D Vision is disabled or not installed");
+
 		MessageBox(nullptr, L"3D Vision is disabled or not installed.", L"nvidia_dx9 failed", 0);
         DoubleBeepExit();
 	}
