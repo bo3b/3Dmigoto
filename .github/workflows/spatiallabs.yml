@@ -31,7 +31,7 @@ jobs:
 
     - name: Zip Release
       shell: cmd
-      run: call .\Publish.bat 
+      run: call .\Publish.bat SPATIAL_LABS
 
 # In order to pass the version number from the Publish.bat script back here to Actions,
 # we need to fetch it using powershell commands. Normal echo and cat don't work here.
