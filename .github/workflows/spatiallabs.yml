@@ -9,6 +9,15 @@
 name: Spatial Labs Build 
 
 on: 
+  # manual build
+  workflow_dispatch:
+    inputs:
+      name:
+        description: 'Create a specific SpatialLabs Build'
+        # Default value if no value is explicitly provided
+        default: 'private'
+        # Input has to be provided for the workflow to run
+        required: true
   workflow_call:
 #  push:
 #    branches: 
