@@ -9,6 +9,8 @@ REM Remove MSBuild and Git setup as they are done in the Action script.
 REM Remove the git push of new version, now down in Action script.
 REM Removes the 7zip process, because artifact downloads are auto-zipped.
 
+REM Updated 7-2-22 to add an input parameter to decide SpatialLabs 
+REM build or not. This is passed in from Github Action as %1=SPATIAL_LABS
 
 REM -----------------------------------------------------------------------------
 REM Publish batch file to safely build a complete Zip file to be published.
@@ -58,11 +60,14 @@ echo(
 echo   !Major!.!Minor!.!NewRev!
 
 REM -----------------------------------------------------------------------------
+REM Set up added compiler param only if it's a SL build.
+IF [%1] EQU [SPATIAL_LABS] SET CL=/DSPATIAL_LABS
+
 echo(
 echo(
 echo === Building Win32 target ===
 echo(
-MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild /D%1
+MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
 IF %ERRORLEVEL% NEQ 0 (
 	Echo *** x32 BUILD FAIL ***  
 	EXIT 1)
@@ -71,7 +76,7 @@ echo(
 echo(
 echo === Building x64 target ===
 echo(
-MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild /D%1
+MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=x64 /v:minimal /target:rebuild
 IF %ERRORLEVEL% NEQ 0 (
 	Echo *** x64 BUILD FAIL ***  
 	EXIT 1)
