@@ -431,7 +431,8 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 		if (G->SCREEN_UPSCALING > 0)
 		{
-			pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
+			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
+				pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
 			if (G->SCREEN_WIDTH > 0)
 			{
 				pDesc->Width = G->SCREEN_WIDTH;
