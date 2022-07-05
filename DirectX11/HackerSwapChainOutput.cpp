@@ -111,25 +111,10 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     //mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRasterizerState(&rsDesc, &mHackerDeviceDM->mD3D11RSState);
     //mHackerDeviceDM->migotoResourceCount++;
 
-    //try
-    //{
-    //    // Create Overlay class that will be responsible for drawing any text
-    //    // info over the game. Using the Hacker Device and Context we gave the game.
-    //    // TODO: Dualing overlays?  DX11 will have one too?
-    //    mOverlay = new OverlayD3D9(mHackerDeviceDM, mHackerContextDM, mOrigSwapChainD3D9Ex);
-    //}
-    //catch (...)
-    //{
-    //    LogInfo("  *** Failed to create Overlay. Exception caught.\n");
-    //    mOverlay = NULL;
-    //}
-    mOverlay = nullptr;
+    // No longer creating a DX9 specific Overlay, because the DX11 one will
+    // be visible as long as we let it draw before we Present.
 }
 
-void HackerSwapChainD3D9::DrawOverlay()
-{
-	reinterpret_cast<OverlayD3D9*>(mOverlay)->DrawOverlay();
-}
 IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
 {
 	return mOrigSwapChainD3D9Ex;
@@ -226,14 +211,17 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 // TODO: Release shared surfaces, dx9 device, or destructor?
 ULONG __stdcall HackerSwapChainD3D9::Release(void)
 {
-	ULONG ulRef = mOrigSwapChainD3D9Ex->Release();
-	LogInfo("HackerSwapChainD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
+    ULONG ulRef = mOrigSwapChainD3D9Ex->Release();
+
+    LogInfo("HackerSwapChainD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
+
+    // TODO: ReleaseSharedResources?
 
 	if (ulRef <= 0)
 	{
-		Delete();
-		if (mOverlay)
-			delete reinterpret_cast<OverlayD3D9*>(mOverlay);
+        // Release superclass will also dispose Overlay
+        HackerSwapChainDirectMode::Release();
+
 		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
 
 		delete this;

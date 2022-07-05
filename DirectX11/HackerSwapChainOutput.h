@@ -28,7 +28,6 @@ public:
 
     HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
 
-	void DrawOverlay();
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
 
     /** IUnknown **/

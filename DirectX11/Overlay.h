@@ -186,38 +186,6 @@ public:
 	void DrawOverlay(void);
 	void CreateStereoInfoString(wchar_t* info);
 };
-class OverlayD3D9 : public OverlayDM
-{
-	//void DirectMode(void) override;
-private:
-	IDirect3DDevice9 *mOrigDevice;
-	IDirect3DSwapChain9* mOrigSwapChainD3D9;
-
-	IDirect3DStateBlock9 *state;
-
-public:
-	OverlayD3D9(HackerDeviceDirectMode *pDevice, HackerContextDirectMode *pContext, IDirect3DSwapChain9 *pSwapChain);
-	std::unique_ptr<CD3DFont> mFont;
-	std::unique_ptr<CD3DFont> mFontNotifications;
-	std::unique_ptr<CD3DFont> mFontProfiling;
-	std::unique_ptr<CD3DFont> mFontFPS;
-	~OverlayD3D9();
-
-	HRESULT InitDrawState();
-	void SaveState();
-	void RestoreState();
-	void DrawShaderInfoLine(char* type, UINT64 selectedShader, float* y, bool shader);
-	//void DrawShaderInfoLines(float *y) override;
-	//void DrawNotices(float *y) override;
-	void DrawProfiling(float* y);
-	void DrawFPS(float* y);
-	void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity);
-	DirectX::SimpleMath::Vector2 DrawNotice(OverlayNotice* notice, int level, float y);
-	void DrawOutlinedString(CD3DFont* font, const char* text, DirectX::XMFLOAT2 const& position, DWORD color);
-	void _Draw(void);
-	void _DrawOverlay(void);
-	void DrawOverlay(void);
-};
 
 template<class _Overlay>
 inline void Overlay::__DrawOverlay(void)
