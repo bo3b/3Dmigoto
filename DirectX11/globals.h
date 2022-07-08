@@ -539,7 +539,7 @@ struct Globals
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
 	int gEnableStereoVertexBuffers;
-	int gTransformRequiresStereoRTorUAV;
+	int gApplyTransformWithStereoDSVOnly;
 	//bool gComputeShaderFixCreateParams;
 	
 	bool auto_detect_depth_buffer;
@@ -886,7 +886,7 @@ struct Globals
 		SCISSOR_DISABLE(0),
 		gStereoComputeEnable(-1),
 		gEnableStereoVertexBuffers(-1),
-		gTransformRequiresStereoRTorUAV(-1),
+		gApplyTransformWithStereoDSVOnly(-1),
 //		gComputeShaderFixCreateParams(true),
 		StereoParamsCBReg(-1),
 

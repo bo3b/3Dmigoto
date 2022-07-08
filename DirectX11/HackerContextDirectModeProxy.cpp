@@ -814,7 +814,7 @@ void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_
 		LogDebug("duplicate draw \n");
 		for (UINT i = 0; i < mHackerContext->mNumCurrentEyeSwitch; i++)
 			(*(mHackerContext->mCurrentEyeSwitch[i])) = call_info->other_eye;
-		if (!call_info->mono_uav_outputs && !mHackerContext->mono_rtvs_bound && mHackerContext->mSetDepthStencilView && (G->gTransformRequiresStereoRTorUAV == 0 || (mHackerContext->stereo_rt_bound || call_info->stereo_uav_outputs)))
+		if (!call_info->mono_uav_outputs && !mHackerContext->mono_rtvs_bound && mHackerContext->mSetDepthStencilView && (G->gApplyTransformWithStereoDSVOnly == 1 || (mHackerContext->stereo_rt_bound || call_info->stereo_uav_outputs)))
 		{
 			//a depth buffer and everything stereo, enable transform
 			LogDebug("transform applied \n");
