@@ -65,6 +65,21 @@ static LONG_PTR(WINAPI* trampoline_GetWindowLongPtrW)(_In_ HWND hWnd, int nIndex
 static LONG(WINAPI* trampoline_GetWindowLongA)(_In_ HWND hWnd, int nIndex) = GetWindowLongA;
 static LONG(WINAPI* trampoline_GetWindowLongW)(_In_ HWND hWnd, int nIndex) = GetWindowLongW;
 
+static LONG(WINAPI* trampoline_ChangeDisplaySettingsA)(_In_ DEVMODEA* lpDevMode,
+	_In_ DWORD    dwFlags) = ChangeDisplaySettingsA;
+static LONG(WINAPI* trampoline_ChangeDisplaySettingsW)(_In_ DEVMODEW* lpDevMode,
+	_In_ DWORD    dwFlags) = ChangeDisplaySettingsW;
+static LONG(WINAPI* trampoline_ChangeDisplaySettingsExA)(_In_ LPCSTR   lpszDeviceName,
+	_In_ DEVMODEA* lpDevMode,
+	HWND     hwnd,
+	_In_ DWORD    dwflags,
+	_In_ LPVOID   lParam) = ChangeDisplaySettingsExA;
+static LONG(WINAPI* trampoline_ChangeDisplaySettingsExW)(_In_ LPCWSTR lpszDeviceName,
+	_In_ DEVMODEW* lpDevMode,
+	HWND     hwnd,
+	_In_ DWORD    dwflags,
+	_In_ LPVOID   lParam) = ChangeDisplaySettingsExW;
+
 //static BOOL(WINAPI* trampoline_ShowWindow)(_In_ HWND hWnd, int nCmdShow) = ShowWindow;
 // This routine creates an invisible cursor that we can set whenever we are
 // hiding the cursor. It is static, so will only be created the first time this
@@ -1536,6 +1551,57 @@ static int WINAPI Hooked_ShowCursor(
 //	}
 //	return ret;
 //}
+static LONG WINAPI Hooked_ChangeDisplaySettingsA(_In_ DEVMODEA* lpDevMode,
+	_In_ DWORD    dwFlags)
+{
+	LogDebug("Hooked_ChangeDisplaySettingsA \n");
+	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
+	{
+		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
+		lpDevMode->dmPelsHeight = G->SCREEN_HEIGHT;
+	}
+	return trampoline_ChangeDisplaySettingsA(lpDevMode, dwFlags);
+}
+
+static LONG WINAPI Hooked_ChangeDisplaySettingsW(_In_ DEVMODEW* lpDevMode,
+	_In_ DWORD    dwFlags)
+{
+	LogDebug("Hooked_ChangeDisplaySettingsW \n");
+	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
+	{
+		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
+		lpDevMode->dmPelsHeight = G->SCREEN_HEIGHT;
+	}
+	return trampoline_ChangeDisplaySettingsW(lpDevMode, dwFlags);
+}
+static LONG WINAPI Hooked_ChangeDisplaySettingsExA(_In_ LPCSTR   lpszDeviceName,
+	_In_ DEVMODEA* lpDevMode,
+	HWND     hwnd,
+	_In_ DWORD    dwflags,
+	_In_ LPVOID   lParam)
+{
+	LogDebug("trampoline_ChangeDisplaySettingsExA \n");
+	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
+	{
+		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
+		lpDevMode->dmPelsHeight = G->SCREEN_HEIGHT;
+	}
+	return trampoline_ChangeDisplaySettingsExA(lpszDeviceName, lpDevMode, hwnd, dwflags, lParam);
+}
+static LONG WINAPI Hooked_ChangeDisplaySettingsExW(_In_ LPCWSTR   lpszDeviceName,
+	_In_ DEVMODEW* lpDevMode,
+	HWND     hwnd,
+	_In_ DWORD    dwflags,
+	_In_ LPVOID   lParam)
+{
+	LogDebug("trampoline_ChangeDisplaySettingsExW \n");
+	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
+	{
+		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
+		lpDevMode->dmPelsHeight = G->SCREEN_HEIGHT;
+	}
+	return trampoline_ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwflags, lParam);
+}
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook)
 {
 	SIZE_T hook_id;
@@ -1617,6 +1683,11 @@ void InstallMouseHooks(bool hide)
 #endif
 
 	//fail |= InstallHookLate(hUser32, "ShowWindow", (void**)&trampoline_ShowWindow, Hooked_ShowWindow);
+
+	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsA", (void**)&trampoline_ChangeDisplaySettingsA, Hooked_ChangeDisplaySettingsA);
+	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsW", (void**)&trampoline_ChangeDisplaySettingsW, Hooked_ChangeDisplaySettingsW);
+	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExA", (void**)&trampoline_ChangeDisplaySettingsExA, Hooked_ChangeDisplaySettingsExA);
+	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExW", (void**)&trampoline_ChangeDisplaySettingsExW, Hooked_ChangeDisplaySettingsExW);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
