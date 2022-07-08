@@ -489,7 +489,7 @@ struct Globals
 	
 	bool enable_check_interface;
 	int enable_create_device;
-	bool enable_platform_update;
+	int enable_platform_update;
 
 	bool upscaling_hooks_enabled;
 	int GAME_CLIENTRECT_WIDTH; // this variable stores the resolution width provided by the game (required for the upscaling feature)
@@ -907,7 +907,7 @@ struct Globals
 		enable_hooks(EnableHooks::INVALID),
 		enable_check_interface(false),
 		enable_create_device(0),
-		enable_platform_update(false),
+		enable_platform_update(0),
 		gInitialized(false),
 		gReloadConfigPending(false),
 		gWipeUserConfig(false),

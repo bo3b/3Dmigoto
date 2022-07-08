@@ -6566,7 +6566,7 @@ HRESULT STDMETHODCALLTYPE HackerDeviceDirectMode::QueryInterface(
 		}
 		
 	}
-	else if (riid == __uuidof(ID3D11Device1) || riid == __uuidof(ID3D11Device2) || riid == __uuidof(ID3D11Device3) || riid == __uuidof(ID3D11Device4) || riid == __uuidof(ID3D11Device5))
+	else if (riid == __uuidof(ID3D11Device1))
 	{
 		// Well, bizarrely, this approach to upcasting to a ID3D11Device1 is supported on Win7, 
 		// but only if you have the 'evil update', the platform update installed.  Since that
@@ -6588,6 +6588,23 @@ HRESULT STDMETHODCALLTYPE HackerDeviceDirectMode::QueryInterface(
 
 		if (!G->enable_platform_update) {
 			LogInfo("  returns E_NOINTERFACE as error for ID3D11Device1 (try allow_platform_update=1 if the game refuses to run).\n");
+			*ppvObject = NULL;
+			return E_NOINTERFACE;
+		}
+
+		if (!(G->enable_hooks & EnableHooks::DEVICE)) {
+			// If we are hooking we don't return the wrapped device
+			mOrigDevice1->AddRef();
+			*ppvObject = this;
+			LogDebug("  return HackerDevice(%s@%p) wrapper of %p\n", type_name(this), this, mRealOrigDevice1);
+			return S_OK;
+		}
+	}
+	else if (riid == __uuidof(ID3D11Device2) || riid == __uuidof(ID3D11Device3) || riid == __uuidof(ID3D11Device4) || riid == __uuidof(ID3D11Device5))
+	{
+
+		if (G->enable_platform_update != 2) {
+			LogInfo("  returns E_NOINTERFACE as error for ID3D11DeviceX (try allow_platform_update=2 if the game refuses to run).\n");
 			*ppvObject = NULL;
 			return E_NOINTERFACE;
 		}

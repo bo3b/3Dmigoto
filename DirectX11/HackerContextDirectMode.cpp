@@ -824,11 +824,30 @@ HRESULT STDMETHODCALLTYPE HackerContextDirectMode::QueryInterface(
 		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, mActualOrigContext1);
 		return S_OK;
 	}
-	else if (riid == __uuidof(ID3D11DeviceContext1) || riid == __uuidof(ID3D11DeviceContext2) || riid == __uuidof(ID3D11DeviceContext3) || riid == __uuidof(ID3D11DeviceContext4))
+	else if (riid == __uuidof(ID3D11DeviceContext1))
 	{
 		if (!G->enable_platform_update)
 		{
 			LogInfo("***  returns E_NOINTERFACE as error for ID3D11DeviceContext1 (try allow_platform_update=1 if the game refuses to run).\n");
+			*ppvObject = NULL;
+			return E_NOINTERFACE;
+		}
+
+		// For Batman: TellTale games, they call this to fetch the DeviceContext1.
+		// We need to return a hooked version as part of fleshing it out for games like this
+		// that require the evil-update to run.
+
+		// In this case, we are already an ID3D11DeviceContext1, so just return self.
+		mActualOrigContext1->AddRef();
+		*ppvObject = this;
+		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, ppvObject);
+		return S_OK;
+	}
+	else if (riid == __uuidof(ID3D11DeviceContext2) || riid == __uuidof(ID3D11DeviceContext3) || riid == __uuidof(ID3D11DeviceContext4))
+	{
+		if (G->enable_platform_update != 2)
+		{
+			LogInfo("***  returns E_NOINTERFACE as error for ID3D11DeviceContextX (try allow_platform_update=2 if the game refuses to run).\n");
 			*ppvObject = NULL;
 			return E_NOINTERFACE;
 		}
