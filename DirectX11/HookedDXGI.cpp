@@ -345,7 +345,8 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 		SetWndProc(DefWindowProc);
 		//get_tls()->bypass_orig_wndproc = true;
 		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+		//SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		SetWindowRgn(G->hWnd, NULL, TRUE);
 		//get_tls()->bypass_orig_wndproc = false;
 		SetWndProc(fProxyWndProc);
@@ -408,7 +409,8 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		SetWndProc(DefWindowProc);
 		//get_tls()->bypass_orig_wndproc = true;
 		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-		SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+		MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+		//SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
 		SetWindowRgn(G->hWnd, NULL, TRUE);
 		//get_tls()->bypass_orig_wndproc = false;
 		SetWndProc(fProxyWndProc);
