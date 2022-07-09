@@ -103,6 +103,7 @@
     <None Include="dm_update_conv.cso" />
     <None Include="dm_update_sep.cso" />
     <None Include="dm_update_iniparams.cso" />
+    <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
