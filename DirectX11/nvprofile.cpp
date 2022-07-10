@@ -1020,7 +1020,7 @@ void update_globals_from_profile_flags()
 			G->DX10DSCBNumber = dval;
 		}
 	}
-	if (G->gStereoComputeEnable < 0 || G->gEnableStereoVertexBuffers < 0 || G->gApplyTransformWithStereoDSVOnly < 0)
+	if (G->gStereoComputeEnable < 0 || G->gEnableStereoVertexBuffers < 0)
 	{
 		//StereoFlagsDX10 
 		i = profile_settings.find(0x702442fc);
@@ -1039,11 +1039,6 @@ void update_globals_from_profile_flags()
 						LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
 						G->gEnableStereoVertexBuffers = 1;
 					}
-					if (G->gApplyTransformWithStereoDSVOnly < 0)
-					{
-						LogDebug(" Overriding gApplyTransformWithStereoDSVOnly = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-						G->gApplyTransformWithStereoDSVOnly = 1;
-					}
 				}
 				else if (G->gStereoComputeEnable < 0 && i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
 					LogDebug(" Overriding gStereoComputeEnable = 2 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
@@ -1061,13 +1056,6 @@ void update_globals_from_profile_flags()
 				{
 					LogDebug(" Overriding gStereoComputeEnable = 0 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
 					G->gStereoComputeEnable = 0;
-				}
-				if (i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
-					if (G->gApplyTransformWithStereoDSVOnly < 0)
-					{
-						LogDebug(" Overriding gApplyTransformWithStereoDSVOnly = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
-						G->gApplyTransformWithStereoDSVOnly = 1;
-					}
 				}
 			}
 		}
@@ -1090,11 +1078,6 @@ void update_globals_from_profile_flags()
 							LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 							G->gEnableStereoVertexBuffers = 1;
 						}
-						if (G->gApplyTransformWithStereoDSVOnly < 0)
-						{
-							LogDebug(" Overriding gApplyTransformWithStereoDSVOnly = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
-							G->gApplyTransformWithStereoDSVOnly = 1;
-						}
 					}
 					else if (G->gStereoComputeEnable < 0 && dval & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
 						LogDebug(" Overriding gStereoComputeEnable = 2 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
@@ -1111,13 +1094,6 @@ void update_globals_from_profile_flags()
 					{
 						LogDebug(" Overriding gStereoComputeEnable = 0 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 						G->gStereoComputeEnable = 0;
-					}
-					if (dval & (NvU32)StereoFlagsDX10::BOTH_EYES_REGARDLESS) {
-						if (G->gApplyTransformWithStereoDSVOnly < 0)
-						{
-							LogDebug(" Overriding gApplyTransformWithStereoDSVOnly = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
-							G->gApplyTransformWithStereoDSVOnly = 1;
-						}
 					}
 				}
 			}
