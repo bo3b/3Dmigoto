@@ -4158,6 +4158,38 @@ void GetDesktopResolution(int& horizontal, int& vertical)
 	vertical = desktop.bottom;
 	SetProcessDpiAwareness(awareness);
 }
+void ParseAspectRatios()
+{
+	int ret;
+	float numerator;
+	float denominator;
+	wchar_t* pwc;
+	wchar_t* buffer;
+	wchar_t excluded_stereo_aspect_ratios[MAX_PATH];
+	wchar_t additional_excluded_game_res_aspect_ratios[MAX_PATH];
+	if (GetIniStringAndLog(L"Stereo", L"excluded_stereo_aspect_ratios", 0, excluded_stereo_aspect_ratios, MAX_PATH)) {
+		pwc = wcstok_s(excluded_stereo_aspect_ratios, L" ", &buffer);
+		while (pwc != NULL)
+		{
+			ret = swscanf_s(pwc, L"%f:%f", &numerator, &denominator);
+			if (ret == 2)
+				G->excluded_stereo_aspect_ratios.emplace_back(numerator / denominator);
+			pwc = wcstok_s(NULL, L" ", &buffer);
+		}
+	}
+	else
+		G->excluded_stereo_aspect_ratios = {4.0f/1.0f, 1.0f/4.0f, 3.0f/2.0f, 2.0/3.0f};
+	if (GetIniStringAndLog(L"Stereo", L"additional_excluded_game_res_aspect_ratios", 0, additional_excluded_game_res_aspect_ratios, MAX_PATH)) {
+		pwc = wcstok_s(additional_excluded_game_res_aspect_ratios, L" ", &buffer);
+		while (pwc != NULL)
+		{
+			ret = swscanf_s(pwc, L"%f:%f", &numerator, &denominator);
+			if (ret == 2)
+				G->additional_excluded_game_res_aspect_ratios.emplace_back(numerator / denominator);
+			pwc = wcstok_s(NULL, L" ", &buffer);
+		}
+	}
+}
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
@@ -4352,8 +4384,11 @@ void LoadConfigFile()
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 	G->gStereoComputeEnable = GetIniInt(L"Stereo", L"stereo_compute_enable", -1, NULL);
 	G->gEnableStereoVertexBuffers = GetIniInt(L"Stereo", L"stereo_vertex_buffers_enable", -1, NULL);
-	G->gMono4x1Ratio = GetIniBool(L"Stereo", L"mono_4x1_ratio", true, NULL);
+	//G->gMono4x1Ratio = GetIniBool(L"Stereo", L"mono_4x1_ratio", true, NULL);
 	G->gApplyTransformWithStereoDSVOnly = GetIniBool(L"Stereo", L"apply_transform_with_stereo_dsv_only", true, NULL);
+	
+	G->stereo_aspect_ratio_restrict_to_game_res = GetIniBool(L"Stereo", L"stereo_aspect_ratio_restrict_to_game_res", true, NULL);
+	ParseAspectRatios();
 	//G->gComputeShaderFixCreateParams = GetIniBool(L"Stereo", L"compute_shader_fix_create_params", true, NULL);
 
 	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);

@@ -924,16 +924,25 @@ bool heuristic_could_be_possible_resolution(unsigned width, unsigned height)
 	if (width == height)
 		return false;
 
-	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-	// shadow maps on ultra that are mistaken for the resolution. I don't
-	// think that 4 is ever a valid aspect radio, so exclude it:
-	if (width == height * 4)
-		return false;
+	//// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+	//// shadow maps on ultra that are mistaken for the resolution. I don't
+	//// think that 4 is ever a valid aspect radio, so exclude it:
+	//if (width == height * 4)
+	//	return false;
 
-	//GTA V seems to do something simlar, but with a height 4x the width
-	if (height == width * 4)
-		return false;
-
+	////GTA V seems to do something simlar, but with a height 4x the width
+	//if (height == width * 4)
+	//	return false;
+	for (int x = 0; x < G->excluded_stereo_aspect_ratios.size(); x++)
+	{
+		if (((float)width / (float)height) == G->excluded_stereo_aspect_ratios[x])
+			return false;
+	}
+	for (int x = 0; x < G->additional_excluded_game_res_aspect_ratios.size(); x++)
+	{
+		if (((float)width / (float)height) == G->additional_excluded_game_res_aspect_ratios[x])
+			return false;
+	}
 	return true;
 }
 WNDPROC GetWndProc()

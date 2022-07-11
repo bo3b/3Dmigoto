@@ -426,7 +426,8 @@ void HackerDeviceDirectMode::ProcessPossiblyStereoResources()
 	for (HackerResource *pRes : mPossiblyStereoResources)
 	{
 		LogDebug("  mPossiblyStereoResources = %p \n", pRes);
-		if (pRes->height >= (UINT)G->mResolutionInfo.height && pRes->width >= (UINT)G->mResolutionInfo.width)
+		if (stereo_rendertarget(pRes->width, pRes->height))
+		//if (pRes->height >= (UINT)G->mResolutionInfo.height && pRes->width >= (UINT)G->mResolutionInfo.width)
 			pRes->deferred_stereoize(mHackerContextDM);
 		pRes->m_possibly_stereo = false;
 	}

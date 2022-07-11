@@ -535,11 +535,14 @@ struct Globals
 	bool gCreateStereoProfile;
 	SurfaceStereoMode gSurfaceCreateMode;
 	SquareSurfaceStereoMode gSurfaceSquareCreateMode;
-	bool gMono4x1Ratio;
+	//bool gMono4x1Ratio;
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
 	int gEnableStereoVertexBuffers;
 	bool gApplyTransformWithStereoDSVOnly;
+	std::vector<float> excluded_stereo_aspect_ratios;
+	std::vector<float> additional_excluded_game_res_aspect_ratios;
+	bool stereo_aspect_ratio_restrict_to_game_res;
 	//bool gComputeShaderFixCreateParams;
 	
 	bool auto_detect_depth_buffer;
@@ -880,13 +883,14 @@ struct Globals
 		gCreateStereoProfile(false),
 		gSurfaceCreateMode(SurfaceStereoMode::Undefined),
 		gSurfaceSquareCreateMode(SquareSurfaceStereoMode::Undefined),
-		gMono4x1Ratio(true),
+		//gMono4x1Ratio(true),
 		gForceNoNvAPI(false),
 		ZBufferHashToInject(0),
 		SCISSOR_DISABLE(0),
 		gStereoComputeEnable(-1),
 		gEnableStereoVertexBuffers(-1),
 		gApplyTransformWithStereoDSVOnly(true),
+		stereo_aspect_ratio_restrict_to_game_res(true),
 //		gComputeShaderFixCreateParams(true),
 		StereoParamsCBReg(-1),
 

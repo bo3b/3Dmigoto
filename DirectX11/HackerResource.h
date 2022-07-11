@@ -26,10 +26,22 @@ static bool stereo_rendertarget(UINT Width, UINT Height)
 		}
 	}
 	else {
-		if (G->gMono4x1Ratio)
+		//if (G->gMono4x1Ratio)
+		//{
+		//	if ((Height * 4) == Width || (Width * 4) == Height)
+		//		return false;
+		//}
+		if (G->stereo_aspect_ratio_restrict_to_game_res)
 		{
-			if ((Height * 4) == Width || (Width * 4) == Height)
+			if (((float)Width / (float)Height) != ((float)G->mResolutionInfo.width / (float)G->mResolutionInfo.height))
 				return false;
+		}
+		else {
+			for (int x = 0; x < G->excluded_stereo_aspect_ratios.size(); x++)
+			{
+				if (((float)Width / (float)Height) == G->excluded_stereo_aspect_ratios[x])
+					return false;
+			}
 		}
 		switch (G->gSurfaceCreateMode)
 		{
@@ -59,16 +71,21 @@ static bool upscale_render_target_to_array(unsigned width, unsigned height)
 		if (width < SMALL_WIDTH || height < SMALL_HEIGHT)
 			return false;
 
-		if (G->gMono4x1Ratio)
-		{
-			// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-			// shadow maps on ultra that are mistaken for the resolution. I don't
-			// think that 4 is ever a valid aspect radio, so exclude it:
-			if (width == height * 4)
-				return false;
+		//if (G->gMono4x1Ratio)
+		//{
+		//	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+		//	// shadow maps on ultra that are mistaken for the resolution. I don't
+		//	// think that 4 is ever a valid aspect radio, so exclude it:
+		//	if (width == height * 4)
+		//		return false;
 
-			//GTA V seems to do something simlar, but with a height 4x the width
-			if (height == width * 4)
+		//	//GTA V seems to do something simlar, but with a height 4x the width
+		//	if (height == width * 4)
+		//		return false;
+		//}
+		for (int x = 0; x < G->excluded_stereo_aspect_ratios.size(); x++)
+		{
+			if (((float)width / (float)height) == G->excluded_stereo_aspect_ratios[x])
 				return false;
 		}
 	}
@@ -93,16 +110,21 @@ static bool possibly_stereo_resource(unsigned width, unsigned height)
 		// Exclude very small resolutions:
 		if (SMALL_WIDTH < 640 || SMALL_HEIGHT < 480)
 			return false;
-		if (G->gMono4x1Ratio)
-		{
-			// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
-			// shadow maps on ultra that are mistaken for the resolution. I don't
-			// think that 4 is ever a valid aspect radio, so exclude it:
-			if (width == height * 4)
-				return false;
+		//if (G->gMono4x1Ratio)
+		//{
+		//	// Special case for WATCH_DOGS2 1.09.154 update, which creates 16384 x 4096
+		//	// shadow maps on ultra that are mistaken for the resolution. I don't
+		//	// think that 4 is ever a valid aspect radio, so exclude it:
+		//	if (width == height * 4)
+		//		return false;
 
-			//GTA V seems to do something simlar, but with a height 4x the width
-			if (height == width * 4)
+		//	//GTA V seems to do something simlar, but with a height 4x the width
+		//	if (height == width * 4)
+		//		return false;
+		//}
+		for (int x = 0; x < G->excluded_stereo_aspect_ratios.size(); x++)
+		{
+			if (((float)width / (float)height) == G->excluded_stereo_aspect_ratios[x])
 				return false;
 		}
 	}
