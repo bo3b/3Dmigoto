@@ -3891,6 +3891,8 @@ void HackerDeviceDirectMode::uav_desc(D3D11_TEXTURE2D_DESC* pOrigResDesc, const 
 		pNewDesc->Texture2DArray.MipSlice = pDesc ? pDesc->Texture2D.MipSlice : 0;
 		(*ppNewDesc) = pNewDesc;
 	}
+	else if (pDesc)
+		*pNewDesc = *pDesc;
 }
 D3D11_RENDER_TARGET_VIEW_DESC HackerDeviceDirectMode::rtv_desc(const D3D11_RENDER_TARGET_VIEW_DESC *pDesc, HackerResource *pHackerRes)
 {
