@@ -1589,7 +1589,7 @@ static LONG WINAPI Hooked_ChangeDisplaySettingsExA(_In_ LPCSTR   lpszDeviceName,
 	_In_ DWORD    dwflags,
 	_In_ LPVOID   lParam)
 {
-	LogDebug("trampoline_ChangeDisplaySettingsExA \n");
+	LogDebug("Hooked_ChangeDisplaySettingsExA \n");
 	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
 	{
 		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
@@ -1603,7 +1603,7 @@ static LONG WINAPI Hooked_ChangeDisplaySettingsExW(_In_ LPCWSTR   lpszDeviceName
 	_In_ DWORD    dwflags,
 	_In_ LPVOID   lParam)
 {
-	LogDebug("trampoline_ChangeDisplaySettingsExW \n");
+	LogDebug("Hooked_ChangeDisplaySettingsExW \n");
 	if (lpDevMode && G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0)
 	{
 		lpDevMode->dmPelsWidth = G->SCREEN_WIDTH;
