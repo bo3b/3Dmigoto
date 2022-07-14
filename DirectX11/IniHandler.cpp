@@ -2529,7 +2529,7 @@ static bool parse_shader_regex_section_replace(const std::wstring *section_id, c
 	LogInfo("--------- final pcre2 replace string used after ini parsing ---------\n");
 	LogInfo("%s\n", regex_pattern->replace.c_str());
 	LogInfo("---------------------------------------------------------------------\n");
-
+	regex_pattern->chimera_scan_patterns();
 	regex_pattern->do_replace = true;
 	return true;
 }
@@ -2577,6 +2577,7 @@ static void ParseShaderRegexSections()
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderRegex"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderRegex"));
+	EnterCriticalSectionPretty(&G->shader_regex_compile_cs);
 	for (i = lower; i != upper; i++) {
 		section_id = &i->first;
 		LogInfo("[%S]\n", section_id->c_str());
@@ -2635,7 +2636,7 @@ static void ParseShaderRegexSections()
 		IniWarning("WARNING: disabling entire shader regex group [%S]\n", subsection_names[0].c_str());
 		delete_regex_group(&subsection_names[0]);
 	}
-
+	LeaveCriticalSection(&G->shader_regex_compile_cs);
 	// When we load ShaderRegex metadata from the cache we need to look up
 	// the command lists and filter_index from the data structures. The
 	// shader_regex_hash means we know the data structures should be
@@ -4341,7 +4342,8 @@ void LoadConfigFile()
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
 	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"stereo_params_show_hide", ToggleStereoParams, NULL, 0, NULL);
-	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 0, NULL);
+	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 4, NULL);
+	G->shader_regex_thread_pool_num = GetIniInt(L"Device", L"shader_regex_thread_pool_num", 0, NULL);
 	G->fake_back_buffer_mode = GetIniInt(L"Device", L"fake_back_buffer_mode", 1, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
@@ -4868,6 +4870,7 @@ static void MarkAllShadersDeferredUnprocessed()
 		// shaders that have been removed from disk, and removed from
 		// any that are loaded from disk:
 		(*i)->deferred_replacement_processed = false;
+		(*i)->deferred_replacement_async_posted = false;
 	}
 
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
@@ -4941,8 +4944,19 @@ static void ReloadShaders(HackerDevice* device)
 			pShader->mShaderOverride = &it->second;
 			pShader->shaderModel = pShader->mShaderOverride->model;
 		}
-		if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1)
-			pShader->ShaderReplacementRegEx(device);
+		if (!shader_regex_groups.empty())
+		{
+			switch (G->shader_regex_patch_mode)
+			{
+			case 1:
+				pShader->ShaderReplacementRegEx(device);
+				break;
+			case 3:
+			case 5:
+				pShader->ShaderReplacementRegExAsync(device);
+				break;
+			}
+		}
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
 	device->mShaderOverrideReload = false;
@@ -4993,11 +5007,12 @@ void _ReloadConfig(HackerDevice *device)
 
 	LoadConfigFile();
 	update_globals_from_profile_flags();
+
+	MarkAllShadersDeferredUnprocessed();
+
 	ReloadShaders(device);
 	optimise_command_lists(device);
 	
-	MarkAllShadersDeferredUnprocessed();
-
 	LeaveCriticalSection(&G->mCriticalSection);
 
 	UpdateResources(device, mHackerContext);

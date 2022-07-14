@@ -328,7 +328,8 @@ public:
 	bool depthFunc(D3D11_COMPARISON_FUNC func);
 	D3D11_COMPARISON_FUNC _depthFunc;
 
-	void DMWritePatchFailure(ID3DBlob *pByGtecode, const wchar_t *fullName);
+	void DMWritePatchFailure(ID3DBlob *pBytecode, const wchar_t *fullName);
+	void DMWritePatchFailure(string* asmText, const wchar_t* fullName);
 	void writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite);
 	void writeToShaderFixes(const wchar_t *file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType);
 
@@ -474,6 +475,18 @@ public:
 	D3D11_DEPTH_STENCIL_VIEW_DESC dsv_desc(const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc, HackerResource*pHackerRes);
 	//D3D11_UNORDERED_ACCESS_VIEW_DESC uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource * pHackerRes);
 	bool ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes);
+	bool ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64> *pInProcess, bool *deferred_replacement_async_posted);
+	void ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess);
+	void ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, std::vector<UINT64>* pInProcess);
+	void ShaderReplacementRegExAsyncRasterizer(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess, int maxReg, int vPosReg, bool containsRTArrayIndex, int cbNumber);
+	//bool ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64>* pInProcess);
+
+	std::vector<UINT64> vs_regex_in_process;
+	std::vector<UINT64> ps_regex_in_process;
+	std::vector<UINT64> hs_regex_in_process;
+	std::vector<UINT64> ds_regex_in_process;
+	std::vector<UINT64> gs_regex_in_process;
+	std::vector<UINT64> cs_regex_in_process;
 
 	ID3D11Buffer* mono_right;
 	ID3D11Buffer* mono_left;
