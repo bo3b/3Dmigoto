@@ -38,6 +38,9 @@ jobs:
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v1.0.2
 
+    - name: Setup NuGet.exe for use with actions
+      uses: NuGet/setup-nuget@v1.0.6
+
     - name: Zip Release
       shell: cmd
       run: call .\Publish.bat SPATIAL_LABS
