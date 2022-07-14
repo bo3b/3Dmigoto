@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CommandList.h"
+#include "Globals.h"
 
 #include <map>
+#include <pcre2.h>
 #include <set>
 #include <string>
 #include <vector>
 
-#include <pcre2.h>
-#include "Globals.h"
 class HackerShader;
 enum class ShaderRegexCache {
 	NO_CACHE,
@@ -24,12 +24,52 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppS
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, const void* bytecode, SIZE_T bytecode_size, wchar_t *shader_cache_path);
 bool unlink_shader_regex_command_lists_and_filter_index(HackerShader *pShader);
 
+void unescape_string(std::string &string);
 typedef std::set<std::string> ShaderRegexTemps;
 typedef std::set<std::string> ShaderRegexModels;
 
+struct pattern_capture_group
+{
+	bool named;
+	std::string group;
+	int from;
+	pattern_capture_group(std::string group) : named(true), group(group) {};// , from(0), to(0) {};
+	pattern_capture_group(bool named, std::string group, int from) : named(named), group(group), from(from) {};
+	bool operator==(const pattern_capture_group& pattern) {
+		return pattern.group == group;
+	}
+	bool operator < (const pattern_capture_group& pattern) const
+	{
+		return (from < pattern.from);
+	}
+};
+struct replace_capture_group
+{
+	int pattern_position_index;
+	int from;
+	int to;
+	int active_from;
+	int active_to;
+	int inactive_from;
+	int inactive_to;
+	int effective_to;
+	replace_capture_group(int pattern_position_index, int from, int to, int active_from, int active_to, int inactive_from, int inactive_to) : pattern_position_index(pattern_position_index), from(from), to(to), active_from(active_from), active_to(active_to), inactive_from(inactive_from), inactive_to(inactive_to), effective_to((active_from != active_to || inactive_from != inactive_to) ? max(active_to, inactive_to) : to){};
+	bool operator < (const replace_capture_group& replace) const
+	{
+		return (effective_to < replace.effective_to);
+	}
+};
+class ch_database;
+class ShaderRegexGroup;
 class ShaderRegexPattern {
 public:
 	pcre2_code *regex;
+
+	ch_database* regex_ch;
+	std::atomic<bool> chimera;
+	std::string str_pattern;
+	std::string replace_ch;
+
 	std::string replace;
 
 	bool do_replace;
@@ -39,14 +79,17 @@ public:
 	// in the one regex group, and to apply some (very) simple arithmetic
 	// to convert byte offsets to constant buffer indexes and vice versa
 	std::set<std::string> named_capture_groups;
+	std::vector<pattern_capture_group> pattern_capture_groups_ch;
+	std::vector<replace_capture_group> replace_capture_groups_ch;
 
 	ShaderRegexPattern();
 	~ShaderRegexPattern();
 
 	bool compile(std::string *pattern);
+	void chimera_scan_patterns();
 	bool named_group_overlaps(ShaderRegexTemps &other_set);
-	bool matches(std::string *asm_text);
-	bool patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps);
+	bool matches(std::string *asm_text, UINT64 hash, const wchar_t* type, std::wstring ini_section);
+	bool patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps, UINT64 hash, const wchar_t* type, std::wstring ini_section);
 };
 
 // These are sorted to make sure we get consistent results between runs
@@ -71,7 +114,7 @@ public:
 	std::shared_ptr<RunLinkedCommandList> link;
 	std::shared_ptr<RunLinkedCommandList> post_link;
 
-	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch);
+	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch, UINT64 hash, const wchar_t* type);
 	void link_command_lists_and_filter_index(HackerShader *pShader);
 	void link_command_lists_and_filter_index(UINT64 shaderHash, ShaderOverride** ppShaderOverride);
 

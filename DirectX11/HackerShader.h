@@ -77,6 +77,7 @@ public:
 	bool found;
 	bool deferred_replacement_candidate;
 	bool deferred_replacement_processed;
+	bool deferred_replacement_async_posted;
 	std::wstring infoText;
 	//bool mDMstereoTex;
 	//bool mDMstereoRes;
@@ -103,6 +104,8 @@ public:
 	//std::vector<UINT> mUAVsOutput;
 	virtual void ShaderReplacementRegEx(HackerDevice* pDevice) = 0;
 	virtual void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) = 0;
+	virtual void ShaderReplacementRegExAsync(HackerDevice* pDevice) = 0;
+	virtual void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) = 0;
 };
 class HackerOutputMergerShader : public HackerShader
 {
@@ -254,6 +257,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerPixelShader : public ID3D11PixelShader, public HackerOutputMergerShader
 {
@@ -342,6 +347,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerGeometryShader : public ID3D11GeometryShader, public HackerRasterizerShader
 {
@@ -426,6 +433,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerHullShader : public ID3D11HullShader, public HackerOutputMergerShader
 {
@@ -524,6 +533,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerDomainShader : public ID3D11DomainShader, public HackerRasterizerShader
 {
@@ -624,6 +635,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 };
 
 class HackerComputeShader : public ID3D11ComputeShader, public HackerShader
@@ -684,6 +697,8 @@ public:
 
 	void ShaderReplacementRegEx(HackerDevice* pDevice) override;
 	void ShaderReplacementRegEx(HackerDeviceDirectMode* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
+	void ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
 	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;

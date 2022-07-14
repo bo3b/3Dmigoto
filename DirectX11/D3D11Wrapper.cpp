@@ -461,6 +461,8 @@ void InitD311()
 	InitializeCriticalSectionPretty(&G->mCriticalSection);
 	InitializeCriticalSectionPretty(&G->mResourcesLock);
 	InitializeCriticalSectionPretty(&resource_creation_mode_lock);
+	InitializeCriticalSectionPretty(&G->shader_regex_cs);
+	InitializeCriticalSectionPretty(&G->shader_regex_compile_cs);
 
 	InitializeDLL();
 	

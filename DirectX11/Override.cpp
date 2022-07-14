@@ -487,24 +487,12 @@ bool Override::MatchesCurrent(HackerDeviceDirectMode* device)
 		}
 		else {
 			val = G->dm_separation;
-			/*err = Profiling::NvAPI_Stereo_GetSeparation(device->mStereoHandle, &val);
-			if (err != NVAPI_OK) {
-				LogDebug("    Stereo_GetSeparation failed: %i\n", err);
-				val = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
-			}*/
+
 		}
 
-		// nvapi calls can alter the value we set (e.g. 4 -> 3.99999952),
-		// and 0 is special cased to 1% (unless StereoFullHKConfig is set,
-		// bizarrely), so compare within a small tollerance, special
-		// casing 0% (TODO: maybe search for closest match):
 		float sep = mSeparation.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device);
-		LogDebug("Comparing separation: %.9g nvapi: %.9g\n", sep, val);
-		if (sep == 0) {
-			if (abs(sep - val) > 1.01)
-				return false;
-		}
-		else if (abs(sep - val) > 0.01)
+		LogDebug("Comparing separation: %.9g current: %.9g\n", sep, val);
+		if (sep != val)
 			return false;
 	}
 	if (mOverrideConvergence) {
@@ -513,19 +501,12 @@ bool Override::MatchesCurrent(HackerDeviceDirectMode* device)
 		}
 		else {
 			val = G->dm_convergence;
-			/*err = Profiling::NvAPI_Stereo_GetConvergence(device->mStereoHandle, &val);
-			if (err != NVAPI_OK) {
-				LogDebug("    Stereo_GetConvergence failed: %i\n", err);
-				val = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
-			}*/
+
 		}
 
-		// nvapi calls can alter the value we set (e.g. 0 -> 0.00100000005)
-		// and we can't rely on the entire 24 bits of precision, so compare
-		// within a small tollerance (TODO: maybe search for closest match):
 		float conv = mConvergence.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device);
-		LogDebug("Comparing convergence: %.9g nvapi: %.9g\n", conv, val);
-		if (abs(conv - val) > 0.01)
+		LogDebug("Comparing convergence: %.9g current: %.9g\n", conv, val);
+		if (conv != val)
 			return false;
 	}
 
@@ -692,7 +673,7 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 	{
 		sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
 		if (sep < 0)
-			sep = FLT_MAX;
+			sep = 0;
 	}
 
 	float conv = FLT_MAX;
@@ -700,7 +681,7 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 	{
 		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
 			if (conv < 0)
-				conv = FLT_MAX;
+				conv = 0;
 	}
 
 	CurrentTransition.ScheduleTransition(device,

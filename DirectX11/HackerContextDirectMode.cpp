@@ -9,7 +9,7 @@
 // This gives us access to every D3D11 call for a Context, and override the pieces needed.
 // Hierarchy:
 //  HackerContextDirectMode <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
-
+#include "ThreadPool.h"
 #include "HackerContextDirectMode.h"
 
 //#include "HookedContext.h"
@@ -721,7 +721,19 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			ShadersAfterRenderTargetsFixDisabled(&data);
 			goto out_profile;
 		}
-		DeferredShaderReplacementBeforeDraw();
+		//DeferredShaderReplacementBeforeDraw();
+		switch (G->shader_regex_patch_mode)
+		{
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			DeferredShaderReplacementBeforeDrawAsync();
+			break;
+		default:
+			DeferredShaderReplacementBeforeDraw();
+			break;
+		}
 	}
 	else {
 		if (!G->fix_enabled) {
@@ -731,8 +743,20 @@ void HackerContextDirectMode::BeforeDraw(DrawContextDM &data)
 			ShadersAfterRenderTargetsFixDisabled(&data);
 			goto out_profile;
 		}
-		if (G->shader_regex_patch_mode == 0)
+		switch (G->shader_regex_patch_mode)
+		{
+		case 0:
 			DeferredShaderReplacementBeforeDraw();
+			break;
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			DeferredShaderReplacementBeforeDrawAsync();
+			break;
+		}
+		//if (G->shader_regex_patch_mode == 0)
+			//DeferredShaderReplacementBeforeDraw();
 	}
 	if (G->dm_auto_scissor_rect) 
 	{	
@@ -1182,15 +1206,38 @@ bool HackerContextDirectMode::BeforeDispatch(DispatchContextDM *data)
 			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
 		}
-		DeferredShaderReplacementBeforeDispatch();
+		switch (G->shader_regex_patch_mode)
+		{
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			DeferredShaderReplacementBeforeDispatchAsync();
+			break;
+		default:
+			DeferredShaderReplacementBeforeDispatch();
+			break;
+		}
 	}
 	else { 
 		if (!G->fix_enabled) {
 			mContextProxy->BeforeDispatch(&data->call_info_dm);
 			return true;
 		}
-		if (G->shader_regex_patch_mode == 0)
+		switch (G->shader_regex_patch_mode)
+		{
+		case 0:
 			DeferredShaderReplacementBeforeDispatch();
+			break;
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			DeferredShaderReplacementBeforeDispatchAsync();
+			break;
+		}
+		//if (G->shader_regex_patch_mode == 0)
+			//DeferredShaderReplacementBeforeDispatch();
 	}
 	// Override settings?
 	if (mSetComputeShader)
@@ -3788,6 +3835,88 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		Profiling::end(&profiling_state, &Profiling::shaderregex_overhead);
 }
 
+void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
+{
+	Profiling::State profiling_state;
+
+	if (shader_regex_groups.empty())
+		return;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+	if (mSetVertexShader) {
+		ID3D11VertexShader* pPatchedVS = DeferredShaderReplacementAsync<ID3D11VertexShader, HackerVertexShader,
+			&ID3D11Device::CreateVertexShader,
+			&ID3D11DeviceContext::VSSetShaderResources>
+			(mSetVertexShader, &defer_BindStereoVertex, &mHackerDeviceDM->vs_regex_in_process);
+		if (pPatchedVS) {
+			if (!mSetVertexShader->mHudShader && !mSetVertexShader->mAutoScissorShader && mSetVertexShader->mVPosReg < 0) {
+				DeferredShaderReplacementSetVS(pPatchedVS);
+				mSetRealShaderVS = pPatchedVS;
+			}
+		}
+		else if (mSetVertexShader->replacement) {
+			if (defer_BindStereoVertex) {
+				defer_BindStereoVertex = false;
+				mSetVertexShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
+			}
+		}
+	}
+	if (mSetPixelShader) {
+		ID3D11PixelShader* pPatchedPS = DeferredShaderReplacementAsync<ID3D11PixelShader, HackerPixelShader,
+			&ID3D11Device::CreatePixelShader,
+			&ID3D11DeviceContext::PSSetShaderResources>
+			(mSetPixelShader, &defer_BindStereoPixel, &mHackerDeviceDM->ps_regex_in_process);
+		if (pPatchedPS) {
+			mSetPixelShader->mShaderFix = true;
+			DeferredShaderReplacementSetPS(pPatchedPS);
+			mSetRealShaderPS = pPatchedPS;
+		}
+	}
+	if (mSetGeometryShader) {
+		ID3D11GeometryShader* pPatchedGS = DeferredShaderReplacementAsync<ID3D11GeometryShader, HackerGeometryShader,
+			&ID3D11Device::CreateGeometryShader,
+			&ID3D11DeviceContext::GSSetShaderResources>
+			(mSetGeometryShader, &defer_BindStereoGeometry, &mHackerDeviceDM->gs_regex_in_process);
+		if (pPatchedGS) {
+			mSetGeometryShader->mShaderFix = true;
+			DeferredShaderReplacementSetGS(pPatchedGS);
+			mSetRealShaderGS = pPatchedGS;
+		}
+	}
+	if (mSetHullShader) {
+		ID3D11HullShader* pPatchedHS = DeferredShaderReplacementAsync<ID3D11HullShader, HackerHullShader,
+			&ID3D11Device::CreateHullShader,
+			&ID3D11DeviceContext::HSSetShaderResources>
+			(mSetHullShader, &defer_BindStereoHull, &mHackerDeviceDM->hs_regex_in_process);
+		if (pPatchedHS) {
+			mSetHullShader->mShaderFix = true;
+			DeferredShaderReplacementSetHS(pPatchedHS);
+			mSetRealShaderHS = pPatchedHS;
+		}
+	}
+	if (mSetDomainShader) {
+		ID3D11DomainShader* pPatchedDS = DeferredShaderReplacementAsync<ID3D11DomainShader, HackerDomainShader,
+			&ID3D11Device::CreateDomainShader,
+			&ID3D11DeviceContext::DSSetShaderResources>
+			(mSetDomainShader, &defer_BindStereoDomain, &mHackerDeviceDM->ds_regex_in_process);
+		if (pPatchedDS) {
+			if (mSetDomainShader->mVPosReg < 0) {
+				DeferredShaderReplacementSetDS(pPatchedDS);
+				mSetRealShaderDS = pPatchedDS;
+			}
+		}
+		else if (mSetDomainShader->replacement) {
+			if (defer_BindStereoDomain) {
+				defer_BindStereoDomain = false;
+				mSetDomainShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
+			}
+		}
+	}
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::shaderregex_overhead);
+}
 void HackerContextDirectMode::DeferredShaderReplacementBeforeDispatch()
 {
 	if (shader_regex_groups.empty())
@@ -3806,14 +3935,24 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDispatch()
 		DeferredShaderReplacementSetCS(patchedShader);
 	}
 }
-//ID3D11DeviceContext1* HackerContextDirectMode::GetPossiblyHookedOrigContext1()
-//{
-//	return mContextProxy->GetPossiblyHookedOrigContext1();
-//}
-//ID3D11DeviceContext1* HackerContextDirectMode::mActualOrigContext1
-//{
-//	return mContextProxy->mActualOrigContext1;
-//}
+void HackerContextDirectMode::DeferredShaderReplacementBeforeDispatchAsync()
+{
+	if (shader_regex_groups.empty())
+		return;
+
+	if (!mSetComputeShader)
+		return;
+	ID3D11ComputeShader* patchedShader = ShaderReplacementRegExAsync<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader, &mHackerDeviceDM->cs_regex_in_process);
+	if (patchedShader)
+	{
+		mSetComputeShader->mShaderFix = true;
+		if (defer_BindStereoCompute) {
+			defer_BindStereoCompute = false;
+			mSetComputeShader->BindStereoResourcesForShaderFix(mActualOrigContext1);
+		}
+		DeferredShaderReplacementSetCS(patchedShader);
+	}
+}
 void HackerContextDirectMode::Bind3DMigotoResources()
 {
 	BindStereoResourcesDM<&ID3D11DeviceContext::VSSetShaderResources>();
@@ -3913,24 +4052,20 @@ ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacement(HackerShader* s
 	}
 	return patchedShader;
 }
-//template <class ID3D11Shader,
-//	void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
-//	void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>
-//	void HackerContextDirectMode::DeferredShaderReplacementSet(ID3D11Shader* patchedShader)
-//{
-//	ID3D11ClassInstance* class_instances[256];
-//	UINT num_instances = 0;
-//	ID3D11Shader* orig_shader = NULL;
-//	unsigned i;
-//	(mActualOrigContext1->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
-//	(mActualOrigContext1->*SetShaderVS2013BUGWORKAROUND)(patchedShader, class_instances, num_instances);
-//	if (orig_shader)
-//		orig_shader->Release();
-//	for (i = 0; i < num_instances; i++) {
-//		if (class_instances[i])
-//			class_instances[i]->Release();
-//	}
-//}
+template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader), void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews)>
+ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64>* pInProcess)
+{
+	ID3D11Shader* patchedShader = ShaderReplacementRegExAsync<ID3D11Shader, HackerShader, CreateShader>(shader, pInProcess);
+	if (patchedShader)
+	{
+		shader->mScissorRectShaderPermitted = false;
+		if (*pDefer_BindStereo) {
+			*pDefer_BindStereo = false;
+			shader->BindStereoResourcesForShaderFix(mActualOrigContext1);
+		}
+	}
+	return patchedShader;
+}
 template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shader)
 {
@@ -3949,7 +4084,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	vector<char> asm_vector;
 	bool all_dm = true;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->shader_regex_cs);
 
 	//// Faster than catching an out_of_range exception from .at():
 	//orig_info_i = lookup_reloaded_shader(shader);
@@ -4090,12 +4225,226 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	// critical section before calling into DirectX to bind the replacement
 	// shader. This was necessary to avoid a deadlock with the resource
 	// release tracker, but that now uses a different lock.
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->shader_regex_cs);
 
 	return patched_shader;
 
 out_drop:
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->shader_regex_cs);
+	return nullptr;
+}
+template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
+ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess)
+{
+	ID3D11Shader* patched_shader = NULL;
+	string asm_text;
+	bool patch_regex = false;
+	HRESULT hr;
+	wstring tagline(L"//");
+	vector<byte> patched_bytecode;
+	vector<char> asm_vector;
+	bool all_dm = true;
+
+	EnterCriticalSectionPretty(&G->shader_regex_cs);
+
+	//// Faster than catching an out_of_range exception from .at():
+	//orig_info_i = lookup_reloaded_shader(shader);
+	//if (orig_info_i == G->mReloadedShaders.end())
+	//	goto out_drop;
+	//orig_info = &orig_info_i->second;
+	ShaderByteCode bytecodeOut;
+
+	if (!shader->deferred_replacement_candidate || shader->deferred_replacement_processed)
+		goto out_drop;
+
+	if (std::find(pInProcess->begin(), pInProcess->end(), shader->mHash) != pInProcess->end())
+	{
+		shader->deferred_replacement_async_posted = true;
+		goto out_drop;
+	}
+
+	// Remember that we have analysed this one so we don't check it again
+	// (until config reload) regardless of whether we patch it or not:
+	//shader->deferred_replacement_processed = true;
+
+	const void* bytecode = nullptr;
+	SIZE_T bytecode_size = 0;
+
+
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM)) {
+	case ShaderRegexCache::NO_MATCH:
+		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
+		shader->deferred_replacement_processed = true;
+		goto out_drop;
+	case ShaderRegexCache::MATCH:
+		LogInfo("Loaded %S %016I64x command list from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
+		shader->deferred_replacement_processed = true;
+		goto out_drop;
+	case ShaderRegexCache::PATCH:
+		LogInfo("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
+		shader->deferred_replacement_processed = true;
+		bytecode = patched_bytecode.data();
+		bytecode_size = patched_bytecode.size();
+		shader->mContains2DUAV = false;
+		shader->mBoundTextures.clear();
+		shader->mUAVs.clear();
+		DMShaderReflection(patched_bytecode.data(), patched_bytecode.size(), &shader->mBoundTextures, &shader->mUAVs, &shader->mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+		if (shader->mContains2DUAV)
+		{
+			SIZE_T bytecodeSize;
+			if (shader->PostShaderRegexDMPatching(true, &patched_bytecode, &bytecodeOut, &bytecodeSize))
+			{
+				bytecode = bytecodeOut.data();
+				bytecode_size = bytecodeSize;
+				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+			}
+		}
+		break;
+	case ShaderRegexCache::NO_CACHE:
+		if (shader->deferred_replacement_async_posted)
+		{
+			LogInfo("Regex async no cache for %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
+			shader->deferred_replacement_processed = true;
+			goto out_drop;
+		}
+		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
+		pInProcess->emplace_back(shader->mHash);
+		boost::asio::post(*(get_regex_async_pool()), [shader, pInProcess, this]()
+		{
+				bool patch_regex = false;
+				HRESULT hr;
+				wstring tagline(L"//");
+				bool all_dm = true;
+				string shader_model = "bin";
+				vector<char> asm_vector;
+				vector<byte> patched_bytecode;
+				ShaderByteCode bytecodeOut;
+				std::vector<UINT64>::iterator it;
+				SIZE_T bytecode_size = 0;
+				const void* bytecode = nullptr;
+				ID3DBlob* byteCodeBlob = nullptr;
+				if (shader->dm_pre_patched_bytecode)
+					byteCodeBlob = shader->dm_pre_patched_bytecode;
+				else
+					byteCodeBlob = shader->byteCode;
+
+				string asm_text = BinaryToAsmText(byteCodeBlob->GetBufferPointer(),
+					byteCodeBlob->GetBufferSize(),
+					G->patch_cb_offsets,
+					G->disassemble_undecipherable_custom_data);
+				if (asm_text.empty())
+					goto out_drop;
+
+				bool error = false;
+
+				try {
+					patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader_model, shader->mHash, nullptr, &tagline, G->SHADER_CACHE_PATH_DM, &all_dm);
+				}
+				catch (...) {
+					LogInfo("    *** Exception while patching shader\n");
+					error = true;
+					goto out_drop;
+				}
+
+				if (!patch_regex) {
+					LogInfo("Patch did not apply\n");
+					goto out_drop;
+				}
+				LogInfo("Patch applied\n");
+				// No longer logging this since we can output to ShaderFixes
+				// via hunting if marking_actions = regex, or it could be
+				// disassembled from the regex cache with cmd_Decompiler
+				// LogInfo("Patched Shader:\n%s\n", asm_text.c_str());
+
+				asm_vector.assign(asm_text.begin(), asm_text.end());
+
+				try {
+					vector<AssemblerParseError> parse_errors;
+					hr = AssembleFluganWithSignatureParsing(&asm_vector, &patched_bytecode, &parse_errors);
+					if (FAILED(hr)) {
+						LogInfo("    *** Assembling patched shader failed\n");
+						error = true;
+						goto out_drop;
+					}
+					// Parse errors are currently being treated as non-fatal on
+					// creation time replacement and ShaderRegex for backwards
+					// compatibility (live shader reload is fatal).
+					for (auto& parse_error : parse_errors) {
+						error = true;
+						LogOverlay(LOG_NOTICE, "%016I64x-%S %S: %s\n",
+							shader->mHash, shader->mShaderType.c_str(), tagline.c_str(), parse_error.what());
+					}
+				}
+				catch (const exception& e) {
+					error = true;
+					LogOverlay(LOG_WARNING, "Error assembling ShaderRegex patched %016I64x-%S\n%S\n%s\n",
+						shader->mHash, shader->mShaderType.c_str(), tagline.c_str(), e.what());
+					goto out_drop;
+				}
+				shader->mContains2DUAV = false;
+				DMShaderReflection(patched_bytecode.data(), patched_bytecode.size(), nullptr, nullptr, &shader->mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+				bytecode = patched_bytecode.data();
+				bytecode_size = patched_bytecode.size();
+				SIZE_T bytecodeSize;
+				if (shader->PostShaderRegexDMPatching(all_dm, &patched_bytecode, &bytecodeOut, &bytecodeSize))
+				{
+					bytecode = bytecodeOut.data();
+					bytecode_size = bytecodeSize;
+				}
+				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+			out_drop:
+				if (error)
+				{
+					wchar_t fileName[MAX_PATH];
+					swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_ShaderRegex.txt", shader->mHash, shader->mShaderType.c_str());
+					mHackerDeviceDM->DMWritePatchFailure(&asm_text, fileName);
+				}
+				EnterCriticalSectionPretty(&G->shader_regex_cs);
+				shader->deferred_replacement_async_posted = true;
+				it = std::find(pInProcess->begin(), pInProcess->end(), shader->mHash);
+				if (it != pInProcess->end())
+					pInProcess->erase(it);
+				LeaveCriticalSection(&G->shader_regex_cs);
+		});
+		goto out_drop;
+	}
+
+	hr = (mHackerDeviceDM->GetPassThroughOrigDevice1()->*CreateShader)(bytecode, bytecode_size,
+		shader->linkage, &patched_shader);
+	if (FAILED(hr)) {
+		LogInfo("    *** Creating replacement shader failed\n");
+		ID3DBlob* pBlobOrig;
+		D3DCreateBlob(bytecode_size, &pBlobOrig);
+		std::memcpy(pBlobOrig->GetBufferPointer(), bytecode, pBlobOrig->GetBufferSize());
+		wchar_t origFileName[MAX_PATH];
+		swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_ShaderRegex.txt", shader->mHash, shader->mShaderType.c_str());
+		mHackerDeviceDM->DMWritePatchFailure(pBlobOrig, origFileName);
+		goto out_drop;
+	}
+	//shader->mShaderFix = true;
+	if (!shader->mNonFixedShader)
+		shader->mNonFixedShader = shader->mOrigShader;
+	//	shader->mScissorRectShaderPermitted = false;
+	// Update replacement map so we don't have to repeat this process.
+	// Not updating the bytecode in the replaced shader map - we do that
+	// elsewhere, but I think that is a bug. Need to untangle that first.
+	if (shader->replacement)
+		shader->replacement->Release();
+	else
+		mHackerDeviceDM->migotoResourceCount++;
+	shader->replacement = patched_shader;
+	shader->infoText = tagline;
+
+	// Now that we've finished updating our data structures we can drop the
+	// critical section before calling into DirectX to bind the replacement
+	// shader. This was necessary to avoid a deadlock with the resource
+	// release tracker, but that now uses a different lock.
+	LeaveCriticalSection(&G->shader_regex_cs);
+
+	return patched_shader;
+
+out_drop:
+	LeaveCriticalSection(&G->shader_regex_cs);
 	return nullptr;
 }
 void HackerContextDirectMode::StateCleared()

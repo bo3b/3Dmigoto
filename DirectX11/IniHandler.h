@@ -1,5 +1,7 @@
 #include "HackerDevice.h"
 
+#include <atomic>
+
 NvAPI_Status CheckStereo();
 void FlagConfigReload(HackerDevice *device, void *private_data);
 void LoadConfigFile();

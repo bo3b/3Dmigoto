@@ -139,7 +139,9 @@ private:
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
 	void DeferredShaderReplacementBeforeDraw();
+	void DeferredShaderReplacementBeforeDrawAsync();
 	void DeferredShaderReplacementBeforeDispatch();
+	void DeferredShaderReplacementBeforeDispatchAsync();
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
 	//	ID3D11Shader** ppPixelShader,
@@ -189,10 +191,18 @@ private:
 			UINT NumViews,
 			ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 		ID3D11Shader* DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo);
-	//template <class ID3D11Shader,
-		//void(__stdcall ID3D11DeviceContext::* GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
-		//void(__stdcall ID3D11DeviceContext::* SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance* const*, UINT)>
-		//void DeferredShaderReplacementSet(ID3D11Shader* patchedShader);
+
+	template <class ID3D11Shader, class HackerShader,
+		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
+			__in const void* pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage* pClassLinkage,
+			__out_opt ID3D11Shader** ppShader),
+		void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot,
+			UINT NumViews,
+			ID3D11ShaderResourceView* const* ppShaderResourceViews)>
+		ID3D11Shader* DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64> *pInProcess);
+
 	template <class ID3D11Shader, class HackerShader,
 		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
 			__in const void* pShaderBytecode,
@@ -201,6 +211,15 @@ private:
 			__out_opt ID3D11Shader** ppShader)
 	>
 		ID3D11Shader* ShaderReplacementRegEx(HackerShader* shader);
+
+	template <class ID3D11Shader, class HackerShader,
+		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
+			__in const void* pShaderBytecode,
+			__in SIZE_T BytecodeLength,
+			__in_opt ID3D11ClassLinkage* pClassLinkage,
+			__out_opt ID3D11Shader** ppShader)
+	>
+		ID3D11Shader* ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess);
 
 	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
 		UINT StartSlot,

@@ -1,29 +1,28 @@
 #pragma once
 
-#include <d3d11_1.h>
-#include <ctime>
-#include <vector>
-#include <set>
-#include <map>
-#include <unordered_map>
-#include <unordered_set>
-#include <memory>
-
-#include "DLLMainHook.h"
-#include "DirectXMath.h"
-#include "util.h"
-#include "DecompileHLSL.h"
-
-#include "ResourceHash.h"
 #include "CommandList.h"
-#include "profiling.h"
+#include "cursor.h"
+#include "DecompileHLSL.h"
+#include "DirectXMath.h"
+#include "DLLMainHook.h"
 #include "lock.h"
-
 #include "nvprofile.h"
 #include "nvstusb.h"
+#include "profiling.h"
+#include "ResourceHash.h"
 #include "SimpleMath.h"
-#include "cursor.h"
-//#include "HackerShader.h"
+#include "util.h"
+
+#include <ch.h>
+#include <ctime>
+#include <d3d11_1.h>
+#include <map>
+#include <memory>
+#include <set>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
 class HackerShader;
 extern HINSTANCE migoto_handle;
 
@@ -720,6 +719,10 @@ struct Globals
 	bool dm_texture3d_creation_heuristics;
 
 	int shader_regex_patch_mode;
+	std::atomic<int> shader_regex_compile_async;
+	CRITICAL_SECTION shader_regex_cs;
+	CRITICAL_SECTION shader_regex_compile_cs;
+	int shader_regex_thread_pool_num;
 	int fake_back_buffer_mode;
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
@@ -958,7 +961,9 @@ struct Globals
 			, DX10DSCBNumber(12)
 			, dm_max_transform(100)
 			, dm_texture3d_creation_heuristics(true)
-			, shader_regex_patch_mode(0)
+			, shader_regex_patch_mode(4)
+			, shader_regex_compile_async(0)
+			, shader_regex_thread_pool_num(0)
 			, fake_back_buffer_mode(1)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
@@ -1025,6 +1030,7 @@ struct TLS
 	bool upscaling_hooks_armed;
 	bool calling_orig_wndproc;
 	bool def_wndproc_called;
+	ch_scratch* scratch_ch;
 
 	LockStack locks_held;
 
@@ -1032,8 +1038,13 @@ struct TLS
 		hooking_quirk_protection(false),
 		upscaling_hooks_armed(true),
 		calling_orig_wndproc(false), 
-		def_wndproc_called(false)
+		def_wndproc_called(false), 
+		scratch_ch(nullptr)
 	{}
+	TLS::~TLS()
+	{
+		ch_free_scratch(scratch_ch);
+	}
 };
 extern DWORD tls_idx;
 static struct TLS* get_tls()
