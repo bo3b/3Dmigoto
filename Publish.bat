@@ -65,6 +65,14 @@ IF [%1] EQU [SPATIAL_LABS] SET CL=/DSPATIAL_LABS
 
 echo(
 echo(
+echo === Nuget Package restore task ===
+echo(
+MSBUILD StereoVisionHacks.sln /v:minimal /target:restore
+IF %ERRORLEVEL% NEQ 0 (
+	Echo *** Nuget Package restore FAIL ***  
+	EXIT 1)echo(
+
+echo(
 echo === Building Win32 target ===
 echo(
 MSBUILD StereoVisionHacks.sln /p:Configuration="Zip Release" /p:Platform=Win32 /v:minimal /target:rebuild
