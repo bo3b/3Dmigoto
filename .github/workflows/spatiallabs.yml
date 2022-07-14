@@ -40,6 +40,8 @@ jobs:
 
     - name: Setup NuGet.exe for use with actions
       uses: NuGet/setup-nuget@v1.0.6
+    - name: Restore nuget packages
+      run: nuget restore StereovisionHacks.sln
 
     - name: Zip Release
       shell: cmd
