@@ -80,6 +80,48 @@ static LONG(WINAPI* trampoline_ChangeDisplaySettingsExW)(_In_ LPCWSTR lpszDevice
 	_In_ DWORD    dwflags,
 	_In_ LPVOID   lParam) = ChangeDisplaySettingsExW;
 
+static BOOL(WINAPI* trampoline_EnumDisplaySettingsA)(_In_  LPCSTR  lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEA* lpDevMode) = EnumDisplaySettingsA;
+static BOOL(WINAPI* trampoline_EnumDisplaySettingsW)(_In_  LPCWSTR  lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEW* lpDevMode) = EnumDisplaySettingsW;
+static BOOL(WINAPI* trampoline_EnumDisplaySettingsExA)(_In_  LPCSTR   lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEA* lpDevMode,
+	_In_  DWORD    dwFlags) = EnumDisplaySettingsExA;
+static BOOL(WINAPI* trampoline_EnumDisplaySettingsExW)(_In_  LPCWSTR   lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEW* lpDevMode,
+	_In_  DWORD    dwFlags) = EnumDisplaySettingsExW;
+
+static BOOL(WINAPI* trampoline_GetMonitorInfoA)(_In_  HMONITOR      hMonitor,
+	_Out_ LPMONITORINFO lpmi) = GetMonitorInfoA;
+static BOOL(WINAPI* trampoline_GetMonitorInfoW)(_In_  HMONITOR      hMonitor,
+	_Out_ LPMONITORINFO lpmi) = GetMonitorInfoW;
+
+static BOOL(WINAPI* trampoline_GetMessageA)(_Out_          LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax) = GetMessageA;
+static BOOL(WINAPI* trampoline_GetMessageW)(_Out_          LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax) = GetMessageW;
+
+static DWORD(WINAPI* trampoline_GetMessagePos)() = GetMessagePos;
+
+static BOOL(WINAPI* trampoline_PeekMessageA)(_Out_          LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax,
+	_In_           UINT  wRemoveMsg) = PeekMessageA;
+static BOOL(WINAPI* trampoline_PeekMessageW)(_Out_          LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax,
+	_In_           UINT  wRemoveMsg) = PeekMessageW;
+
 //static BOOL(WINAPI* trampoline_ShowWindow)(_In_ HWND hWnd, int nCmdShow) = ShowWindow;
 // This routine creates an invisible cursor that we can set whenever we are
 // hiding the cursor. It is static, so will only be created the first time this
@@ -1611,6 +1653,185 @@ static LONG WINAPI Hooked_ChangeDisplaySettingsExW(_In_ LPCWSTR   lpszDeviceName
 	}
 	return trampoline_ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwflags, lParam);
 }
+static BOOL WINAPI Hooked_EnumDisplaySettingsA(_In_  LPCSTR  lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEA* lpDevMode)
+{
+	LogDebug("Hooked_EnumDisplaySettingsA upscaling armed - %i upscaling enabled - %i, fullscreen - %i \n", get_tls()->upscaling_hooks_armed, G->upscaling_hooks_enabled, Fullscreen);
+	BOOL ret = trampoline_EnumDisplaySettingsA(lpszDeviceName, iModeNum, lpDevMode);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && iModeNum == ENUM_CURRENT_SETTINGS && Fullscreen)
+	{
+		lpDevMode->dmPelsWidth = G->GAME_CLIENTRECT_WIDTH;
+		lpDevMode->dmPelsHeight = G->GAME_CLIENTRECT_HEIGHT;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_EnumDisplaySettingsW(_In_  LPCWSTR  lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEW* lpDevMode)
+{
+	LogDebug("Hooked_EnumDisplaySettingsW upscaling armed - %i upscaling enabled - %i, fullscreen - %i \n", get_tls()->upscaling_hooks_armed, G->upscaling_hooks_enabled, Fullscreen);
+	BOOL ret = trampoline_EnumDisplaySettingsW(lpszDeviceName, iModeNum, lpDevMode);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && iModeNum == ENUM_CURRENT_SETTINGS && Fullscreen)
+	{
+		lpDevMode->dmPelsWidth = G->GAME_CLIENTRECT_WIDTH;
+		lpDevMode->dmPelsHeight = G->GAME_CLIENTRECT_HEIGHT;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_EnumDisplaySettingsExA(_In_  LPCSTR   lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEA* lpDevMode,
+	_In_  DWORD    dwFlags)
+{
+	LogDebug("Hooked_EnumDisplaySettingsExA upscaling armed - %i upscaling enabled - %i, fullscreen - %i \n", get_tls()->upscaling_hooks_armed, G->upscaling_hooks_enabled, Fullscreen);
+	BOOL ret = trampoline_EnumDisplaySettingsExA(lpszDeviceName, iModeNum, lpDevMode, dwFlags);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && iModeNum == ENUM_CURRENT_SETTINGS && Fullscreen)
+	{
+		lpDevMode->dmPelsWidth = G->GAME_CLIENTRECT_WIDTH;
+		lpDevMode->dmPelsHeight = G->GAME_CLIENTRECT_HEIGHT;
+	}
+	return ret;
+}
+static LONG WINAPI Hooked_EnumDisplaySettingsExW(_In_  LPCWSTR   lpszDeviceName,
+	_In_  DWORD    iModeNum,
+	_Out_ DEVMODEW* lpDevMode,
+	_In_  DWORD    dwFlags)
+{
+	BOOL ret = trampoline_EnumDisplaySettingsExW(lpszDeviceName, iModeNum, lpDevMode, dwFlags);
+	LogDebug("Hooked_EnumDisplaySettingsExW upscaling armed - %i upscaling enabled - %i, fullscreen - %i \n", get_tls()->upscaling_hooks_armed, G->upscaling_hooks_enabled, Fullscreen);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && iModeNum == ENUM_CURRENT_SETTINGS && Fullscreen)
+	{
+		lpDevMode->dmPelsWidth = G->GAME_CLIENTRECT_WIDTH;
+		lpDevMode->dmPelsHeight = G->GAME_CLIENTRECT_HEIGHT;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_GetMonitorInfoA(_In_  HMONITOR      hMonitor,
+	_Out_ LPMONITORINFO lpmi)
+{
+	BOOL ret = trampoline_GetMonitorInfoA(hMonitor, lpmi);
+	LogDebug("Hooked_GetMonitorInfoA before work left - %i, work right - %i, work top - %i, work bottom - %i, monitor left - %i, monitor right - %i, monitor top - %i, monitor bottom - %i  \n", lpmi->rcWork.left, lpmi->rcWork.right, lpmi->rcWork.top, lpmi->rcWork.bottom, lpmi->rcMonitor.left, lpmi->rcMonitor.right, lpmi->rcMonitor.top, lpmi->rcMonitor.bottom);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && Fullscreen)
+	{
+		if (lpmi->rcWork.right > 0 && lpmi->rcWork.bottom > 0)
+		{
+			lpmi->rcWork.left = 0;
+			lpmi->rcWork.top = 0;
+			lpmi->rcWork.right = G->GAME_CLIENTRECT_WIDTH;
+			lpmi->rcWork.bottom = G->GAME_CLIENTRECT_HEIGHT;
+		}
+		if (lpmi->rcMonitor.right > 0 && lpmi->rcMonitor.bottom > 0)
+		{
+			lpmi->rcMonitor.left = 0;
+			lpmi->rcMonitor.top = 0;
+			lpmi->rcMonitor.right = G->GAME_CLIENTRECT_WIDTH;
+			lpmi->rcMonitor.bottom = G->GAME_CLIENTRECT_HEIGHT;
+		}
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_GetMonitorInfoW(_In_  HMONITOR      hMonitor,
+	_Out_ LPMONITORINFO lpmi)
+{
+	BOOL ret = trampoline_GetMonitorInfoW(hMonitor, lpmi);
+	LogDebug("Hooked_GetMonitorInfoW before work left - %i, work right - %i, work top - %i, work bottom - %i, monitor left - %i, monitor right - %i, monitor top - %i, monitor bottom - %i  \n", lpmi->rcWork.left, lpmi->rcWork.right, lpmi->rcWork.top, lpmi->rcWork.bottom, lpmi->rcMonitor.left, lpmi->rcMonitor.right, lpmi->rcMonitor.top, lpmi->rcMonitor.bottom);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && Fullscreen)
+	{
+		if (lpmi->rcWork.right > 0 && lpmi->rcWork.bottom > 0)
+		{
+			lpmi->rcWork.left = 0;
+			lpmi->rcWork.top = 0;
+			lpmi->rcWork.right = G->GAME_CLIENTRECT_WIDTH;
+			lpmi->rcWork.bottom = G->GAME_CLIENTRECT_HEIGHT;
+		}
+		if (lpmi->rcMonitor.right > 0 && lpmi->rcMonitor.bottom > 0)
+		{
+			lpmi->rcMonitor.left = 0;
+			lpmi->rcMonitor.top = 0;
+			lpmi->rcMonitor.right = G->GAME_CLIENTRECT_WIDTH;
+			lpmi->rcMonitor.bottom = G->GAME_CLIENTRECT_HEIGHT;
+		}
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_GetMessageA(_Out_ LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax)
+{
+	LogDebug("Hooked_GetMessageA \n");
+	BOOL ret = trampoline_GetMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+	{
+		//screen coordinates
+		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
+		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_GetMessageW(_Out_ LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax)
+{
+	LogDebug("Hooked_GetMessageW \n");
+	BOOL ret = trampoline_GetMessageW(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+	{
+		//screen coordinates
+		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
+		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax,
+	_In_		  UINT  wRemoveMsg)
+{
+	LogDebug("Hooked_PeekMessageA \n");
+	BOOL ret = trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+	{
+		//screen coordinates
+		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
+		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+	}
+	return ret;
+}
+static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
+	_In_ HWND  hWnd,
+	_In_          UINT  wMsgFilterMin,
+	_In_          UINT  wMsgFilterMax,
+	_In_		  UINT  wRemoveMsg)
+{
+	LogDebug("Hooked_PeekMessageW \n");
+	BOOL ret = trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+	{
+		//screen coordinates
+		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
+		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+	}
+	return ret;
+}
+static DWORD WINAPI Hooked_GetMessagePos()
+{
+	DWORD ret = trampoline_GetMessagePos();
+	LogDebug("Hooked_GetMessagePos \n");
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
+	{
+		//screen coordinates
+		UINT l = LOWORD(ret);
+		UINT h = HIWORD(ret);
+		l = (l * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
+		h = (h * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+		return MAKELPARAM(l, h);
+	}
+	return ret;
+}
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook)
 {
 	SIZE_T hook_id;
@@ -1697,6 +1918,21 @@ void InstallMouseHooks(bool hide)
 	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsW", (void**)&trampoline_ChangeDisplaySettingsW, Hooked_ChangeDisplaySettingsW);
 	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExA", (void**)&trampoline_ChangeDisplaySettingsExA, Hooked_ChangeDisplaySettingsExA);
 	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExW", (void**)&trampoline_ChangeDisplaySettingsExW, Hooked_ChangeDisplaySettingsExW);
+
+	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsA", (void**)&trampoline_EnumDisplaySettingsA, Hooked_EnumDisplaySettingsA);
+	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsW", (void**)&trampoline_EnumDisplaySettingsW, Hooked_EnumDisplaySettingsW);
+	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExA", (void**)&trampoline_EnumDisplaySettingsExA, Hooked_EnumDisplaySettingsExA);
+	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExW", (void**)&trampoline_EnumDisplaySettingsExW, Hooked_EnumDisplaySettingsExW);
+
+	fail |= InstallHookLate(hUser32, "GetMonitorInfoA", (void**)&trampoline_GetMonitorInfoA, Hooked_GetMonitorInfoA);
+	fail |= InstallHookLate(hUser32, "GetMonitorInfow", (void**)&trampoline_GetMonitorInfoW, Hooked_GetMonitorInfoW);
+
+	fail |= InstallHookLate(hUser32, "GetMessageA", (void**)&trampoline_GetMessageA, Hooked_GetMessageA);
+	fail |= InstallHookLate(hUser32, "GetMessageW", (void**)&trampoline_GetMessageW, Hooked_GetMessageW);
+	fail |= InstallHookLate(hUser32, "PeekMessageA", (void**)&trampoline_PeekMessageA, Hooked_PeekMessageA);
+	fail |= InstallHookLate(hUser32, "PeekMessageW", (void**)&trampoline_PeekMessageW, Hooked_PeekMessageW);
+
+	fail |= InstallHookLate(hUser32, "GetMessagePos", (void**)&trampoline_GetMessagePos, Hooked_GetMessagePos);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
