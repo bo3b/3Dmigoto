@@ -104,6 +104,7 @@
     <ClCompile Include="ShaderRegex.cpp" />
     <ClCompile Include="ShutterGlasses.cpp" />
     <ClCompile Include="StereoTexture2D.cpp" />
+    <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="usb_libusb.cpp" />
     <ClCompile Include="vr_d3d11.cpp" />
   </ItemGroup>
@@ -194,6 +195,7 @@
     <ClInclude Include="..\vkeys.h" />
     <ClInclude Include="ShutterGlasses.h" />
     <ClInclude Include="StereoTexture2D.h" />
+    <ClInclude Include="ThreadPool.h" />
     <ClInclude Include="usb.h" />
     <ClInclude Include="vr_d3d11.hpp" />
   </ItemGroup>

@@ -81,6 +81,7 @@
       <Filter>katangaVR</Filter>
     </ClCompile>
     <ClCompile Include="HackerSwapChainOutput.cpp" />
+    <ClCompile Include="ThreadPool.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -181,6 +182,7 @@
       <Filter>katangaVR</Filter>
     </ClInclude>
     <ClInclude Include="HackerSwapChainOutput.h" />
+    <ClInclude Include="ThreadPool.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
