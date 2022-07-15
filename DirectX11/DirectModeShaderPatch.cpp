@@ -11187,7 +11187,7 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 	//return nullptr;
 }
 
-static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::unordered_map<MatrixBinding, std::set<uint32_t>>* pMatrices = nullptr,  MatrixBinding *pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool *pPosMatrixFound = nullptr)
+static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, int* pOutputMaxReg, std::unordered_map<MatrixBinding, std::set<uint32_t>>* pMatrices = nullptr,  MatrixBinding *pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool *pPosMatrixFound = nullptr)
 {
 	//bool vPosMatrixFound = false;
 	std::set<UINT> _boundTextures;
@@ -11198,6 +11198,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 	bool declarations = false;
 	//uint32_t slot;
 	int32_t positionReg = -1;
+	uint32_t reg = 0;
 	//bump along to declarations
 	//pui32CurrentToken += 2;
 	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
@@ -11264,6 +11265,14 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 					{
 						if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
 							positionReg = *(pui32CurrentToken + 2);
+					}
+				case OPCODE_DCL_OUTPUT:
+				case OPCODE_DCL_OUTPUT_SGV:
+					if (pOutputMaxReg)
+					{
+						reg = *(pui32CurrentToken + 2);
+						if (reg >= *pOutputMaxReg)
+							*pOutputMaxReg = (reg + 1);
 					}
 					break;
 				default:
@@ -12124,13 +12133,13 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	if (pBoundTextures || pUAVs || pMatrices || pPosMatrix)
 	{
 		if (pPosMatrix && pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, &matrixAnalysis, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, &matrixAnalysis, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pPosMatrix)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, &matrixAnalysis);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, &matrixAnalysis);
 		else
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg);
 	}
 	//remove overlapping
 	/*int32_t current_offset = -1;
@@ -12364,7 +12373,7 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		}	
 	}
 
-	_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg);
+	_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg);
 
 	//if (pBoundUnorderedAccessViews && pOutputMerger)
 		//_ShaderReflection(pReflector, &shader_desc, pBoundTextures, pOutput_signature, pBoundUnorderedAccessViews, pOutputMerger);
