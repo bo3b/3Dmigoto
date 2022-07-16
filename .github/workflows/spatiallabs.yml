@@ -19,9 +19,9 @@ on:
         # Input has to be provided for the workflow to run
         required: true
   workflow_call:
-#  push:
-#    branches: 
-#      - master
+  push:
+    branches: 
+      - master
 
 env:
   # Path to the solution file relative to the root of the project.
