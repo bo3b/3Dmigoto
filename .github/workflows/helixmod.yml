@@ -6,8 +6,12 @@
 name: HelixMod Manual Build
 
 # Controls when the action will run. Workflow runs when manually triggered using the UI
-# or API.
+# or after the Spatial Lab build completes.
 on:
+  workflow_run:
+    workflows: [Spatial Labs Build]
+    types:
+      - completed
   workflow_dispatch:
     # Inputs the workflow accepts.
     inputs:
