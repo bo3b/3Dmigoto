@@ -22,6 +22,8 @@ on:
   push:
     branches: 
       - master
+    paths-ignore:
+      - 'version.h'
 
 env:
   # Path to the solution file relative to the root of the project.
