@@ -290,11 +290,11 @@ STDMETHODIMP HackerBuffer::SetPrivateData(THIS_
 	/* [annotation] */
 	__in_bcount_opt(DataSize)  const void* pData)
 {
-	LogInfo("HackerBuffer::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
-	LogInfo("  DataSize = %d\n", DataSize);
+	LogDebug("HackerBuffer::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+	LogDebug("  DataSize = %d\n", DataSize);
 
 	HRESULT hr = mOrigBuffer->SetPrivateData(guid, DataSize, pData);
-	LogInfo("  returns result = %x\n", hr);
+	LogDebug("  returns result = %x\n", hr);
 
 	return hr;
 }

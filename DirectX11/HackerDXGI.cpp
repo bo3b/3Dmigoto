@@ -455,7 +455,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	if (mOrigSRV)
 		bb_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 
-	LogInfo("  back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %i, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, bb_desc.Format, Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
+	LogInfo("  back_buffer orig handle = %p, array size = %i,  BindFlags = %i, CPUAccessFlags = %i, Format = %s, Width = %i, Height = %i, MipLevels = %i, SampleDesc.Count = %i, SampleDesc.Quality = %i, Usage = %i\n", 
+		back_buffer, bb_desc.ArraySize, bb_desc.BindFlags, bb_desc.CPUAccessFlags, TexFormatStr(bb_desc.Format), Width, Height, bb_desc.MipLevels, bb_desc.SampleDesc.Count, bb_desc.SampleDesc.Quality, bb_desc.Usage);
 
 	D3D11_TEXTURE2D_DESC new_desc = bb_desc;
 	ID3D11Texture2D *fake_back_buffer = nullptr;

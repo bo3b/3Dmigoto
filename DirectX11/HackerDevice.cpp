@@ -2038,7 +2038,7 @@ void CleanupShaderMaps(HackerShader *handle)
 
 	ShaderReload::iterator i = lookup_reloaded_shader(handle);
 	if (i != G->mReloadedShaders.end()) {
-		LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
+		LogDebug("Shader handle %p reused, found in mReloadedShaders\n", handle);
 		G->mReloadedShaders.erase(i);
 	}
 	LeaveCriticalSection(&G->mCriticalSection);
