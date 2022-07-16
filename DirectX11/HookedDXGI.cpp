@@ -253,8 +253,7 @@ void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 		// for 60Hz and we would lose flipping and degrade performance.
 		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
 		BufferDesc->RefreshRate.Denominator = 1;
-		LogInfo("->Forcing refresh rate to = %f\n",
-			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
+		LogInfo("->Forcing refresh rate N/D to = %d/%d\n", BufferDesc->RefreshRate.Numerator, BufferDesc->RefreshRate.Denominator);
 	}
 	if (G->SCREEN_UPSCALING > 0)
 	{
@@ -290,8 +289,7 @@ void ForceDisplayMode(DXGI_SWAP_CHAIN_DESC* pDesc)
 		// for 60Hz and we would lose flipping and degrade performance.
 		pDesc->BufferDesc.RefreshRate.Numerator = G->SCREEN_REFRESH;
 		pDesc->BufferDesc.RefreshRate.Denominator = 1;
-		LogInfo("->Forcing refresh rate to = %f\n",
-			(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
+		LogInfo("->Forcing refresh rate N/D to = %d/%d\n", pDesc->BufferDesc.RefreshRate.Numerator, pDesc->BufferDesc.RefreshRate.Denominator);
 	}
 	if (G->SCREEN_UPSCALING > 0)
 	{
@@ -319,48 +317,80 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	if (pDesc == NULL)
 		return;
 
-	LogInfo("     Windowed = %d\n", pDesc->Windowed);
 	LogInfo("     Width = %d\n", pDesc->BufferDesc.Width);
 	LogInfo("     Height = %d\n", pDesc->BufferDesc.Height);
-	LogInfo("     Refresh rate = %f\n",
-		(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
+	LogInfo("     Refresh rate N/D = %d/%d\n", pDesc->BufferDesc.RefreshRate.Numerator, pDesc->BufferDesc.RefreshRate.Denominator);
+	LogInfo("     Format = %s\n", TexFormatStr(pDesc->BufferDesc.Format));
+    LogInfo("     SampleDesc Count = %d, Quality = %d\n", pDesc->SampleDesc.Count, pDesc->SampleDesc.Quality);
 	LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
+	LogInfo("     OutputWindow = %p\n", pDesc->OutputWindow);
+	LogInfo("     Windowed = %d\n", pDesc->Windowed);
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-	if (G->SCREEN_UPSCALING > 0) {
-		// For the upscaling case, fullscreen has to be set after swap chain is created
-		pDesc->Windowed = true;
-		pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-	}
-	else if (G->SCREEN_FULLSCREEN > 0)
-	{
-		pDesc->Windowed = false;
-		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
-	}
 	if (G->SCREEN_UPSCALING > 0)
+    {
+        // For the upscaling case, fullscreen has to be set after swap chain is created
+        pDesc->Windowed           = true;
+        pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+    }
+    else if (G->SCREEN_FULLSCREEN > 0)
+    {
+        pDesc->Windowed = false;
+        LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
+    }
+
+    if (G->SCREEN_UPSCALING > 0)
+    {
+        if (!fOrigWndProc)
+            fOrigWndProc = GetWndProc();
+        SetWndProc(DefWindowProc);
+        //get_tls()->bypass_orig_wndproc = true;
+        GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
+        MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+        //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+        SetWindowRgn(G->hWnd, NULL, TRUE);
+        //get_tls()->bypass_orig_wndproc = false;
+        SetWndProc(fProxyWndProc);
+        // We install this hook on demand to avoid any possible
+        // issues with hooking the call when we don't need it:
+        // Unconfirmed, but possibly related to:
+        // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+
+        InstallWindowPosHooks();
+    }
+    else if (G->SCREEN_FULLSCREEN == 2)
+    {
+        InstallWindowPosHooks();
+    }
+
+	if (G->DXGI_FORMAT != -1)
 	{
-		if (!fOrigWndProc)
-			fOrigWndProc = GetWndProc();
-		SetWndProc(DefWindowProc);
-		//get_tls()->bypass_orig_wndproc = true;
-		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-		MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-		//SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-		SetWindowRgn(G->hWnd, NULL, TRUE);
-		//get_tls()->bypass_orig_wndproc = false;
-		SetWndProc(fProxyWndProc);
-		// We install this hook on demand to avoid any possible
-		// issues with hooking the call when we don't need it:
-		// Unconfirmed, but possibly related to:
-		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
-
-		InstallWindowPosHooks();
+        pDesc->BufferDesc.Format = G->DXGI_FORMAT;
+        LogInfo("->Forcing Format to = %s\n", TexFormatStr(pDesc->BufferDesc.Format));
 	}
-	else if (G->SCREEN_FULLSCREEN == 2)
-		InstallWindowPosHooks();
+	if (G->MSAA_COUNT != -1)
+	{
+        pDesc->SampleDesc.Count = G->MSAA_COUNT;
+        LogInfo("->Forcing SampleDesc.Count to = %d\n", pDesc->SampleDesc.Count);
+	}
+	if (G->MSAA_QUALITY != -1)
+	{
+        pDesc->SampleDesc.Quality = G->MSAA_QUALITY;
+        LogInfo("->Forcing SampleDesc.Quality to = %d\n", pDesc->SampleDesc.Quality);
+	}
+	if (G->BUFFER_COUNT != -1)
+	{
+        pDesc->BufferCount = G->BUFFER_COUNT;
+        LogInfo("->Forcing BufferCount to = %d\n", pDesc->BufferCount);
+	}
+	if (G->SWAP_EFFECT != -1)
+	{
+        pDesc->SwapEffect = G->SWAP_EFFECT;
+        LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
+	}
 
-	ForceDisplayMode(pDesc);
+    ForceDisplayMode(pDesc);
 }
 
 // Different variant for the CreateSwapChainForHwnd.
