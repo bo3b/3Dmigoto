@@ -513,6 +513,8 @@ struct Globals
 	DWORD GAME_WINDOW_STYLEEX_PREV_MASK;
 	HRGN GAME_WINDOW_REGION;
 	RECT* GAME_CURSOR_CLIP;
+
+	// Parameters that can be overridden in ForceDisplayParams
 	int SCREEN_WIDTH;
 	int SCREEN_HEIGHT;
 	int SCREEN_REFRESH;
@@ -521,6 +523,13 @@ struct Globals
 	int UPSCALE_MODE;
 	int FILTER_REFRESH[11];
 	bool SCREEN_ALLOW_COMMANDS;
+    DXGI_FORMAT DXGI_FORMAT;
+    int MSAA_COUNT;
+    int MSAA_QUALITY;
+    int BUFFER_COUNT;
+    DXGI_SCALING SCALING;
+    DXGI_SWAP_EFFECT SWAP_EFFECT;
+
 	//bool window_style_known;
 	//bool window_styleex_known;
 	bool upscaling_command_list_using_explicit_bb_flip;
@@ -875,6 +884,13 @@ struct Globals
 		SCREEN_REFRESH(-1),
 		SCREEN_FULLSCREEN(0),
 		SCREEN_ALLOW_COMMANDS(false),
+	    DXGI_FORMAT(static_cast<::DXGI_FORMAT>(-1)),
+        MSAA_COUNT(-1),
+        MSAA_QUALITY(-1),
+        BUFFER_COUNT(-1),
+        SCALING(static_cast<DXGI_SCALING>(-1)),
+        SWAP_EFFECT(static_cast<DXGI_SWAP_EFFECT>(-1)),
+
 		upscaling_command_list_using_explicit_bb_flip(false),
 		bb_is_upscaling_bb(false),
 		implicit_post_checktextureoverride_used(false),

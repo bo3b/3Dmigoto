@@ -4179,8 +4179,10 @@ void ParseAspectRatios()
 		}
 	}
 	else
-		G->excluded_stereo_aspect_ratios = {4.0f/1.0f, 1.0f/4.0f, 3.0f/2.0f, 2.0/3.0f};
-	if (GetIniStringAndLog(L"Stereo", L"additional_excluded_game_res_aspect_ratios", 0, additional_excluded_game_res_aspect_ratios, MAX_PATH)) {
+	{
+	    G->excluded_stereo_aspect_ratios = {4.0f/1.0f, 1.0f/4.0f, 3.0f/2.0f, 2.0f/3.0f};
+	}
+	if (GetIniStringAndLog(L"Stereo", L"additional_excluded_game_res_aspect_ratios", nullptr, additional_excluded_game_res_aspect_ratios, MAX_PATH)) {
 		pwc = wcstok_s(additional_excluded_game_res_aspect_ratios, L" ", &buffer);
 		while (pwc != NULL)
 		{
@@ -4342,6 +4344,19 @@ void LoadConfigFile()
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
 
+	// Adding in the last few DX11 SWap_Chain_Desc params that might be useful for different output 
+	// modes. In particular, some params like SWAP_EFFECT might change depending on whether we force
+	// full screen or not. These should not be ALL_CAPS named, but I'll match that format because these
+	// are all used in ForceDisplayParams during CreateSwapChain.  If they are not defined in the
+	// d3dx.ini file, they will get a default -1 value to allow game params through unchanged.
+	G->DXGI_FORMAT = static_cast<DXGI_FORMAT>(GetIniInt(L"Device", L"dxgi_format", -1, NULL));
+	G->MSAA_COUNT = GetIniInt(L"Device", L"msaa_count", -1, NULL);
+	G->MSAA_QUALITY = GetIniInt(L"Device", L"msaa_quality", -1, NULL);
+	G->BUFFER_COUNT = GetIniInt(L"Device", L"buffer_count", -1, NULL);
+	G->SCALING = static_cast<DXGI_SCALING>(GetIniInt(L"Device", L"scaling", -1, NULL));
+	G->SWAP_EFFECT = static_cast<DXGI_SWAP_EFFECT>(GetIniInt(L"Device", L"swap_effect", -1, NULL));
+
+
 	bool found     = false;
 	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
     if (!found)
@@ -4360,6 +4375,9 @@ void LoadConfigFile()
 	G->disable_cursor_pos_hooking_if_hidden_and_fullscreen = GetIniBool(L"Device", L"disable_cursor_pos_hooking_if_hidden_and_fullscreen", true, NULL);
 	G->upscale_software_cursor = GetIniBool(L"Device", L"upscale_software_cursor", false, NULL);
 
+	// TODO: These don't really seem like Device params.  FPS monitor should be in Hunting for
+    // other overlay params, and regex should be in Rendering with other regex params.  These are 
+	// not dxgi parameters.
 	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
 	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
 	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", false, NULL);
@@ -4377,6 +4395,7 @@ void LoadConfigFile()
 	G->shader_regex_patch_mode = GetIniInt(L"Device", L"shader_regex_patch_mode", 4, NULL);
 	G->shader_regex_thread_pool_num = GetIniInt(L"Device", L"shader_regex_thread_pool_num", 0, NULL);
 	G->fake_back_buffer_mode = GetIniInt(L"Device", L"fake_back_buffer_mode", 1, NULL);
+
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
@@ -4401,7 +4420,7 @@ void LoadConfigFile()
 	G->dm_hud_detection_override_fix = GetIniBool(L"Stereo", L"dm_hud_detection_override_fix", false, NULL);
 	G->dm_auto_convergence = GetIniInt(L"Stereo", L"dm_auto_convergence", 0, NULL);
 	G->dm_nearest_w = GetIniInt(L"Stereo", L"dm_nearest_w", 0, NULL);
-	G->dm_hud_depth_max_offset_in = GetIniFloat(L"Stereo", L"dm_hud_depth_max_offset_in", 0.002, NULL);
+	G->dm_hud_depth_max_offset_in = GetIniFloat(L"Stereo", L"dm_hud_depth_max_offset_in", 0.002f, NULL);
 
 	G->dm_game_3dvision_fix = GetIniBool(L"Stereo", L"dm_game_3dvision_fix", false, NULL);
 //	G->dm_game_3dvision_fix_stereo_param_hash = GetIniHexString(L"Stereo", L"dm_game_3dvision_fix_stereo_param_hash", 0, NULL);
@@ -4431,6 +4450,7 @@ void LoadConfigFile()
 	G->dm_auto_convergence_uav_buffer_updates = GetIniBool(L"Stereo", L"dm_auto_convergence_uav_buffer_updates", true, NULL);
 	G->dm_auto_convergence_compute = GetIniBool(L"Stereo", L"dm_auto_convergence_compute", true, NULL);
 	G->dm_auto_convergence_post_present = GetIniBool(L"Stereo", L"dm_auto_convergence_post_present", false, NULL);
+
 	// [Rendering]
 	LogInfo("[Rendering]\n");
 

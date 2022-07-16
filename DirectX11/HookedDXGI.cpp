@@ -371,78 +371,117 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 
 static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc)
 {
-	if (pFullscreenDesc) {
-		LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
-		LogInfo("     Refresh rate = %f\n",
-			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
-		if (G->SCREEN_UPSCALING > 0) {
-			// For the upscaling case, fullscreen has to be set after swap chain is created
-			pFullscreenDesc->Windowed = true;
-			pFullscreenDesc->Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
-		}
-		else if(G->SCREEN_FULLSCREEN > 0)
-		{
-			pFullscreenDesc->Windowed = false;
-			LogInfo("->Forcing Windowed to = %d\n", pFullscreenDesc->Windowed);
-		}
+    if (pFullscreenDesc)
+    {
+        LogInfo("  FullScreen Desc:\n");
+        LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
+        LogInfo("     Refresh rate N/D = %d/%d\n", pFullscreenDesc->RefreshRate.Numerator, pFullscreenDesc->RefreshRate.Denominator);
+        if (G->SCREEN_UPSCALING > 0)
+        {
+            // For the upscaling case, fullscreen has to be set after swap chain is created
+            pFullscreenDesc->Windowed = true;
+            pFullscreenDesc->Scaling  = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+        }
+        else if (G->SCREEN_FULLSCREEN > 0)
+        {
+            pFullscreenDesc->Windowed = false;
+            LogInfo("->Forcing Windowed to = %d\n", pFullscreenDesc->Windowed);
+        }
 
-		if (G->SCREEN_REFRESH >= 0)
-		{
-			// Historically we have only forced the refresh rate when full-screen.
-			// I don't know if we ever had a good reason for that, but it
-			// complicates forcing the refresh rate in games that start windowed
-			// and later switch to full screen, so now forcing it unconditionally
-			// to see how that goes. Helps Unity games work with 3D TV Play.
-			//
-			// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
-			// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
-			pFullscreenDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
-			pFullscreenDesc->RefreshRate.Denominator = 1;
-			LogInfo("->Forcing refresh rate to = %f\n",
-				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
-		}
-	}
-	if (G->SCREEN_UPSCALING > 0)
-	{
-		if (!fOrigWndProc)
-			fOrigWndProc = GetWndProc();
-		SetWndProc(DefWindowProc);
-		//get_tls()->bypass_orig_wndproc = true;
-		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-		MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-		//SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-		SetWindowRgn(G->hWnd, NULL, TRUE);
-		//get_tls()->bypass_orig_wndproc = false;
-		SetWndProc(fProxyWndProc);
-		// We install this hook on demand to avoid any possible
-		// issues with hooking the call when we don't need it:
-		// Unconfirmed, but possibly related to:
+        if (G->SCREEN_REFRESH >= 0)
+        {
+            // Historically we have only forced the refresh rate when full-screen.
+            // I don't know if we ever had a good reason for that, but it
+            // complicates forcing the refresh rate in games that start windowed
+            // and later switch to full screen, so now forcing it unconditionally
+            // to see how that goes. Helps Unity games work with 3D TV Play.
+            //
+            // UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
+            // Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
+            pFullscreenDesc->RefreshRate.Numerator   = G->SCREEN_REFRESH;
+            pFullscreenDesc->RefreshRate.Denominator = 1;
+            LogInfo("->Forcing refresh rate N/D to = %d/%d\n", pFullscreenDesc->RefreshRate.Numerator, pFullscreenDesc->RefreshRate.Denominator);
+        }
+    }
 
-		// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+    if (G->SCREEN_UPSCALING > 0)
+    {
+        if (!fOrigWndProc)
+            fOrigWndProc = GetWndProc();
+        SetWndProc(DefWindowProc);
+        //get_tls()->bypass_orig_wndproc = true;
+        GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
+        MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+        //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+        SetWindowRgn(G->hWnd, NULL, TRUE);
+        //get_tls()->bypass_orig_wndproc = false;
+        SetWndProc(fProxyWndProc);
+        // We install this hook on demand to avoid any possible
+        // issues with hooking the call when we don't need it:
+        // Unconfirmed, but possibly related to:
 
-		InstallWindowPosHooks();
-	}else if (G->SCREEN_FULLSCREEN == 2)
-		InstallWindowPosHooks();
+        // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+
+        InstallWindowPosHooks();
+    }
+    else if (G->SCREEN_FULLSCREEN == 2)
+    {
+        InstallWindowPosHooks();
+    }
 
 	if (pDesc)
 	{
+        LogInfo("  Windowed Desc:\n");
 		LogInfo("     Width = %d\n", pDesc->Width);
 		LogInfo("     Height = %d\n", pDesc->Height);
+		LogInfo("     Format = %s\n", TexFormatStr(pDesc->Format));
+		LogInfo("     SampleDesc Count = %d, Quality = %d\n", pDesc->SampleDesc.Count, pDesc->SampleDesc.Quality);
 		LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
+		LogInfo("     Scaling = %d\n", pDesc->Scaling);
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
-		if (G->SCREEN_UPSCALING > 0)
+
+		if (G->DXGI_FORMAT != -1)
+		{
+            pDesc->Format = G->DXGI_FORMAT;
+            LogInfo("->Forcing Format to = %s\n", TexFormatStr(pDesc->Format));
+		}
+		if (G->MSAA_COUNT != -1)
+		{
+            pDesc->SampleDesc.Count = G->MSAA_COUNT;
+            LogInfo("->Forcing SampleDesc.Count to = %d\n", pDesc->SampleDesc.Count);
+		}
+		if (G->MSAA_QUALITY != -1)
+		{
+            pDesc->SampleDesc.Quality = G->MSAA_QUALITY;
+            LogInfo("->Forcing SampleDesc.Quality to = %d\n", pDesc->SampleDesc.Quality);
+		}
+		if (G->BUFFER_COUNT != -1)
+		{
+            pDesc->BufferCount = G->BUFFER_COUNT;
+            LogInfo("->Forcing BufferCount to = %d\n", pDesc->BufferCount);
+		}
+		if (G->SCALING != -1)
+		{
+            pDesc->Scaling = G->SCALING;
+            LogInfo("->Forcing Scaling to = %d\n", pDesc->Scaling);
+		}
+		if (G->SWAP_EFFECT != -1)
+		{
+            pDesc->SwapEffect = G->SWAP_EFFECT;
+            LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
+		}
+
+	    if (G->SCREEN_UPSCALING > 0)
 		{
 			if (pDesc->SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
-				pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
+            {
+                pDesc->Scaling = DXGI_SCALING::DXGI_SCALING_NONE;
+                LogInfo("->Forcing Scaling to = %d\n", pDesc->Scaling);
+            }
 			if (G->SCREEN_WIDTH > 0)
 			{
-				pDesc->Width = G->SCREEN_WIDTH;
-				LogInfo("->Forcing Width to = %d\n", pDesc->Width);
-			}
-			if (G->SCREEN_HEIGHT > 0)
-			{
-				pDesc->Height = G->SCREEN_HEIGHT;
+				pDesc->Width = G->SCREEN_WIDTH; 
 				LogInfo("->Forcing Height to = %d\n", pDesc->Height);
 			}
 		}
@@ -670,6 +709,7 @@ static void override_factory2_swap_chain(
 			}
 			pOverrideDesc->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
 		}
+
 		ForceDisplayParams1(pOverrideDesc, fullscreenCopy);
 		//*ppDesc = descCopy;
 	}
@@ -1359,12 +1399,6 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		        return E_FAIL;
 		    }
 
-			// Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
-            // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
-            // and this seems best from testing.
-            overrideDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-            overrideDesc.BufferCount            = 3;
-
 		    // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
 			// We clear pFullScreenDesc to skip fullscreen for this subwindow.
 		    get_tls()->hooking_quirk_protection = true;
@@ -1776,7 +1810,7 @@ HWND create_child_window()
         return nullptr;
     }
 
-    LogInfo("->Created child window for dx11: %#x\n\n", child_hwnd);
+    LogInfo("->Created child window for dx11: %#p\n\n", child_hwnd);
 
     return child_hwnd;
     // TODO: save and dispose the child_hwnd
