@@ -949,8 +949,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_ReverseStereoBlitControl(StereoHandle h
 	if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_ReverseStereoBlitControl)(hStereoHandle, TurnOn);
-	LogCall("%s - NvAPI_Stereo_ReverseStereoBlitControl called with TurnOn = %d. Result = %d\n", LogTime().c_str(),
-		TurnOn, ret);
+	LogCall("%s - NvAPI_Stereo_ReverseStereoBlitControl called with TurnOn = %d. Result = %d\n", LogTime().c_str(),	TurnOn, ret);
 	return ret;
 }
 static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle,
@@ -961,8 +960,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle
 	else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetActiveEye)(hStereoHandle, StereoEye);
-	LogCall("%s - Stereo_SetActiveEye called with StereoEye = %d. Result = %d\n", LogTime().c_str(),
-		StereoEye, ret);
+	LogDebug("%s - Stereo_SetActiveEye called with StereoEye = %d. Result = %d\n", LogTime().c_str(), StereoEye, ret);
 	return ret;
 }
 static NvAPI_Status __cdecl NvAPI_Stereo_SetDriverMode(NV_STEREO_DRIVER_MODE mode)
