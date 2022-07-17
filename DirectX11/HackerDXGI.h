@@ -1,12 +1,11 @@
 #pragma once
 
-#include <dxgi1_2.h>
-
 //#include "HackerDevice.h"
 //#include "HackerContextDirectMode.h"
 //#include "HackerTexture2D.h"
 #include "Overlay.h"
 
+#include <dxgi1_3.h>
 
 // Forward references required because of circular references from the
 // other 'Hacker' objects.
@@ -218,6 +217,34 @@ public:
 	HRESULT STDMETHODCALLTYPE GetRotation(
 		/* [annotation][out] */
 		_Out_  DXGI_MODE_ROTATION *pRotation);
+
+	/** IDXGISwapChain2 **/
+
+    HRESULT STDMETHODCALLTYPE SetSourceSize( 
+        UINT Width,
+        UINT Height);
+
+    HRESULT STDMETHODCALLTYPE GetSourceSize( 
+        /* [annotation][out] */ 
+        _Out_  UINT *pWidth,
+        /* [annotation][out] */ 
+        _Out_  UINT *pHeight);
+
+    HRESULT STDMETHODCALLTYPE SetMaximumFrameLatency( 
+        UINT MaxLatency);
+
+    HRESULT STDMETHODCALLTYPE GetMaximumFrameLatency( 
+        /* [annotation][out] */ 
+        _Out_  UINT *pMaxLatency);
+
+    HANDLE STDMETHODCALLTYPE GetFrameLatencyWaitableObject( void);
+
+    HRESULT STDMETHODCALLTYPE SetMatrixTransform( 
+        const DXGI_MATRIX_3X2_F *pMatrix);
+
+    HRESULT STDMETHODCALLTYPE GetMatrixTransform( 
+        /* [annotation][out] */ 
+        _Out_  DXGI_MATRIX_3X2_F *pMatrix);
 };
 
 

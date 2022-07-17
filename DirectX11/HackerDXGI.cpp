@@ -1433,11 +1433,16 @@ void HackerSwapChainDirectMode::DrawOverlay()
 	reinterpret_cast<OverlayDM*>(mOverlay)->DrawOverlay();
 }
 
+// TODO: these calls just look to be duplicates of the superclass HackerSwapChain calls,
+// so if that is the case there is no point in duplicating the code, it should just be
+// removed and allow the call to go to the superclass.
+
 HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** ppvObject)
 {
 	LogInfo("HackerSwapChainDirectMode::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	if (riid == __uuidof(IDXGISwapChain2))
+	// Return error on swapchain2, unless we are overriding that from d3dx.ini
+	if (riid == __uuidof(IDXGISwapChain2) && G->enable_platform_update != 2)
 	{
 		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
 		*ppvObject = NULL;
@@ -3125,7 +3130,8 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 	// entire wrapping strategy.  If the object we've wrapped is a superclass of the
 	// object they desire, the vtable is not going to match.
 
-	if (riid == __uuidof(IDXGISwapChain2))
+	// Return error on swapchain2, unless we are overriding that from d3dx.ini
+	if (riid == __uuidof(IDXGISwapChain2) && G->enable_platform_update != 2)
 	{
 		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
 		*ppvObject = NULL;
@@ -3711,6 +3717,103 @@ STDMETHODIMP HackerSwapChain::GetRotation(THIS_
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
+
+
+// -----------------------------------------------------------------------------
+/** IDXGISwapChain2 **/
+
+// IDXGISwapChain1 requires platform update
+// IDXGISwapChain2 requires Win8.1
+// IDXGISwapChain3 requires Win10
+
+// Now adding in the routines to wrap the IDXGISwapChain2 because we have a Unity
+// game that will crash without it.  The original object will still be stored as
+// a downlevel IDXGISwapChain1 as passed back during creation, but these calls
+// will be called if the game uses them.  Rather than update all uses of the
+// mOrigSwapChain1, we'll just query here for the uplevel object.
+
+STDMETHODIMP HackerSwapChain::SetSourceSize(THIS_
+    UINT Width,
+    UINT Height)
+{
+	LogInfo("HackerSwapChain::SetSourceSize(%s@%p) called\n", type_name(this), this);
+    IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->SetSourceSize(Width, Height);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP HackerSwapChain::GetSourceSize(THIS_
+    /* [annotation][out] */ 
+    _Out_  UINT *pWidth,
+    /* [annotation][out] */ 
+    _Out_  UINT *pHeight)
+{
+	LogInfo("HackerSwapChain::GetSourceSize(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->GetSourceSize(pWidth, pHeight);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP HackerSwapChain::SetMaximumFrameLatency(THIS_
+    UINT MaxLatency)
+{
+	LogInfo("HackerSwapChain::SetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->SetMaximumFrameLatency(MaxLatency);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP HackerSwapChain::GetMaximumFrameLatency(THIS_
+    /* [annotation][out] */ 
+    _Out_  UINT *pMaxLatency)
+{
+	LogInfo("HackerSwapChain::GetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->GetMaximumFrameLatency(pMaxLatency);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
+HANDLE STDMETHODCALLTYPE HackerSwapChain::GetFrameLatencyWaitableObject(THIS)
+{
+	LogInfo("HackerSwapChain::GetFrameLatencyWaitableObject(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HANDLE handle = swapChain2->GetFrameLatencyWaitableObject();
+	LogInfo("  returns result = %p\n", handle);
+	return handle;
+}
+
+STDMETHODIMP HackerSwapChain::SetMatrixTransform(THIS_
+    const DXGI_MATRIX_3X2_F *pMatrix)
+{
+	LogInfo("HackerSwapChain::SetMatrixTransform(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->SetMatrixTransform(pMatrix);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
+STDMETHODIMP HackerSwapChain::GetMatrixTransform(THIS_
+    /* [annotation][out] */ 
+    _Out_  DXGI_MATRIX_3X2_F *pMatrix)
+{
+	LogInfo("HackerSwapChain::GetMatrixTransform(%s@%p) called\n", type_name(this), this);
+	IDXGISwapChain2* swapChain2;
+    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+	HRESULT hr = swapChain2->GetMatrixTransform(pMatrix);
+	LogInfo("  returns result = %x\n", hr);
+	return hr;
+}
+
 
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
