@@ -389,6 +389,11 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
         pDesc->SwapEffect = G->SWAP_EFFECT;
         LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
 	}
+	if (G->SWAPCHAIN_FLAGS != -1)
+	{
+        pDesc->Flags = G->SWAPCHAIN_FLAGS;
+        LogInfo("->Forcing Flags to = %d\n", pDesc->Flags);
+	}
 
     ForceDisplayMode(pDesc);
 }
@@ -501,6 +506,11 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
             pDesc->SwapEffect = G->SWAP_EFFECT;
             LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
 		}
+	    if (G->SWAPCHAIN_FLAGS != -1)
+	    {
+            pDesc->Flags = G->SWAPCHAIN_FLAGS;
+            LogInfo("->Forcing Flags to = %d\n", pDesc->Flags);
+	    }
 
 	    if (G->SCREEN_UPSCALING > 0)
 		{

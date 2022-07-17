@@ -529,6 +529,8 @@ struct Globals
     int BUFFER_COUNT;
     DXGI_SCALING SCALING;
     DXGI_SWAP_EFFECT SWAP_EFFECT;
+    UINT SWAPCHAIN_FLAGS;
+	// In Present
 	int SYNC_INTERVAL;
     UINT PRESENT_FLAGS;
 
@@ -893,7 +895,8 @@ struct Globals
         BUFFER_COUNT(-1),
         SCALING(static_cast<DXGI_SCALING>(-1)),
         SWAP_EFFECT(static_cast<DXGI_SWAP_EFFECT>(-1)),
-		SYNC_INTERVAL(-1),
+        SWAPCHAIN_FLAGS(-1),
+        SYNC_INTERVAL(-1),
         PRESENT_FLAGS(-1),
 
 		upscaling_command_list_using_explicit_bb_flip(false),
