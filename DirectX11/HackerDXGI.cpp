@@ -1621,6 +1621,10 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	}
 	//get_tls()->upscaling_hooks_armed = false;
     {
+        if (G->SYNC_INTERVAL != -1)
+            SyncInterval = G->SYNC_INTERVAL;
+        if (G->PRESENT_FLAGS != -1)
+            Flags = G->PRESENT_FLAGS;
         hr = mOrigSwapChain1->Present(SyncInterval, Flags);
     }
     //get_tls()->upscaling_hooks_armed = true;
@@ -3328,6 +3332,10 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 
+    if (G->SYNC_INTERVAL != -1)
+        SyncInterval = G->SYNC_INTERVAL;
+    if (G->PRESENT_FLAGS != -1)
+        Flags = G->PRESENT_FLAGS;
 	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
 	
 	if (!(Flags & DXGI_PRESENT_TEST)) {

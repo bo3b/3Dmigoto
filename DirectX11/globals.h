@@ -529,6 +529,8 @@ struct Globals
     int BUFFER_COUNT;
     DXGI_SCALING SCALING;
     DXGI_SWAP_EFFECT SWAP_EFFECT;
+	int SYNC_INTERVAL;
+    UINT PRESENT_FLAGS;
 
 	//bool window_style_known;
 	//bool window_styleex_known;
@@ -791,7 +793,7 @@ struct Globals
 	std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 	std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 
-	Globals() :
+    Globals() :
 //#undef max
 		mSelectedRenderTargetSnapshot(0),
 		mSelectedRenderTargetPos(-1),
@@ -891,6 +893,8 @@ struct Globals
         BUFFER_COUNT(-1),
         SCALING(static_cast<DXGI_SCALING>(-1)),
         SWAP_EFFECT(static_cast<DXGI_SWAP_EFFECT>(-1)),
+		SYNC_INTERVAL(-1),
+        PRESENT_FLAGS(-1),
 
 		upscaling_command_list_using_explicit_bb_flip(false),
 		bb_is_upscaling_bb(false),

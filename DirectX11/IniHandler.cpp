@@ -4355,6 +4355,8 @@ void LoadConfigFile()
 	G->BUFFER_COUNT = GetIniInt(L"Device", L"buffer_count", -1, NULL);
 	G->SCALING = static_cast<DXGI_SCALING>(GetIniInt(L"Device", L"scaling", -1, NULL));
 	G->SWAP_EFFECT = static_cast<DXGI_SWAP_EFFECT>(GetIniInt(L"Device", L"swap_effect", -1, NULL));
+	G->SYNC_INTERVAL = GetIniInt(L"Device", L"sync_interval", -1, NULL);
+	G->PRESENT_FLAGS = GetIniInt(L"Device", L"present_flags", -1, NULL);
 
 
 	bool found     = false;

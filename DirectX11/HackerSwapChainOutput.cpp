@@ -441,9 +441,12 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 
     // The normal Present from the DX11 swapchain will also run after this, but
     // since it's targeting an invisible child window it won't do anything visible.
-	// Getting status Occluded is expected.  SyncInterval=0 so we don't wait for
-    // vsync here.
-    SyncInterval = 0;
+	// Getting status Occluded is expected.  SyncInterval=0 can be set from d3dx.ini
+	// so we don't wait for vsync here, but otherwise we let game values go through.
+    if (G->SYNC_INTERVAL != -1)
+        SyncInterval = G->SYNC_INTERVAL;
+    if (G->PRESENT_FLAGS != -1)
+        Flags = G->PRESENT_FLAGS;
 	hr = mOrigSwapChain1->Present(SyncInterval, Flags);
     if (hr == DXGI_STATUS_OCCLUDED)
         hr = S_OK;
