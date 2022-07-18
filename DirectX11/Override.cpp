@@ -456,7 +456,6 @@ bool Override::MatchesCurrent(HackerDeviceDirectMode* device)
 {
 	OverrideParams::iterator i;
 	OverrideVars::iterator j;
-	NvAPI_Status err;
 	float val;
 
 	for (i = begin(mOverrideParams); i != end(mOverrideParams); i++) {
@@ -875,7 +874,6 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 	int time, TransitionType transition_type)
 {
 	ULONGLONG now = GetTickCount64();
-	NvAPI_Status err;
 	float current;
 	char buf[8];
 	OverrideParams::iterator i;
@@ -957,7 +955,6 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 	int time, TransitionType transition_type)
 {
 	ULONGLONG now = GetTickCount64();
-	NvAPI_Status err;
 	float current;
 	char buf[8];
 	std::map<OverrideParam, float>::iterator i;
@@ -1039,7 +1036,6 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
 	std::map<CommandListVariable*, OverrideTransitionParam>::iterator j;
 	ULONGLONG now = GetTickCount64();
-	NvAPI_Status err;
 	float val;
 
 	val = _UpdateTransition(&separation, now);
@@ -1233,7 +1229,6 @@ void OverrideGlobalSave::Reset(HackerDevice* wrapper)
 }
 void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 {
-	NvAPI_Status err;
 	float val;
 
 	params.clear();
@@ -1284,7 +1279,6 @@ void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
 {
 	OverrideParams::iterator i;
 	OverrideVars::iterator j;
-	NvAPI_Status err;
 	float val;
 
 	if (preset->mOverrideSeparation) {

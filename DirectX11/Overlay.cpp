@@ -600,13 +600,10 @@ HRESULT Overlay::InitDrawState()
 }
 HRESULT OverlayDM::InitDrawState()
 {
-	HRESULT hr;
-	D3D11_TEXTURE2D_DESC description;
-		mResolution = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Width, mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Height);
-		mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVLeft, NULL);
+    mResolution = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Width, mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Height);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVLeft, NULL);
 
 	//mResolution = DirectX::XMUINT2(description.Width, description.Height);
-
 
 	// Make sure there is at least one open viewport for DirectXTK to use.
 	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mResolution.x), float(mResolution.y));
