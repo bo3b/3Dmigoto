@@ -162,7 +162,7 @@ void HackerContextDirectModeProxy::SwitchUAVsBeforeDispatchDuplicate(DispatchCal
 		//std::pair<HackerUnorderedAccessView*, ID3D11UnorderedAccessView*>* pSetUAV = &mHackerContext->cs_unordered_access_views[pUAVBinding->first];
 		if (!pUAV->second->pHackerUAV->is_stereo())
 		{
-			if ((pUAV->first->second & UAVAccess::Write) && (call_info->stereo_inputs || (pUAV->first->second & UAVAccess::Read)) && pUAV->second->pHackerUAV->mHackerResource && pUAV->second->pHackerUAV->mHackerResource->stereoAllowed)
+			if (G->deferred_stereo_enable == 3 && (pUAV->first->second & UAVAccess::Write) && (call_info->stereo_inputs || (pUAV->first->second & UAVAccess::Read)) && pUAV->second->pHackerUAV->mHackerResource && pUAV->second->pHackerUAV->mHackerResource->stereoAllowed)
 				pUAV->second->pHackerUAV->deferred_stereoize(mHackerContext);
 		}
 		LogDebug("SwitchUAVsBeforeDispatchDuplicate - %i \n", i);
@@ -729,7 +729,7 @@ void HackerContextDirectModeProxy::SwitchDMUAVsRight()
 //}
 void HackerContextDirectModeProxy::RenderTargetsBeforeDraw(DrawCallInfoDM* call_info)
 {
-	if (!call_info->forced_mono_read_write_uavs && (!mHackerContext->mSetDepthStencilView || (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
+	if (G->deferred_stereo_enable >= 2 && !call_info->forced_mono_read_write_uavs && (!mHackerContext->mSetDepthStencilView || (mHackerContext->mSetDepthStencilView->mHackerResource && mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
 	{
 		if (call_info->stereo_inputs)
 		{
@@ -4564,7 +4564,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargets(THIS_
 		}
 	}
 	mHackerContext->num_rtvs = NumViews;
-	if (mHackerContext->mono_rtvs_bound || (mHackerContext->mSetDepthStencilView && (!mHackerContext->mSetDepthStencilView->mHackerResource || !mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
+	if (mHackerContext->mono_rtvs_bound || (mHackerContext->mSetDepthStencilView && (!mHackerContext->mSetDepthStencilView->mHackerResource || !mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed || (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo() && G->deferred_stereo_enable < 2))))
 	{
 		mHackerContext->draw_eye = Eye::Left;
 		if (mHackerContext->mSetDepthStencilView)
@@ -4839,7 +4839,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 		}
 		mHackerContext->num_uavs = NumUAVs;
 	}
-	if ((mHackerContext->mono_rtvs_bound || mHackerContext->mono_uavs_bound) || (mHackerContext->mSetDepthStencilView && (!mHackerContext->mSetDepthStencilView->mHackerResource || !mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed)))
+	if ((mHackerContext->mono_rtvs_bound || mHackerContext->mono_uavs_bound) || (mHackerContext->mSetDepthStencilView && (!mHackerContext->mSetDepthStencilView->mHackerResource || !mHackerContext->mSetDepthStencilView->mHackerResource->stereoAllowed || (!mHackerContext->mSetDepthStencilView->mHackerResource->is_stereo() && G->deferred_stereo_enable < 2))))
 	{
 		mHackerContext->draw_eye = Eye::Left;
 		if (_NumRTVs == D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)

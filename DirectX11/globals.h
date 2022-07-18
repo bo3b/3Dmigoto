@@ -551,6 +551,7 @@ struct Globals
 	std::vector<float> excluded_stereo_aspect_ratios;
 	std::vector<float> additional_excluded_game_res_aspect_ratios;
 	bool stereo_aspect_ratio_restrict_to_game_res;
+	int deferred_stereo_enable;
 	//bool gComputeShaderFixCreateParams;
 	
 	bool auto_detect_depth_buffer;
@@ -910,6 +911,7 @@ struct Globals
 		gEnableStereoVertexBuffers(-1),
 		gApplyTransformWithStereoDSVOnly(true),
 		stereo_aspect_ratio_restrict_to_game_res(true),
+		deferred_stereo_enable(3),
 //		gComputeShaderFixCreateParams(true),
 		StereoParamsCBReg(-1),
 

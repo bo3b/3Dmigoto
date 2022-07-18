@@ -61,7 +61,7 @@ HackerResource::HackerResource(HackerDeviceDirectMode* pHackerDevice, RenderTarg
 	, wrappedTex2D(nullptr)
 	, wrappedTex3D(nullptr)
 	, dm_game_3dvision_fix_stereo_sig(dm_game_3dvision_fix_stereo_sig)
-	, stereoAllowed(stereoAllowed)
+	, stereoAllowed(G->deferred_stereo_enable == 0 && !is_stereo ? false : stereoAllowed)
 	, m_possibly_stereo(false)
 	, geo11Ref(0)
 	//, m_is_back_buffer(false)
