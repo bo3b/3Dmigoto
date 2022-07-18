@@ -3909,12 +3909,14 @@ D3D11_RENDER_TARGET_VIEW_DESC HackerDeviceDirectMode::rtv_desc(const D3D11_RENDE
 	D3D11_RENDER_TARGET_VIEW_DESC new_desc = *pDesc;
 	switch (pDesc->ViewDimension)
 	{
+	case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
 	case D3D11_RTV_DIMENSION_TEXTURE2D:
 		new_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
 		new_desc.Texture2DArray.ArraySize = 2;
 		new_desc.Texture2DArray.FirstArraySlice = 0;
 		new_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
 		break;
+	case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
 	case D3D11_RTV_DIMENSION_TEXTURE2DMS:
 		new_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
 		new_desc.Texture2DMSArray.ArraySize = 2;
@@ -3934,12 +3936,14 @@ D3D11_DEPTH_STENCIL_VIEW_DESC HackerDeviceDirectMode::dsv_desc(const D3D11_DEPTH
 	D3D11_DEPTH_STENCIL_VIEW_DESC new_desc = *pDesc;
 	switch (pDesc->ViewDimension)
 	{
+	case D3D11_DSV_DIMENSION_TEXTURE2DARRAY:
 	case D3D11_DSV_DIMENSION_TEXTURE2D:
 		new_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DARRAY;
 		new_desc.Texture2DArray.ArraySize = 2;
 		new_desc.Texture2DArray.FirstArraySlice = 0;
 		new_desc.Texture2DArray.MipSlice = pDesc->Texture2D.MipSlice;
 		break;
+	case D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY:
 	case D3D11_DSV_DIMENSION_TEXTURE2DMS:
 		new_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY;
 		new_desc.Texture2DMSArray.ArraySize = 2;

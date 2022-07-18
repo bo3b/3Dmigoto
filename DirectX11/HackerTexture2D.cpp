@@ -1023,6 +1023,7 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 				pNewDesc->Format = orig_desc.Format;
 			switch ((*ppDesc)->ViewDimension)
 			{
+			case D3D11_SRV_DIMENSION_TEXTURE2DARRAY:
 			case D3D11_SRV_DIMENSION_TEXTURE2D:
 				pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
 				pNewDesc->Texture2DArray.ArraySize = 1;
@@ -1032,6 +1033,7 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 				*pRightDesc = *pNewDesc;
 				pRightDesc->Texture2DArray.FirstArraySlice = 1;
 				break;
+			case D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY:
 			case D3D11_SRV_DIMENSION_TEXTURE2DMS:
 				pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
 				pNewDesc->Texture2DMSArray.ArraySize = 1;
@@ -1039,14 +1041,14 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 				*pRightDesc = *pNewDesc;
 				pRightDesc->Texture2DMSArray.FirstArraySlice = 1;
 				break;
-			case D3D11_SRV_DIMENSION_TEXTURE2DARRAY:
+			/*case D3D11_SRV_DIMENSION_TEXTURE2DARRAY:
 				*pRightDesc = *pNewDesc;
 				pRightDesc->Texture2DArray.FirstArraySlice += orig_desc.ArraySize;
 				break;
 			case D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY:
 				*pRightDesc = *pNewDesc;
 				pRightDesc->Texture2DMSArray.FirstArraySlice += orig_desc.ArraySize;
-				break;
+				break;*/
 			}
 		}
 		else {
@@ -1055,15 +1057,15 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 			//else
 				pNewDesc->Format = MakeNonDSVFormat(orig_desc.Format);
 			//pNewDesc->Format = orig_desc.Format;
-			if (orig_desc.ArraySize == 1)
-			{
+			//if (orig_desc.ArraySize == 1)
+			//{
 				if (orig_desc.SampleDesc.Count == 1)
 				{
 					//D3D11_SRV_DIMENSION_TEXTURE2D
 					pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
 					pNewDesc->Texture2DArray.ArraySize = 1;
 					pNewDesc->Texture2DArray.FirstArraySlice = 0;
-					pNewDesc->Texture2DArray.MipLevels = -1;
+					pNewDesc->Texture2DArray.MipLevels = mip_levels;
 					pNewDesc->Texture2DArray.MostDetailedMip = 0;
 					*pRightDesc = *pNewDesc;
 					pRightDesc->Texture2DArray.FirstArraySlice = 1;
@@ -1077,28 +1079,28 @@ void HackerTexture2D::CreateShaderResourceView(const D3D11_SHADER_RESOURCE_VIEW_
 					*pRightDesc = *pNewDesc;
 					pRightDesc->Texture2DMSArray.FirstArraySlice = 1;
 				}
-			}
-			else {
-				if (orig_desc.SampleDesc.Count == 1)
-				{
-					//D3D11_SRV_DIMENSION_TEXTURE2DARRAY
-					pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
-					pNewDesc->Texture2DArray.ArraySize = new_desc.ArraySize / 2;
-					pNewDesc->Texture2DArray.FirstArraySlice = 0;
-					pNewDesc->Texture2DArray.MipLevels = -1;
-					pNewDesc->Texture2DArray.MostDetailedMip = 0;
-					*pRightDesc = *pNewDesc;
-					pRightDesc->Texture2DArray.FirstArraySlice = new_desc.ArraySize / 2;
-				}
-				else {
-					//D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY
-					pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
-					pNewDesc->Texture2DMSArray.ArraySize = new_desc.ArraySize / 2;
-					pNewDesc->Texture2DMSArray.FirstArraySlice = 0;
-					*pRightDesc = *pNewDesc;
-					pRightDesc->Texture2DMSArray.FirstArraySlice = new_desc.ArraySize / 2;
-				}
-			}
+			//}
+			//else {
+			//	if (orig_desc.SampleDesc.Count == 1)
+			//	{
+			//		//D3D11_SRV_DIMENSION_TEXTURE2DARRAY
+			//		pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+			//		pNewDesc->Texture2DArray.ArraySize = new_desc.ArraySize / 2;
+			//		pNewDesc->Texture2DArray.FirstArraySlice = 0;
+			//		pNewDesc->Texture2DArray.MipLevels = -1;
+			//		pNewDesc->Texture2DArray.MostDetailedMip = 0;
+			//		*pRightDesc = *pNewDesc;
+			//		pRightDesc->Texture2DArray.FirstArraySlice = new_desc.ArraySize / 2;
+			//	}
+			//	else {
+			//		//D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY
+			//		pNewDesc->ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
+			//		pNewDesc->Texture2DMSArray.ArraySize = new_desc.ArraySize / 2;
+			//		pNewDesc->Texture2DMSArray.FirstArraySlice = 0;
+			//		*pRightDesc = *pNewDesc;
+			//		pRightDesc->Texture2DMSArray.FirstArraySlice = new_desc.ArraySize / 2;
+			//	}
+			//}
 		}
 		*ppDesc = pNewDesc;
 		//if (is_stereo())
