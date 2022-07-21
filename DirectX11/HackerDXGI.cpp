@@ -53,6 +53,20 @@
 // only create an IDXGISwapChain, but still reference it via composition in
 // the HackerSwapChain.  The model is the same as that used in HackerDevice
 // and HackerContext.
+//
+// 7-18-22: We have a couple of games that are not happy about getting an
+// E_NOINTERFACE return result, so for these DXGISwapChains, let's allow a new
+// option that flips the handling upside down- where we allow everything
+// through without returning errors when allow_platform_update=2.  This is
+// only for DXGISwapChain for now, but maybe we add Device and Context later.
+// For the Win7 case, we still want to allow that, so even though the object
+// we store will be a IDXGISwapChain4, it's OK to store the downlevel version
+// there because it won't call through to the non-existent routines.  It only
+// knows what it knew at that time, and we handle all those cases fine. Same
+// thing will be true on 8.0 and 8.1, they'll allow whatever they knew at
+// the time.
+// We will still only have a single level of wrapping past IDXGISwapChain4,
+// so as far as the game is concerned, the vtable will be normal.
 
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
@@ -1457,74 +1471,6 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
 void HackerSwapChainDirectMode::DrawOverlay()
 {
 	reinterpret_cast<OverlayDM*>(mOverlay)->DrawOverlay();
-}
-
-// TODO: these calls just look to be duplicates of the superclass HackerSwapChain calls,
-// so if that is the case there is no point in duplicating the code, it should just be
-// removed and allow the call to go to the superclass.
-
-HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** ppvObject)
-{
-	LogInfo("HackerSwapChainDirectMode::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
-
-	// Return error on swapchain2, unless we are overriding that from d3dx.ini
-	if (riid == __uuidof(IDXGISwapChain2) && G->enable_platform_update != 2)
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain2.\n");
-		*ppvObject = NULL;
-		return E_NOINTERFACE;
-	}
-	if (riid == __uuidof(IDXGISwapChain3))
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain3.\n");
-		*ppvObject = NULL;
-		return E_NOINTERFACE;
-	}
-	if (riid == __uuidof(IDXGISwapChain4))
-	{
-		LogInfo("***  returns E_NOINTERFACE as error for IDXGISwapChain4.\n");
-		*ppvObject = NULL;
-		return E_NOINTERFACE;
-	}
-
-
-	HRESULT hr = mOrigSwapChain->QueryInterface(riid, ppvObject);
-	if (FAILED(hr) || !*ppvObject)
-	{
-		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
-		return hr;
-	}
-
-	// For TheDivision, only upon Win10, it will request these.  Even though the object
-	// we would return is the exact same pointer in memory, it still calls into the object
-	// with a vtable entry that does not match what they expected. Somehow they decide
-	// they are on Win10, and know these APIs ought to exist.  Does not crash on Win7.
-	//
-	// Returning an E_NOINTERFACE here seems to work, but this does call into question our 
-	// entire wrapping strategy.  If the object we've wrapped is a superclass of the
-	// object they desire, the vtable is not going to match.
-
-	IUnknown* unk_this;
-	HRESULT hr_this = mOrigSwapChain->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
-
-	IUnknown* unk_ppvObject;
-	HRESULT hr_ppvObject = reinterpret_cast<IUnknown*>(*ppvObject)->QueryInterface(__uuidof(IUnknown), (void**)&unk_ppvObject);
-
-	if (SUCCEEDED(hr_this) && SUCCEEDED(hr_ppvObject))
-	{
-		// For an actual case of this->QueryInterface(this), just return our HackerSwapChain object.
-		if (unk_this == unk_ppvObject)
-			*ppvObject = this;
-
-		unk_this->Release();
-		unk_ppvObject->Release();
-
-		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain);
-		return hr;
-	}
-
-	LogInfo("  returns result = %x for %p\n", hr, ppvObject);
-	return hr;
 }
 
 ULONG __stdcall HackerSwapChainDirectMode::Release(void)

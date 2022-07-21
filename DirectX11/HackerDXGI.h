@@ -417,9 +417,6 @@ public:
 
 	void DrawOverlay();
 
-	HRESULT STDMETHODCALLTYPE QueryInterface(
-		/* [in] */ REFIID riid,
-		/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject);
 	ULONG STDMETHODCALLTYPE Release(void);
 
 	HRESULT STDMETHODCALLTYPE GetDevice(
