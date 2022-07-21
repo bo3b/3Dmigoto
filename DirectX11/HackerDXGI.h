@@ -39,16 +39,17 @@ protected:
 
 	HackerDevice* mHackerDevice;
 	HackerContext* mHackerContext;
+
 	void ProcessResolution(UINT Width, UINT Height);
 	void Delete();
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
+
 public:
 	/*virtual void dm_wrap_back_buffer(UINT i);
 	DXGI_SWAP_EFFECT mOrigSwapEffect;
 	UINT mOrigBufferCount;
 	std::vector<HackerTexture2D*> mHackerBackBuffers;*/
 	HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
-	HackerSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext);
 	HackerSwapChain() : mOrigSwapChain(nullptr), mOverlay(nullptr) {};
 
 	void DrawOverlay();

@@ -686,7 +686,9 @@ void HackerSwapChain::Delete()
 	if (last_fullscreen_swap_chain == mOrigSwapChain)
 		last_fullscreen_swap_chain = NULL;
 }
-HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)//, UINT OrigBufferCount)
+
+HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)
+    //, UINT OrigBufferCount)
 	//: mOrigBufferCount(OrigBufferCount)//, mOrigSwapEffect(OrigSwapEffect)
 {
 	// The swap chains created by the OS are always either IDXGISwapChain or
@@ -778,26 +780,7 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevi
 	//mHackerDeviceDM->AddRef();
 	//ULONG test = mHackerDeviceDM->Release();
 }
-HackerSwapChain::HackerSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext)
-{
-	mHackerDevice = pDevice;
-	mHackerContext = pContext;
 
-	// The swap chains created by the OS are always either IDXGISwapChain or
-	// IDXGISwapChain1, which is why it's more convenient to pass those around
-	// during constructors. We make all the constructors IDXGISwapChain, because
-	// we can rely on IDXGISwapChain1 being a subclass.
-	// But for storing the original swap chain, we want to
-	// always upcast to the highest level object, so that we can handle any
-	// calls into other level objects when allow_platform_update=2. In the
-	// non-Win10 and allow_platform_update=0,1 cases, this queryinterface will
-	// fail and we can just store the original.
-    if (SUCCEEDED(pSwapChain->QueryInterface(IID_PPV_ARGS(&mOrigSwapChain))))
-        mOrigSwapChain->Release();
-    else
-        mOrigSwapChain = static_cast<IDXGISwapChain4*>(pSwapChain);
-
-}
 void HackerSwapChain::DrawOverlay()
 {
 	reinterpret_cast<Overlay*>(mOverlay)->DrawOverlay();

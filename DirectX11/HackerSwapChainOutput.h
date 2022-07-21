@@ -82,7 +82,7 @@ class HackerSwapChainKatanga : public HackerSwapChainDirectMode
     vr_d3d11* mVR;
 
 public:
-    HackerSwapChainKatanga(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc);
+    HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain);
 
 	HRESULT STDMETHODCALLTYPE Present(
 		/* [in] */ UINT SyncInterval,

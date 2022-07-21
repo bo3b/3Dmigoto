@@ -895,7 +895,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
     // HelixVision. There is no general solution for VR outside of SBS, and
     // this will be full-SBS.
 
-HackerSwapChainKatanga::HackerSwapChainKatanga(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc)
+HackerSwapChainKatanga::HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain)
     : HackerSwapChainDirectMode(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height)
 {
     mVR = new vr_d3d11(pSwapChain);

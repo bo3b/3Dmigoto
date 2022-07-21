@@ -1258,25 +1258,19 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
             if (FAILED(hr))
 				LogInfo("  failed InitD3D9Ex = %x\n", hr);
 
-            HackerSwapChainD3D9* wrapped_swap_chain;
-            hr = wrap_swap_chain_d3d9(deviceWrap, dx9_device, pSwapChainDesc, &origSwapChainDesc, retSwapChain, &wrapped_swap_chain);
-            if (FAILED(hr))
+            HackerSwapChainD3D9* wrapped_swap_chain = wrap_swap_chain_d3d9(deviceWrap, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+            if (wrapped_swap_chain == nullptr)
             {
-                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed = %x\n", hr);
-                return hr;
+                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed\n");
+                return E_FAIL;
             }
 			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
+    	    LogInfo("-> HackerSwapChainD3D9 = %p wrapper of ppSwapChain = %p\n", wrapped_swap_chain, retSwapChain);
         }
         else if (G->gDirectMode == DirectMode::Katanga_VR && retSwapChain)
         {
-            IDXGISwapChain1* pDX11SwapChain1;
-            if (SUCCEEDED((retSwapChain)->QueryInterface(IID_PPV_ARGS(&pDX11SwapChain1))))
-                (retSwapChain)->Release();
-            else
-                pDX11SwapChain1 = reinterpret_cast<IDXGISwapChain1*>(retSwapChain);
-
-            HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(pDX11SwapChain1, deviceWrap, deviceWrap->GetHackerContext(), pSwapChainDesc);
+            HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(deviceWrap, deviceWrap->GetHackerContext(), pSwapChainDesc, retSwapChain);
 
 		    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
             *ppSwapChain = katanga;
@@ -1285,13 +1279,33 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
         }
         else
         {
-            wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+            HackerSwapChainDirectMode* wrapped = wrap_swap_chain(deviceWrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+			if (wrapped == nullptr)
+            {
+                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChainDirectMode failed\n");
+                return E_FAIL;
+            }
+
+            // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
+            *ppSwapChain = wrapped;
+
+    	    LogInfo("-> HackerSwapChainDirectMode = %p wrapper of ppSwapChain = %p\n", wrapped, retSwapChain);
         }
 	}
-	else
+    else  // non-DM, normal 3Dmigoto
     {
         HackerDevice*    deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
-		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
+        HackerSwapChain* wrapped    = wrap_swap_chain(deviceWrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+        if (wrapped == nullptr)
+        {
+            LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
+            return E_FAIL;
+        }
+
+        // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
+        *ppSwapChain = wrapped;
+
+        LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", wrapped, retSwapChain);
     }
 
 	if (pSwapChainDesc != nullptr)
