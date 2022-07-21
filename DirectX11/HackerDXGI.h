@@ -5,7 +5,7 @@
 //#include "HackerTexture2D.h"
 #include "Overlay.h"
 
-#include <dxgi1_3.h>
+#include <dxgi1_6.h>
 
 // Forward references required because of circular references from the
 // other 'Hacker' objects.
@@ -26,12 +26,16 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1* pDesc, const DXGI_SWAP_C
 
 // -----------------------------------------------------------------------------
 // Hierarchy:
-//	HackerSwapChain -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown
+//	HackerSwapChain -> IDXGISwapChain4 -> IDXGISwapChain3 -> IDXGISwapChain2 -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown
 
-class HackerSwapChain : public IDXGISwapChain1
+class HackerSwapChain : public IDXGISwapChain4
 {
 protected:
-	IDXGISwapChain1 *mOrigSwapChain;
+	// Allow for the highest level objects currently in use.
+	// We will QueryInterface to uplevel to this whenever possible.
+	// This also keeps our goal of only a single level of wrapping
+	// above the highest level object we support via wrap routines.
+	IDXGISwapChain4* mOrigSwapChain;
 
 	HackerDevice* mHackerDevice;
 	HackerContext* mHackerContext;
@@ -246,6 +250,48 @@ public:
     HRESULT STDMETHODCALLTYPE GetMatrixTransform( 
         /* [annotation][out] */ 
         _Out_  DXGI_MATRIX_3X2_F *pMatrix);
+
+
+	/** IDXGISwapChain3 **/
+
+    UINT STDMETHODCALLTYPE GetCurrentBackBufferIndex( void);
+    
+    HRESULT STDMETHODCALLTYPE CheckColorSpaceSupport( 
+        /* [annotation][in] */ 
+        _In_  DXGI_COLOR_SPACE_TYPE ColorSpace,
+        /* [annotation][out] */ 
+        _Out_  UINT *pColorSpaceSupport);
+    
+    HRESULT STDMETHODCALLTYPE SetColorSpace1( 
+        /* [annotation][in] */ 
+        _In_  DXGI_COLOR_SPACE_TYPE ColorSpace);
+    
+    HRESULT STDMETHODCALLTYPE ResizeBuffers1( 
+        /* [annotation][in] */ 
+        _In_  UINT BufferCount,
+        /* [annotation][in] */ 
+        _In_  UINT Width,
+        /* [annotation][in] */ 
+        _In_  UINT Height,
+        /* [annotation][in] */ 
+        _In_  DXGI_FORMAT Format,
+        /* [annotation][in] */ 
+        _In_  UINT SwapChainFlags,
+        /* [annotation][in] */ 
+        _In_reads_(BufferCount)  const UINT *pCreationNodeMask,
+        /* [annotation][in] */ 
+        _In_reads_(BufferCount)  IUnknown *const *ppPresentQueue);
+        
+
+	/** IDXGISwapChain4 **/
+
+    HRESULT STDMETHODCALLTYPE SetHDRMetaData( 
+        /* [annotation][in] */ 
+        _In_  DXGI_HDR_METADATA_TYPE Type,
+        /* [annotation][in] */ 
+        _In_  UINT Size,
+        /* [annotation][size_is][in] */ 
+        _In_reads_opt_(Size)  void *pMetaData);
 };
 
 
