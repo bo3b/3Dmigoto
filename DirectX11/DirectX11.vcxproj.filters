@@ -90,20 +90,9 @@
     <None Include="..\arial.spritefont" />
     <None Include="text1.bin" />
     <None Include="cso1.bin" />
-    <None Include="dm_depth_info_downscale_half_max.cso" />
-    <None Include="dm_depth_info_nearest_w.cso" />
-    <None Include="dm_depth_info_downscale_half_max_uav.cso" />
-    <None Include="dm_auto_convergence_uav.cso" />
-    <None Include="dm_auto_convergence_max_32_16.cso" />
-    <None Include="dm_auto_convergence_min_32_16.cso" />
-    <None Include="dm_auto_convergence_max_4_2.cso" />
-    <None Include="dm_auto_convergence_min_4_2.cso" />
     <None Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.inl">
       <Filter>SurfaceQueue</Filter>
     </None>
-    <None Include="dm_update_conv.cso" />
-    <None Include="dm_update_sep.cso" />
-    <None Include="dm_update_iniparams.cso" />
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
