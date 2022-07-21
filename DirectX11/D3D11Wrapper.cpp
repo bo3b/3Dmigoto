@@ -1238,8 +1238,8 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	ID3D11DeviceContext *retContext = ppImmediateContext ? *ppImmediateContext : nullptr;
 	IDXGISwapChain *retSwapChain = ppSwapChain ? *ppSwapChain : nullptr;
 
-	LogInfo("  D3D11CreateDeviceAndSwapChain returned device handle = %p, context handle = %p, swap chain = %p\n",
-		retDevice, retContext, retSwapChain);
+	LogInfo("  D3D11CreateDeviceAndSwapChain returned device handle = %p, context handle = %p, swap chain = %p\n", retDevice, retContext, retSwapChain);
+
 	analyse_iunknown(retDevice);
 	analyse_iunknown(retContext);
 	analyse_iunknown(retSwapChain);
@@ -1248,73 +1248,74 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	ShowDebugInfo(retDevice);
 #endif
 
-	if (dm)
+    HackerDeviceDirectMode* device_wrap_dm = nullptr;
+    HackerDevice*           device_wrap    = nullptr;
+    HackerSwapChain*        swapchain_wrap = nullptr;
+    if (dm)
+        device_wrap_dm = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
+    else
+        device_wrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
+
+	if (dm && retSwapChain)
 	{
-		HackerDeviceDirectMode* deviceWrap = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
-
-        if (G->gDirectMode == Nvidia_DX9 && retSwapChain)
+        if (G->gDirectMode == Nvidia_DX9)
         {
-            hr = deviceWrap->InitD3D9Ex(dx9_device);
+            hr = device_wrap_dm->InitD3D9Ex(dx9_device);
             if (FAILED(hr))
+            {
 				LogInfo("  failed InitD3D9Ex = %x\n", hr);
+                return E_FAIL;
+            }
 
-            HackerSwapChainD3D9* wrapped_swap_chain = wrap_swap_chain_d3d9(deviceWrap, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
-            if (wrapped_swap_chain == nullptr)
+            swapchain_wrap = wrap_swap_chain_d3d9(device_wrap_dm, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+            if (swapchain_wrap == nullptr)
             {
                 LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed\n");
                 return E_FAIL;
             }
-			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
-            *ppSwapChain = wrapped_swap_chain;
-    	    LogInfo("-> HackerSwapChainD3D9 = %p wrapper of ppSwapChain = %p\n", wrapped_swap_chain, retSwapChain);
         }
-        else if (G->gDirectMode == DirectMode::Katanga_VR && retSwapChain)
+        else if (G->gDirectMode == DirectMode::Katanga_VR)
         {
-            HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(deviceWrap, deviceWrap->GetHackerContext(), pSwapChainDesc, retSwapChain);
-
-		    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
-            *ppSwapChain = katanga;
-
-    	    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retSwapChain);
+            swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+            if (swapchain_wrap == nullptr)
+            {
+                LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainKatanga failed\n");
+                return E_FAIL;
+            }
         }
         else
         {
-            HackerSwapChainDirectMode* wrapped = wrap_swap_chain(deviceWrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
-			if (wrapped == nullptr)
+            swapchain_wrap = wrap_swap_chain(device_wrap_dm, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+			if (swapchain_wrap == nullptr)
             {
-                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChainDirectMode failed\n");
+                LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainDirectMode failed\n");
                 return E_FAIL;
             }
-
-            // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
-            *ppSwapChain = wrapped;
-
-    	    LogInfo("-> HackerSwapChainDirectMode = %p wrapper of ppSwapChain = %p\n", wrapped, retSwapChain);
         }
 	}
     else  // non-DM, normal 3Dmigoto
     {
-        HackerDevice*    deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
-        HackerSwapChain* wrapped    = wrap_swap_chain(deviceWrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
-        if (wrapped == nullptr)
+        swapchain_wrap = wrap_swap_chain(device_wrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+        if (swapchain_wrap == nullptr)
         {
             LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
             return E_FAIL;
         }
+    }
+	
+	if (pSwapChainDesc != nullptr)
+	    *pSwapChainDesc = origSwapChainDesc;
 
-        // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
-        *ppSwapChain = wrapped;
-
-        LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", wrapped, retSwapChain);
+    // Successfully created a HackerSwapChain wrap.  Return this to the game.
+    if (retSwapChain != nullptr)
+    {
+        *ppSwapChain = swapchain_wrap;
+	    LogInfo("-> %s@%p wrapper of ppSwapChain = %p)\n", type_name(swapchain_wrap), swapchain_wrap, retSwapChain);
     }
 
-	if (pSwapChainDesc != nullptr)
-	{
-	    LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", hr);
-	    *pSwapChainDesc = origSwapChainDesc;
-	}
+    LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n", hr);
 
-	return hr;
+    return hr;
 }
 
 // -----------------------------------------------------------------------------------------------
