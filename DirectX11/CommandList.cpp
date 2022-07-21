@@ -7617,7 +7617,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 				if (G->bb_is_upscaling_bb)
 					mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 				else
-					mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+					mHackerSwapChain->GetOrigSwapChain()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			}
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to swap chain\n");
@@ -7628,7 +7628,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(
 		{
 			HackerSwapChain* mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 			if (mHackerSwapChain)
-				mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+				mHackerSwapChain->GetOrigSwapChain()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to real swap chain\n");
 		}

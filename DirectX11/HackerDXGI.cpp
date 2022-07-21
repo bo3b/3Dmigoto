@@ -439,7 +439,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 	//ID3D11Texture2D *back_buffer_right = nullptr;
 	HRESULT hr = E_FAIL;
 
-	hr = mOrigSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+	hr = mOrigSwapChain->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr)) {
 		LogInfo(" failed to get back buffer \n");
 		return;
@@ -669,13 +669,13 @@ void HackerSwapChain::Delete()
 	if (mHackerContext)
 		mHackerContext->Release();
 
-	if (last_fullscreen_swap_chain == mOrigSwapChain1)
+	if (last_fullscreen_swap_chain == mOrigSwapChain)
 		last_fullscreen_swap_chain = NULL;
 }
 HackerSwapChain::HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)//, UINT OrigBufferCount)
 	//: mOrigBufferCount(OrigBufferCount)//, mOrigSwapEffect(OrigSwapEffect)
 {
-	mOrigSwapChain1 = pSwapChain;
+	mOrigSwapChain = pSwapChain;
 
 	mHackerDevice =pDevice;
 	mHackerContext =pContext;
@@ -741,7 +741,7 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDev
 	try {
 		// Create Overlay class that will be responsible for drawing any text
 		// info over the game. Using the Hacker Device and Context we gave the game.
-		mOverlay = new Overlay(mHackerDevice, mHackerContext, mOrigSwapChain1);
+		mOverlay = new Overlay(mHackerDevice, mHackerContext, mOrigSwapChain);
 		//mHackerDeviceDM->migotoResourceCount += 16;
 	}
 	catch (...) {
@@ -756,7 +756,7 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirect
 {
 	mHackerDevice = pDevice;
 	mHackerContext = pContext;
-	mOrigSwapChain1 = pSwapChain;
+	mOrigSwapChain = pSwapChain;
 }
 void HackerSwapChain::DrawOverlay()
 {
@@ -1217,7 +1217,7 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 	try {
 		// Create Overlay class that will be responsible for drawing any text
 		// info over the game. Using the Hacker Device and Context we gave the game.
-		mOverlay = new OverlayDM(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain1);
+		mOverlay = new OverlayDM(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
 	}
 	catch (...) {
 		LogInfo("  *** Failed to create Overlay. Exception caught.\n");
@@ -1265,7 +1265,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
-		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		HRESULT hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
 		if (SUCCEEDED(hr))
@@ -1288,7 +1288,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			RegisterClassEx(&wc);
 			UINT actualWidth = pFakeSwapChainDesc->BufferDesc.Width;
 			UINT actualHeight = pFakeSwapChainDesc->BufferDesc.Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain);
 			// create the window and use the result as the handle
 			fakeHwnd = CreateWindowEx(NULL,
 				L"Geo11DummyWindow",    // name of the window class
@@ -1346,7 +1346,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
 		IDXGIFactory2* pFactory = nullptr;
-		HRESULT hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		HRESULT hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 			hr = fnOrigCreateDXGIFactory2(0, IID_PPV_ARGS(&pFactory));
 		if (SUCCEEDED(hr))
@@ -1370,7 +1370,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 			RegisterClassEx(&wc);
 			UINT actualWidth = pFakeSwapChainDesc->Width;
 			UINT actualHeight = pFakeSwapChainDesc->Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain);
 			// create the window and use the result as the handle
 			fakeHwnd = CreateWindowEx(NULL,
 				L"Geo11DummyWindow",    // name of the window class
@@ -1462,7 +1462,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** 
 	}
 
 
-	HRESULT hr = mOrigSwapChain1->QueryInterface(riid, ppvObject);
+	HRESULT hr = mOrigSwapChain->QueryInterface(riid, ppvObject);
 	if (FAILED(hr) || !*ppvObject)
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
@@ -1479,7 +1479,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** 
 	// object they desire, the vtable is not going to match.
 
 	IUnknown* unk_this;
-	HRESULT hr_this = mOrigSwapChain1->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
+	HRESULT hr_this = mOrigSwapChain->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
 
 	IUnknown* unk_ppvObject;
 	HRESULT hr_ppvObject = reinterpret_cast<IUnknown*>(*ppvObject)->QueryInterface(__uuidof(IUnknown), (void**)&unk_ppvObject);
@@ -1493,7 +1493,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** 
 		unk_this->Release();
 		unk_ppvObject->Release();
 
-		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain1);
+		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain);
 		return hr;
 	}
 
@@ -1503,7 +1503,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::QueryInterface(REFIID riid, void** 
 
 ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 {
-	ULONG ulRef = mOrigSwapChain1->Release();
+	ULONG ulRef = mOrigSwapChain->Release();
 	LogInfo("HackerSwapChainDirectMode::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 
 	if (ulRef <= 0)
@@ -1584,7 +1584,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::GetDevice(REFIID riid, void** ppDev
 			return S_OK;
 		}
 	}
-	HRESULT hr = mOrigSwapChain1->GetDevice(riid, ppDevice);
+	HRESULT hr = mOrigSwapChain->GetDevice(riid, ppDevice);
 	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
 	return hr;
 }
@@ -1625,7 +1625,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
             SyncInterval = G->SYNC_INTERVAL;
         if (G->PRESENT_FLAGS != -1)
             Flags = G->PRESENT_FLAGS;
-        hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+        hr = mOrigSwapChain->Present(SyncInterval, Flags);
     }
     //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
@@ -1671,7 +1671,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 	//return Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
-	//	return mOrigSwapChain1->Present(SyncInterval, Flags);
+	//	return mOrigSwapChain->Present(SyncInterval, Flags);
 	//	});
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffer, REFIID riid, void ** ppSurface)
@@ -1692,11 +1692,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetBuffer(UINT Buffe
 		else {
 			hr = back_buffer->mOrigTexture2D->QueryInterface(riid, ppSurface);
 			if (FAILED(hr))
-				hr = mOrigSwapChain1->GetBuffer(Buffer, riid, ppSurface);
+				hr = mOrigSwapChain->GetBuffer(Buffer, riid, ppSurface);
 		}
 	}
 	else
-		hr = mOrigSwapChain1->GetBuffer(Buffer, riid, ppSurface);
+		hr = mOrigSwapChain->GetBuffer(Buffer, riid, ppSurface);
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -1757,7 +1757,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
 		get_tls()->upscaling_hooks_armed = false;
-		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+		HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		if (SUCCEEDED(hr))
 		{
 			if (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
@@ -1819,7 +1819,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		{
 			//UINT actualWidth = Width;
 			//UINT actualHeight = Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain);
 			if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 			{
 				//G->GAME_INTERNAL_WIDTH = actualWidth;
@@ -1843,7 +1843,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
 				LogInfo("    failed to force stereo creation mode for direct mode.\n");
 		}
-		HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+		HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (SUCCEEDED(hr))
 		{
 			if (mFakeSwapChain1) {
@@ -1862,7 +1862,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		if (SUCCEEDED(hr)) {
 			//UINT actualWidth = Width;
 			//UINT actualHeight = Height;
-			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+			ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain);
 			//G->GAME_INTERNAL_WIDTH = actualWidth;
 			//G->GAME_INTERNAL_HEIGHT = actualHeight;
 			ProcessResolution(actualWidth, actualHeight);
@@ -1934,7 +1934,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	//get_tls()->upscaling_hooks_armed = false;
-	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	HRESULT hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
 	//get_tls()->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
@@ -1971,10 +1971,10 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 }
-IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain1()
+IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain()
 {
-	LogDebug("HackerSwapChain::GetOrigSwapChain returns %p\n", mOrigSwapChain1);
-	return mOrigSwapChain1;
+	LogDebug("HackerSwapChain::GetOrigSwapChain returns %p\n", mOrigSwapChain);
+	return mOrigSwapChain;
 }
 
 // -----------------------------------------------------------------------------
@@ -3118,7 +3118,7 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 {
 	LogInfo("HackerSwapChain::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	HRESULT hr = mOrigSwapChain1->QueryInterface(riid, ppvObject);
+	HRESULT hr = mOrigSwapChain->QueryInterface(riid, ppvObject);
 	if (FAILED(hr) || !*ppvObject)
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
@@ -3155,7 +3155,7 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 	}
 
 	IUnknown* unk_this;
-	HRESULT hr_this = mOrigSwapChain1->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
+	HRESULT hr_this = mOrigSwapChain->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
 
 	IUnknown* unk_ppvObject;
 	HRESULT hr_ppvObject = reinterpret_cast<IUnknown*>(*ppvObject)->QueryInterface(__uuidof(IUnknown), (void**)&unk_ppvObject);
@@ -3169,7 +3169,7 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 		unk_this->Release();
 		unk_ppvObject->Release();
 
-		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain1);
+		LogInfo("  return HackerSwapChain(%s@%p) wrapper of %p\n", type_name(this), this, mOrigSwapChain);
 		return hr;
 	}
 
@@ -3179,14 +3179,14 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 
 STDMETHODIMP_(ULONG) HackerSwapChain::AddRef(THIS)
 {
-	ULONG ulRef = mOrigSwapChain1->AddRef();
+	ULONG ulRef = mOrigSwapChain->AddRef();
 	LogInfo("HackerSwapChain::AddRef(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 	return ulRef;
 }
 
 STDMETHODIMP_(ULONG) HackerSwapChain::Release(THIS)
 {
-	ULONG ulRef = mOrigSwapChain1->Release();
+	ULONG ulRef = mOrigSwapChain->Release();
 	LogInfo("HackerSwapChain::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 
 	if (ulRef <= 0)
@@ -3225,7 +3225,7 @@ STDMETHODIMP HackerSwapChain::SetPrivateData(THIS_
 	LogInfo("HackerSwapChain::SetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
-	HRESULT hr = mOrigSwapChain1->SetPrivateData(Name, DataSize, pData);
+	HRESULT hr = mOrigSwapChain->SetPrivateData(Name, DataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3238,7 +3238,7 @@ STDMETHODIMP HackerSwapChain::SetPrivateDataInterface(THIS_
 {
 	LogInfo("HackerSwapChain::SetPrivateDataInterface(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
-	HRESULT hr = mOrigSwapChain1->SetPrivateDataInterface(Name, pUnknown);
+	HRESULT hr = mOrigSwapChain->SetPrivateDataInterface(Name, pUnknown);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3253,7 +3253,7 @@ STDMETHODIMP HackerSwapChain::GetPrivateData(THIS_
 {
 	LogInfo("HackerSwapChain::GetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
-	HRESULT hr = mOrigSwapChain1->GetPrivateData(Name, pDataSize, pData);
+	HRESULT hr = mOrigSwapChain->GetPrivateData(Name, pDataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3280,7 +3280,7 @@ STDMETHODIMP HackerSwapChain::GetParent(THIS_
 {
 	LogInfo("HackerSwapChain::GetParent(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	HRESULT hr = mOrigSwapChain1->GetParent(riid, ppParent);
+	HRESULT hr = mOrigSwapChain->GetParent(riid, ppParent);
 	if (FAILED(hr))
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppParent);
@@ -3302,7 +3302,7 @@ STDMETHODIMP HackerSwapChain::GetDevice(
 {
 	LogDebug("HackerSwapChain::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	HRESULT hr = mOrigSwapChain1->GetDevice(riid, ppDevice);
+	HRESULT hr = mOrigSwapChain->GetDevice(riid, ppDevice);
 	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
 	return hr;
 }
@@ -3336,7 +3336,7 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
         SyncInterval = G->SYNC_INTERVAL;
     if (G->PRESENT_FLAGS != -1)
         Flags = G->PRESENT_FLAGS;
-	HRESULT hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	HRESULT hr = mOrigSwapChain->Present(SyncInterval, Flags);
 	
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		if (profiling)
@@ -3372,7 +3372,7 @@ STDMETHODIMP HackerSwapChain::GetBuffer(THIS_
 {
 	LogDebug("HackerSwapChain::GetBuffer(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	HRESULT hr = mOrigSwapChain1->GetBuffer(Buffer, riid, ppSurface);
+	HRESULT hr = mOrigSwapChain->GetBuffer(Buffer, riid, ppSurface);
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -3401,16 +3401,16 @@ STDMETHODIMP HackerSwapChain::SetFullscreenState(THIS_
 	}
 
 	//if (pTarget)	
-	//	hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget->m_pOutput);
+	//	hr = mOrigSwapChain->SetFullscreenState(Fullscreen, pTarget->m_pOutput);
 	//else
-	//	hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, 0);
+	//	hr = mOrigSwapChain->SetFullscreenState(Fullscreen, 0);
 
 	if (Fullscreen)
-		last_fullscreen_swap_chain = mOrigSwapChain1;
+		last_fullscreen_swap_chain = mOrigSwapChain;
 	//WINDOWINFO info;
 	//real_GetWindowInfo(G->hWnd, &info);
 	//LogInfo("before style - %i, styleex - %i , x - %i, y - %i\n", info.dwStyle, info.dwExStyle, info.rcWindow.left, info.rcWindow.top);
-	HRESULT hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
+	HRESULT hr = mOrigSwapChain->SetFullscreenState(Fullscreen, pTarget);
 	//real_GetWindowInfo(G->hWnd, &info);
 	//LogInfo("after style - %i, styleex - %i , x - %i, y - %i\n", info.dwStyle, info.dwExStyle, info.rcWindow.left, info.rcWindow.top);
 	LogInfo("  returns %x\n", hr);
@@ -3426,7 +3426,7 @@ STDMETHODIMP HackerSwapChain::GetFullscreenState(THIS_
 	LogDebug("HackerSwapChain::GetFullscreenState(%s@%p) called\n", type_name(this), this);
 
 	//IDXGIOutput *origOutput;
-	//HRESULT hr = mOrigSwapChain1->GetFullscreenState(pFullscreen, &origOutput);
+	//HRESULT hr = mOrigSwapChain->GetFullscreenState(pFullscreen, &origOutput);
 	//if (hr == S_OK)
 	//{
 	//	*ppTarget = IDXGIOutput::GetDirectOutput(origOutput);
@@ -3434,7 +3434,7 @@ STDMETHODIMP HackerSwapChain::GetFullscreenState(THIS_
 	//	if (ppTarget) LogInfo("  returns target IDXGIOutput = %x, wrapper = %x\n", origOutput, *ppTarget);
 	//}
 
-	HRESULT hr = mOrigSwapChain1->GetFullscreenState(pFullscreen, ppTarget);
+	HRESULT hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
 	LogDebug("  returns fullscreen - %i, target = %p, result = %x\n", pFullscreen ? *pFullscreen : 0, ppTarget ? *ppTarget : 0 , hr);
 	return hr;
 }
@@ -3445,7 +3445,7 @@ STDMETHODIMP HackerSwapChain::GetDesc(THIS_
 {
 	LogDebug("HackerSwapChain::GetDesc(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = mOrigSwapChain1->GetDesc(pDesc);
+	HRESULT hr = mOrigSwapChain->GetDesc(pDesc);
 
 	if (hr == S_OK)
 	{
@@ -3470,7 +3470,7 @@ STDMETHODIMP HackerSwapChain::ResizeBuffers(THIS_
 	LogInfo("HackerSwapChain::ResizeBuffers(%s@%p) called\n", type_name(this), this);
 
 	ProcessResolution(Width, Height);
-	HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags); 
+	HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags); 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3508,7 +3508,7 @@ STDMETHODIMP HackerSwapChain::ResizeTarget(THIS_
 	memcpy(&new_desc, pNewTargetParameters, sizeof(DXGI_MODE_DESC));
 	ForceDisplayMode(&new_desc);
 
-	HRESULT hr = mOrigSwapChain1->ResizeTarget(&new_desc);
+	HRESULT hr = mOrigSwapChain->ResizeTarget(&new_desc);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3518,7 +3518,7 @@ STDMETHODIMP HackerSwapChain::GetContainingOutput(THIS_
 	_Out_  IDXGIOutput **ppOutput)
 {
 	LogInfo("HackerSwapChain::GetContainingOutput(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetContainingOutput(ppOutput);
+	HRESULT hr = mOrigSwapChain->GetContainingOutput(ppOutput);
 	LogInfo("  returns result = %#x\n", hr);
 	return hr;
 }
@@ -3528,7 +3528,7 @@ STDMETHODIMP HackerSwapChain::GetFrameStatistics(THIS_
 	_Out_  DXGI_FRAME_STATISTICS *pStats)
 {
 	LogInfo("HackerSwapChain::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetFrameStatistics(pStats);
+	HRESULT hr = mOrigSwapChain->GetFrameStatistics(pStats);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3538,7 +3538,7 @@ STDMETHODIMP HackerSwapChain::GetLastPresentCount(THIS_
 	_Out_  UINT *pLastPresentCount)
 {
 	LogInfo("HackerSwapChain::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetLastPresentCount(pLastPresentCount);
+	HRESULT hr = mOrigSwapChain->GetLastPresentCount(pLastPresentCount);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3557,7 +3557,7 @@ STDMETHODIMP HackerSwapChain::GetDesc1(THIS_
 {
 	LogInfo("HackerSwapChain::GetDesc1(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = mOrigSwapChain1->GetDesc1(pDesc);
+	HRESULT hr = mOrigSwapChain->GetDesc1(pDesc);
 	if (hr == S_OK)
 	{
 		if (pDesc) LogInfo("  returns Stereo = %d\n", pDesc->Stereo);
@@ -3575,7 +3575,7 @@ STDMETHODIMP HackerSwapChain::GetFullscreenDesc(THIS_
 {
 	LogInfo("HackerSwapChain::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = mOrigSwapChain1->GetFullscreenDesc(pDesc);
+	HRESULT hr = mOrigSwapChain->GetFullscreenDesc(pDesc);
 	if (hr == S_OK)
 	{
 		if (pDesc) LogInfo("  returns Windowed = %d\n", pDesc->Windowed);
@@ -3592,7 +3592,7 @@ STDMETHODIMP HackerSwapChain::GetHwnd(THIS_
 	_Out_  HWND *pHwnd)
 {
 	LogInfo("HackerSwapChain::GetHwnd(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetHwnd(pHwnd);
+	HRESULT hr = mOrigSwapChain->GetHwnd(pHwnd);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3605,7 +3605,7 @@ STDMETHODIMP HackerSwapChain::GetCoreWindow(THIS_
 {
 	LogInfo("HackerSwapChain::GetCoreWindow(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(refiid).c_str());
 
-	HRESULT hr = mOrigSwapChain1->GetCoreWindow(refiid, ppUnk);
+	HRESULT hr = mOrigSwapChain->GetCoreWindow(refiid, ppUnk);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3642,7 +3642,7 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 	//G->upscaling_hooks_enabled = false;
-	HRESULT hr = mOrigSwapChain1->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	HRESULT hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
 	//G->upscaling_hooks_enabled = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
@@ -3671,7 +3671,7 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 STDMETHODIMP_(BOOL) HackerSwapChain::IsTemporaryMonoSupported(THIS)
 {
 	LogInfo("HackerSwapChain::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
-	BOOL ret = mOrigSwapChain1->IsTemporaryMonoSupported();
+	BOOL ret = mOrigSwapChain->IsTemporaryMonoSupported();
 	LogInfo("  returns %d\n", ret);
 	return ret;
 }
@@ -3681,7 +3681,7 @@ STDMETHODIMP HackerSwapChain::GetRestrictToOutput(THIS_
 	_Out_  IDXGIOutput **ppRestrictToOutput)
 {
 	LogInfo("HackerSwapChain::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetRestrictToOutput(ppRestrictToOutput);
+	HRESULT hr = mOrigSwapChain->GetRestrictToOutput(ppRestrictToOutput);
 	LogInfo("  returns result = %x, handle = %p\n", hr, *ppRestrictToOutput);
 	return hr;
 }
@@ -3691,7 +3691,7 @@ STDMETHODIMP HackerSwapChain::SetBackgroundColor(THIS_
 	_In_  const DXGI_RGBA *pColor)
 {
 	LogInfo("HackerSwapChain::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->SetBackgroundColor(pColor);
+	HRESULT hr = mOrigSwapChain->SetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3701,7 +3701,7 @@ STDMETHODIMP HackerSwapChain::GetBackgroundColor(THIS_
 	_Out_  DXGI_RGBA *pColor)
 {
 	LogInfo("HackerSwapChain::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetBackgroundColor(pColor);
+	HRESULT hr = mOrigSwapChain->GetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3711,7 +3711,7 @@ STDMETHODIMP HackerSwapChain::SetRotation(THIS_
 	_In_  DXGI_MODE_ROTATION Rotation)
 {
 	LogInfo("HackerSwapChain::SetRotation(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->SetRotation(Rotation);
+	HRESULT hr = mOrigSwapChain->SetRotation(Rotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3721,7 +3721,7 @@ STDMETHODIMP HackerSwapChain::GetRotation(THIS_
 	_Out_  DXGI_MODE_ROTATION *pRotation)
 {
 	LogInfo("HackerSwapChain::GetRotation(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = mOrigSwapChain1->GetRotation(pRotation);
+	HRESULT hr = mOrigSwapChain->GetRotation(pRotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -3738,7 +3738,7 @@ STDMETHODIMP HackerSwapChain::GetRotation(THIS_
 // game that will crash without it.  The original object will still be stored as
 // a downlevel IDXGISwapChain1 as passed back during creation, but these calls
 // will be called if the game uses them.  Rather than update all uses of the
-// mOrigSwapChain1, we'll just query here for the uplevel object.
+// mOrigSwapChain, we'll just query here for the uplevel object.
 
 STDMETHODIMP HackerSwapChain::SetSourceSize(THIS_
     UINT Width,
@@ -3746,7 +3746,7 @@ STDMETHODIMP HackerSwapChain::SetSourceSize(THIS_
 {
 	LogInfo("HackerSwapChain::SetSourceSize(%s@%p) called\n", type_name(this), this);
     IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->SetSourceSize(Width, Height);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3760,7 +3760,7 @@ STDMETHODIMP HackerSwapChain::GetSourceSize(THIS_
 {
 	LogInfo("HackerSwapChain::GetSourceSize(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->GetSourceSize(pWidth, pHeight);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3771,7 +3771,7 @@ STDMETHODIMP HackerSwapChain::SetMaximumFrameLatency(THIS_
 {
 	LogInfo("HackerSwapChain::SetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->SetMaximumFrameLatency(MaxLatency);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3783,7 +3783,7 @@ STDMETHODIMP HackerSwapChain::GetMaximumFrameLatency(THIS_
 {
 	LogInfo("HackerSwapChain::GetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->GetMaximumFrameLatency(pMaxLatency);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3793,7 +3793,7 @@ HANDLE STDMETHODCALLTYPE HackerSwapChain::GetFrameLatencyWaitableObject(THIS)
 {
 	LogInfo("HackerSwapChain::GetFrameLatencyWaitableObject(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HANDLE handle = swapChain2->GetFrameLatencyWaitableObject();
 	LogInfo("  returns result = %p\n", handle);
 	return handle;
@@ -3804,7 +3804,7 @@ STDMETHODIMP HackerSwapChain::SetMatrixTransform(THIS_
 {
 	LogInfo("HackerSwapChain::SetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->SetMatrixTransform(pMatrix);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3816,7 +3816,7 @@ STDMETHODIMP HackerSwapChain::GetMatrixTransform(THIS_
 {
 	LogInfo("HackerSwapChain::GetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	IDXGISwapChain2* swapChain2;
-    mOrigSwapChain1->QueryInterface(IID_PPV_ARGS(&swapChain2));
+    mOrigSwapChain->QueryInterface(IID_PPV_ARGS(&swapChain2));
 	HRESULT hr = swapChain2->GetMatrixTransform(pMatrix);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -3911,7 +3911,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC* pFakeSwa
 		D3D11_TEXTURE2D_DESC fake_buffer_desc;
 		HRESULT hr = E_FAIL;
 		ID3D11Texture2D *back_buffer = nullptr;
-		hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+		hr = mOrigSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 		if (FAILED(hr))
 			LogDebug(" failed to get back buffer \n");
 		else {
@@ -3941,7 +3941,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC* pFakeSwa
 	{
 		IDXGIFactory *pFactory = nullptr;
 
-		hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_DIRE, "HackerUpscalingSwapChain::createRenderTarget failed to get DXGIFactory\n");
@@ -4006,7 +4006,7 @@ void HackerUpscalingSwapChain::CreateRenderTarget(DXGI_SWAP_CHAIN_DESC1* pFakeSw
 	{
 		IDXGIFactory2 *pFactory = nullptr;
 
-		hr = mOrigSwapChain1->GetParent(IID_PPV_ARGS(&pFactory));
+		hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_DIRE, "HackerUpscalingSwapChain::createRenderTarget failed to get DXGIFactory2\n");
@@ -4077,7 +4077,7 @@ HRESULT HackerUpscalingSwapChain::CreateRenderTargetTexture(DXGI_SWAP_CHAIN_DESC
 
 	D3D11_TEXTURE2D_DESC fake_buffer_desc;
 	ID3D11Texture2D* back_buffer = nullptr;
-	hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+	hr = mOrigSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr))
 		LogDebug(" failed to get back buffer \n");
 	else {
@@ -4106,7 +4106,7 @@ HRESULT HackerUpscalingSwapChain::CreateRenderTargetTexture(DXGI_SWAP_CHAIN_DESC
 
 ULONG __stdcall HackerUpscalingSwapChain::Release(void)
 {
-	ULONG ulRef = mOrigSwapChain1->Release();
+	ULONG ulRef = mOrigSwapChain->Release();
 	LogInfo("HackerSwapChain::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 
 	if (ulRef <= 0)
@@ -4169,7 +4169,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	bool fullscreen = Fullscreen;
 	BOOL previous_state = FALSE;
 	IDXGIOutput* target = nullptr;
-	mOrigSwapChain1->GetFullscreenState(&previous_state, &target);
+	mOrigSwapChain->GetFullscreenState(&previous_state, &target);
 
 	if (target)
 		target->Release();
@@ -4242,11 +4242,11 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 	}
 	if (G->SCREEN_UPSCALING == 2)
 	{
-		hr = mOrigSwapChain1->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
+		hr = mOrigSwapChain->SetFullscreenState(TRUE, pTarget); // Witcher seems to require forcing the fullscreen
 		fullscreen = true;
 	}
 	else
-		hr = mOrigSwapChain1->SetFullscreenState(Fullscreen, pTarget);
+		hr = mOrigSwapChain->SetFullscreenState(Fullscreen, pTarget);
 	if (SUCCEEDED(hr))
 	{
 		if (fullscreen != previous_state)
@@ -4316,7 +4316,7 @@ STDMETHODIMP HackerUpscalingSwapChain::GetDesc(THIS_
 {
 	LogDebug("HackerUpscalingSwapChain::GetDesc(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = mOrigSwapChain1->GetDesc(pDesc);
+	HRESULT hr = mOrigSwapChain->GetDesc(pDesc);
 
 	if (hr == S_OK)
 	{
@@ -4379,7 +4379,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 
 	}
 
-	HRESULT hr = mOrigSwapChain1->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
+	HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 
 	if (mFakeBackBuffer) // UPSCALE_MODE 0
 	{
@@ -4391,7 +4391,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 		D3D11_TEXTURE2D_DESC fd;
 		//mFakeBackBuffer->GetDesc(&fd);
 		ID3D11Texture2D* back_buffer = nullptr;
-		hr = mOrigSwapChain1->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
+		hr = mOrigSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 		if (FAILED(hr))
 			LogDebug(" failed to get back buffer \n");
 		else {
@@ -4467,7 +4467,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeBuffers(THIS_
 				//SendMessage(G->hWnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT));
 			}
 		}
-		ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain1);
+		ActualOrigSwapChainWidthHeight(&actualWidth, &actualHeight, mOrigSwapChain);
 		if (heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 			ProcessResolution(actualWidth, actualHeight);
 	}
@@ -4543,7 +4543,7 @@ STDMETHODIMP HackerUpscalingSwapChain::ResizeTarget(THIS_
 		// itself will call that and we want it to get the real
 		// resolution. Fixes upscaling in ARK: Survival Evolved
 		get_tls()->upscaling_hooks_armed = false;
-		hr = mOrigSwapChain1->ResizeTarget(&md);
+		hr = mOrigSwapChain->ResizeTarget(&md);
 		get_tls()->upscaling_hooks_armed = true;
 	}
 	if (SUCCEEDED(hr))

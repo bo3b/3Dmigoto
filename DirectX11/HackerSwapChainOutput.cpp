@@ -447,7 +447,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
         SyncInterval = G->SYNC_INTERVAL;
     if (G->PRESENT_FLAGS != -1)
         Flags = G->PRESENT_FLAGS;
-	hr = mOrigSwapChain1->Present(SyncInterval, Flags);
+	hr = mOrigSwapChain->Present(SyncInterval, Flags);
     if (hr == DXGI_STATUS_OCCLUDED)
         hr = S_OK;
 
@@ -595,7 +595,7 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
     LogInfo("  pFullscreen: %p, ppTarget: %p\n", pFullscreen, ppTarget);
 
     HRESULT hr;
-	hr = mOrigSwapChain1->GetFullscreenState(pFullscreen, ppTarget);
+	hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
 
     D3DPRESENT_PARAMETERS params;
     mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
@@ -721,7 +721,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
     d3dDebug->Release();
 #endif
 	
-	hr = mOrigSwapChain1->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+	hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     if (FAILED(hr))
         LogInfo("  ResizeBuffers failed = %x\n", hr);
 
@@ -809,7 +809,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
         mHackerDeviceDM->BindD3D9();
     }
 
-    hr = mOrigSwapChain1->ResizeTarget(pNewTargetParameters);
+    hr = mOrigSwapChain->ResizeTarget(pNewTargetParameters);
 
     LogInfo("  returns result = %x\n", hr);
     return hr;

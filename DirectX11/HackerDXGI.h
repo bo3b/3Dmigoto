@@ -31,7 +31,8 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1* pDesc, const DXGI_SWAP_C
 class HackerSwapChain : public IDXGISwapChain1
 {
 protected:
-	IDXGISwapChain1 *mOrigSwapChain1;
+	IDXGISwapChain1 *mOrigSwapChain;
+
 	HackerDevice* mHackerDevice;
 	HackerContext* mHackerContext;
 	void ProcessResolution(UINT Width, UINT Height);
@@ -44,14 +45,14 @@ public:
 	std::vector<HackerTexture2D*> mHackerBackBuffers;*/
 	HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
 	HackerSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext);
-	HackerSwapChain() : mOrigSwapChain1(nullptr), mOverlay(nullptr) {};
+	HackerSwapChain() : mOrigSwapChain(nullptr), mOverlay(nullptr) {};
 
 	void DrawOverlay();
 	//~HackerSwapChain() {};
 
 	void FrameActions() {};
 	
-	IDXGISwapChain1* GetOrigSwapChain1();
+	IDXGISwapChain1* GetOrigSwapChain();
 	void UpdateStereoParams();
 	template<class HackerDevice, class HackerContext, class SwapChain, class Overlay>
 	void RunFrameActions();

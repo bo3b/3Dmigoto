@@ -299,7 +299,7 @@ static void SimpleScreenShot(HackerDevice *pDevice, HashType hash, char *shaderT
 	if (FAILED(hr))
 		LogInfo("*** Overlay call CoInitializeEx failed: %d\n", hr);
 
-	hr = mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBuffer);
+	hr = mHackerSwapChain->GetOrigSwapChain()->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBuffer);
 	if (SUCCEEDED(hr))
 	{
 		swprintf_s(fullName, MAX_PATH, L"%ls\\%0*llx-%S.jpg", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, hash_len, (UINT64)hash, shaderType);

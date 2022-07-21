@@ -4114,7 +4114,7 @@ static void ForceFullScreen(HackerDevice *device, void *private_data)
 		return;
 	}
 
-	swap_chain = mHackerSwapChain->GetOrigSwapChain1();
+	swap_chain = mHackerSwapChain->GetOrigSwapChain();
 
 	swap_chain->SetFullscreenState(TRUE, NULL);
 	swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
