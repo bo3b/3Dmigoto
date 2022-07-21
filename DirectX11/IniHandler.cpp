@@ -4105,7 +4105,7 @@ static void ToggleStereoParams(HackerDevice* device, void* private_data)
 static void ForceFullScreen(HackerDevice *device, void *private_data)
 {
 	HackerSwapChain *mHackerSwapChain = device->GetHackerSwapChain();
-	IDXGISwapChain1 *swap_chain;
+	IDXGISwapChain *swap_chain;
 
 	LogInfo("> Switching to exclusive full screen mode\n");
 

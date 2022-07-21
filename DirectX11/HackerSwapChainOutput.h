@@ -26,7 +26,7 @@ public:
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
 
-    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
+    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
 
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
 
@@ -82,7 +82,7 @@ class HackerSwapChainKatanga : public HackerSwapChainDirectMode
     vr_d3d11* mVR;
 
 public:
-    HackerSwapChainKatanga(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc);
+    HackerSwapChainKatanga(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc);
 
 	HRESULT STDMETHODCALLTYPE Present(
 		/* [in] */ UINT SyncInterval,

@@ -23,8 +23,8 @@
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
     // DX9 output.
 
-HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain1* pDX11SwapChain1, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
-    : HackerSwapChainDirectMode(pDX11SwapChain1, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
+HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
+    : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
 {
     mOrigDesc = *pOverrideSwapChainDesc;
 
@@ -895,7 +895,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
     // HelixVision. There is no general solution for VR outside of SBS, and
     // this will be full-SBS.
 
-HackerSwapChainKatanga::HackerSwapChainKatanga(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc)
+HackerSwapChainKatanga::HackerSwapChainKatanga(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc)
     : HackerSwapChainDirectMode(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height)
 {
     mVR = new vr_d3d11(pSwapChain);

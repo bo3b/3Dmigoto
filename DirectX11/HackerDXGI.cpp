@@ -31,7 +31,7 @@
 // IDXGISwapChain1	Platform update	1.2				11.1
 // IDXGISwapChain2	Win8.1			1.3
 // IDXGISwapChain3	Win10			1.4
-// IDXGISwapChain4					1.5
+// IDXGISwapChain4	Win10			1.5
 
 
 // 1-15-18: New approach is keep a strict single-layer policy when wrapping
@@ -364,7 +364,7 @@ void InstallWindowPosHooks()
 	return;
 }
 
-void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain1* pSwapchain)
+void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain* pSwapchain)
 {
 	if (*pWidth > 0 && *pHeight > 0)
 		return;
@@ -686,7 +686,7 @@ void HackerSwapChain::Delete()
 	if (last_fullscreen_swap_chain == mOrigSwapChain)
 		last_fullscreen_swap_chain = NULL;
 }
-HackerSwapChain::HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)//, UINT OrigBufferCount)
+HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)//, UINT OrigBufferCount)
 	//: mOrigBufferCount(OrigBufferCount)//, mOrigSwapEffect(OrigSwapEffect)
 {
 	// The swap chains created by the OS are always either IDXGISwapChain or
@@ -778,7 +778,7 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pDev
 	//mHackerDeviceDM->AddRef();
 	//ULONG test = mHackerDeviceDM->Release();
 }
-HackerSwapChain::HackerSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext)
+HackerSwapChain::HackerSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext)
 {
 	mHackerDevice = pDevice;
 	mHackerContext = pContext;
@@ -1223,7 +1223,7 @@ void HackerSwapChainDirectMode::FrameActions()
 
 		//get_tls()->upscaling_hooks_armed = true;
 }
-void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
+void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
 {
 	mHackerDeviceDM = pHackerDevice;
 	mHackerContextDM = pHackerContext;
@@ -1293,14 +1293,14 @@ void HackerSwapChainDirectMode::Init(IDXGISwapChain1* pSwapChain, HackerDeviceDi
 #endif
 }
 
-HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
+HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
 {
-	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
+	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
@@ -1373,7 +1373,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	CreateFakeBackBufferResources(OrigBufferCount, pFakeSwapChainDesc->BufferDesc.Width, pFakeSwapChainDesc->BufferDesc.Height);
 	CreateRealBackBufferResources();
 }
-HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
+HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
 	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
@@ -1381,7 +1381,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
 {
-	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
+	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
 	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
 	{
@@ -1454,7 +1454,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain1 *pSwapChain
     // Not quite clear what all we need here.
 
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(
-    IDXGISwapChain1*         pSwapChain,
+    IDXGISwapChain*          pSwapChain,
     HackerDeviceDirectMode*  pHackerDeviceDM,
     HackerContextDirectMode* pHackerContextDM,
     DXGI_SWAP_CHAIN_DESC*    pDesc,
@@ -1462,7 +1462,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
     UINT                     height)
     : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height)
 {
-	Init(pSwapChain, pHackerDeviceDM, pHackerContextDM);
+	Init(pHackerDeviceDM, pHackerContextDM);
 
 	CreateFakeBackBufferResources(pDesc->BufferCount, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height);
 	CreateRealBackBufferResources();
@@ -1472,6 +1472,7 @@ void HackerSwapChainDirectMode::DrawOverlay()
 {
 	reinterpret_cast<OverlayDM*>(mOverlay)->DrawOverlay();
 }
+
 
 ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 {
@@ -1943,7 +1944,8 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	get_tls()->upscaling_hooks_armed = true;
 	return hr;
 }
-IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain()
+
+IDXGISwapChain* HackerSwapChain::GetOrigSwapChain()
 {
 	LogDebug("HackerSwapChain::GetOrigSwapChain returns %p\n", mOrigSwapChain);
 	return mOrigSwapChain;
@@ -3137,6 +3139,7 @@ STDMETHODIMP HackerSwapChain::QueryInterface(THIS_
 
 	// When we get a Query here, we need to see if they are asking about the SwapChain
 	// and if so, be sure to return our wrapped version.
+
 	IUnknown* unk_this;
 	HRESULT hr_this = mOrigSwapChain->QueryInterface(__uuidof(IUnknown), (void**)&unk_this);
 
@@ -3599,12 +3602,9 @@ STDMETHODIMP HackerSwapChain::GetCoreWindow(THIS_
 }
 
 
-// IDXGISwapChain1 requires the platform update, but will be the default
-// swap chain we build whenever possible.
-//
-// ToDo: never seen this in action.  Setting to always log.  Once we see
-// it in action and works OK, remove the gLogDebug sets, because debug log
-// is too chatty for Present calls.
+// IDXGISwapChain1::Present1 requires the platform update.
+// But even though we are storing a IDXGISwapChain4, this will of
+// course still work when called.
 
 STDMETHODIMP HackerSwapChain::Present1(THIS_
 	/* [in] */ UINT SyncInterval,
@@ -3869,7 +3869,7 @@ void HackerUpscalingSwapChain::Delete()
 		mFakeBackBuffer->Release();
 }
 
-HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
+HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
 	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0)
@@ -3884,7 +3884,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 *pSwapChain, 
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
-HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 * pSwapChain, HackerDevice * pHackerDevice, HackerContext * pHackerContext, DXGI_SWAP_CHAIN_DESC1 * pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
+HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain * pSwapChain, HackerDevice * pHackerDevice, HackerContext * pHackerContext, DXGI_SWAP_CHAIN_DESC1 * pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
 	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0)
 {
@@ -3897,7 +3897,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1 * pSwapChain,
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 
-HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
+HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext)
 	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr)
 {
@@ -3908,7 +3908,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
 
-HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain1* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
+HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext)
 	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr)
 {
