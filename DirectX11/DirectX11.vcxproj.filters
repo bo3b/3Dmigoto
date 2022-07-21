@@ -177,28 +177,68 @@
     <ResourceCompile Include="DirectX11.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="DirectModeGeometryShaderTemplates.hlsl" />
-    <Text Include="ComputeResolve.hlsl" />
-    <Text Include="dm_auto_convergence.hlsl" />
-    <Text Include="dm_auto_convergence_downscale_coarse.hlsl" />
-    <Text Include="DirectModeShadersD3D9.hlsl" />
-    <Text Include="DirectModeShaders.hlsl" />
+    <Text Include="ComputeResolve.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
+    <Text Include="DirectModeGeometryShaderTemplates.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
+    <Text Include="DirectModeShaders.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
+    <Text Include="DirectModeShadersD3D9.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
+    <Text Include="dm_auto_convergence.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
+    <Text Include="dm_auto_convergence_downscale_coarse.hlsl">
+      <Filter>Shaders</Filter>
+    </Text>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="dm_depth_info_nearest_w.hlsl" />
-    <FxCompile Include="dm_depth_info_downscale_half_max.hlsl" />
-    <FxCompile Include="dm_depth_info.fx" />
-    <FxCompile Include="dm_auto_convergence_uav.hlsl" />
-    <FxCompile Include="dm_depth_info_downscale_half_max_uav.hlsl" />
-    <FxCompile Include="dm_auto_convergence_depth_blend_ps.hlsl" />
-    <FxCompile Include="dm_auto_convergence_depth_blend_vs.hlsl" />
-    <FxCompile Include="dm_auto_convergence_min_32_16.hlsl" />
-    <FxCompile Include="dm_auto_convergence_max_32_16.hlsl" />
-    <FxCompile Include="dm_auto_convergence_min_4_2.hlsl" />
-    <FxCompile Include="dm_auto_convergence_max_4_2.hlsl" />
-    <FxCompile Include="dm_update_sep.hlsl" />
-    <FxCompile Include="dm_update_conv.hlsl" />
-    <FxCompile Include="dm_update_iniparams.hlsl" />
+    <FxCompile Include="dm_auto_convergence_depth_blend_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_depth_blend_vs.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_max_4_2.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_max_32_16.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_min_4_2.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_uav.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_min_32_16.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info.fx">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_downscale_half_max.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_downscale_half_max_uav.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_nearest_w.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_update_conv.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_update_iniparams.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_update_sep.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="SurfaceQueue">
@@ -206,6 +246,9 @@
     </Filter>
     <Filter Include="katangaVR">
       <UniqueIdentifier>{8e5d581b-e53a-4602-b482-d643439883a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{ed6f4331-06dd-4226-9200-a845db14031f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>
