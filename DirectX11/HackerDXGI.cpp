@@ -455,7 +455,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 
 	hr = mOrigSwapChain->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&back_buffer);
 	if (FAILED(hr)) {
-		LogInfo(" failed to get back buffer \n");
+		LogInfo(" failed to get back buffer: \n", hr);
 		return;
 	}
 	HackerBackBuffer* pHackerBackBuffer = nullptr;

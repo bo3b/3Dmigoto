@@ -878,7 +878,7 @@ HackerSwapChainDirectMode* wrap_swap_chain(
 
     Clip(!origSwapChainDesc->Windowed);
     get_tls()->upscaling_hooks_armed = true;
-    LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain1 = %p\n", swap_chain_wrap, pSwapChain);
+    LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swap_chain_wrap, pSwapChain);
 
     return swap_chain_wrap;
 }
@@ -1078,7 +1078,7 @@ static void wrap_factory2_swap_chain_hwd_d3d9(
 	*ppHackerSwapChain = hackerSwapChain;
 	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	get_tls()->upscaling_hooks_armed = true;
-	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, pSwapChain);
+	LogInfo("-> HackerSwapChain = %p wrapper of pSwapChain = %p\n", hackerSwapChain, pSwapChain);
 }
 
 // Normal version for 3Dmigoto, no direct mode.
@@ -1141,7 +1141,7 @@ static void wrap_factory2_swap_chain(
 	*ppSwapChain = hackerSwapChain;
 	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	get_tls()->upscaling_hooks_armed = true;
-	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
+	LogInfo("-> HackerSwapChain = %p wrapper of pSwapChain = %p\n", hackerSwapChain, origSwapChain);
 }
 
 // DM version of wrapping, creates HackerSwapChainDirectMode
@@ -1207,7 +1207,7 @@ static void wrap_factory2_swap_chain(
 	*ppSwapChain = hackerSwapChain;
 	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	get_tls()->upscaling_hooks_armed = true;
-	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n\n", hackerSwapChain, origSwapChain);
+	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", hackerSwapChain, origSwapChain);
 }
 static HRESULT d3d9_swap_chain(HackerDeviceDirectMode *pHackerDevice, _In_ const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_DESC1* pDescCopy, DXGI_SWAP_CHAIN_DESC1* pOrigDescCopy,
 	_Out_  IDXGISwapChain1** ppSwapChain, IDXGIFactory* pFactory,
@@ -1320,7 +1320,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreenCopy = {};
 	DXGI_SWAP_CHAIN_DESC1 origDescCopy = {};
 	
-	LogInfo("*** Hooked IDXGIFactory2::CreateSwapChainForHwnd(%p) called\n", This);
+	LogInfo("\n*** Hooked IDXGIFactory2::CreateSwapChainForHwnd(%p) called\n", This);
 	LogInfo("  Device = %p\n", pDevice);
 	LogInfo("  SwapChain = %p\n", ppSwapChain);
 	LogInfo("  Description1 = %p\n", pDesc);
@@ -1509,7 +1509,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			pDXGIDevice->SetMaximumFrameLatency(2);
 	}*/
 
-	LogInfo("->return result %#x\n", hr);
+	LogInfo("->return result %#x\n\n", hr);
 out_release:
 	if (hackerDevice)
 		hackerDevice->Release();
@@ -1996,7 +1996,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;
 
-    		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);
+    		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of pSwapChain = %p\n", katanga, retChain);
 			}
         }
 		else // not dx9 or VR
