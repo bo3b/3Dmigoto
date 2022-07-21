@@ -1289,10 +1289,10 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
         }
 	}
 	else
-	{
-		HackerDevice* deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
+    {
+        HackerDevice*    deviceWrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 		wrap_swap_chain(deviceWrap, ppSwapChain, pSwapChainDesc, &origSwapChainDesc);
-	}
+    }
 
 	if (pSwapChainDesc != nullptr)
 	{
@@ -1518,7 +1518,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
 
 	if (_stricmp(lpLibFileName, our_name) == 0)
 	{
-		LogInfoW(L"Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
+		LogInfo("Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
 			lpLibFileName, fullPath);
 
 		return fnOrigLoadLibraryExA(fullPath, hFile, dwFlags);
@@ -1541,7 +1541,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
 			strrchr(fullPath, '\\')[1] = '\0';
 			strcat(fullPath, library);
 
-			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+			LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
 				lpLibFileName, fullPath);
 
 			HMODULE ret = fnOrigLoadLibraryExA(fullPath, hFile, dwFlags);
@@ -1549,7 +1549,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
 				return ret;
 		}
 
-		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
+		LogInfo("Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryExA(library, hFile, dwFlags);
 	}
@@ -1578,7 +1578,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
 
 	if (_stricmp(lpLibFileName, our_name) == 0)
 	{
-		LogInfoW(L"Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
+		LogInfo("Hooked_LoadLibraryExW switching to original dll: %s to %s.\n",
 			lpLibFileName, fullPath);
 
 		return fnOrigLoadLibraryA(fullPath);
@@ -1601,7 +1601,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
 			strrchr(fullPath, L'\\')[1] = '\0';
 			strcat(fullPath, library);
 
-			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+			LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
 				lpLibFileName, fullPath);
 
 			HMODULE ret = fnOrigLoadLibraryA(fullPath);
@@ -1609,7 +1609,7 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
 				return ret;
 		}
 
-		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
+		LogInfo("Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryA(library);
 	}
@@ -1838,7 +1838,7 @@ HMODULE __stdcall Hooked_LoadLibraryExA(_In_ LPCSTR lpLibFileName, _Reserved_ HA
 	HMODULE module;
 	static bool hook_enabled = true;
 
-	LogDebugW(L"   Hooked_LoadLibraryExA load: %s.\n", lpLibFileName);
+	LogDebug("   Hooked_LoadLibraryExA load: %s.\n", lpLibFileName);
 	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;
@@ -1897,7 +1897,7 @@ HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
 	HMODULE module;
 	static bool hook_enabled = true;
 
-	LogDebugW(L"   Hooked_LoadLibraryA load: %s.\n", lpLibFileName);
+	LogDebug("   Hooked_LoadLibraryA load: %s.\n", lpLibFileName);
 	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;
