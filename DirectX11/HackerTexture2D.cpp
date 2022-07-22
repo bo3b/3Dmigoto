@@ -1497,3 +1497,11 @@ void HackerBackBuffer::ReleaseBackBuffer()
 	if (ref == 0)
 		HackerTexture2D::Delete();
 }
+
+HackerBackBuffer3DV::HackerBackBuffer3DV(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc, ID3D11Texture2D* pRightTexture2D)
+	: HackerBackBuffer(pOrigTexture2D, pHackerDevice, pOrigDesc, pNewDesc)
+{
+	mRightTexture2D = pRightTexture2D;
+	rightResource = pRightTexture2D;
+	m_rt_stereo_mode = RenderTargetStereoMode::Duplication;
+}

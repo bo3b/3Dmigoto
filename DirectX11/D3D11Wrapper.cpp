@@ -4,7 +4,7 @@
 #include "Globals.h"
 #include "IniHandler.h"
 #include "HookedDXGI.h"
-#include "HackerContextDirectMode.h"
+#include "HackerContextDirectMode3DV.h"
 #include "FrameAnalysis.h"
 #include "HackerDXGI.h"
 #include "HackerSwapChainOutput.h"
@@ -916,7 +916,13 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 	HackerContextDirectMode* contextWrap = nullptr;
 		if (origDevice1 != nullptr)
 		{
-			deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1, UAVSlotCount);
+			bool fakeDirectMode = GetFakeDirectMode();
+			if (fakeDirectMode) {
+				G->dm_game_3dvision_fix_direct_mode = true;
+				deviceWrap = new HackerDeviceDirectMode3DV(origDevice1, origContext1, UAVSlotCount);
+			}
+			else
+				deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1, UAVSlotCount);
 			if (G->enable_hooks & EnableHooks::DEVICE)
 				deviceWrap->HookDevice();
 			else

@@ -154,6 +154,8 @@ DXGI_FORMAT D3D11_D3D9_BackBufferSharedSurfaceFormat(DXGI_FORMAT format);
 
 class HackerDeviceDirectMode : public HackerDevice
 {
+protected:
+	void PossibleDepthBuffer(HackerTexture2D* pHackerTex);
 private:
 	//ID3D11Device1 *mOrigDevice1;
 	//ID3D11Device1 *mRealOrigDevice1;
@@ -165,7 +167,6 @@ private:
 
 	HRESULT CreateNearestWResources(D3D11_SUBRESOURCE_DATA InitData);
 	HRESULT CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA InitData);
-	void PossibleDepthBuffer(HackerTexture2D * pHackerTex);
 	template< void(HackerDeviceDirectMode::* Analysis)(
 		UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)>
 		bool convert_shader_fix_dm(UINT64 hash,

@@ -4,6 +4,8 @@
 #include "HackerContextDirectModeProxy.h"
 #include "HackerDeviceDirectMode.h"
 
+UINT vertex_count(DrawCallInfo& call_info);
+
 struct DrawContextDM : public DrawContext
 {
 	DrawCallInfoDM call_info_dm;
@@ -126,6 +128,12 @@ protected:
 	void AfterDraw(DrawContext& data);
 	void _ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState);
 	HRESULT _FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList);
+	void DepthBufferDetection(DrawContextDM& data, bool game_res_viewport, bool partial_scissor);
+	void MatrixAnalyzer(bool game_res_viewport, bool partial_scissor);
+	void DeferredShaderReplacementBeforeDraw();
+	void DeferredShaderReplacementBeforeDrawAsync();
+	void DeferredShaderReplacementBeforeDispatch();
+	void DeferredShaderReplacementBeforeDispatchAsync();
 private:
 	void UpdateConvergenceShader(float conv);
 	void UpdateSeparationShader(float sep);
@@ -138,10 +146,6 @@ private:
 	void DeferredShaderReplacementSetCS(ID3D11ComputeShader* patchedShader);
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
-	void DeferredShaderReplacementBeforeDraw();
-	void DeferredShaderReplacementBeforeDrawAsync();
-	void DeferredShaderReplacementBeforeDispatch();
-	void DeferredShaderReplacementBeforeDispatchAsync();
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
 	//	ID3D11Shader** ppPixelShader,
@@ -241,6 +245,7 @@ public:
 
 	void Bind3DMigotoResources();
 	void StateCleared();
+	void StateClearedCommon();
 
 	void InitIniParams();
 

@@ -222,3 +222,9 @@ public:
 
 	void ReleaseBackBuffer();
 };
+
+class HackerBackBuffer3DV : public HackerBackBuffer
+{
+public:
+	HackerBackBuffer3DV(ID3D11Texture2D* pOrigTexture2D, HackerDeviceDirectMode* pHackerDevice, const D3D11_TEXTURE2D_DESC* pOrigDesc, const D3D11_TEXTURE2D_DESC* pNewDesc, ID3D11Texture2D* pRightTexture2D);
+};

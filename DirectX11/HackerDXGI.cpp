@@ -474,33 +474,54 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 
 	D3D11_TEXTURE2D_DESC new_desc = bb_desc;
 	ID3D11Texture2D *fake_back_buffer = nullptr;
-	if (mFakeSwapChain1)
+	ID3D11Texture2D* right_fake_back_buffer = nullptr;
+	if (G->dm_game_3dvision_fix_direct_mode)
 	{
-		hr = mFakeSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&fake_back_buffer);
-		if (FAILED(hr)) {
-			LogInfo(" failed to get fake back buffer \n");
-			return;
-		}
-		fake_back_buffer->GetDesc(&new_desc);
-		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
-	}
-	else {
 		if (G->fake_back_buffer_mode != 0)
 			new_desc.Format = MakeTypeless(bb_desc.Format);
-		new_desc.ArraySize *= 2;
 		new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
 		if (FAILED(hr)) {
 			LogInfo(" failed to create fake back buffer \n");
 			return;
 		}
-		pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
+		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &right_fake_back_buffer);
+		if (FAILED(hr)) {
+			LogInfo(" failed to create right fake back buffer \n");
+			return;
+		}
+		pHackerBackBuffer = new HackerBackBuffer3DV(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc, right_fake_back_buffer);
 	}
+	else {
+		if (mFakeSwapChain1)
+		{
+			hr = mFakeSwapChain1->GetBuffer(i, __uuidof(ID3D11Texture2D), (void**)&fake_back_buffer);
+			if (FAILED(hr)) {
+				LogInfo(" failed to get fake back buffer \n");
+				return;
+			}
+			fake_back_buffer->GetDesc(&new_desc);
+			pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
+		}
+		else {
+			if (G->fake_back_buffer_mode != 0)
+				new_desc.Format = MakeTypeless(bb_desc.Format);
+			new_desc.ArraySize *= 2;
+			new_desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateTexture2D(&new_desc, nullptr, &fake_back_buffer);
+			if (FAILED(hr)) {
+				LogInfo(" failed to create fake back buffer \n");
+				return;
+			}
+			pHackerBackBuffer = new HackerBackBuffer(fake_back_buffer, mHackerDeviceDM, &bb_desc, &new_desc);
+		}
+	}
+	
 	mHackerDeviceDM->migotoResourceCount++;
 	if (i == 0)
 	{
 		mHackerDeviceDM->mRealBackBuffer = back_buffer;
-		if (G->gDirectMode == Nvidia_DX11)
+		if (G->gDirectMode == Nvidia_DX11 || right_fake_back_buffer)
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_left;
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_right;
@@ -513,14 +534,16 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				srv_desc_left.Texture2DArray.MipLevels = 1;
 				srv_desc_left.Texture2DArray.MostDetailedMip = 0;
 				srv_desc_right = srv_desc_left;
-				srv_desc_right.Texture2DArray.FirstArraySlice = 1;
+				if (!right_fake_back_buffer)
+					srv_desc_right.Texture2DArray.FirstArraySlice = 1;
 			}
 			else {
 				srv_desc_left.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
 				srv_desc_left.Texture2DMSArray.ArraySize = 1;
 				srv_desc_left.Texture2DMSArray.FirstArraySlice = 0;
 				srv_desc_right = srv_desc_left;
-				srv_desc_right.Texture2DMSArray.FirstArraySlice = 1;
+				if (!right_fake_back_buffer)
+					srv_desc_right.Texture2DMSArray.FirstArraySlice = 1;
 			}
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc_left, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
 			if (FAILED(hr))
@@ -528,7 +551,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(fake_back_buffer, &srv_desc_right, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateShaderResourceView(right_fake_back_buffer ? right_fake_back_buffer : fake_back_buffer, &srv_desc_right, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
 			if (FAILED(hr))
 				LogInfo(" error creating back buffer shader resource view right: %i \n", hr);
 			else
@@ -570,7 +593,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				left_desc.Texture2DMSArray.FirstArraySlice = 0;
 
 				right_desc = left_desc;
-				right_desc.Texture2DMSArray.FirstArraySlice = 1;
+				if (!right_fake_back_buffer)
+					right_desc.Texture2DMSArray.FirstArraySlice = 1;
 			}
 			else {
 				left_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
@@ -579,7 +603,8 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				left_desc.Texture2DArray.MipSlice = 0;
 
 				right_desc = left_desc;
-				right_desc.Texture2DArray.FirstArraySlice = 1;
+				if (!right_fake_back_buffer)
+					right_desc.Texture2DArray.FirstArraySlice = 1;
 			}
 
 			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &left_desc, &mHackerDeviceDM->mFakeBackBufferRTVLeft);
@@ -588,7 +613,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &right_desc, &mHackerDeviceDM->mFakeBackBufferRTVRight);
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(right_fake_back_buffer ? right_fake_back_buffer : fake_back_buffer, &right_desc, &mHackerDeviceDM->mFakeBackBufferRTVRight);
 			if (FAILED(hr))
 				LogInfo(" error creating fake back buffer right rtv : %i \n", hr);
 			else

@@ -165,6 +165,11 @@ static bool nvapi_load_failed = false;
 static bool	ForceNoNvAPI = 0;
 static bool NoStereoDisable = 0;
 static bool ForceAutomaticStereo = 0;
+static bool ForceStereo = 0;
+
+static bool FakeDirectMode = 0;
+static int* ActiveEyePtr = nullptr;
+
 static bool ForceStereoEnabled = 0;
 static bool DMGame3DVisionFix = 0;
 
@@ -315,6 +320,8 @@ static void LoadConfigFile()
 	if (SCREEN_REFRESH != -1) LogInfo("  refresh_rate=%d\n", SCREEN_REFRESH);
 	if (SCREEN_FULLSCREEN) LogInfo("  full_screen=1\n");
 
+	ForceStereo = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile);
+
 	// Stereo
 	ForceNoNvAPI = GetPrivateProfileInt(L"Stereo", L"force_no_nvapi", 0, iniFile) == 1;
 
@@ -328,8 +335,8 @@ static void LoadConfigFile()
 	else
 		NoStereoDisable = GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) == 1;
 
-	if (GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) != 2)
-		ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
+	//if (GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) != 2)
+	ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
 	DMGame3DVisionFix = GetPrivateProfileInt(L"Stereo", L"dm_game_3dvision_fix", 0, iniFileDM) == 1;
 	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", direct_mode < 2 ? 0 : 1, iniFileDM) == 1;
 	
@@ -957,7 +964,18 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle
 {
 	if (gDirectXOverride)
 		gDirectXOverride = false;
-	else if (DMGame3DVisionFix)
+	else if (ActiveEyePtr)
+	{
+		switch (StereoEye)
+		{
+		case NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT:
+			*ActiveEyePtr = 1;
+			break;
+		default:
+			*ActiveEyePtr = 0;
+		}
+		return NVAPI_OK;
+	}else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetActiveEye)(hStereoHandle, StereoEye);
 	LogDebug("%s - Stereo_SetActiveEye called with StereoEye = %d. Result = %d\n", LogTime().c_str(), StereoEye, ret);
@@ -982,6 +1000,12 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetDriverMode(NV_STEREO_DRIVER_MODE mod
 	{
 		LogCall("    mode forced to automatic mode\n");
 		mode = NVAPI_STEREO_DRIVER_MODE_AUTOMATIC;
+	}else if (ForceStereo == 2)
+	{
+		LogCall("    returning NVAPI_OK\n");
+		FakeDirectMode = true;
+		DMGame3DVisionFix = true;
+		return NVAPI_OK;
 	}
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetDriverMode)(mode);
 	LogCall("  Result = %d\n", ret);
@@ -1563,7 +1587,14 @@ extern "C" NvAPI_Status * __cdecl nvapi_QueryInterface(unsigned int offset)
 	return ptr;
 }
 
-
+extern "C" bool GetFakeDirectMode()
+{
+	return FakeDirectMode;
+}
+extern "C" void SetActiveEyePtr(int* eye)
+{
+	ActiveEyePtr = eye;
+}
 /*  List of all hex API constants from:
 http://stackoverflow.com/questions/13291783/how-to-get-the-id-memory-address-of-dll-function
 

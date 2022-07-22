@@ -724,6 +724,7 @@ struct Globals
 	bool dm_warn_no_z_buffer;
 
 	bool dm_game_3dvision_fix;
+	bool dm_game_3dvision_fix_direct_mode;
 	bool dm_single_frame_compute_shader_if_possible;
 	bool dm_auto_convergence_afr_specific;
 	bool dm_auto_convergence_uav_buffer_updates;
@@ -979,6 +980,7 @@ struct Globals
 //		dm_no_depth_buffer_disable_transform(false),
 		dm_auto_scissor_rect(true)//,
 			,dm_game_3dvision_fix(false)
+			, dm_game_3dvision_fix_direct_mode(false)
 			, dm_single_frame_compute_shader_if_possible(true)
 			, dm_auto_convergence_afr_specific(true)
 			, dm_auto_convergence_uav_buffer_updates(true)
