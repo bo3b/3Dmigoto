@@ -377,6 +377,12 @@ public:
 	ID3D11ComputeShader* msbsscaledCS;
 	ID3D11PixelShader* mScaleFromArraySBSPS;
 
+	ID3D11PixelShader* mScaleFromArrayTNBPS3DV;
+	ID3D11PixelShader* mScaleFromArraySBSPS3DV;
+
+	ID3D11ComputeShader* mtnbscaledCS3DV;
+	ID3D11ComputeShader* msbsscaledCS3DV;
+
 	//ID3D11PixelShader *mtnbreversedPS;
 	//ID3D11PixelShader *msbsPS;
 	//ID3D11PixelShader *msbsreversedPS;

@@ -12,8 +12,11 @@ private:
 	bool BeforeDispatch(DispatchContextDM* data);
 	void SwitchSRVsBeforeDispatch();
 	void SwitchUAVsBeforeDispatch();
+	void ShaderUAVsBeforeDraw(DrawCallInfoDM* call_info, HackerShader* pShader);
 
 	HackerDeviceDirectMode3DV* mHackerDeviceDM3DV;
+	ID3D11DepthStencilView* mLeftDSV;
+	ID3D11DepthStencilView* mRightDSV;
 
 	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
 		UINT StartSlot,

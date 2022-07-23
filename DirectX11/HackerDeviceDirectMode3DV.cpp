@@ -4,11 +4,15 @@
 #include "HackerTexture2D.h"
 #include "HackerTexture3D.h"
 HackerDeviceDirectMode3DV::HackerDeviceDirectMode3DV(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount) : HackerDeviceDirectMode(pDevice1, pContext1, UAVSlotCount)
+	, nvapi_set_eye(Eye::Left)
 {
+	G->dm_game_3dvision_fix_direct_mode = true;
+	G->dm_game_3dvision_fix = true;
 	SetActiveEyePtr((int*)&nvapi_set_eye);
 }
 template <typename DescType>
 static const DescType* process_texture_override(uint32_t hash,
+	StereoHandle mStereoHandle,
 	const DescType* origDesc,
 	DescType* newDesc,
 	NVAPI_STEREO_SURFACECREATEMODE* newMode)
@@ -18,6 +22,11 @@ static const DescType* process_texture_override(uint32_t hash,
 	TextureOverride* textureOverride = NULL;
 	const DescType* ret = origDesc;
 	unsigned i;
+
+	NVAPI_STEREO_SURFACECREATEMODE gameMode = (NVAPI_STEREO_SURFACECREATEMODE)-1;
+	NvAPI_Stereo_GetSurfaceCreationMode(mStereoHandle, &gameMode);
+	if (gameMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO)
+		*newMode = gameMode;
 
 	find_texture_overrides(hash, origDesc, &matches, NULL);
 
@@ -75,7 +84,7 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateBuffer(const D3D11_BUFFER_DES
 	LogDebug("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
 
 	// Override custom settings?
-	pNewDesc = process_texture_override(hash, pDesc, &newDesc, &newMode);
+	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
 
 	HRESULT hr = GetPassThroughOrigDevice1()->CreateBuffer(pNewDesc, pInitialData, &pBuffer);
 
@@ -151,7 +160,7 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateTexture1D(const D3D11_TEXTURE
 	LogDebug("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
 
 	// Override custom settings?
-	pNewDesc = process_texture_override(hash, pDesc, &newDesc, &newMode);
+	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
 
 	HRESULT hr = GetPassThroughOrigDevice1()->CreateTexture1D(pNewDesc, pInitialData, &pTexture1D);
 
@@ -288,7 +297,7 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateTexture2D(const D3D11_TEXTURE
 	LogDebug("  InitialData = %p, hash = %08lx \n", pInitialData, hash);
 
 	// Override custom settings?
-	pNewDesc = process_texture_override(hash, pDesc, &newDesc, &newMode);
+	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
 
 	bool _rendertarget = false;
 	bool _stereo = false;
@@ -427,7 +436,7 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateTexture3D(const D3D11_TEXTURE
 	LogInfo("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
 
 	// Override custom settings?
-	pNewDesc = process_texture_override(hash, pDesc, &newDesc, &newMode);
+	pNewDesc = process_texture_override(hash, mStereoHandle, pDesc, &newDesc, &newMode);
 
 	bool _rendertarget = false;
 	bool _stereo = false;

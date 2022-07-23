@@ -165,7 +165,7 @@ static bool nvapi_load_failed = false;
 static bool	ForceNoNvAPI = 0;
 static bool NoStereoDisable = 0;
 static bool ForceAutomaticStereo = 0;
-static bool ForceStereo = 0;
+static int ForceStereo = 0;
 
 static bool FakeDirectMode = 0;
 static int* ActiveEyePtr = nullptr;
@@ -338,7 +338,7 @@ static void LoadConfigFile()
 	//if (GetPrivateProfileInt(L"Device", L"force_stereo", 0, iniFile) != 2)
 	ForceAutomaticStereo = GetPrivateProfileInt(L"Stereo", L"automatic_mode", 0, iniFile) == 1;
 	DMGame3DVisionFix = GetPrivateProfileInt(L"Stereo", L"dm_game_3dvision_fix", 0, iniFileDM) == 1;
-	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", direct_mode < 2 ? 0 : 1, iniFileDM) == 1;
+	ForceStereoEnabled = GetPrivateProfileInt(L"Stereo", L"force_stereo_enabled", ForceStereo == 2 ? 1 : 0, iniFileDM) == 1;
 	
 	gSurfaceCreateMode = GetPrivateProfileInt(L"Stereo", L"surface_createmode", -1, iniFile);
 	UnlockSeparation = GetPrivateProfileInt(L"Stereo", L"unlock_separation", 0, iniFile) == 1;
@@ -494,13 +494,18 @@ STDAPI DllUnregisterServer(void)
 static NvAPI_Status __cdecl NvAPI_Initialize(void)
 {
 	LogCall("%s - NvAPI_Initialize called.\n", LogTime().c_str());
-
 	NvAPI_Status ret;
-
-	if (gDirectXOverride || !ForceNoNvAPI)
+	if (gDirectXOverride)
 	{
 		ret = (*_NvAPI_Initialize)();
 		gDirectXOverride = false;
+	}else if (ForceStereoEnabled)
+	{
+		ret = NVAPI_OK;
+		LogCall("  NvAPI_Initialize force return NVAPI_OK \n");
+	}else if (!ForceNoNvAPI)
+	{
+		ret = (*_NvAPI_Initialize)();
 	}
 	else 
 	{
@@ -622,6 +627,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_GetSeparation(StereoHandle stereoHandle
 	if (DMGame3DVisionFix)
 	{
 		*pSeparationPercentage = SetSeparation;
+		LogSeparation("%s - GetSeparation value=%e, hex=%x\n", LogTime().c_str(), *pSeparationPercentage, *reinterpret_cast<unsigned int*>(pSeparationPercentage));
 		return NVAPI_OK;
 	}
 	NvAPI_Status ret;
@@ -652,6 +658,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetSeparation(StereoHandle stereoHandle
 		if (gDirectXOverride) {
 			gDirectXOverride = false;
 			SetSeparation = newSeparationPercentage;
+			LogDebug("SetSeparation  = %f \n", SetSeparation);
 		}
 		return NVAPI_OK;
 	}
@@ -681,7 +688,9 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetSeparation(StereoHandle stereoHandle
 static NvAPI_Status __cdecl NvAPI_Stereo_Disable()
 {
 	LogCall("%s - Stereo_Disable called.\n", LogTime().c_str());
-	if (NoStereoDisable)
+	if (gDirectXOverride)
+		gDirectXOverride = false;
+	else if (NoStereoDisable)
 	{
 		LogCall("  Stereo_Disable ignored.\n");
 		return NVAPI_OK;
@@ -749,9 +758,6 @@ static NvAPI_Status __cdecl NvAPI_Stereo_Enable()
 static NvAPI_Status __cdecl NvAPI_Stereo_IsEnabled(NvU8 *pIsStereoEnabled)
 {
 	LogDebug("%s - NvAPI_Stereo_IsEnabled called.\n", LogTime().c_str());
-
-	NvAPI_Status ret = (*_NvAPI_Stereo_IsEnabled)(pIsStereoEnabled);
-
 	if (gDirectXOverride) {
 		LogDebug("  Stereo_IsEnabled called from DirectX wrapper.\n");
 		gDirectXOverride = false;
@@ -760,11 +766,14 @@ static NvAPI_Status __cdecl NvAPI_Stereo_IsEnabled(NvU8 *pIsStereoEnabled)
 	{
 		*pIsStereoEnabled = true;
 		LogCall("  NvAPI_Stereo_IsEnabled force return true\n");
-		ret = NVAPI_OK;
+		return NVAPI_OK;
 	} else if (ForceAutomaticStereo) {
 		*pIsStereoEnabled = false;
 		LogCall("  NvAPI_Stereo_IsEnabled force return false\n");
+		return NVAPI_OK;
 	}
+
+	NvAPI_Status ret = (*_NvAPI_Stereo_IsEnabled)(pIsStereoEnabled);
 
 	LogDebug("  Returns IsStereoEnabled = %d, Result = %d\n", *pIsStereoEnabled, ret);
 
@@ -790,8 +799,10 @@ static NvAPI_Status __cdecl NvAPI_Stereo_CreateHandleFromIUnknown(
 	LogDebug("NvAPI_Stereo_CreateHandleFromIUnknown \n");
 	if (gDirectXOverride)
 		gDirectXOverride = false;
-	else if (DMGame3DVisionFix)
+	else if (DMGame3DVisionFix) {
+		*pStereoHandle = new StereoHandle();
 		return NVAPI_OK;
+	}
 	//nvapi_QueryInterfaceType old_NvAPI_QueryInterface = (nvapi_QueryInterfaceType)GetProcAddress(nvDLL_old, "nvapi_QueryInterface");
 	//tNvAPI_Stereo_CreateHandleFromIUnknown old_NvAPI_Stereo_CreateHandleFromIUnknown = (tNvAPI_Stereo_CreateHandleFromIUnknown)(*old_NvAPI_QueryInterface)(0xAC7E37F4);
 
@@ -962,6 +973,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_ReverseStereoBlitControl(StereoHandle h
 static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle,
 	NV_STEREO_ACTIVE_EYE StereoEye)
 {
+	LogDebug("%s - Stereo_SetActiveEye called with StereoEye = %d \n", LogTime().c_str(), StereoEye);
 	if (gDirectXOverride)
 		gDirectXOverride = false;
 	else if (ActiveEyePtr)
@@ -978,7 +990,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetActiveEye(StereoHandle hStereoHandle
 	}else if (DMGame3DVisionFix)
 		return NVAPI_OK;
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetActiveEye)(hStereoHandle, StereoEye);
-	LogDebug("%s - Stereo_SetActiveEye called with StereoEye = %d. Result = %d\n", LogTime().c_str(), StereoEye, ret);
+	LogDebug("Result = %d\n", ret);
 	return ret;
 }
 static NvAPI_Status __cdecl NvAPI_Stereo_SetDriverMode(NV_STEREO_DRIVER_MODE mode)
@@ -996,16 +1008,22 @@ static NvAPI_Status __cdecl NvAPI_Stereo_SetDriverMode(NV_STEREO_DRIVER_MODE mod
 				break;
 		}
 	}
-	if (ForceAutomaticStereo && mode != NVAPI_STEREO_DRIVER_MODE_AUTOMATIC)
+	if (gDirectXOverride)
+		gDirectXOverride = false;
+	else
 	{
-		LogCall("    mode forced to automatic mode\n");
-		mode = NVAPI_STEREO_DRIVER_MODE_AUTOMATIC;
-	}else if (ForceStereo == 2)
-	{
-		LogCall("    returning NVAPI_OK\n");
-		FakeDirectMode = true;
-		DMGame3DVisionFix = true;
-		return NVAPI_OK;
+		if (ForceAutomaticStereo && mode != NVAPI_STEREO_DRIVER_MODE_AUTOMATIC)
+		{
+			LogCall("    mode forced to automatic mode\n");
+			mode = NVAPI_STEREO_DRIVER_MODE_AUTOMATIC;
+		}
+		else if (ForceStereo == 2)
+		{
+			LogCall("    returning NVAPI_OK\n");
+			FakeDirectMode = true;
+			DMGame3DVisionFix = true;
+			return NVAPI_OK;
+		}
 	}
 	NvAPI_Status ret = (*_NvAPI_Stereo_SetDriverMode)(mode);
 	LogCall("  Result = %d\n", ret);
@@ -1017,6 +1035,8 @@ static NvAPI_Status __cdecl NvAPI_Stereo_GetEyeSeparation(StereoHandle hStereoHa
 	{
 		//TO DO - this is currently a static value in dxwrapper. Need to link it to the actual value in the dxwrapper at some point.
 		*pSeparation = 0.104522616f;
+		//*pSeparation = 0.052305f;
+		LogSeparation("%s - GetEyeSeparation value=%e, hex=%x\n", LogTime().c_str(), *pSeparation, *reinterpret_cast<unsigned int*>(pSeparation));
 		return NVAPI_OK;
 	}
 	NvAPI_Status ret;

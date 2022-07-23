@@ -16,17 +16,17 @@ void HackerContextDirectMode3DV::BeforeDraw(DrawContextDM& data)
 		draw_eye = mHackerDeviceDM3DV->nvapi_set_eye;
 		if ((stereo_rt_bound || (mSetDepthStencilView && mSetDepthStencilView->is_stereo())) && stereo_uav_bound) {
 			if (draw_eye == Eye::Left)
-				mActualOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_targets_left.data(), mSetDepthStencilView ? mSetDepthStencilView->mLeftWindow : nullptr, uav_start_slot, num_uavs, unordered_access_views_left.data(), (UINT*)uav_initial_counts.data());
+				mActualOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_targets_left.data(), mLeftDSV, uav_start_slot, num_uavs, unordered_access_views_left.data(), (UINT*)uav_initial_counts.data());
 			else
-				mActualOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_targets_right.data(), mSetDepthStencilView ? mSetDepthStencilView->mRightWindow : nullptr, uav_start_slot, num_uavs, unordered_access_views_right.data(), (UINT*)uav_initial_counts.data());
+				mActualOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_targets_right.data(), mRightDSV, uav_start_slot, num_uavs, unordered_access_views_right.data(), (UINT*)uav_initial_counts.data());
 
 		}
 		else if ((stereo_rt_bound || (mSetDepthStencilView && mSetDepthStencilView->is_stereo())))
 		{
 			if (draw_eye == Eye::Left)
-				mActualOrigContext1->OMSetRenderTargets(num_rtvs, render_targets_left.data(), mSetDepthStencilView ? mSetDepthStencilView->mLeftWindow : nullptr);
+				mActualOrigContext1->OMSetRenderTargets(num_rtvs, render_targets_left.data(), mLeftDSV);
 			else
-				mActualOrigContext1->OMSetRenderTargets(num_rtvs, render_targets_right.data(), mSetDepthStencilView ? mSetDepthStencilView->mRightWindow : nullptr);
+				mActualOrigContext1->OMSetRenderTargets(num_rtvs, render_targets_right.data(), mRightDSV);
 		}
 		else if (stereo_uav_bound)
 		{
@@ -374,7 +374,7 @@ void HackerContextDirectMode3DV::SwitchUAVsBeforeDispatch()
 		SetUAV* pUAV = &cs_unordered_access_views[pCSUAV->first];
 		if (pUAV->pHackerUAV && pUAV->pHackerUAV->is_stereo())
 		{
-			ID3D11UnorderedAccessView* pCurrentUAV = pUAV->pHackerUAV->get(dispatch_eye, pCSUAV->second);
+			ID3D11UnorderedAccessView* pCurrentUAV = pUAV->pHackerUAV->get(dispatch_eye);
 			if (pUAV->pRealUAV != pCurrentUAV)
 			{
 				pUAV->pRealUAV = pCurrentUAV;
@@ -407,6 +407,35 @@ void HackerContextDirectMode3DV::SwitchUAVsBeforeDispatch()
 	if (switch_before_dispatch.numViews)
 		mActualOrigContext1->CSSetUnorderedAccessViews(switch_before_dispatch.startSlot, switch_before_dispatch.numViews, switch_before_dispatch.uavs.data(), (UINT*)switch_before_dispatch.initialCounts.data());
 }
+//void HackerContextDirectMode3DV::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_info, HackerShader* pShader)
+//{
+//	for (UINT i = 0; i < pShader->mUAVs.size(); i++)
+//	{
+//		std::pair<UINT, UAVAccess>* pUAV = &pShader->mUAVs[i];
+//		UINT relativeOffset = pUAV->first - uav_start_slot;
+//		HackerUnorderedAccessView* pHackerUAV = unordered_access_views[relativeOffset];
+//		if (!pHackerUAV->is_stereo())
+//		{
+//			if ((pUAV->second & UAVAccess::Read) && (pUAV->second & UAVAccess::Write))
+//			{
+//				unordered_access_views_right[relativeOffset] = unordered_access_views_left[relativeOffset];
+//				//call_info->mono_uav_outputs++;
+//				//mMonoUAVWriteAccess[relativeOffset] = (UAVAccess::Read | UAVAccess::Write);
+//			}
+//			else if (pUAV->second & UAVAccess::Read)
+//			{
+//				//mono uav read
+//				unordered_access_views_right[relativeOffset] = unordered_access_views_left[relativeOffset];
+//			}
+//			else if (pUAV->second & UAVAccess::Write)
+//			{
+//				//call_info->mono_uav_outputs++;
+//				mMonoUAVWriteAccess[relativeOffset] = (int)UAVAccess::Write;
+//			}
+//
+//		}
+//	}
+//}
 template<void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 void HackerContextDirectMode3DV::SwitchShaderResources(DrawCallInfoDM* call_info, HackerShader* pShader, std::vector<std::pair<HackerShaderResourceView*, Eye>>* pshader_resources, Eye eye)
 {
@@ -432,7 +461,7 @@ void HackerContextDirectMode3DV::SwitchShaderResources(DrawCallInfoDM* call_info
 			{
 				if (switch_before_draw.numViews == 0)
 					switch_before_draw.startSlot = reg;
-				switch_before_draw.srvs[mHackerContext->switch_before_draw.numViews] = pshaderResource->first->get(eye);
+				switch_before_draw.srvs[switch_before_draw.numViews] = pshaderResource->first->get(eye);
 				switch_before_draw.numViews++;
 
 				last_emplaced_reg = reg;
@@ -461,10 +490,10 @@ void HackerContextDirectMode3DV::SwitchShaderResources(DrawCallInfoDM* call_info
 }
 
 template<void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews)>
-void HackerContextDirectMode3DV::SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye, bool *)
+void HackerContextDirectMode3DV::SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>>* shader_resources, ID3D11ShaderResourceView* pCurrentlyBoundBuffer, Eye eye, bool *pStereoSRVBound)
 {
 	ID3D11ShaderResourceView** override_srvs = NULL;
-	if (!mHackerDeviceDM)
+	if (!GetHackerDevice())
 		return;
 	ID3D11ShaderResourceView* const* ppOrigShaderResourceViews = ppShaderResourceViews;
 	HackerShaderResourceView* const* ppHackerShaderResourceViews = reinterpret_cast<HackerShaderResourceView* const*>(ppShaderResourceViews);
@@ -513,14 +542,14 @@ void HackerContextDirectMode3DV::SetShaderResources(UINT StartSlot, UINT NumView
 		}
 	}
 
-	if (mHackerDeviceDM->mHackerIniResourceView && G->IniParamsReg >= 0) {
+	if (GetHackerDevice()->mHackerIniResourceView && G->IniParamsReg >= 0) {
 		if (NumViews > G->IniParamsReg - StartSlot) {
 			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->IniParamsReg);
 			if (!override_srvs) {
 				override_srvs = new ID3D11ShaderResourceView * [NumViews];
 				memcpy(override_srvs, ppOrigShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
 			}
-			override_srvs[G->IniParamsReg - StartSlot] = mHackerDeviceDM->mHackerIniResourceView->mOrigShaderResourceView;
+			override_srvs[G->IniParamsReg - StartSlot] = GetHackerDevice()->mHackerIniResourceView->mOrigShaderResourceView;
 			if (ppOrigShaderResourceViews[G->IniParamsReg - StartSlot])
 				LogDebug("  Game was binding non null srv \n");
 		}
@@ -553,12 +582,15 @@ HackerContextDirectMode3DV::HackerContextDirectMode3DV(ID3D11Device1* pDevice1, 
 	stereo_srv_bound_hs(false),
 	stereo_srv_bound_gs(false),
 	stereo_srv_bound_cs(false),
-	stereo_uav_bound_cs(false)
+	stereo_uav_bound_cs(false), 
+	mLeftDSV(nullptr),
+	mRightDSV(nullptr)
 {
 }
 
 void HackerContextDirectMode3DV::SetHackerDevice(HackerDeviceDirectMode3DV* pDevice)
 {
+	HackerContextDirectMode::SetHackerDevice(pDevice);
 	mHackerDeviceDM3DV = pDevice;
 }
 
@@ -670,13 +702,13 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargets(UINT NumViews, ID3
 					else 
 					{
 						mono_rtvs_bound++;
-						render_targets_right[i] = nullptr;
+						render_targets_right[i] = pRTV->mLeftWindow;
 					}
 				}
 				else
 				{
 					mono_rtvs_bound++;
-					render_targets_right[i] = nullptr;
+					render_targets_right[i] = pRTV->mLeftWindow;
 				}
 				*ppExistingRTV = pRTV;
 			}
@@ -713,25 +745,28 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargets(UINT NumViews, ID3
 	{
 		if (mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->is_stereo())
 		{
-			if (draw_eye == Eye::Left)
-				pOrigDepthStencilView = mSetDepthStencilView->mLeftWindow;
-			else
-				pOrigDepthStencilView = mSetDepthStencilView->mRightWindow;
+			mLeftDSV = mSetDepthStencilView->mLeftWindow;
+			mRightDSV = mSetDepthStencilView->mRightWindow;
 		}
 		else 
 		{
-			if (!stereo_rt_bound)
-				draw_eye == Eye::Left;
-			pOrigDepthStencilView = mSetDepthStencilView->mLeftWindow;
+			mLeftDSV = mSetDepthStencilView->mLeftWindow;
+			mRightDSV = mSetDepthStencilView->mLeftWindow;
 		}
 	}
-	else if (!stereo_rt_bound)
-		draw_eye == Eye::Left;
+	else {
+		mLeftDSV = nullptr;
+		mRightDSV = nullptr;
+	}
 
-	if (draw_eye == Eye::Left)
+	if (draw_eye == Eye::Left) {
 		ppOrigRenderTargetViews = render_targets_left.data();
-	else
+		pOrigDepthStencilView = mLeftDSV;
+	}
+	else {
 		ppOrigRenderTargetViews = render_targets_right.data();
+		pOrigDepthStencilView = mRightDSV;
+	}
 	mActualOrigContext1->OMSetRenderTargets(NumViews, ppOrigRenderTargetViews, pOrigDepthStencilView);
 }
 
@@ -781,13 +816,13 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargetsAndUnorderedAccessV
 						else
 						{
 							mono_rtvs_bound++;
-							render_targets_right[i] = nullptr;
+							render_targets_right[i] = pRTV->mLeftWindow;
 						}
 					}
 					else
 					{
 						mono_rtvs_bound++;
-						render_targets_right[i] = nullptr;
+						render_targets_right[i] = pRTV->mLeftWindow;
 					}
 					*ppExistingRTV = pRTV;
 				}
@@ -851,12 +886,12 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargetsAndUnorderedAccessV
 						else
 						{
 							mono_uavs_bound++;
-							unordered_access_views_right[i] = nullptr;
+							unordered_access_views_right[i] = pUAV->mOrigUnorderedAccessView;
 						}
 					}
 					else {
 						mono_uavs_bound++;
-						unordered_access_views_right[i] = nullptr;
+						unordered_access_views_right[i] = pUAV->mOrigUnorderedAccessView;
 					}
 					*ppExistingUAV = pUAV;
 					if (pUAVInitialCounts && pUAV->appendConsume)
@@ -896,7 +931,7 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargetsAndUnorderedAccessV
 		num_uavs = NumUAVs;
 	}
 	
-	if (!stereo_rt_bound && !stereo_uav_bound && (!mSetDepthStencilView || !mSetDepthStencilView->mHackerResource || !mSetDepthStencilView->mHackerResource->is_stereo()))
+	/*if (!stereo_rt_bound && !stereo_uav_bound && (!mSetDepthStencilView || !mSetDepthStencilView->mHackerResource || !mSetDepthStencilView->mHackerResource->is_stereo()))
 	{
 		if (_NumRTVs == D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL && draw_eye == Eye::Right && prev_rt_bound)
 			_NumRTVs = num_rtvs;
@@ -951,6 +986,34 @@ void __stdcall HackerContextDirectMode3DV::OMSetRenderTargetsAndUnorderedAccessV
 			ppOrigRenderTargetViews = render_targets_left.data();
 			ppOrigUnorderedAccessViews = unordered_access_views_left.data();
 		}
+	}*/
+	if (mSetDepthStencilView)
+	{
+		if (mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->is_stereo())
+		{
+			mLeftDSV = mSetDepthStencilView->mLeftWindow;
+			mRightDSV = mSetDepthStencilView->mRightWindow;
+		}
+		else
+		{
+			mLeftDSV = mSetDepthStencilView->mLeftWindow;
+			mRightDSV = mSetDepthStencilView->mLeftWindow;
+		}
+	}
+	else {
+		mLeftDSV = nullptr;
+		mRightDSV = nullptr;
+	}
+
+	if (draw_eye == Eye::Left) {
+		ppOrigRenderTargetViews = render_targets_left.data();
+		pOrigDepthStencilView = mLeftDSV;
+		ppOrigUnorderedAccessViews = unordered_access_views_left.data();
+	}
+	else {
+		ppOrigRenderTargetViews = render_targets_right.data();
+		pOrigDepthStencilView = mRightDSV;
+		ppOrigUnorderedAccessViews = unordered_access_views_right.data();
 	}
 	mActualOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(_NumRTVs, ppOrigRenderTargetViews, pOrigDepthStencilView,
 		UAVStartSlot, _NumUAVs, ppOrigUnorderedAccessViews, pUAVInitialCounts);

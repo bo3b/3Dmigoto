@@ -1053,10 +1053,10 @@ void HackerSwapChainDirectMode::FrameActions()
 				switch (G->gDirectMode)
 				{
 				case SBS:
-					pCSShader = mHackerDeviceDM->msbsscaledCS;
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsscaledCS3DV : mHackerDeviceDM->msbsscaledCS;
 					break;
 				default:
-					pCSShader = mHackerDeviceDM->mtnbscaledCS;
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbscaledCS3DV : mHackerDeviceDM->mtnbscaledCS;
 				}
 				LogDebug("mUAV - 1, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 				ID3D11RenderTargetView* rtvs[1] = { nullptr };
@@ -1065,6 +1065,7 @@ void HackerSwapChainDirectMode::FrameActions()
 				UINT savedNumClassInstancesCS = 0;
 				ID3D11ClassInstance* savedClassInstancesCS[256];
 				ID3D11ShaderResourceView* savedSRV = nullptr;
+				ID3D11ShaderResourceView* savedSRVRight = nullptr;
 				ID3D11UnorderedAccessView* savedUAV = nullptr;
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetSamplers(15, 1, &savedSampler);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&savedShaderCS, savedClassInstancesCS, &savedNumClassInstancesCS);
@@ -1076,11 +1077,25 @@ void HackerSwapChainDirectMode::FrameActions()
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &mHackerDeviceDM->mComputeShaderSampler);
 				
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView, nullptr);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(pCSShader, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
 
+				if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+				{
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(126, 1, &savedSRVRight);
+					ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight, mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft };
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(126, 2, srvs);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
+
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(126, 1, &savedSRVRight);
+					if (savedSRVRight)
+						savedSRVRight->Release();
+				}
+				else {
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
+				}
+				
 				//ID3D11ShaderResourceView* srvs[1] = { nullptr };
 				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &savedSRV);
 				//ID3D11UnorderedAccessView* uavs[1] = { nullptr };
@@ -1111,13 +1126,14 @@ void HackerSwapChainDirectMode::FrameActions()
 				{
 				case SBS:
 				case Spatial_Labs:
-					pPSShader = mHackerDeviceDM->mScaleFromArraySBSPS;
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSPS3DV : mHackerDeviceDM->mScaleFromArraySBSPS;
 					break;
 				default:
-					pPSShader = mHackerDeviceDM->mScaleFromArrayTNBPS;
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBPS3DV : mHackerDeviceDM->mScaleFromArrayTNBPS;
 				}
 
 				ID3D11ShaderResourceView* saved_tex = nullptr;
+				ID3D11ShaderResourceView* saved_tex_right = nullptr;
 				ID3D11VertexShader* saved_vertex = nullptr;
 				ID3D11PixelShader* saved_pixel = nullptr;
 				ID3D11RasterizerState* saved_rs_state = nullptr;
@@ -1162,10 +1178,24 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 				}
 
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+
+				if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+				{
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
+					ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft, mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight };
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(101, 1, &saved_tex_right);
+					if (saved_tex_right)
+						saved_tex_right->Release();
+				}
+				else {
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+				}
 
 				if (G->gDirectMode == Spatial_Labs && Render != nullptr)
 				{

@@ -876,6 +876,7 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 
 	return deviceWrap;
 }
+typedef bool (WINAPI* isFakeDirectMode)();
 static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** ppDevice, ID3D11DeviceContext** ppImmediateContext, UINT UAVSlotCount)
 {
 	// Optional parameters means these might be null.
@@ -914,13 +915,14 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 	HackerDeviceDirectMode* deviceWrap = nullptr;
 	// Create a wrapped version of the original context to return to the game.
 	HackerContextDirectMode* contextWrap = nullptr;
+	isFakeDirectMode fnFakeDirectMode = (isFakeDirectMode)GetProcAddress(GetModuleHandle(NVAPI_DLL),"GetFakeDirectMode");
+	bool fakeDirectMode = false;
+	if (fnFakeDirectMode)
+		fakeDirectMode = fnFakeDirectMode();
 		if (origDevice1 != nullptr)
 		{
-			bool fakeDirectMode = GetFakeDirectMode();
-			if (fakeDirectMode) {
-				G->dm_game_3dvision_fix_direct_mode = true;
+			if (fakeDirectMode)
 				deviceWrap = new HackerDeviceDirectMode3DV(origDevice1, origContext1, UAVSlotCount);
-			}
 			else
 				deviceWrap = new HackerDeviceDirectMode(origDevice1, origContext1, UAVSlotCount);
 			if (G->enable_hooks & EnableHooks::DEVICE)
@@ -953,8 +955,16 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 		// calls in the Hacker objects where we want to return the Hacker versions.
 		if (deviceWrap != nullptr)
 			deviceWrap->SetHackerContext(contextWrap);
-		if (contextWrap != nullptr)
-			contextWrap->SetHackerDevice(deviceWrap);
+		if (fakeDirectMode)
+		{
+			if (contextWrap != nullptr)
+				reinterpret_cast<HackerContextDirectMode3DV*>(contextWrap)->SetHackerDevice(reinterpret_cast<HackerDeviceDirectMode3DV*>(deviceWrap));
+		}
+		else {
+			if (contextWrap != nullptr)
+				contextWrap->SetHackerDevice(deviceWrap);
+		}
+		
 
 		// With all the interacting objects set up, we can now safely finish the HackerDevice init.
 		if (deviceWrap != nullptr)
