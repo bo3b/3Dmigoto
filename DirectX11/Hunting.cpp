@@ -854,11 +854,6 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, HackerDevice *d
 				shader->shaderModel = shaderModel;
 			}
 
-			if (shaderModel.empty())
-			{
-			    shaderModel = GetShaderModel(shaderCode->GetBufferPointer(), shaderCode->GetBufferSize());
-            }
-
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
 			ID3DBlob *pShaderBytecode = NULL;
 			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shader->mShaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText))
@@ -1631,81 +1626,57 @@ static void RevertMissingShaders()
 // the hlsl file and replace it.  This dual file scenario is expected to be rare, so
 // not doing anything heroic here to avoid that double load.
 
-static void ReloadFixes(HackerDevice* device, void* private_data)
+static void ReloadFixes(HackerDevice *device, void *private_data)
 {
-    bool            success = true;
-    WIN32_FIND_DATA findFileData;
-    wchar_t         fileName[MAX_PATH];
+	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
 
-    LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
+	if (G->gForceStereo == 2 ? G->SHADER_PATH_DM[0] : G->SHADER_PATH[0])
+	{
+		bool success = true;
+		WIN32_FIND_DATA findFileData;
+		wchar_t fileName[MAX_PATH];
 
-    // Clears any notices currently displayed on the overlay. This ensures
-    // that any notices that haven't timed out yet (e.g. from a previous
-    // failed reload attempt) are removed so that the only messages
-    // displayed will be relevant to the current reload attempt.
-    //
-    // The config reload is separate and will also attempt to clear old
-    // notices - ClearNotices() itself will ensure that only the first one
-    // of these actually takes effect in the current frame.
-    ClearNotices();
+		// Clears any notices currently displayed on the overlay. This ensures
+		// that any notices that haven't timed out yet (e.g. from a previous
+		// failed reload attempt) are removed so that the only messages
+		// displayed will be relevant to the current reload attempt.
+		//
+		// The config reload is separate and will also attempt to clear old
+		// notices - ClearNotices() itself will ensure that only the first one
+		// of these actually takes effect in the current frame.
+		ClearNotices();
 
-    for (ShaderReload::iterator iter = G->mReloadedShaders.begin(); iter != G->mReloadedShaders.end(); iter++)
-        (*iter)->found = false;
+		for (ShaderReload::iterator iter = G->mReloadedShaders.begin(); iter != G->mReloadedShaders.end(); iter++)
+			(*iter)->found = false;
 
-    // Do ShaderFixesDM first
-    if (G->SHADER_PATH_DM[0])
-    {
-        // Strict file name format, to allow renaming out of the way.
-        // "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"
-        // Will still blow up if the first characters are not hex.
-        swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->SHADER_PATH_DM);
-        HANDLE hFind = FindFirstFile(fileName, &findFileData);
-        if (hFind != INVALID_HANDLE_VALUE)
-        {
-            do
-            {
-                success = ReloadShader(G->SHADER_PATH_DM, findFileData.cFileName, device, NULL) && success;
-            } while (FindNextFile(hFind, &findFileData));
-            FindClose(hFind);
-        }
+		// Strict file name format, to allow renaming out of the way. 
+		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"
+		// Will still blow up if the first characters are not hex.
+		swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH);
+		HANDLE hFind = FindFirstFile(fileName, &findFileData);
+		if (hFind != INVALID_HANDLE_VALUE)
+		{
+			do {
+				success = ReloadShader(G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
+			} while (FindNextFile(hFind, &findFileData));
+			FindClose(hFind);
+		}
 
-        if (success)
-        {
-            LogOverlayW(LOG_INFO, L"> successfully reloaded shaders from %s\n", G->SHADER_PATH_DM);
-        }
-        else
-        {
-            LogOverlayW(LOG_WARNING, L"> FAILED to reload shaders from %s\n", G->SHADER_PATH_DM);
-            BeepFailure();
-        }
-    }
+		// Any shaders in the map not visited, we want to revert back
+		// to original. We do this even if a shader failed, because we
+		// should still revert other shaders.
+		RevertMissingShaders();
 
-    // Do ShaderFixes last, so that F10 will work to reload HLSL
-    swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt",G->SHADER_PATH);
-    HANDLE hFind = FindFirstFile(fileName, &findFileData);
-    if (hFind != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            success = ReloadShader(G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
-        } while (FindNextFile(hFind, &findFileData));
-        FindClose(hFind);
-    }
-
-    if (success)
-    {
-        LogOverlayW(LOG_INFO, L"> successfully reloaded shaders from %s\n", G->SHADER_PATH);
-    }
-    else
-    {
-        LogOverlayW(LOG_WARNING, L"> FAILED to reload shaders from %s\n", G->SHADER_PATH);
-        BeepFailure();
-    }
-
-    // Any shaders in the map not visited, we want to revert back
-    // to original. We do this even if a shader failed, because we
-    // should still revert other shaders.
-    RevertMissingShaders();
+		if (success)
+		{
+			LogOverlay(LOG_INFO, "> successfully reloaded shaders from ShaderFixes\n");
+		}
+		else
+		{
+			LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
+			BeepFailure();
+		}
+	}
 }
 
 static void DisableFix(HackerDevice *device, void *private_data)
