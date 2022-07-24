@@ -543,6 +543,15 @@ void SetupResetState(
     full.RefreshRate      = wind.FullScreen_RefreshRateInHz;
     full.Format           = wind.BackBufferFormat;
     full.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
+
+    LogInfo("  DX9 SetupResetState Windowed:\n");
+    LogInfo("    BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, MultiSampleType=%d, MultiSampleQuality=%d\n",
+            wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.MultiSampleType, wind.MultiSampleQuality);
+    LogInfo("    SwapEffect=%d, DeviceWindow=%p, Windowed=%d, EnableAutoDepthStencil=%d, AutoDepthStencilFormat=%d, Flags=%d, FullScreen_RefreshRateInHz=%d, PresentationInterval=%d\n",
+            wind.SwapEffect, wind.hDeviceWindow, wind.Windowed, wind.EnableAutoDepthStencil, wind.AutoDepthStencilFormat, wind.Flags, wind.FullScreen_RefreshRateInHz, wind.PresentationInterval);
+    LogInfo("  DX9 SetupResetState Fullscreen:\n");
+    LogInfo("    Width=%d, Height=%d, RefreshRate=%d, Format=%d, ScanLineOrdering=%d\n",
+            full.Width, full.Height, full.RefreshRate, full.Format, full.ScanLineOrdering);
 }
 
     // When called by game to fullscreen, we want to ignore that for dx11,
@@ -552,6 +561,7 @@ void SetupResetState(
     // called here from a different thread than where the mD3D9Device is created. The
     // documentation says the call will fail in that case, and I get an Invalid_Params
     // result for identical code that works in the test sample.
+    // Same happens in ABZU, and presumably all UE4 games.
 
 HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     BOOL         Fullscreen,
@@ -586,7 +596,12 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     }
 
     LogInfo("  returns result = %x\n", hr);
-    return hr;
+
+    // We might have gotten an error from ResetEx, if this thread is not the one used to create
+    // the DX9Ex Device. So switching mode on exit may not work. Regardless, we don't want to
+    // return an error to the game.
+
+    return D3D_OK;
 }
 
 HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
