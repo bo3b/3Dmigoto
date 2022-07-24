@@ -383,6 +383,27 @@ public:
 	ID3D11ComputeShader* mtnbscaledCS3DV;
 	ID3D11ComputeShader* msbsscaledCS3DV;
 
+	ID3D11PixelShader* mScaleFromArrayTNBReversedPS;
+	ID3D11PixelShader* mScaleFromArrayTNBReversedPS3DV;
+	ID3D11PixelShader* mScaleFromArraySBSReversedPS;
+	ID3D11PixelShader* mScaleFromArraySBSReversedPS3DV;
+
+	ID3D11PixelShader* mScaleFromArrayInterlacedPS;
+	ID3D11PixelShader* mScaleFromArrayInterlacedPS3DV;
+
+	ID3D11PixelShader* mScaleFromArrayInterlacedReversedPS;
+	ID3D11PixelShader* mScaleFromArrayInterlacedReversedPS3DV;
+
+	ID3D11ComputeShader* mtnbreversedscaledCS;
+	ID3D11ComputeShader* msbsreversedscaledCS;
+	ID3D11ComputeShader* mtnbreversedscaledCS3DV;
+	ID3D11ComputeShader* msbsreversedscaledCS3DV;
+
+	ID3D11ComputeShader* minterlacedscaledCS;
+	ID3D11ComputeShader* minterlacedscaledCS3DV;
+
+	ID3D11ComputeShader* minterlacedreversedscaledCS;
+	ID3D11ComputeShader* minterlacedreversedscaledCS3DV;
 	//ID3D11PixelShader *mtnbreversedPS;
 	//ID3D11PixelShader *msbsPS;
 	//ID3D11PixelShader *msbsreversedPS;

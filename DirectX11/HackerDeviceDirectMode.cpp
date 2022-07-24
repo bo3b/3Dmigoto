@@ -693,6 +693,27 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mScaleFromArrayTNBPS(nullptr),
 	mScaleFromArraySBSPS3DV(nullptr),
 	mScaleFromArrayTNBPS3DV(nullptr),
+	mScaleFromArrayTNBReversedPS(nullptr),
+	mScaleFromArrayTNBReversedPS3DV(nullptr),
+	mScaleFromArraySBSReversedPS(nullptr),
+	mScaleFromArraySBSReversedPS3DV(nullptr),
+
+	mScaleFromArrayInterlacedPS(nullptr),
+	mScaleFromArrayInterlacedPS3DV(nullptr),
+
+	mScaleFromArrayInterlacedReversedPS(nullptr),
+	mScaleFromArrayInterlacedReversedPS3DV(nullptr),
+
+	mtnbreversedscaledCS(nullptr),
+	msbsreversedscaledCS(nullptr),
+	mtnbreversedscaledCS3DV(nullptr),
+	msbsreversedscaledCS3DV(nullptr),
+
+	minterlacedscaledCS(nullptr),
+	minterlacedscaledCS3DV(nullptr),
+
+	minterlacedreversedscaledCS(nullptr),
+	minterlacedreversedscaledCS3DV(nullptr),
 	mArrayToDoubleWidthPS(nullptr),
 	mArrayToDoubleWidthMSPS(nullptr),
 	mSampleLeftPS(nullptr),
@@ -1158,6 +1179,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			ppBytecode = NULL;
 		}
 
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayTNBReversedPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayTNBReversedPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayTNBReversedPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayTNBReversedPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayTNBReversedPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayTNBReversedPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
 		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayTNBPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
 		if (pErrorMsgs) {
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -1181,6 +1233,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayTNBPS3DV shader\n");
 				LogDebug(" Failed to create direct mode mScaleFromArrayTNBPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayTNBReversedPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayTNBReversedPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayTNBReversedPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayTNBReversedPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayTNBReversedPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayTNBReversedPS3DV shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -1220,6 +1303,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			ppBytecode = NULL;
 		}
 
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeTNBReversedScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeTNBReversedScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeTNBReversedScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mtnbreversedscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mtnbreversedscaledCS shader\n");
+				LogDebug(" Failed to create direct mode mtnbreversedscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
 		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeTNBScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
 
 		if (pErrorMsgs) {
@@ -1243,6 +1357,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode mtnbscaledCS3DV shader\n");
 				LogDebug(" Failed to create direct mode mtnbscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeTNBReversedScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeTNBReversedScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeTNBReversedScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mtnbreversedscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mtnbreversedscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode mtnbreversedscaledCS3DV shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -1282,6 +1427,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			ppBytecode = NULL;
 		}
 
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArraySBSReversedPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArraySBSReversedPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArraySBSReversedPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArraySBSReversedPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArraySBSReversedPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArraySBSReversedPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
 		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArraySBSPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
 		if (pErrorMsgs) {
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -1305,6 +1481,161 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArraySBSPS3DV shader\n");
 				LogDebug(" Failed to create direct mode mScaleFromArraySBSPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArraySBSReversedPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArraySBSReversedPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArraySBSReversedPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArraySBSReversedPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArraySBSReversedPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArraySBSReversedPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayInterlacedReversedPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayInterlacedReversedPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayInterlacedReversedPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayInterlacedReversedPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayInterlacedReversedPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayInterlacedReversedPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayInterlacedPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayInterlacedPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayInterlacedPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayInterlacedPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayInterlacedPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayInterlacedPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayInterlacedReversedPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayInterlacedReversedPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayInterlacedReversedPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayInterlacedReversedPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayInterlacedReversedPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayInterlacedReversedPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayInterlacedPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayInterlacedPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayInterlacedPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayInterlacedPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayInterlacedPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayInterlacedPS shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -1343,6 +1674,36 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			ppBytecode = NULL;
 		}
 
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeSBSReversedScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeSBSReversedScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeSBSReversedScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &msbsreversedscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode msbsreversedscaledCS shader\n");
+				LogDebug(" Failed to create direct mode msbsreversedscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
 		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeSBSScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
 		if (pErrorMsgs) {
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -1365,6 +1726,156 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode msbsscaledCS3DV shader\n");
 				LogDebug(" Failed to create direct mode msbsscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeSBSReversedScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeSBSReversedScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeSBSReversedScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &msbsreversedscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode msbsreversedscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode msbsreversedscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeInterlacedReversedScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeInterlacedReversedScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeInterlacedReversedScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &minterlacedreversedscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode minterlacedreversedscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode minterlacedreversedscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeInterlacedScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeInterlacedScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeInterlacedScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &minterlacedscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode minterlacedscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode minterlacedscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeInterlacedReversedScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeInterlacedReversedScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeInterlacedReversedScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &minterlacedreversedscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode minterlacedreversedscaledCS shader\n");
+				LogDebug(" Failed to create direct mode minterlacedreversedscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeInterlacedScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeInterlacedScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeInterlacedScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &minterlacedscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode minterlacedscaledCS shader\n");
+				LogDebug(" Failed to create direct mode minterlacedscaledCS shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -7165,6 +7676,103 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			msbsscaledCS3DV = 0;
 			LogInfo("  releasing msbsscaledCS3DV, result = %d\n", result);
 		}
+		if (mScaleFromArrayTNBReversedPS)
+		{
+			long result = mScaleFromArrayTNBReversedPS->Release();
+			mScaleFromArrayTNBReversedPS = 0;
+			LogInfo("  releasing mScaleFromArrayTNBReversedPS, result = %d\n", result);
+		}
+		if (mScaleFromArrayTNBReversedPS3DV)
+		{
+			long result = mScaleFromArrayTNBReversedPS3DV->Release();
+			mScaleFromArrayTNBReversedPS3DV = 0;
+			LogInfo("  releasing mScaleFromArrayTNBReversedPS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArraySBSReversedPS)
+		{
+			long result = mScaleFromArraySBSReversedPS->Release();
+			mScaleFromArraySBSReversedPS = 0;
+			LogInfo("  releasing mScaleFromArraySBSReversedPS, result = %d\n", result);
+		}
+		if (mScaleFromArraySBSReversedPS3DV)
+		{
+			long result = mScaleFromArraySBSReversedPS3DV->Release();
+			mScaleFromArraySBSReversedPS3DV = 0;
+			LogInfo("  releasing mScaleFromArraySBSReversedPS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArrayInterlacedPS)
+		{
+			long result = mScaleFromArrayInterlacedPS->Release();
+			mScaleFromArrayInterlacedPS = 0;
+			LogInfo("  releasing mScaleFromArrayInterlacedPS, result = %d\n", result);
+		}
+		if (mScaleFromArrayInterlacedPS3DV)
+		{
+			long result = mScaleFromArrayInterlacedPS3DV->Release();
+			mScaleFromArrayInterlacedPS3DV = 0;
+			LogInfo("  releasing mScaleFromArrayInterlacedPS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArrayInterlacedReversedPS)
+		{
+			long result = mScaleFromArrayInterlacedReversedPS->Release();
+			mScaleFromArrayInterlacedReversedPS = 0;
+			LogInfo("  releasing mScaleFromArrayInterlacedReversedPS, result = %d\n", result);
+		}
+		if (mScaleFromArrayInterlacedReversedPS3DV)
+		{
+			long result = mScaleFromArrayInterlacedReversedPS3DV->Release();
+			mScaleFromArrayInterlacedReversedPS3DV = 0;
+			LogInfo("  releasing mScaleFromArrayInterlacedReversedPS3DV, result = %d\n", result);
+		}
+		if (mtnbreversedscaledCS)
+		{
+			long result = mtnbreversedscaledCS->Release();
+			mtnbreversedscaledCS = 0;
+			LogInfo("  releasing mtnbreversedscaledCS, result = %d\n", result);
+		}
+		if (msbsreversedscaledCS)
+		{
+			long result = msbsreversedscaledCS->Release();
+			msbsreversedscaledCS = 0;
+			LogInfo("  releasing msbsreversedscaledCS, result = %d\n", result);
+		}
+		if (mtnbreversedscaledCS3DV)
+		{
+			long result = mtnbreversedscaledCS3DV->Release();
+			mtnbreversedscaledCS3DV = 0;
+			LogInfo("  releasing mtnbreversedscaledCS3DV, result = %d\n", result);
+		}
+		if (msbsreversedscaledCS3DV)
+		{
+			long result = msbsreversedscaledCS3DV->Release();
+			msbsreversedscaledCS3DV = 0;
+			LogInfo("  releasing msbsreversedscaledCS3DV, result = %d\n", result);
+		}
+		if (minterlacedscaledCS)
+		{
+			long result = minterlacedscaledCS->Release();
+			minterlacedscaledCS = 0;
+			LogInfo("  releasing minterlacedscaledCS, result = %d\n", result);
+		}
+		if (minterlacedscaledCS3DV)
+		{
+			long result = minterlacedscaledCS3DV->Release();
+			minterlacedscaledCS3DV = 0;
+			LogInfo("  releasing minterlacedscaledCS3DV, result = %d\n", result);
+		}
+		if (minterlacedreversedscaledCS)
+		{
+			long result = minterlacedreversedscaledCS->Release();
+			minterlacedreversedscaledCS = 0;
+			LogInfo("  releasing minterlacedreversedscaledCS, result = %d\n", result);
+		}
+		if (minterlacedreversedscaledCS3DV)
+		{
+			long result = minterlacedreversedscaledCS3DV->Release();
+			minterlacedreversedscaledCS3DV = 0;
+			LogInfo("  releasing minterlacedreversedscaledCS3DV, result = %d\n", result);
+		}
+
 		if (mScaleFromArrayTNBPS)
 		{
 			long result = mScaleFromArrayTNBPS->Release();

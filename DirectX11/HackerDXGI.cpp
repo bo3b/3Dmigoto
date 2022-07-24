@@ -1055,6 +1055,18 @@ void HackerSwapChainDirectMode::FrameActions()
 				case SBS:
 					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsscaledCS3DV : mHackerDeviceDM->msbsscaledCS;
 					break;
+				case SBS_Reversed:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsreversedscaledCS3DV : mHackerDeviceDM->msbsreversedscaledCS;
+					break;
+				case Interlaced:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedscaledCS3DV : mHackerDeviceDM->minterlacedscaledCS;
+					break;
+				case Interlaced_Reversed:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedreversedscaledCS3DV : mHackerDeviceDM->minterlacedreversedscaledCS;
+					break;
+				case TAB_Reversed:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbreversedscaledCS3DV : mHackerDeviceDM->mtnbreversedscaledCS;
+					break;
 				default:
 					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbscaledCS3DV : mHackerDeviceDM->mtnbscaledCS;
 				}
@@ -1127,6 +1139,18 @@ void HackerSwapChainDirectMode::FrameActions()
 				case SBS:
 				case Spatial_Labs:
 					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSPS3DV : mHackerDeviceDM->mScaleFromArraySBSPS;
+					break;
+				case SBS_Reversed:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSReversedPS3DV : mHackerDeviceDM->mScaleFromArraySBSReversedPS;
+					break;
+				case Interlaced:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedPS;
+					break;
+				case Interlaced_Reversed:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS;
+					break;
+				case TAB_Reversed:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBReversedPS3DV : mHackerDeviceDM->mScaleFromArrayTNBReversedPS;
 					break;
 				default:
 					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBPS3DV : mHackerDeviceDM->mScaleFromArrayTNBPS;
