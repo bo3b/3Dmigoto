@@ -1279,7 +1279,7 @@ void ScaleFromArrayTNBReversedPS(float4 _pos : SV_Position0, float4 spos : TEXCO
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
 	float eye = tpos.y < 0.5f ? 1.0f : 0.0f;
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	tpos.y = eye ? tpos.y * 2.0f : (tpos.y - 0.5f) * 2.0f;
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1360,8 +1360,8 @@ void ScaleFromArrayTNBReversedPS(float4 _pos : SV_Position0, float4 spos : TEXCO
 void ScaleFromArrayInterlacedPS(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
-	float eye = tpos.y - (float)floor(tpos.y / 2.0f) * (float)2.0f;
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	float eye = floor(_pos.y - (float)floor(_pos.y / 2.0f) * (float)2.0f);
+
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1442,8 +1442,8 @@ void ScaleFromArrayInterlacedPS(float4 _pos : SV_Position0, float4 spos : TEXCOO
 void ScaleFromArrayInterlacedReversedPS(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
-	float eye = ((tpos.y - (float)floor(tpos.y / 2.0f) * (float)2.0f) == 0.0f);
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	float eye = (floor(_pos.y - (float)floor(_pos.y / 2.0f) * (float)2.0f) == 0.0f);
+
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1607,7 +1607,7 @@ void ScaleFromArrayTNBReversedPS3DV(float4 _pos : SV_Position0, float4 spos : TE
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
 	float eye = tpos.y < 0.5f ? 1.0f : 0.0f;
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	tpos.y = eye ? tpos.y * 2.0f : (tpos.y - 0.5f) * 2.0f;
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1688,8 +1688,8 @@ void ScaleFromArrayTNBReversedPS3DV(float4 _pos : SV_Position0, float4 spos : TE
 void ScaleFromArrayInterlacedPS3DV(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
-	float eye = tpos.y - (float)floor(tpos.y / 2.0f) * (float)2.0f;
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	float eye = floor(_pos.y - (float)floor(_pos.y / 2.0f) * (float)2.0f);
+
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1770,8 +1770,8 @@ void ScaleFromArrayInterlacedPS3DV(float4 _pos : SV_Position0, float4 spos : TEX
 void ScaleFromArrayInterlacedReversedPS3DV(float4 _pos : SV_Position0, float4 spos : TEXCOORD0,
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
-	float eye = ((tpos.y - (float)floor(tpos.y / 2.0f) * (float)2.0f) == 0.0f);
-	tpos.y = eye ? (tpos.y - 0.5f) * 2.0f : tpos.y * 2.0f;
+	float eye = (floor(_pos.y - (float)floor(_pos.y / 2.0f) * (float)2.0f) == 0.0f);
+
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -1935,7 +1935,8 @@ void ScaleFromArraySBSReversedPS(float4 _pos : SV_Position0, float4 spos : TEXCO
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
 	float eye = tpos.x < 0.5f ? 1.0f : 0.0f;
-	tpos.x = eye ? (tpos.x - 0.5f) * 2.0f : tpos.x * 2.0f;
+	tpos.x = eye ? tpos.x * 2.0f : (tpos.x - 0.5f) * 2.0f;
+
 	// Lanczos 3
 	const float a = 3.0;
 
@@ -2099,7 +2100,7 @@ void ScaleFromArraySBSReversedPS3DV(float4 _pos : SV_Position0, float4 spos : TE
 	float2 tpos : TEXCOORD1, out float4 result : SV_Target0)
 {
 	float eye = tpos.x < 0.5f ? 1.0f : 0.0f;
-	tpos.x = eye ? (tpos.x - 0.5f) * 2.0f : tpos.x * 2.0f;
+	tpos.x = eye ? tpos.x * 2.0f : (tpos.x - 0.5f) * 2.0f;
 	// Lanczos 3
 	const float a = 3.0;
 
