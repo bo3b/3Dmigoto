@@ -1869,6 +1869,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 	LogDebug("HackerSwapChainDirectMode::Present1(%s@%p) called\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
+
 	Profiling::State profiling_state = { 0 };
 	get_tls()->upscaling_hooks_armed = false;
 	bool profiling = false;
@@ -1889,9 +1890,18 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
+
+	HRESULT hr;
 	//get_tls()->upscaling_hooks_armed = false;
-	HRESULT hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
-	//get_tls()->upscaling_hooks_armed = true;
+    {
+        if (G->SYNC_INTERVAL != -1)
+            SyncInterval = G->SYNC_INTERVAL;
+        if (G->PRESENT_FLAGS != -1)
+            PresentFlags = G->PRESENT_FLAGS;
+
+      hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
+    }
+    //get_tls()->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
@@ -3612,9 +3622,18 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
-	//G->upscaling_hooks_enabled = false;
-	HRESULT hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
-	//G->upscaling_hooks_enabled = true;
+
+	HRESULT hr;
+    //G->upscaling_hooks_enabled = false;
+    {
+        if (G->SYNC_INTERVAL != -1)
+            SyncInterval = G->SYNC_INTERVAL;
+        if (G->PRESENT_FLAGS != -1)
+            PresentFlags = G->PRESENT_FLAGS;
+
+        hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
+    }
+    //G->upscaling_hooks_enabled = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
 		if (profiling)
 			Profiling::start(&profiling_state);
