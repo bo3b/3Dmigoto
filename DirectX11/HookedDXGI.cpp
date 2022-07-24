@@ -388,6 +388,15 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc)
 	{
         pDesc->SwapEffect = G->SWAP_EFFECT;
         LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
+
+		// If mode is set to flip modes of 3 or 4, then we can get an error if the BufferCount=1,
+		// because it's invalid to only have 1 buffer for these modes. If we are overriding, let's
+		// then force that param too to avoid making the user worry about this part.
+        if (pDesc->SwapEffect >= 3 && pDesc->BufferCount < 2)
+        {
+            pDesc->BufferCount = 2;
+            LogInfo("  also Forcing BufferCount to = %d\n", pDesc->BufferCount);
+        }
 	}
 	if (G->SWAPCHAIN_FLAGS != -1)
 	{
@@ -505,6 +514,15 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		{
             pDesc->SwapEffect = G->SWAP_EFFECT;
             LogInfo("->Forcing SwapEffect to = %d\n", pDesc->SwapEffect);
+
+		    // If mode is set to flip modes of 3 or 4, then we can get an error if the BufferCount=1,
+		    // because it's invalid to only have 1 buffer for these modes. If we are overriding, let's
+		    // then force that param too to avoid making the user worry about this part.
+            if (pDesc->SwapEffect >= 3 && pDesc->BufferCount < 2)
+            {
+                pDesc->BufferCount = 2;
+                LogInfo("  also Forcing BufferCount to = %d\n", pDesc->BufferCount);
+            }
 		}
 	    if (G->SWAPCHAIN_FLAGS != -1)
 	    {
