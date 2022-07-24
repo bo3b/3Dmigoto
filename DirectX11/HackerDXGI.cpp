@@ -1064,6 +1064,12 @@ void HackerSwapChainDirectMode::FrameActions()
 				case Interlaced_Reversed:
 					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedreversedscaledCS3DV : mHackerDeviceDM->minterlacedreversedscaledCS;
 					break;
+				case Checkerboard:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardscaledCS3DV : mHackerDeviceDM->mcheckerboardscaledCS;
+					break;
+				case Checkerboard_Reversed:
+					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardreversedscaledCS3DV : mHackerDeviceDM->mcheckerboardreversedscaledCS;
+					break;
 				case TAB_Reversed:
 					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbreversedscaledCS3DV : mHackerDeviceDM->mtnbreversedscaledCS;
 					break;
@@ -1148,6 +1154,12 @@ void HackerSwapChainDirectMode::FrameActions()
 					break;
 				case Interlaced_Reversed:
 					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS;
+					break;
+				case Checkerboard:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardPS;
+					break;
+				case Checkerboard_Reversed:
+					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS;
 					break;
 				case TAB_Reversed:
 					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBReversedPS3DV : mHackerDeviceDM->mScaleFromArrayTNBReversedPS;

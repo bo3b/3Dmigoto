@@ -43,8 +43,10 @@ enum DirectMode
 	SBS_Reversed = 5,
 	Interlaced = 6,
 	Interlaced_Reversed = 7,
-	Spatial_Labs = 8,
-	Katanga_VR = 9
+	Checkerboard = 8,
+	Checkerboard_Reversed = 9,
+	Spatial_Labs = 10,
+	Katanga_VR = 11
 };
 static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
 	{L"nvidia_dx9", DirectMode::Nvidia_DX9},
@@ -55,6 +57,8 @@ static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
 	{L"sbs_reversed", DirectMode::SBS_Reversed},
 	{L"interlaced", DirectMode::Interlaced},
 	{L"interlaced_reversed", DirectMode::Interlaced_Reversed},
+	{L"checkerboard", DirectMode::Checkerboard},
+	{L"checkerboard_reversed", DirectMode::Checkerboard_Reversed},
 #ifdef SPATIAL_LABS
 	{L"spatial_labs", DirectMode::Spatial_Labs},
 #endif

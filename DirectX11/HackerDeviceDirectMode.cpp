@@ -714,6 +714,17 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 
 	minterlacedreversedscaledCS(nullptr),
 	minterlacedreversedscaledCS3DV(nullptr),
+
+	mScaleFromArrayCheckerboardPS(nullptr),
+	mScaleFromArrayCheckerboardPS3DV(nullptr),
+	mScaleFromArrayCheckerboardReversedPS(nullptr),
+	mScaleFromArrayCheckerboardReversedPS3DV(nullptr),
+
+	mcheckerboardscaledCS(nullptr),
+	mcheckerboardreversedscaledCS(nullptr),
+	mcheckerboardscaledCS3DV(nullptr),
+	mcheckerboardreversedscaledCS3DV(nullptr),
+
 	mArrayToDoubleWidthPS(nullptr),
 	mArrayToDoubleWidthMSPS(nullptr),
 	mSampleLeftPS(nullptr),
@@ -1644,6 +1655,130 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			ppBytecode = NULL;
 		}
 
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayCheckerboardPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayCheckerboardPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayCheckerboardPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayCheckerboardPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayCheckerboardPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayCheckerboardPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayCheckerboardReversedPS", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayCheckerboardReversedPS shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayCheckerboardReversedPS shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayCheckerboardReversedPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayCheckerboardReversedPS shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayCheckerboardReversedPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayCheckerboardReversedPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayCheckerboardReversedPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayCheckerboardReversedPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayCheckerboardReversedPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayCheckerboardReversedPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayCheckerboardReversedPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ScaleFromArrayCheckerboardPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			char* blah = static_cast<char*>(errMsg);
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ScaleFromArrayCheckerboardPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ScaleFromArrayCheckerboardPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mScaleFromArrayCheckerboardPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mScaleFromArrayCheckerboardPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mScaleFromArrayCheckerboardPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
 		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeSBSScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
 		if (pErrorMsgs) {
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -1876,6 +2011,126 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode minterlacedscaledCS shader\n");
 				LogDebug(" Failed to create direct mode minterlacedscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeCheckerboardScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeCheckerboardScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeCheckerboardScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mcheckerboardscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mcheckerboardscaledCS shader\n");
+				LogDebug(" Failed to create direct mode mcheckerboardscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeCheckerboardScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeCheckerboardScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeCheckerboardScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mcheckerboardscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mcheckerboardscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode mcheckerboardscaledCS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeCheckerboardReversedScaled", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeCheckerboardReversedScaled shader\n");
+			LogDebug(" Error compiling direct mode ComputeCheckerboardReversedScaled shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mcheckerboardreversedscaledCS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mcheckerboardreversedscaledCS shader\n");
+				LogDebug(" Failed to create direct mode mcheckerboardreversedscaledCS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ComputeCheckerboardReversedScaled3DV", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ComputeCheckerboardReversedScaled3DV shader\n");
+			LogDebug(" Error compiling direct mode ComputeCheckerboardReversedScaled3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mcheckerboardreversedscaledCS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mcheckerboardreversedscaledCS3DV shader\n");
+				LogDebug(" Failed to create direct mode mcheckerboardreversedscaledCS3DV shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -7771,6 +8026,54 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = minterlacedreversedscaledCS3DV->Release();
 			minterlacedreversedscaledCS3DV = 0;
 			LogInfo("  releasing minterlacedreversedscaledCS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArrayCheckerboardPS)
+		{
+			long result = mScaleFromArrayCheckerboardPS->Release();
+			mScaleFromArrayCheckerboardPS = 0;
+			LogInfo("  releasing mScaleFromArrayCheckerboardPS, result = %d\n", result);
+		}
+		if (mScaleFromArrayCheckerboardPS3DV)
+		{
+			long result = mScaleFromArrayCheckerboardPS3DV->Release();
+			mScaleFromArrayCheckerboardPS3DV = 0;
+			LogInfo("  releasing mScaleFromArrayCheckerboardPS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArrayCheckerboardReversedPS3DV)
+		{
+			long result = mScaleFromArrayCheckerboardReversedPS3DV->Release();
+			mScaleFromArrayCheckerboardReversedPS3DV = 0;
+			LogInfo("  releasing mScaleFromArrayCheckerboardReversedPS3DV, result = %d\n", result);
+		}
+		if (mScaleFromArrayCheckerboardReversedPS)
+		{
+			long result = mScaleFromArrayCheckerboardReversedPS->Release();
+			mScaleFromArrayCheckerboardReversedPS = 0;
+			LogInfo("  releasing mScaleFromArrayCheckerboardReversedPS, result = %d\n", result);
+		}
+		if (mcheckerboardscaledCS)
+		{
+			long result = mcheckerboardscaledCS->Release();
+			mcheckerboardscaledCS = 0;
+			LogInfo("  releasing mcheckerboardscaledCS, result = %d\n", result);
+		}
+		if (mcheckerboardscaledCS3DV)
+		{
+			long result = mcheckerboardscaledCS3DV->Release();
+			mcheckerboardscaledCS3DV = 0;
+			LogInfo("  releasing mcheckerboardscaledCS3DV, result = %d\n", result);
+		}
+		if (mcheckerboardreversedscaledCS3DV)
+		{
+			long result = mcheckerboardreversedscaledCS3DV->Release();
+			mcheckerboardreversedscaledCS3DV = 0;
+			LogInfo("  releasing mcheckerboardreversedscaledCS3DV, result = %d\n", result);
+		}
+		if (mcheckerboardreversedscaledCS)
+		{
+			long result = mcheckerboardreversedscaledCS->Release();
+			mcheckerboardreversedscaledCS = 0;
+			LogInfo("  releasing mcheckerboardreversedscaledCS, result = %d\n", result);
 		}
 
 		if (mScaleFromArrayTNBPS)
