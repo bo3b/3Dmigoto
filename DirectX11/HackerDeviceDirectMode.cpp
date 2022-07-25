@@ -727,6 +727,8 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 
 	mArrayToDoubleWidthPS(nullptr),
 	mArrayToDoubleWidthMSPS(nullptr),
+	mArrayToDoubleWidthPS3DV(nullptr),
+	mArrayToDoubleWidthMSPS3DV(nullptr),
 	mSampleLeftPS(nullptr),
 	mSampleRightPS(nullptr),
 	mFullScreenQuadD3D9VS(nullptr),
@@ -2193,6 +2195,68 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			{
 				LogOverlay(LOG_WARNING, "Failed to create direct mode mArrayToDoubleWidthMSPS shader\n");
 				LogDebug(" Failed to create direct mode mArrayToDoubleWidthMSPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ArrayToDoubleWidthPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ArrayToDoubleWidthPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ArrayToDoubleWidthPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mArrayToDoubleWidthPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mArrayToDoubleWidthPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mArrayToDoubleWidthPS3DV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+				ppBytecode->Release();
+			}
+			ppBytecode = NULL;
+		}
+
+		hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "ArrayToDoubleWidthMSPS3DV", "ps_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
+
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Error compiling direct mode ArrayToDoubleWidthMSPS3DV shader\n");
+			LogDebug(" Error compiling direct mode ArrayToDoubleWidthMSPS3DV shader\n");
+		}
+		else
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mArrayToDoubleWidthMSPS3DV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mArrayToDoubleWidthMSPS3DV shader\n");
+				LogDebug(" Failed to create direct mode mArrayToDoubleWidthMSPS3DV shader\n");
 			}
 			else {
 				migotoResourceCount++;
@@ -8111,6 +8175,18 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = mArrayToDoubleWidthMSPS->Release();
 			mArrayToDoubleWidthMSPS = 0;
 			LogInfo("  releasing mArrayToDoubleWidthMSPS, result = %d\n", result);
+		}
+		if (mArrayToDoubleWidthPS3DV)
+		{
+			long result = mArrayToDoubleWidthPS3DV->Release();
+			mArrayToDoubleWidthPS3DV = 0;
+			LogInfo("  releasing mArrayToDoubleWidthPS3DV, result = %d\n", result);
+		}
+		if (mArrayToDoubleWidthMSPS3DV)
+		{
+			long result = mArrayToDoubleWidthMSPS3DV->Release();
+			mArrayToDoubleWidthMSPS3DV = 0;
+			LogInfo("  releasing mArrayToDoubleWidthMSPS3DV, result = %d\n", result);
 		}
 		if (mSampleLeftPS)
 		{

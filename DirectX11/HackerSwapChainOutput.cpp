@@ -15,7 +15,7 @@
 #include <d3d9.h>
 #include <vector>
 #include <Windows.h>
-
+#include "D3D11Wrapper.h"
 // -----------------------------------------------------------------------------
 
     // Create a HackerSwapChain wrap specifically for D3D9 use.
@@ -279,12 +279,12 @@ void HackerSwapChainD3D9::CopyToOutput()
             mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
             if (mHackerBackBuffers[0]->orig_desc.SampleDesc.Count > 1)
             {
-                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthMSPS3DV : mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
                 LogDebug("mArrayToDoubleWidthMSPS\n");
             }
             else
             {
-                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthPS3DV : mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
             }
 
             ID3D11Texture2D*   pTexture11  = nullptr;
@@ -329,6 +329,7 @@ void HackerSwapChainD3D9::CopyToOutput()
             if (FAILED(hr))
                 LogInfo("mD3D9Device->BeginScene failed: %d\n", hr);
             {
+                NvAPIOverride();
                 NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
@@ -339,6 +340,7 @@ void HackerSwapChainD3D9::CopyToOutput()
                 if (FAILED(hr))
                     LogInfo("mD3D9Device->DrawPrimitive failed: %d\n", hr);
 
+                NvAPIOverride();
                 nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);

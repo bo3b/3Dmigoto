@@ -367,6 +367,8 @@ void ScaleArrayPS(float4 _pos : SV_Position0, float2 inUV : TEXCOORD0, uint Inst
 }
 Texture2DArray<float4> rendertarget : register(t100);
 Texture2DMSArray<float4> rendertargetMS : register(t100);
+Texture2DArray<float4> rendertargetRight : register(t101);
+Texture2DMSArray<float4> rendertargetMSRight : register(t101);
 RWTexture2D<float4> output : register(u7);
 Texture2DArray<float4> inputArray : register(t127);
 Texture2DArray<float4> inputArrayRight : register(t126);
@@ -1557,6 +1559,62 @@ void ArrayToDoubleWidthMSPS(
 		for (uint i = 0; i < sample_count; ++i)
 		{
 			result += rendertargetMS.Load(float3(x - width, y, 1), i);
+		}
+		result /= sample_count;
+	}
+
+	result.w = 1;
+
+}
+void ArrayToDoubleWidthPS3DV(
+	float4 pos : SV_Position0,
+	float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1,
+	out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	float width, height, elements;
+
+	rendertarget.GetDimensions(width, height, elements);
+
+	if (x < (float)width)
+	{
+		result = rendertarget.Load(float4(x, y, 0, 0));
+	}
+	else {
+		result = rendertargetRight.Load(float4(x, y, 0, 0));
+	}
+
+	result.w = 1;
+
+}
+
+void ArrayToDoubleWidthMSPS3DV(
+	float4 pos : SV_Position0,
+	float4 spos : TEXCOORD0,
+	float2 tpos : TEXCOORD1,
+	out float4 result : SV_Target0)
+{
+	float x = pos.x;
+	float y = pos.y;
+
+	uint width, height, elements, sample_count;
+	rendertargetMS.GetDimensions(width, height, elements, sample_count);
+
+	if (x < (float)width)
+	{
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += rendertargetMS.Load(float3(x, y, 0), i);
+		}
+		result /= sample_count;
+	}
+	else {
+		for (uint i = 0; i < sample_count; ++i)
+		{
+			result += rendertargetMSRight.Load(float3(x, y, 0), i);
 		}
 		result /= sample_count;
 	}

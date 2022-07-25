@@ -429,6 +429,8 @@ public:
 	//ID3D11PixelShader *minterlacedreversedMSPS;
 	ID3D11PixelShader *mArrayToDoubleWidthPS;
 	ID3D11PixelShader *mArrayToDoubleWidthMSPS;
+	ID3D11PixelShader* mArrayToDoubleWidthPS3DV;
+	ID3D11PixelShader* mArrayToDoubleWidthMSPS3DV;
 
 	ID3D11VertexShader *mScaleVS;
 	ID3D11PixelShader *mScalePS;
