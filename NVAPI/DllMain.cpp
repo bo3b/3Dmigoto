@@ -185,7 +185,7 @@ static float TrackedStereoActive = -1, TrackedConvergence = -1, TrackedSeparatio
 
 static float UserConvergence = -1, SetConvergence = -1, GetConvergence = -1;
 static float UserSeparation = -1, SetSeparation = -1, GetSeparation = -1;
-static int SetSurfaceCreationMode = 0, SetFustrumAdjustMode = 0, SetActivated = 0;
+static int SetSurfaceCreationMode = 0, SetFustrumAdjustMode = 0, SetActivated = 1;
 
 // ToDo: Reconcile these with the DXGI version.
 static int SCREEN_WIDTH = -1;
