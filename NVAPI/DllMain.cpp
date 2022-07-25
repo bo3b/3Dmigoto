@@ -185,7 +185,7 @@ static float TrackedStereoActive = -1, TrackedConvergence = -1, TrackedSeparatio
 
 static float UserConvergence = -1, SetConvergence = -1, GetConvergence = -1;
 static float UserSeparation = -1, SetSeparation = -1, GetSeparation = -1;
-static int SetSurfaceCreationMode = 0, SetFustrumAdjustMode = 0;
+static int SetSurfaceCreationMode = 0, SetFustrumAdjustMode = 0, SetActivated = 0;
 
 // ToDo: Reconcile these with the DXGI version.
 static int SCREEN_WIDTH = -1;
@@ -841,8 +841,10 @@ static NvAPI_Status __cdecl NvAPI_Stereo_Activate(StereoHandle stereoHandle)
 	LogDebug("NvAPI_Stereo_Activate \n");
 	if (gDirectXOverride)
 		gDirectXOverride = false;
-	else if (DMGame3DVisionFix)
+	else if (DMGame3DVisionFix) {
+		SetActivated = 1;
 		return NVAPI_OK;
+	}
 	NvAPI_Status ret = (*_NvAPI_Stereo_Activate)(stereoHandle);
 	if (ret == NVAPI_OK && TrackStereoActive)
 		TrackedStereoActive = 1;
@@ -851,8 +853,11 @@ static NvAPI_Status __cdecl NvAPI_Stereo_Activate(StereoHandle stereoHandle)
 }
 static NvAPI_Status __cdecl NvAPI_Stereo_Deactivate(StereoHandle stereoHandle)
 {
-	if (DMGame3DVisionFix)
+	LogDebug("NvAPI_Stereo_Deactivate \n");
+	if (DMGame3DVisionFix) {
+		SetActivated = 0;
 		return NVAPI_OK;
+	}
 	LogCall("%s - Stereo_Deactivate called.\n", LogTime().c_str());
 	if (NoStereoDisable)
 	{
@@ -870,7 +875,7 @@ static NvAPI_Status __cdecl NvAPI_Stereo_IsActivated(StereoHandle stereoHandle, 
 	LogDebug("NvAPI_Stereo_IsActivated \n");
 	if (DMGame3DVisionFix)
 	{
-		*pIsStereoOn = true;
+		*pIsStereoOn = SetActivated;
 		return NVAPI_OK;
 	}
 	NvAPI_Status ret;
@@ -1265,7 +1270,7 @@ static NvAPI_Status __cdecl NvAPI_D3D11_SetDepthBoundsTest(
 	// Call the original fn
 	ret = (_NvAPI_D3D11_SetDepthBoundsTest)(pDeviceOrContext, bEnable, fMinDepth, fMaxDepth);
 
-	LogDebug("%s NvAPI_D3D11_SetDepthBoundsTest(%p, %d, %f, %f) -> %d",
+	LogDebug("%s NvAPI_D3D11_SetDepthBoundsTest(%p, %d, %f, %f) -> %d \n",
 			LogTime().c_str(), pDeviceOrContext, bEnable, fMinDepth, fMaxDepth, ret);
 
 	// If the game calls this function with fMinDepth == fMaxDepth nvapi
