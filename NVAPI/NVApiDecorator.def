@@ -5,5 +5,3 @@ EXPORTS
 	DllRegisterServer PRIVATE
 	DllUnregisterServer PRIVATE
 	nvapi_QueryInterface @1
-	GetFakeDirectMode @2
-	SetActiveEyePtr @3

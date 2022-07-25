@@ -8,6 +8,8 @@ void InitD311();
 void DestroyDLL();
 
 void NvAPIOverride();
+void ActiveEyePtr(int* activeEyePtr);
+bool FakeDirectMode();
 
 void ShowDebugInfo(ID3D11Device *origDevice);
 

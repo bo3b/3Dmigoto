@@ -3,12 +3,13 @@
 #include "HackerTexture1D.h"
 #include "HackerTexture2D.h"
 #include "HackerTexture3D.h"
+#include "D3D11Wrapper.h"
 HackerDeviceDirectMode3DV::HackerDeviceDirectMode3DV(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, UINT UAVSlotCount) : HackerDeviceDirectMode(pDevice1, pContext1, UAVSlotCount)
 	, nvapi_set_eye(Eye::Left)
 {
 	G->dm_game_3dvision_fix_direct_mode = true;
 	G->dm_game_3dvision_fix = true;
-	SetActiveEyePtr((int*)&nvapi_set_eye);
+	ActiveEyePtr((int*)&nvapi_set_eye);
 }
 template <typename DescType>
 static const DescType* process_texture_override(uint32_t hash,

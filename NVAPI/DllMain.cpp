@@ -1369,6 +1369,16 @@ static NvAPI_Status __cdecl ResetEyeSeparationTracking(void)
 
 	return (NvAPI_Status)0xeecc34ab;
 }
+static NvAPI_Status __cdecl GetFakeDirectMode(bool* fakeDirectMode)
+{
+	*fakeDirectMode = FakeDirectMode;
+	return NVAPI_OK;
+}
+static NvAPI_Status __cdecl SetActiveEyePtr(int* eye)
+{
+	ActiveEyePtr = eye;
+	return NVAPI_OK;
+}
 // __declspec(dllexport)
 // Removed this declare spec, because we are using the .def file for declarations.
 // This fixes a warning from x64 compiles.
@@ -1391,6 +1401,10 @@ extern "C" NvAPI_Status * __cdecl nvapi_QueryInterface(unsigned int offset)
 	// cleaner than this, so let's do that in future. -DSS
 	switch (offset)
 	{
+		case 0x3d113d11a:
+			return (NvAPI_Status*)GetFakeDirectMode;
+		case 0x3d113d11b:
+			return (NvAPI_Status*)SetActiveEyePtr;
 		case 0xa03aa03a:
 			return (NvAPI_Status *)EnableStereoActiveTracking();
 		case 0xc03cc03c:
@@ -1607,14 +1621,6 @@ extern "C" NvAPI_Status * __cdecl nvapi_QueryInterface(unsigned int offset)
 	return ptr;
 }
 
-extern "C" bool GetFakeDirectMode()
-{
-	return FakeDirectMode;
-}
-extern "C" void SetActiveEyePtr(int* eye)
-{
-	ActiveEyePtr = eye;
-}
 /*  List of all hex API constants from:
 http://stackoverflow.com/questions/13291783/how-to-get-the-id-memory-address-of-dll-function
 

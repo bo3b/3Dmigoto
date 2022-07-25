@@ -876,7 +876,6 @@ static HackerDevice* wrap_d3d11_device_and_context(ID3D11Device **ppDevice, ID3D
 
 	return deviceWrap;
 }
-typedef bool (WINAPI* isFakeDirectMode)();
 static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** ppDevice, ID3D11DeviceContext** ppImmediateContext, UINT UAVSlotCount)
 {
 	// Optional parameters means these might be null.
@@ -915,10 +914,8 @@ static HackerDeviceDirectMode* wrap_d3d11_device_and_context_dm(ID3D11Device** p
 	HackerDeviceDirectMode* deviceWrap = nullptr;
 	// Create a wrapped version of the original context to return to the game.
 	HackerContextDirectMode* contextWrap = nullptr;
-	isFakeDirectMode fnFakeDirectMode = (isFakeDirectMode)GetProcAddress(GetModuleHandle(NVAPI_DLL),"GetFakeDirectMode");
-	bool fakeDirectMode = false;
-	if (fnFakeDirectMode)
-		fakeDirectMode = fnFakeDirectMode();
+
+		bool fakeDirectMode = FakeDirectMode();
 		if (origDevice1 != nullptr)
 		{
 			if (fakeDirectMode)
@@ -1396,7 +1393,105 @@ void NvAPIOverride()
 		warned = true;
 	}
 }
+typedef NvAPI_Status* (__cdecl* GetFakeDirectMode)(bool *fakeDirectMode);
+static GetFakeDirectMode _GetFakeDirectMode = nullptr;
+bool FakeDirectMode()
+{
+	static bool warned = false;
+	bool fakeDirectMode = false;
+	if (!_GetFakeDirectMode) {
+		if (nvapi_failed)
+			return false;
 
+		if (!nvDLL) {
+			// Use GetModuleHandleEx instead of GetModuleHandle to bump the
+			// refcount on our nvapi wrapper since we are storing a
+			// function pointer from the library. This is important, since
+			// if we aren't running on an nvidia system the nvapi static
+			// library will unload the dynamic library, which would lead to
+			// a crash when we later try to call the NvAPI_QueryInterface
+			// function pointer.
+			GetModuleHandleEx(0, L"nvapi64.dll", &nvDLL);
+			if (!nvDLL) {
+				GetModuleHandleEx(0, L"nvapi.dll", &nvDLL);
+			}
+			if (!nvDLL) {
+				LogInfo("Can't get nvapi handle\n");
+				nvapi_failed = true;
+				return false;
+			}
+		}
+		if (!nvapi_QueryInterfacePtr) {
+			nvapi_QueryInterfacePtr = (nvapi_QueryInterfaceType)GetProcAddress(nvDLL, "nvapi_QueryInterface");
+			LogDebug("nvapi_QueryInterfacePtr @ 0x%p\n", nvapi_QueryInterfacePtr);
+			if (!nvapi_QueryInterfacePtr) {
+				LogInfo("Unable to call NvAPI_QueryInterface\n");
+				nvapi_failed = true;
+				return false;
+			}
+		}
+
+		_GetFakeDirectMode = (GetFakeDirectMode)nvapi_QueryInterfacePtr(0x3d113d11a);
+		if (!warned && !_GetFakeDirectMode) {
+			LogInfo("  unable to retrieve GetFakeDirectMode from NVAPI wrapper.\n");
+			warned = true;
+			return false;
+		}
+	}
+	if (_GetFakeDirectMode)
+	{
+		_GetFakeDirectMode(&fakeDirectMode);
+		return fakeDirectMode;
+	} 
+	return false;
+}
+typedef NvAPI_Status* (__cdecl* SetActiveEyePtr)(int* activeEyePtr);
+static SetActiveEyePtr _SetActiveEyePtr = nullptr;
+void ActiveEyePtr(int *activeEyePtr)
+{
+	static bool warned = false;
+	if (!_SetActiveEyePtr) {
+		if (nvapi_failed)
+			return;
+
+		if (!nvDLL) {
+			// Use GetModuleHandleEx instead of GetModuleHandle to bump the
+			// refcount on our nvapi wrapper since we are storing a
+			// function pointer from the library. This is important, since
+			// if we aren't running on an nvidia system the nvapi static
+			// library will unload the dynamic library, which would lead to
+			// a crash when we later try to call the NvAPI_QueryInterface
+			// function pointer.
+			GetModuleHandleEx(0, L"nvapi64.dll", &nvDLL);
+			if (!nvDLL) {
+				GetModuleHandleEx(0, L"nvapi.dll", &nvDLL);
+			}
+			if (!nvDLL) {
+				LogInfo("Can't get nvapi handle\n");
+				nvapi_failed = true;
+				return;
+			}
+		}
+		if (!nvapi_QueryInterfacePtr) {
+			nvapi_QueryInterfacePtr = (nvapi_QueryInterfaceType)GetProcAddress(nvDLL, "nvapi_QueryInterface");
+			LogDebug("nvapi_QueryInterfacePtr @ 0x%p\n", nvapi_QueryInterfacePtr);
+			if (!nvapi_QueryInterfacePtr) {
+				LogInfo("Unable to call NvAPI_QueryInterface\n");
+				nvapi_failed = true;
+				return;
+			}
+		}
+
+		_SetActiveEyePtr = (SetActiveEyePtr)nvapi_QueryInterfacePtr(0x3d113d11b);
+		if (!warned && !_SetActiveEyePtr) {
+			LogInfo("  unable to retrieve SetActiveEyePtr from NVAPI wrapper.\n");
+			warned = true;
+			return;
+		}
+	}
+	if (_SetActiveEyePtr)
+		_SetActiveEyePtr(activeEyePtr);
+}
 
 // -----------------------------------------------------------------------------------------------
 // This is our hook for LoadLibraryExW, handling the loading of our original_* libraries.
