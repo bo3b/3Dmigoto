@@ -243,6 +243,7 @@ void HackerSwapChainD3D9::CopyToOutput()
 {
     HRESULT                   hr;
     ID3D11ShaderResourceView* saved_tex           = nullptr;
+    ID3D11ShaderResourceView* saved_tex_right = nullptr;
     ID3D11VertexShader*       saved_vertex        = nullptr;
     ID3D11PixelShader*        saved_pixel         = nullptr;
     ID3D11RasterizerState*    saved_rs_state      = nullptr;
@@ -307,8 +308,22 @@ void HackerSwapChainD3D9::CopyToOutput()
 
             // Draw the current stereo results into the shared pTexture11, so dx9 side will see it.
             mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mD3D11RTV, nullptr);
-            mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-            mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
+                      
+            if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+            {
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
+                ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft, mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight};
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
+
+                mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(101, 1, &saved_tex_right);
+                if (saved_tex_right)
+                    saved_tex_right->Release();
+            }
+            else {
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
+            }
 
             hr = mHackerDeviceDM->mD3D11Producer->Enqueue(pTexture11, nullptr, 0, 0);
             if (FAILED(hr))
