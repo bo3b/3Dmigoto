@@ -80,14 +80,12 @@ private:
 	int transition, release_transition;
 	TransitionType transition_type, release_transition_type;
 
-	bool is_conditional;
-	CommandListExpression condition;
-
 	CommandList activate_command_list;
 	CommandList deactivate_command_list;
-
 protected:
 	bool active;
+	bool is_conditional;
+	CommandListExpression condition;
 
 public:
 	OverrideParams mOverrideParams;
@@ -128,7 +126,11 @@ public:
 
 	void ParseIniSection(LPCWSTR section) override;
 	template<class HackerDevice, class HackerContext>
-	void Activate(HackerDevice *device, bool override_has_deactivate_condition);
+	void _Activate(HackerDevice *device, bool override_has_deactivate_condition);
+	template<class HackerDevice, class HackerContext>
+	void Activating(HackerDevice* device, bool override_has_deactivate_condition);
+	virtual void Activate(HackerDevice* device, bool override_has_deactivate_condition);
+	virtual void Activate(HackerDeviceDirectMode* device, bool override_has_deactivate_condition);
 	template<class HackerDevice>
 	void Deactivate(HackerDevice *device);
 	template<class HackerDevice, class HackerContext>
@@ -216,15 +218,24 @@ private:
 	bool triggered;
 	bool excluded;
 	unordered_set<CommandListCommand*> triggers_this_frame;
-
+	int delay;
+	bool delayed;
+	ULONGLONG delayed_time;
 public:
 	PresetOverride() :
 		Override(),
 		triggered(false),
 		excluded(false),
-		unique_triggers_required(0)
+		unique_triggers_required(0), 
+		delay(0),
+		delayed(false),
+		delayed_time(0)
 	{}
-
+	void ParseIniSection(LPCWSTR section) override;
+	template<class HackerDevice, class HackerContext>
+	void _Activate(HackerDevice* device, bool override_has_deactivate_condition);
+	void Activate(HackerDevice* device, bool override_has_deactivate_condition) override;
+	void Activate(HackerDeviceDirectMode* device, bool override_has_deactivate_condition) override;
 	void Trigger(CommandListCommand *triggered_from);
 	void Exclude();
 	template<class HackerDevice, class HackerContext>

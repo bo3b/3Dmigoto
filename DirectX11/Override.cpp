@@ -120,6 +120,16 @@ void Override::ParseIniSection(LPCWSTR section)
 	}
 }
 
+void Override::Activate(HackerDevice* device, bool override_has_deactivate_condition)
+{
+	_Activate<HackerDevice, HackerContext>(device, override_has_deactivate_condition);
+}
+
+void Override::Activate(HackerDeviceDirectMode* device, bool override_has_deactivate_condition)
+{
+	_Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, override_has_deactivate_condition);
+}
+
 struct KeyOverrideCycleParam
 {
 	std::string cur;
@@ -562,7 +572,7 @@ void KeyOverrideCycle::DownEvent(HackerDevice *device)
 	else
 		return;
 
-	presets[current].Activate<HackerDevice, HackerContext>(device, false);
+	presets[current].Activate(device, false);
 }
 
 void KeyOverrideCycle::DownEvent(HackerDeviceDirectMode* device)
@@ -582,7 +592,7 @@ void KeyOverrideCycle::DownEvent(HackerDeviceDirectMode* device)
 	else
 		return;
 
-	presets[current].Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, false);
+	presets[current].Activate(device, false);
 }
 
 void KeyOverrideCycle::BackEvent(HackerDevice *device)
@@ -602,7 +612,7 @@ void KeyOverrideCycle::BackEvent(HackerDevice *device)
 	else
 		return;
 
-	presets[current].Activate<HackerDevice, HackerContext>(device, false);
+	presets[current].Activate(device, false);
 }
 
 void KeyOverrideCycle::BackEvent(HackerDeviceDirectMode* device)
@@ -622,7 +632,7 @@ void KeyOverrideCycle::BackEvent(HackerDeviceDirectMode* device)
 	else
 		return;
 
-	presets[current].Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, false);
+	presets[current].Activate(device, false);
 }
 
 void KeyOverrideCycleBack::DownEvent(HackerDevice *device)
@@ -653,7 +663,7 @@ static void UpdateIniParams(HackerDevice* wrapper)
 
 std::vector<CommandList*> pending_post_command_lists;
 template<class HackerDevice, class HackerContext>
-void Override::Activate(HackerDevice *device, bool override_has_deactivate_condition)
+void Override::_Activate(HackerDevice *device, bool override_has_deactivate_condition)
 {
 	if (is_conditional && condition.evaluate<HackerDevice, HackerContext>(NULL, device) == 0) {
 		LogDebug("Skipping override activation: condition not met\n");
@@ -662,6 +672,11 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 
 	LogInfo("User key activation -->\n");
 
+	Activating<HackerDevice, HackerContext>(device, override_has_deactivate_condition);
+}
+template<class HackerDevice, class HackerContext>
+void Override::Activating(HackerDevice* device, bool override_has_deactivate_condition)
+{
 	if (override_has_deactivate_condition) {
 		active = true;
 		OverrideSave.Save(device, this);
@@ -679,17 +694,17 @@ void Override::Activate(HackerDevice *device, bool override_has_deactivate_condi
 	if (mOverrideConvergence)
 	{
 		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
-			if (conv < 0)
-				conv = 0;
+		if (conv < 0)
+			conv = 0;
 	}
 
 	CurrentTransition.ScheduleTransition(device,
-			sep,
-			conv,
-			&mOverrideParams,
-			&mOverrideVars,
-			transition,
-			transition_type);
+		sep,
+		conv,
+		&mOverrideParams,
+		&mOverrideVars,
+		transition,
+		transition_type);
 
 	RunCommandList(device, device->GetHackerContext(), &activate_command_list, NULL, false);
 	if (!override_has_deactivate_condition) {
@@ -732,7 +747,7 @@ void Override::Toggle(HackerDevice *device)
 
 	if (active)
 		return Deactivate<HackerDevice>(device);
-	return Activate<HackerDevice, HackerContext>(device, true);
+	return Activate(device, true);
 }
 
 template<class HackerDevice, class HackerContext>
@@ -774,9 +789,9 @@ void KeyOverride::DownEvent(HackerDevice *device)
 		return Toggle<HackerDevice, HackerContext>(device);
 
 	if (type == KeyOverrideType::HOLD)
-		return Activate<HackerDevice, HackerContext>(device, true);
+		return Activate(device, true);
 
-	return Activate<HackerDevice, HackerContext>(device, false);
+	return Activate(device, false);
 }
 void KeyOverride::DownEvent(HackerDeviceDirectMode* device)
 {
@@ -784,9 +799,9 @@ void KeyOverride::DownEvent(HackerDeviceDirectMode* device)
 		return Toggle<HackerDeviceDirectMode, HackerContextDirectMode>(device);
 
 	if (type == KeyOverrideType::HOLD)
-		return Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, true);
+		return Activate(device, true);
 
-	return Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, false);
+	return Activate(device, false);
 }
 
 void KeyOverride::UpEvent(HackerDevice *device)
@@ -799,6 +814,22 @@ void KeyOverride::UpEvent(HackerDeviceDirectMode* device)
 {
 	if (type == KeyOverrideType::HOLD)
 		return Deactivate<HackerDeviceDirectMode>(device);
+}
+
+void PresetOverride::ParseIniSection(LPCWSTR section)
+{
+	Override::ParseIniSection(section);
+	delay = GetIniInt(section, L"delay", 0, NULL);
+}
+
+void PresetOverride::Activate(HackerDevice* device, bool override_has_deactivate_condition)
+{
+	_Activate<HackerDevice, HackerContext>(device, override_has_deactivate_condition);
+}
+
+void PresetOverride::Activate(HackerDeviceDirectMode* device, bool override_has_deactivate_condition)
+{
+	_Activate<HackerDeviceDirectMode, HackerContextDirectMode>(device, override_has_deactivate_condition);
 }
 
 void PresetOverride::Trigger(CommandListCommand *triggered_from)
@@ -817,18 +848,54 @@ void PresetOverride::Exclude()
 	excluded = true;
 }
 
+template<class HackerDevice, class HackerContext>
+void PresetOverride::_Activate(HackerDevice* device, bool override_has_deactivate_condition)
+{
+	if (is_conditional && condition.evaluate<HackerDevice, HackerContext>(NULL, device) == 0) {
+		LogDebug("Skipping override activation: condition not met\n");
+		return;
+	}
+
+	LogInfo("User key activation -->\n");
+
+	if (delay > 0 && !delayed) {
+		ULONGLONG now = GetTickCount64();
+		delayed = true;
+		delayed_time = now;
+		return;
+	}
+
+	Activating<HackerDevice, HackerContext>(device, override_has_deactivate_condition);
+}
+
 // Called on present to update the activation status. If the preset was
 // triggered this frame it will remain active, otherwise it will deactivate.
 template<class HackerDevice, class HackerContext>
 void PresetOverride::Update(HackerDevice *wrapper)
 {
+	bool delay_finished = false;
+	if (delayed)
+	{
+		ULONGLONG now = GetTickCount64();
+		if ((now - delayed_time) >= delay)
+			delay_finished = true;
+		else
+			goto end;
+	}
+
 	if (!active && triggered && !excluded)
-		Override::Activate<HackerDevice, HackerContext>(wrapper, true);
+		Activate(wrapper, true);
 	else if (active && (!triggered || excluded))
 		Override::Deactivate<HackerDevice>(wrapper);
 	else if (active && !MatchesCurrent(wrapper))
 		Override::Update<HackerDevice, HackerContext>(wrapper);
-		
+
+end:
+	if (delay_finished)
+	{
+		delayed = false;
+		delayed_time = 0;
+	}
 	if (unique_triggers_required)
 		triggers_this_frame.clear();
 	triggered = false;
