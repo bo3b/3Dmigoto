@@ -735,6 +735,39 @@ void Override::Toggle(HackerDevice *device)
 	return Activate<HackerDevice, HackerContext>(device, true);
 }
 
+template<class HackerDevice, class HackerContext>
+void Override::Update(HackerDevice* device)
+{
+	if (is_conditional && condition.evaluate<HackerDevice, HackerContext>(NULL, device) == 0) {
+		LogDebug("Skipping override update: condition not met\n");
+		return;
+	}
+
+	float sep = FLT_MAX;
+	if (mOverrideSeparation)
+	{
+		sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
+		if (sep < 0)
+			sep = 0;
+	}
+
+	float conv = FLT_MAX;
+	if (mOverrideConvergence)
+	{
+		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+		if (conv < 0)
+			conv = 0;
+	}
+
+	CurrentTransition.ScheduleTransition(device,
+		sep,
+		conv,
+		&mOverrideParams,
+		&mOverrideVars,
+		transition,
+		transition_type);
+}
+
 void KeyOverride::DownEvent(HackerDevice *device)
 {
 	if (type == KeyOverrideType::TOGGLE)
@@ -789,10 +822,12 @@ void PresetOverride::Exclude()
 template<class HackerDevice, class HackerContext>
 void PresetOverride::Update(HackerDevice *wrapper)
 {
-	if (triggered && !excluded && (!active || !MatchesCurrent(wrapper)))
+	if (!active && triggered && !excluded)
 		Override::Activate<HackerDevice, HackerContext>(wrapper, true);
 	else if (active && (!triggered || excluded))
 		Override::Deactivate<HackerDevice>(wrapper);
+	else if (active && !MatchesCurrent(wrapper))
+		Override::Update<HackerDevice, HackerContext>(wrapper);
 		
 	if (unique_triggers_required)
 		triggers_this_frame.clear();

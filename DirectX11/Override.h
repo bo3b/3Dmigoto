@@ -135,6 +135,8 @@ public:
 	void Toggle(HackerDevice *device);
 	bool MatchesCurrent(HackerDevice *device);
 	bool MatchesCurrent(HackerDeviceDirectMode* device);
+	template<class HackerDevice, class HackerContext>
+	void Update(HackerDevice* device);
 };
 
 class KeyOverrideBase : public virtual OverrideBase, public InputListener
