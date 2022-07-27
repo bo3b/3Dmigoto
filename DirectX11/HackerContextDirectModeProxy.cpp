@@ -1670,7 +1670,7 @@ void HackerContextDirectModeProxy::StereoResourcesBeforeDispatch(DispatchCallInf
 				}
 				else if (pUAVBound->second & UAVAccess::Write)
 				{
-					if (pUAV->pHackerUAV->mHackerResource && pUAV->pHackerUAV->mHackerResource->stereoAllowed)
+					if (pUAV->pHackerUAV->mHackerResource && pUAV->pHackerUAV->mHackerResource->stereoAllowed && G->deferred_stereo_enable == 3)
 						potentiallyStereoOutputs = true;
 					else if (pUAVBound->second & UAVAccess::Read)
 						monoReadWrite = true;
