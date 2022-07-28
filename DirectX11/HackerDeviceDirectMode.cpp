@@ -3371,7 +3371,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		D3D11_BUFFER_DESC bufDesc;
 		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
 		srvDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-		bufDesc.ByteWidth = sizeof(stereoParams);
+		bufDesc.ByteWidth = 32;
 		bufDesc.MiscFlags = 0;
 		bufDesc.StructureByteStride = 0;
 
@@ -3429,8 +3429,9 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 
 		srvDesc.ViewDimension = D3D11_SRV_DIMENSION::D3D11_SRV_DIMENSION_BUFFER;
 		srvDesc.Buffer.FirstElement = 0;
-		//srvDesc.Buffer.ElementOffset = 0;
-		srvDesc.Buffer.NumElements = 1;
+		srvDesc.Buffer.ElementOffset = 0;
+		srvDesc.Buffer.ElementWidth = 1;
+		srvDesc.Buffer.NumElements = 2;
 
 		hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(left, &srvDesc, &leftSRV);
 		if (FAILED(hr))
