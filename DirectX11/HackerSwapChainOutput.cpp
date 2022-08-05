@@ -525,34 +525,43 @@ void HackerSwapChainD3D9::Delete()
 
     DeleteSharedResources();
 
+    if (mHackerDeviceDM->mStereoHandle)
+    {
+        NvAPI_Status disable = NvAPI_Stereo_Disable();
+        NvAPI_Status deactivate = NvAPI_Stereo_Deactivate(mHackerDeviceDM->mStereoHandle);
+        NvAPI_Status destroy = NvAPI_Stereo_DestroyHandle(mHackerDeviceDM->mStereoHandle);
+        mHackerDeviceDM->mStereoHandle = nullptr;
+		LogInfo("  Stereo Deactivate, result = %d, %d, %d\n", disable, deactivate, destroy);
+    }
+
 	if (mSampleLeftPS)
 	{
 		long result = mSampleLeftPS->Release();
-		mSampleLeftPS = 0;
+		mSampleLeftPS = nullptr;
 		LogInfo("  releasing mSampleLeftPS, result = %d\n", result);
 	}
 	if (mSampleRightPS)
 	{
 		long result = mSampleRightPS->Release();
-		mSampleRightPS = 0;
+		mSampleRightPS = nullptr;
 		LogInfo("  releasing mSampleRightPS, result = %d\n", result);
 	}
 	if (mFullScreenQuadD3D9VS)
 	{
 		long result = mFullScreenQuadD3D9VS->Release();
-		mFullScreenQuadD3D9VS = 0;
+		mFullScreenQuadD3D9VS = nullptr;
 		LogInfo("  releasing mFullScreenQuadD3D9VS, result = %d\n", result);
 	}
 	if (mD3D9VertexBuffer)
 	{
 		long result = mD3D9VertexBuffer->Release();
-		mD3D9VertexBuffer = 0;
+		mD3D9VertexBuffer = nullptr;
 		LogInfo("  releasing mD3D9VertexBuffer, result = %d\n", result);
 	}
 	if (mD3D9VertexDeclaration)
 	{
 		long result = mD3D9VertexDeclaration->Release();
-		mD3D9VertexDeclaration = 0;
+		mD3D9VertexDeclaration = nullptr;
 		LogInfo("  releasing mD3D9VertexDeclaration, result = %d\n", result);
 	}
 
@@ -561,7 +570,7 @@ void HackerSwapChainD3D9::Delete()
 	if (mDevice9Ex)
 	{
 		long result = mDevice9Ex->Release();
-		mDevice9Ex = 0;
+		mDevice9Ex = nullptr;
 		LogInfo("  releasing mDevice9Ex, result = %d\n", result);
 	}
 
