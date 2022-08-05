@@ -137,7 +137,7 @@ static bool InitializeDLL()
 	// into that mode early, before any possible CreateDevice occurs.
 	if (G->gForceStereo == 2)
 	{
-		if (G->gDirectMode < 2)
+		if (G->gDirectMode == Nvidia_DX11 || G->gDirectMode == Nvidia_DX9)
 		{
 			NvAPIOverride();
 			status = NvAPI_Stereo_SetDriverMode(NVAPI_STEREO_DRIVER_MODE_DIRECT);
@@ -173,7 +173,8 @@ static bool InitializeDLL()
 		//		//G->nvusb_ctx = nvstusb_init(nullptr);
 		//	//}
 		//}
-		else {
+		else 
+		{
 			status = NvAPI_Stereo_Disable();
 			if (status != NVAPI_OK)
 			{
@@ -1223,7 +1224,6 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
         // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
         pSwapChainDesc->OutputWindow = child_hwnd;
-        //pSwapChainDesc->SwapEffect   = DXGI_SWAP_EFFECT_SEQUENTIAL;
         pSwapChainDesc->Windowed     = true;  // DX11 swap chain is never full screen.
     }
 
@@ -1268,7 +1268,6 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
         if (G->gDirectMode == Nvidia_DX9)
         {
             swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
-            //swapchain_wrap = wrap_swap_chain_d3d9(device_wrap_dm, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
             if (swapchain_wrap == nullptr)
             {
                 LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");

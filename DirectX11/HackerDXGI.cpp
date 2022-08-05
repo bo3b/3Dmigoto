@@ -1383,7 +1383,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
+	if (G->fake_back_buffer_mode == 2 && G->gDirectMode != Nvidia_DX11)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
@@ -1464,7 +1464,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
-	if (G->fake_back_buffer_mode == 2 && G->gDirectMode > 1)
+	if (G->fake_back_buffer_mode == 2 && G->gDirectMode != Nvidia_DX11)
 	{
 		IDXGIFactory2* pFactory = nullptr;
 		HRESULT hr = mOrigSwapChain->GetParent(IID_PPV_ARGS(&pFactory));
@@ -3045,7 +3045,7 @@ void HackerSwapChainDirectMode::CreateRealBackBufferResources()
 {
 	LogDebug("CreateRealBackBufferResources \n");
 	HRESULT hr;
-	if (G->gDirectMode >= 2 && mUAV)
+	if (G->gDirectMode != Nvidia_DX11 && mUAV)
 	{
 		hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateUnorderedAccessView(mHackerDeviceDM->mRealBackBuffer, nullptr, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView);
 		if (FAILED(hr)) {
@@ -3960,6 +3960,7 @@ STDMETHODIMP HackerSwapChain::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT S
 void HackerUpscalingSwapChain::Delete()
 {
 	HackerSwapChain::Delete();
+
 	if (mFakeSwapChain1)
 		mFakeSwapChain1->Release();
 	if (mFakeBackBuffer)

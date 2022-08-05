@@ -675,7 +675,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 	if (dm) {
-		if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
+		if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
 			if (pDevice)
 			{
 				UINT formatSupport = 0;
@@ -759,7 +759,7 @@ static void override_factory2_swap_chain(
 		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		*pOverrideDesc = *pDesc;
 		if (dm) {
-			if (G->gDirectMode > 1 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
+			if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
 				if (pDevice)
 				{
 					UINT formatSupport = 0;
@@ -1147,8 +1147,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	{
 	    // Direct Mode using DX9 output for 5xx drivers.
 		// 3D Vision only works in fullscreen mode.
-		if (G->gDirectMode == -1) //DirectMode::Nvidia_DX9)
-		    {
+		if (G->gDirectMode == DirectMode::Nvidia_DX9)
+		{
             HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
 		    if (child_hwnd == nullptr)
 		    {
@@ -1176,13 +1176,13 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 
 			if (retChain)
             {
-				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(const_cast<DXGI_SWAP_CHAIN_DESC1*>(pDesc), nullptr);
+				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(&overrideDesc, nullptr);
 
 			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain);
 
-		    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
-            *ppSwapChain = wrapped_swap_chain;
-		}
+		        // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
+                *ppSwapChain = wrapped_swap_chain;
+		    }
 		}
         else if (G->gDirectMode == DirectMode::Katanga_VR)
         {
@@ -1669,15 +1669,15 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 			if (retChain)
 			{
 			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain);
-            if (wrapped_swap_chain == nullptr)
-            {
+			    if (wrapped_swap_chain == nullptr)
+			    {
 			        LogInfo("->Failed to wrap new HackerSwapChainD3D9\n\n");
-                goto out_release;
-            }
+			        goto out_release;
+			    }
 
-			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
-            *ppSwapChain = wrapped_swap_chain;
-		}
+			    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
+			    *ppSwapChain = wrapped_swap_chain;
+			}
 		}
         else if (G->gDirectMode == DirectMode::Katanga_VR)
         {
