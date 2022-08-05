@@ -729,22 +729,6 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mArrayToDoubleWidthMSPS(nullptr),
 	mArrayToDoubleWidthPS3DV(nullptr),
 	mArrayToDoubleWidthMSPS3DV(nullptr),
-	mSampleLeftPS(nullptr),
-	mSampleRightPS(nullptr),
-	mFullScreenQuadD3D9VS(nullptr),
-		mD3D9VertexBuffer(nullptr),
-		mD3D9VertexDeclaration(nullptr),
-		mD3D9Device(nullptr),
-		mD3D9(nullptr),
-		mD3D9BackBuffer(nullptr),
-		m11to9Queue(nullptr),
-		m9to11Queue(nullptr),
-		mD3D9Producer(nullptr),
-		mD3D11Producer(nullptr),
-		mD3D9Consumer(nullptr),
-		mD3D11Consumer(nullptr),
-		mD3D11RTV(nullptr),
-		mD3D11RSState(nullptr),
 	mScaleVS(nullptr),
 	mScalePS(nullptr),
 	mAutoConvergenceDownscale(nullptr),
@@ -7833,96 +7817,7 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mArrayToDoubleWidthMSPS3DV = 0;
 			LogInfo("  releasing mArrayToDoubleWidthMSPS3DV, result = %d\n", result);
 		}
-		if (mSampleLeftPS)
-		{
-			long result = mSampleLeftPS->Release();
-			mSampleLeftPS = 0;
-			LogInfo("  releasing mSampleLeftPS, result = %d\n", result);
-		}
-		if (mSampleRightPS)
-		{
-			long result = mSampleRightPS->Release();
-			mSampleRightPS = 0;
-			LogInfo("  releasing mSampleRightPS, result = %d\n", result);
-		}
-		if (mFullScreenQuadD3D9VS)
-		{
-			long result = mFullScreenQuadD3D9VS->Release();
-			mFullScreenQuadD3D9VS = 0;
-			LogInfo("  releasing mFullScreenQuadD3D9VS, result = %d\n", result);
-		}
-		if (mD3D9VertexBuffer)
-		{
-			long result = mD3D9VertexBuffer->Release();
-			mD3D9VertexBuffer = 0;
-			LogInfo("  releasing mD3D9VertexBuffer, result = %d\n", result);
-		}
-		if (mD3D9VertexDeclaration)
-		{
-			long result = mD3D9VertexDeclaration->Release();
-			mD3D9VertexDeclaration = 0;
-			LogInfo("  releasing mD3D9VertexDeclaration, result = %d\n", result);
-		}
-		if (mD3D9Device)
-		{
-			long result = mD3D9Device->Release();
-			mD3D9Device = 0;
-			LogInfo("  releasing mD3D9Device, result = %d\n", result);
-		}
-		if (mD3D9)
-		{
-			long result = mD3D9->Release();
-			mD3D9 = 0;
-			LogInfo("  releasing mD3D9, result = %d\n", result);
-		}
-		if (m11to9Queue)
-		{
-			long result = m11to9Queue->Release();
-			m11to9Queue = 0;
-			LogInfo("  releasing m11to9Queue, result = %d\n", result);
-		}
-		if (m9to11Queue)
-		{
-			long result = m9to11Queue->Release();
-			m9to11Queue = 0;
-			LogInfo("  releasing m9to11Queue, result = %d\n", result);
-		}
-		if (mD3D9Producer)
-		{
-			long result = mD3D9Producer->Release();
-			mD3D9Producer = 0;
-			LogInfo("  releasing mD3D9Producer, result = %d\n", result);
-		}
-		if (mD3D11Producer)
-		{
-			long result = mD3D11Producer->Release();
-			mD3D11Producer = 0;
-			LogInfo("  releasing mD3D11Producer, result = %d\n", result);
-		}
-		if (mD3D9Consumer)
-		{
-			long result = mD3D9Consumer->Release();
-			mD3D9Consumer = 0;
-			LogInfo("  releasing mD3D9Consumer, result = %d\n", result);
-		}
-		if (mD3D11Consumer)
-		{
-			long result = mD3D11Consumer->Release();
-			mD3D11Consumer = 0;
-			LogInfo("  releasing mD3D11Consumer, result = %d\n", result);
-		}
-		if (mD3D11RTV)
-		{
-			long result = mD3D11RTV->Release();
-			mD3D11RTV = 0;
-			LogInfo("  releasing mD3D11RTV, result = %d\n", result);
-		}
-		if (mD3D11RSState)
-		{
-			long result = mD3D11RSState->Release();
-			mD3D11RSState = 0;
-			LogInfo("  releasing mD3D11RSState, result = %d\n", result);
-		}
+
 		if (mScaleVS)
 		{
 			long result = mScaleVS->Release();

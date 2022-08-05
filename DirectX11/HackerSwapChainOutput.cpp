@@ -27,9 +27,32 @@ struct vertex_t
     // As a DXGISwapChain it will call Present and all other calls like a normal
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
     // DX9 output.
+    //
+	// For NVidia_DX9 mode, we want the main game window to be showing the DX9 output.  It
+	// will be using SetActiveEye to make each eye the proper view, and then Present so that
+	// the 3D Vision can run the shutter glasses.  The DX11 output will be to a child window
+	// targeted by that swapchain, and that child window will not be visible.
+	//
+	// We do always need fullscreen for the DX9 path. It appears that for driver 5xx
+	// that only fullscreen will work, so we'll support it mainly.  As part of this,
+    // we only make the DX9 swapchain fullscreen with ResetEx, leaving the DX11 as is.
 
-HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc)
-    : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height)
+HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain)
+    : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height),
+      mSampleLeftPS(nullptr),
+      mSampleRightPS(nullptr),
+      mFullScreenQuadD3D9VS(nullptr),
+      mD3D9VertexBuffer(nullptr),
+      mD3D9VertexDeclaration(nullptr),
+      mDevice9Ex(nullptr),
+      mD3D9BackBuffer(nullptr),
+      m11to9Queue(nullptr),
+      m9to11Queue(nullptr),
+      mD3D9Producer(nullptr),
+      mD3D11Producer(nullptr),
+      mD3D9Consumer(nullptr),
+      mD3D11Consumer(nullptr),
+      mD3D11RTV(nullptr)
 {
     mOrigDesc = *pOverrideSwapChainDesc;
 
@@ -465,6 +488,58 @@ HRESULT HackerSwapChainD3D9::BindD3D9()
 	return hr;
 }
 //#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
+
+
+// We use the Delete to handle releasing objects we created in constructors.
+// Probably should use destructors, but this is called from Release.
+
+void HackerSwapChainD3D9::Delete()
+{
+    LogInfo("HackerSwapChainD3D9::Delete(%s@%p)\n", type_name(this), this);
+
+    DeleteSharedResources();
+
+	if (mSampleLeftPS)
+	{
+		long result = mSampleLeftPS->Release();
+		mSampleLeftPS = 0;
+		LogInfo("  releasing mSampleLeftPS, result = %d\n", result);
+	}
+	if (mSampleRightPS)
+	{
+		long result = mSampleRightPS->Release();
+		mSampleRightPS = 0;
+		LogInfo("  releasing mSampleRightPS, result = %d\n", result);
+	}
+	if (mFullScreenQuadD3D9VS)
+	{
+		long result = mFullScreenQuadD3D9VS->Release();
+		mFullScreenQuadD3D9VS = 0;
+		LogInfo("  releasing mFullScreenQuadD3D9VS, result = %d\n", result);
+	}
+	if (mD3D9VertexBuffer)
+	{
+		long result = mD3D9VertexBuffer->Release();
+		mD3D9VertexBuffer = 0;
+		LogInfo("  releasing mD3D9VertexBuffer, result = %d\n", result);
+	}
+	if (mD3D9VertexDeclaration)
+	{
+		long result = mD3D9VertexDeclaration->Release();
+		mD3D9VertexDeclaration = 0;
+		LogInfo("  releasing mD3D9VertexDeclaration, result = %d\n", result);
+	}
+
+    BOOL destroyed = DestroyWindow(mChildWindow);
+
+	if (mDevice9Ex)
+	{
+		long result = mDevice9Ex->Release();
+		mDevice9Ex = 0;
+		LogInfo("  releasing mDevice9Ex, result = %d\n", result);
+	}
+
+    HackerSwapChainDirectMode::Delete();
 }
 
 IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()

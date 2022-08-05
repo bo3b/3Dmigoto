@@ -13,8 +13,26 @@
 
 class HackerSwapChainD3D9 : public HackerSwapChainDirectMode
 {
-protected:
+private:
+    IDirect3DDevice9Ex*          mDevice9Ex;
     IDirect3DSwapChain9Ex*       mOrigSwapChainD3D9Ex;
+    HWND                         mChildWindow;
+
+    IDirect3DSurface9*           mD3D9BackBuffer;
+    ISurfaceQueue*               m11to9Queue;
+    ISurfaceQueue*               m9to11Queue;
+    // Open for m_p9to11Queue.
+    ISurfaceProducer*            mD3D9Producer;
+    ISurfaceProducer*            mD3D11Producer;
+    ISurfaceConsumer*            mD3D9Consumer;
+    ISurfaceConsumer*            mD3D11Consumer;
+
+    IDirect3DPixelShader9*       mSampleLeftPS;
+    IDirect3DPixelShader9*       mSampleRightPS;
+    IDirect3DVertexShader9*      mFullScreenQuadD3D9VS;
+    IDirect3DVertexBuffer9*      mD3D9VertexBuffer;
+    IDirect3DVertexDeclaration9* mD3D9VertexDeclaration;
+    ID3D11RenderTargetView*      mD3D11RTV;
 
     HRESULT                      InitD3D9Ex();
     HRESULT                      BindD3D9();
@@ -36,7 +54,8 @@ public:
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
 
-    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
+    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
+    void                       Delete();
 
     IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
 

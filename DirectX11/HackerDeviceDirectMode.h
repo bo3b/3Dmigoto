@@ -325,7 +325,6 @@ public:
 	bool afrSpecific;
 
 
-
 	bool depthFunc(D3D11_COMPARISON_FUNC func);
 	D3D11_COMPARISON_FUNC _depthFunc;
 
@@ -333,27 +332,8 @@ public:
 	void DMWritePatchFailure(string* asmText, const wchar_t* fullName);
 	void writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite);
 	void writeToShaderFixes(const wchar_t *file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType);
+	
 
-
-
-	IDirect3DDevice9Ex *mD3D9Device;
-	IDirect3D9Ex *mD3D9;
-	IDirect3DSurface9 *mD3D9BackBuffer;
-	ISurfaceQueue *m11to9Queue;
-	ISurfaceQueue *m9to11Queue;
-	// Open for m_p9to11Queue.
-	ISurfaceProducer *mD3D9Producer;
-	ISurfaceProducer *mD3D11Producer;
-	ISurfaceConsumer *mD3D9Consumer;
-	ISurfaceConsumer *mD3D11Consumer;
-
-	ID3D11RenderTargetView *mD3D11RTV;
-	ID3D11RasterizerState *mD3D11RSState;
-	IDirect3DPixelShader9 *mSampleLeftPS;
-	IDirect3DPixelShader9 *mSampleRightPS;
-	IDirect3DVertexShader9 *mFullScreenQuadD3D9VS;
-	IDirect3DVertexBuffer9 *mD3D9VertexBuffer;
-	IDirect3DVertexDeclaration9 *mD3D9VertexDeclaration;
 	float mDMMappedConvergence;
 	float mDMMappedSeparation;
 	float mDMMappedNearestW;
