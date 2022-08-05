@@ -14,21 +14,23 @@
 class HackerSwapChainD3D9 : public HackerSwapChainDirectMode
 {
 protected:
-	IDirect3DSwapChain9Ex *mOrigSwapChainD3D9Ex;
-    void CopyToOutput();
+    IDirect3DSwapChain9Ex*       mOrigSwapChainD3D9Ex;
+    HRESULT                      BindD3D9();
+
+    void                         CopyToOutput();
 public:
-	DXGI_RGBA mBackgroundColor;
-	DXGI_SWAP_CHAIN_DESC mOrigDesc;
-	DXGI_SWAP_CHAIN_DESC1 mOrigDesc1;
-	DXGI_MODE_DESC mDisplayMode;
-	//DXGI_MODE_DESC mDisplayModeDesc;
-	DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
+    DXGI_RGBA                       mBackgroundColor;
+    DXGI_SWAP_CHAIN_DESC            mOrigDesc;
+    DXGI_SWAP_CHAIN_DESC1           mOrigDesc1;
+    DXGI_MODE_DESC                  mDisplayMode;
+    //DXGI_MODE_DESC mDisplayModeDesc;
+    DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
 	IDXGIOutput *mRestrictToOutput; 
 	IUnknown *mCoreWindow;
 
     HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, IDirect3DDevice9Ex* pDevice9Ex, IDXGISwapChain* pDX11SwapChain, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc);
 
-	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
+    IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
 
     static HWND                CreateChildWindow();
 

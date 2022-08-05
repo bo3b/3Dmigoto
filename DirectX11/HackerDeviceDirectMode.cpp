@@ -3314,64 +3314,6 @@ void HackerDeviceDirectMode::DMWritePatchFailure(string *asmText, const wchar_t*
 	string hlslText, errText;
 	WriteASM(asmText, &hlslText, &errText, fullName);
 }
-HRESULT HackerDeviceDirectMode::BindD3D9()
-{
-	HRESULT hr;
-	IDirect3DSwapChain9 *pSwapChain = nullptr;
-	if (FAILED(hr = mD3D9Device->GetSwapChain(0, &pSwapChain)))
-		return hr;
-	if (FAILED(hr = pSwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &mD3D9BackBuffer)))
-		return hr;
-	pSwapChain->Release();
-	if (FAILED(hr = mD3D9Device->SetRenderTarget(0, mD3D9BackBuffer)))
-		return hr;
-	mD3D9BackBuffer->Release();
-	if (FAILED(hr = mD3D9Device->SetVertexShader(mFullScreenQuadD3D9VS)))
-		return hr;
-	if (FAILED(hr = mD3D9Device->SetVertexDeclaration(mD3D9VertexDeclaration)))
-		return hr;
-	if (FAILED(hr = mD3D9Device->SetStreamSource(0, mD3D9VertexBuffer, 0, sizeof(vertex_t))))
-		return hr;
-	if (FAILED(hr = mD3D9Device->SetStreamSourceFreq(0, 1)))
-		return hr;
-
-	mD3D9Device->SetRenderState(D3DRS_ZENABLE, FALSE);
-	mD3D9Device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-	mD3D9Device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-	//mD3D9Device->SetRenderState(D3DRS_ALPHAREF, 0x08);
-	//mD3D9Device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-	//mD3D9Device->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
-	//mD3D9Device->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-	mD3D9Device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
-	mD3D9Device->SetRenderState(D3DRS_CLIPPING, FALSE);
-	//mD3D9Device->SetRenderState( D3DRS_EDGEANTIALIAS, FALSE );
-	mD3D9Device->SetRenderState(D3DRS_CLIPPLANEENABLE, FALSE);
-	mD3D9Device->SetRenderState(D3DRS_VERTEXBLEND, FALSE);
-	mD3D9Device->SetRenderState(D3DRS_FOGENABLE, FALSE);
-
-	//mD3D9Device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	//mD3D9Device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-	//mD3D9Device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	mD3D9Device->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
-
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-	mD3D9Device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-	mD3D9Device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-	mD3D9Device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-	//mD3D9Device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-	//mD3D9Device->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-	//mD3D9Device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	return hr;
-}
-//#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
-
 
 	// For NVidia_DX9 mode, we want the main game window to be showing the DX9 output.  It
 	// will be using SetActiveEye to make each eye the proper view, and then Present so that

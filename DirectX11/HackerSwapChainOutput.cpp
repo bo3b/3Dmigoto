@@ -148,6 +148,66 @@ HWND HackerSwapChainD3D9::CreateChildWindow()
 
     // No longer creating a DX9 specific Overlay, because the DX11 one will
     // be visible as long as we let it draw before we Present.
+// Since these are specific to the DX9 output path, we don't need to unbind these,
+// because no other drawing other than our output will happen.
+
+HRESULT HackerSwapChainD3D9::BindD3D9()
+{
+	HRESULT hr;
+	IDirect3DSwapChain9 *pSwapChain = nullptr;
+	if (FAILED(hr = mDevice9Ex->GetSwapChain(0, &pSwapChain)))
+		return hr;
+	if (FAILED(hr = pSwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &mD3D9BackBuffer)))
+		return hr;
+	pSwapChain->Release();
+	if (FAILED(hr = mDevice9Ex->SetRenderTarget(0, mD3D9BackBuffer)))
+		return hr;
+	mD3D9BackBuffer->Release();
+	if (FAILED(hr = mDevice9Ex->SetVertexShader(mFullScreenQuadD3D9VS)))
+		return hr;
+	if (FAILED(hr = mDevice9Ex->SetVertexDeclaration(mD3D9VertexDeclaration)))
+		return hr;
+	if (FAILED(hr = mDevice9Ex->SetStreamSource(0, mD3D9VertexBuffer, 0, sizeof(vertex_t))))
+		return hr;
+	if (FAILED(hr = mDevice9Ex->SetStreamSourceFreq(0, 1)))
+		return hr;
+
+	mDevice9Ex->SetRenderState(D3DRS_ZENABLE, FALSE);
+	mDevice9Ex->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+	mDevice9Ex->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+	//mDevice9Ex->SetRenderState(D3DRS_ALPHAREF, 0x08);
+	//mDevice9Ex->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+	//mDevice9Ex->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+	//mDevice9Ex->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+	mDevice9Ex->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+	mDevice9Ex->SetRenderState(D3DRS_CLIPPING, FALSE);
+	//mDevice9Ex->SetRenderState( D3DRS_EDGEANTIALIAS, FALSE );
+	mDevice9Ex->SetRenderState(D3DRS_CLIPPLANEENABLE, FALSE);
+	mDevice9Ex->SetRenderState(D3DRS_VERTEXBLEND, FALSE);
+	mDevice9Ex->SetRenderState(D3DRS_FOGENABLE, FALSE);
+
+	//mDevice9Ex->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	//mDevice9Ex->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+	//mDevice9Ex->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	mDevice9Ex->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
+
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+	mDevice9Ex->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	mDevice9Ex->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	mDevice9Ex->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	//mDevice9Ex->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+	//mDevice9Ex->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+	//mDevice9Ex->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	return hr;
+}
+//#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
 }
 
 IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
