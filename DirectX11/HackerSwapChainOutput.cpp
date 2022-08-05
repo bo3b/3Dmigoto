@@ -215,33 +215,45 @@ IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
 	return mOrigSwapChainD3D9Ex;
 }
 
-HRESULT HackerSwapChainDirectMode::ReCreateSharedResource()
+void HackerSwapChainD3D9::DeleteSharedResources()
 {
+    LogInfo("HackerSwapChainD3D9::DeleteSharedResources(%s@%p)\n", type_name(this), this);
+
 	//if (newWidth == mOrigDesc.BufferDesc.Width && newHeight == mOrigDesc.BufferDesc.Height && newFormat == mOrigDesc.BufferDesc.Format)
 		//return D3D_OK;
-	if (mHackerDeviceDM->mD3D11RTV) {
-		mHackerDeviceDM->mD3D11RTV->Release();
-		mHackerDeviceDM->mD3D11RTV = nullptr;
+	if (mD3D11RTV) 
+    {
+		mD3D11RTV->Release();
+		mD3D11RTV = nullptr;
 	}
-	mHackerDeviceDM->mD3D9Producer->Release();
-	mHackerDeviceDM->mD3D9Consumer->Release();
-	mHackerDeviceDM->mD3D11Producer->Release();
-	mHackerDeviceDM->mD3D11Consumer->Release();
-	mHackerDeviceDM->m11to9Queue->Release();
-	mHackerDeviceDM->m9to11Queue->Release();
+	mD3D9Producer->Release();
+	mD3D9Consumer->Release();
+	mD3D11Producer->Release();
+	mD3D11Consumer->Release();
+	m11to9Queue->Release();
+	m9to11Queue->Release();
 
-	mHackerDeviceDM->mD3D9Producer = nullptr;
-	mHackerDeviceDM->mD3D9Consumer = nullptr;
-	mHackerDeviceDM->mD3D11Producer = nullptr;
-	mHackerDeviceDM->mD3D11Consumer = nullptr;
-	mHackerDeviceDM->m11to9Queue = nullptr;
-	mHackerDeviceDM->m9to11Queue = nullptr;
+	mD3D9Producer = nullptr;
+	mD3D9Consumer = nullptr;
+	mD3D11Producer = nullptr;
+	mD3D11Consumer = nullptr;
+	m11to9Queue = nullptr;
+	m9to11Queue = nullptr;
+}
+
+HRESULT HackerSwapChainD3D9::ReCreateSharedResource()
+{
+    LogInfo("HackerSwapChainD3D9::ReCreateSharedResource(%s@%p)\n", type_name(this), this);
+
+    DeleteSharedResources();
 
 	return CreateSharedResource();
 }
 
-HRESULT HackerSwapChainDirectMode::CreateSharedResource()
+HRESULT HackerSwapChainD3D9::CreateSharedResource()
 {
+    LogInfo("HackerSwapChainD3D9::CreateSharedResource(%s@%p)\n", type_name(this), this);
+
 	// This shared surface description needs to be the output size and format.
 	// This will be for the DX11 side, but already converted in size and format.
 	// It is transferred as a single double-width surface to DX9 side.
@@ -253,9 +265,9 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 	Desc.MetaDataSize = 0;// sizeof(UINT);
 	Desc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
 	float viewportsize[4] = { mActualBBWidth , mActualBBHeight, 0, 0 };
-	mHackerDeviceDM->mD3D9Device->SetVertexShaderConstantF(0, viewportsize, 1);
+	mDevice9Ex->SetVertexShaderConstantF(0, viewportsize, 1);
 
-	HRESULT hr = CreateSurfaceQueue(&Desc, mHackerDeviceDM->mD3D9Device, &mHackerDeviceDM->m11to9Queue);
+	HRESULT hr = CreateSurfaceQueue(&Desc, mDevice9Ex, &m11to9Queue);
 	if (FAILED(hr))
 		LogInfo("  *** Failed to CreateSurfaceQueue - %i.\n", hr);
 	else
@@ -265,35 +277,35 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 		cDesc.MetaDataSize = 0;
 		cDesc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
 
-		hr = mHackerDeviceDM->m11to9Queue->Clone(&cDesc, &mHackerDeviceDM->m9to11Queue);
+		hr = m11to9Queue->Clone(&cDesc, &m9to11Queue);
 		if (FAILED(hr))
 			LogInfo("  *** Failed to Clone SurfaceQueue - %i.\n", hr);
 		else
 		{
 			// Open for m_p9to11Queue.
-			hr = mHackerDeviceDM->m9to11Queue->OpenProducer(mHackerDeviceDM->mD3D9Device, &mHackerDeviceDM->mD3D9Producer);
+			hr = m9to11Queue->OpenProducer(mDevice9Ex, &mD3D9Producer);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to D3D9 OpenProducer  - %i.\n", hr);
-			hr = mHackerDeviceDM->m9to11Queue->OpenConsumer(mHackerDeviceDM->GetPassThroughOrigDevice1(), &mHackerDeviceDM->mD3D11Consumer);
+			hr = m9to11Queue->OpenConsumer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Consumer);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to D3D11 OpenConsumer  - %i.\n", hr);
 
 			// Open for m_p11to9Queue.
-			hr = mHackerDeviceDM->m11to9Queue->OpenProducer(mHackerDeviceDM->GetPassThroughOrigDevice1(), &mHackerDeviceDM->mD3D11Producer);
+			hr = m11to9Queue->OpenProducer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Producer);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to D3D11 OpenProducer  - %i.\n", hr);
-			hr = mHackerDeviceDM->m11to9Queue->OpenConsumer(mHackerDeviceDM->mD3D9Device, &mHackerDeviceDM->mD3D9Consumer);
+			hr = m11to9Queue->OpenConsumer(mDevice9Ex, &mD3D9Consumer);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to D3D9 OpenConsumer  - %i.\n", hr);
 
 			IDirect3DTexture9* pTexture9  = nullptr;
             REFIID             textureID9 = __uuidof(IDirect3DTexture9);
-			hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9,
+			hr = mD3D9Consumer->Dequeue(textureID9,
 				(IUnknown**)&pTexture9,
 				NULL, 0, INFINITE);
 			if (FAILED(hr))
 				LogInfo("  *** Failed to Dequeue D3D9  - %i.\n", hr);
-			hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr,
+			hr = mD3D9Producer->Enqueue(pTexture9, nullptr,
 				0,
 				0);
 			if (FAILED(hr))
@@ -303,6 +315,7 @@ HRESULT HackerSwapChainDirectMode::CreateSharedResource()
 	return hr;
 }
 
+	
 // TODO: Release shared surfaces, dx9 device, or destructor?
 ULONG __stdcall HackerSwapChainD3D9::Release(void)
 {
@@ -310,12 +323,9 @@ ULONG __stdcall HackerSwapChainD3D9::Release(void)
 
     LogInfo("HackerSwapChainD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
 
-    // TODO: ReleaseSharedResources?
-
 	if (ulRef <= 0)
 	{
-        // Release superclass will also dispose Overlay
-        HackerSwapChainDirectMode::Release();
+        Delete();
 
 		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
 

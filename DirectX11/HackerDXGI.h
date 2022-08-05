@@ -408,10 +408,6 @@ public:
 	void ReleaseFakeBackBufferResources();
 //	void ReleaseScaledResources();
 
-	// Managing the surface sharing for DX9 output
-	HRESULT  ReCreateSharedResource();
-    HRESULT  CreateSharedResource();
-
 	
 	HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
     HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc);

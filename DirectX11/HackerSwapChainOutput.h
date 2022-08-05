@@ -18,6 +18,12 @@ protected:
     HRESULT                      BindD3D9();
 
     void                         CopyToOutput();
+
+    // Managing the surface sharing for DX9 output
+    void                         DeleteSharedResources();
+    HRESULT                      ReCreateSharedResource();
+    HRESULT                      CreateSharedResource();
+
 public:
     DXGI_RGBA                       mBackgroundColor;
     DXGI_SWAP_CHAIN_DESC            mOrigDesc;
