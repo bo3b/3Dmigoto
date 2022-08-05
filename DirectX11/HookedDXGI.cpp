@@ -1147,23 +1147,12 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	{
 	    // Direct Mode using DX9 output for 5xx drivers.
 		// 3D Vision only works in fullscreen mode.
-		if (G->gDirectMode == DirectMode::Nvidia_DX9)
-		{
-			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
-		    IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
-		    if (dx9_device == nullptr)
-		        return E_FAIL;
-		    hr = hacker_device_direct_mode->InitD3D9Ex(dx9_device);
-		    if (FAILED(hr))
+		if (G->gDirectMode == -1) //DirectMode::Nvidia_DX9)
 		    {
-		        LogInfo("->Failed result %#x\n\n", hr);
-		        goto out_release;
-		    }
-
-		    HWND child_hwnd = create_child_window();
+            HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
 		    if (child_hwnd == nullptr)
 		    {
-		        LogInfo("->Failed create_child_window for nvidia_dx9\n\n");
+                LogInfo("->Failed HackerSwapChainD3D9::CreateChildWindow for nvidia_dx9\n\n");
 		        return E_FAIL;
 		    }
 
@@ -1171,7 +1160,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			// We clear pFullScreenDesc to skip fullscreen for this subwindow.
 		    get_tls()->hooking_quirk_protection = true;
 		    {
-		        hr = fnOrigCreateSwapChainForHwnd(This, pDevice, child_hwnd, pDesc ? &overrideDesc : nullptr, nullptr, pRestrictToOutput, ppSwapChain);
+                hr = fnOrigCreateSwapChainForHwnd(This, pDevice, child_hwnd, &overrideDesc, nullptr, pRestrictToOutput, ppSwapChain);
 		    }
 		    get_tls()->hooking_quirk_protection = false;
 		    if (FAILED(hr))
@@ -1180,15 +1169,20 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		        goto out_release;
 		    }
 
-			HackerSwapChainD3D9* wrapped_swap_chain = wrap_swap_chain1_d3d9(hacker_device_direct_mode, dx9_device, &overrideDesc, &origDescCopy, *ppSwapChain);
-            if (wrapped_swap_chain == nullptr)
+            IDXGISwapChain1* retChain = ppSwapChain ? *ppSwapChain : nullptr;
+            LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+
+            analyse_iunknown(retChain);
+
+			if (retChain)
             {
-                LogInfo("->Failed to wrap_swap_chain1_d3d9\n\n");
-                goto out_release;
-            }
+				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(const_cast<DXGI_SWAP_CHAIN_DESC1*>(pDesc), nullptr);
+
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain);
 
 		    // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
+		}
 		}
         else if (G->gDirectMode == DirectMode::Katanga_VR)
         {
@@ -1642,30 +1636,17 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 		// 3D Vision only works in fullscreen mode.
 		if (G->gDirectMode == DirectMode::Nvidia_DX9)
 		{
-
-			// Set up the DX9 device to be used for output, and setup Nvidia 3D Vision. 
-	        IDirect3DDevice9Ex* dx9_device = HackerDeviceDirectMode::CreateDX9Device(pDesc);
-            if (dx9_device == nullptr)
-                return E_FAIL;
-	        hr = hacker_device_direct_mode->InitD3D9Ex(dx9_device);
-	        if (FAILED(hr))
-	        {
-		        LogInfo("->Failed result %#x\n\n", hr);
-		        return hr;
-	        }
-
 			// Create the child window that will be the output target for the DX11 swapchain.
 			// We need a window as both apis in the same window doesn't work.
-		    HWND child_hwnd = create_child_window();
+		    HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
             if (child_hwnd == nullptr)
             {
-                LogInfo("->Failed create_child_window for nvidia_dx9\n\n");
+                LogInfo("->Failed HackerSwapChainD3D9::CreateChildWindow for nvidia_dx9\n\n");
                 return E_FAIL;
             }
 
-            // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
-            // We also force the swap mode to be FLIP_DISCARD, because the window is a child,
-            // and this seems best from testing.
+            // Using that new child_hwnd, we can now create the DX11 swapchain to be returned,
+			// with the output window for dx11 forced into the child window.
             pDesc->OutputWindow                 = child_hwnd;
             pDesc->Windowed                     = true;  // DX11 swap chain is never full screen.
 
@@ -1676,23 +1657,27 @@ HRESULT __stdcall Hooked_CreateSwapChain(
             get_tls()->hooking_quirk_protection = false;
             if (FAILED(hr))
             {
-                LogInfo("->Failed result %#x\n\n", hr);
+                LogInfo("->Failed DX11 CreateSwapChain result %#x\n\n", hr);
                 goto out_release;
             }
 
             IDXGISwapChain* retChain = ppSwapChain ? *ppSwapChain : nullptr;
             LogInfo("  CreateSwapChain returned handle = %p\n", retChain);
+
 		    analyse_iunknown(retChain);
 
-			HackerSwapChainD3D9* wrapped_swap_chain = wrap_swap_chain_d3d9(hacker_device_direct_mode, dx9_device, &origSwapChainDesc, pDesc, retChain);
+			if (retChain)
+			{
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain);
             if (wrapped_swap_chain == nullptr)
             {
-                LogInfo("->Failed to wrap_swap_chain_d3d9\n\n");
+			        LogInfo("->Failed to wrap new HackerSwapChainD3D9\n\n");
                 goto out_release;
             }
 
 			// Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
             *ppSwapChain = wrapped_swap_chain;
+		}
 		}
         else if (G->gDirectMode == DirectMode::Katanga_VR)
         {

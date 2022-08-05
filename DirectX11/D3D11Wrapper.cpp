@@ -1209,27 +1209,21 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #endif
 
 	bool dm = (G->gForceStereo == 2 && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0 && pFeatureLevels[0] < 0xc000)));
+
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
 
     if (G->gDirectMode == DirectMode::Nvidia_DX9)
     {
-		dx9_device = HackerDeviceDirectMode::CreateDX9Device(pSwapChainDesc);
-        if (dx9_device == nullptr)
-        {
-            LogInfo("->Failed CreateDX9Device\n\n");
-            return E_FAIL;
-        }
-
-		HWND child_hwnd = create_child_window();
+		HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
 		if (child_hwnd == nullptr)
         {
-            LogInfo("->Failed create_child_window\n\n");
+            LogInfo("->Failed HackerSwapChainD3D9::CreateChildWindow\n\n");
             return E_FAIL;
         }
 
         // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
         pSwapChainDesc->OutputWindow = child_hwnd;
-        pSwapChainDesc->SwapEffect   = DXGI_SWAP_EFFECT_SEQUENTIAL;
+        //pSwapChainDesc->SwapEffect   = DXGI_SWAP_EFFECT_SEQUENTIAL;
         pSwapChainDesc->Windowed     = true;  // DX11 swap chain is never full screen.
     }
 
@@ -1273,17 +1267,11 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	{
         if (G->gDirectMode == Nvidia_DX9)
         {
-            hr = device_wrap_dm->InitD3D9Ex(dx9_device);
-            if (FAILED(hr))
-            {
-				LogInfo("  failed InitD3D9Ex = %x\n", hr);
-                return E_FAIL;
-            }
-
-            swapchain_wrap = wrap_swap_chain_d3d9(device_wrap_dm, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+            swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+            //swapchain_wrap = wrap_swap_chain_d3d9(device_wrap_dm, dx9_device, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
             if (swapchain_wrap == nullptr)
             {
-                LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain_d3d9 failed\n");
+                LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");
                 return E_FAIL;
             }
         }
