@@ -57,7 +57,7 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     LogInfo("HackerSwapChainD3D9::HackerSwapChainD3D9(%s@%p)\n", type_name(this), this);
 
     mChildWindow = pOverrideSwapChainDesc->OutputWindow;
-    mOrigDesc = *pOverrideSwapChainDesc;
+    mOrigDesc    = *pOverrideSwapChainDesc;
 
     mDevice9Ex   = CreateDX9Device(pOverrideSwapChainDesc);
     
@@ -612,7 +612,7 @@ HRESULT HackerSwapChainD3D9::CreateSharedResource()
 {
     LogInfo("HackerSwapChainD3D9::CreateSharedResource(%s@%p)\n", type_name(this), this);
 
-	// This shared surface description needs to be the output size and format.
+    // This shared surface description needs to be the output size and format.
 	// This will be for the DX11 side, but already converted in size and format.
 	// It is transferred as a single double-width surface to DX9 side.
     SURFACE_QUEUE_DESC Desc;
@@ -739,7 +739,7 @@ void HackerSwapChainD3D9::CopyToOutput()
             viewport.MaxDepth = 1;
             mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetViewports(1, &viewport);
             LogDebug("viewport.Width - %f\n", viewport.Width);
-            //mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetState(mHackerDeviceDM->mD3D11RSState);
+
             mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
             if (mHackerBackBuffers[0]->orig_desc.SampleDesc.Count > 1)
             {
@@ -757,20 +757,20 @@ void HackerSwapChainD3D9::CopyToOutput()
             IDirect3DTexture9* pTexture9   = nullptr;
             REFIID             textureID9  = __uuidof(IDirect3DTexture9);
 
-            hr                             = mHackerDeviceDM->mD3D11Consumer->Dequeue(textureID11, (IUnknown**)&pTexture11, NULL, 0, INFINITE);
+             hr                             = mD3D11Consumer->Dequeue(textureID11, (IUnknown**)&pTexture11, NULL, 0, INFINITE);
             if (FAILED(hr))
                 LogInfo("mD3D11Consumer->Dequeue failed: %d\n", hr);
 
-            if (!mHackerDeviceDM->mD3D11RTV)
+            if (!mD3D11RTV)
             {
-                hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mHackerDeviceDM->mD3D11RTV);
+                hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(pTexture11, nullptr, &mD3D11RTV);
                 if (FAILED(hr))
                     LogInfo("FrameActions()->CreateRenderTargetView failed: %d\n", hr);
                 mHackerDeviceDM->migotoResourceCount++;
             }
 
             // Draw the current stereo results into the shared pTexture11, so dx9 side will see it.
-            mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mD3D11RTV, nullptr);
+            mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mD3D11RTV, nullptr);
                       
             if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
             {
@@ -788,50 +788,50 @@ void HackerSwapChainD3D9::CopyToOutput()
                 mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
             }
 
-            hr = mHackerDeviceDM->mD3D11Producer->Enqueue(pTexture11, nullptr, 0, 0);
+            hr = mD3D11Producer->Enqueue(pTexture11, nullptr, 0, 0);
             if (FAILED(hr))
                 LogInfo("mD3D11Producer->Enqueue failed: %d\n", hr);
             pTexture11->Release();
 
             // Get the shared surface texture from the surface queue.  It is double width and was just
             // filled by the dx11 side.
-            hr = mHackerDeviceDM->mD3D9Consumer->Dequeue(textureID9, (IUnknown**)&pTexture9, NULL, 0, INFINITE);
+            hr = mD3D9Consumer->Dequeue(textureID9, (IUnknown**)&pTexture9, NULL, 0, INFINITE);
             if (FAILED(hr))
                 LogInfo("mD3D9Consumer->Dequeue failed: %d\n", hr);
-            hr = mHackerDeviceDM->mD3D9Device->SetTexture(0, pTexture9);
+            hr = mDevice9Ex->SetTexture(0, pTexture9);
             if (FAILED(hr))
                 LogInfo("mD3D9Device->SetTexture failed: %d\n", hr);
 
             // Draw Left and Right eyes from that pTexture9 shared surface into 3D Vision output.
-            hr = mHackerDeviceDM->mD3D9Device->BeginScene();
+            hr = mDevice9Ex->BeginScene();
             if (FAILED(hr))
-                LogInfo("mD3D9Device->BeginScene failed: %d\n", hr);
+                LogInfo("mDevice9Ex->BeginScene failed: %d\n", hr);
             {
                 NvAPIOverride();
                 NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
-                hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleLeftPS);
+                hr = mDevice9Ex->SetPixelShader(mSampleLeftPS);
                 if (FAILED(hr))
-                    LogInfo("mD3D9Device->SetPixelShader failed: %d\n", hr);
-                hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+                    LogInfo("mDevice9Ex->SetPixelShader failed: %d\n", hr);
+                hr = mDevice9Ex->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
                 if (FAILED(hr))
-                    LogInfo("mD3D9Device->DrawPrimitive failed: %d\n", hr);
+                    LogInfo("mDevice9Ex->DrawPrimitive failed: %d\n", hr);
 
                 NvAPIOverride();
                 nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
                 if (nvret != NVAPI_OK)
                     LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
-                hr = mHackerDeviceDM->mD3D9Device->SetPixelShader(mHackerDeviceDM->mSampleRightPS);
+                hr = mDevice9Ex->SetPixelShader(mSampleRightPS);
                 if (FAILED(hr))
-                    LogInfo("mD3D9Device->SetPixelShader failed: %d\n", hr);
-                hr = mHackerDeviceDM->mD3D9Device->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
+                    LogInfo("mDevice9Ex->SetPixelShader failed: %d\n", hr);
+                hr = mDevice9Ex->DrawPrimitive(D3DPRIMITIVETYPE::D3DPT_TRIANGLESTRIP, 0, 2);
                 if (FAILED(hr))
-                    LogInfo("mD3D9Device->DrawPrimitive failed: %d\n", hr);
+                    LogInfo("mDevice9Ex->DrawPrimitive failed: %d\n", hr);
             }
-            hr = mHackerDeviceDM->mD3D9Device->EndScene();
+            hr = mDevice9Ex->EndScene();
             if (FAILED(hr))
-                LogInfo("mD3D9Device->EndScene failed: %d\n", hr);
+                LogInfo("mDevice9Ex->EndScene failed: %d\n", hr);
 
 
 #if _DEBUG_LAYER
@@ -839,7 +839,7 @@ void HackerSwapChainD3D9::CopyToOutput()
             // Keep aspect ratio intact, because we want to see if it's a stretched image.
             IDirect3DSurface9* backBuffer;
             HRESULT            hr;
-            hr = (mHackerDeviceDM->mD3D9Device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer));
+            hr = (mDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer));
             {
                 D3DSURFACE_DESC bufferDesc;
                 hr                                 = backBuffer->GetDesc(&bufferDesc);
@@ -850,13 +850,13 @@ void HackerSwapChainD3D9::CopyToOutput()
                 RECT               topScreen       = {5, 5, insetW, insetH};
                 IDirect3DSurface9* surface;
                 hr = pTexture9->GetSurfaceLevel(0, &surface);
-                hr = (mHackerDeviceDM->mD3D9Device->StretchRect(surface, &stereoImageRect, backBuffer, &topScreen, D3DTEXF_NONE));
+                hr = (mDevice9Ex->StretchRect(surface, &stereoImageRect, backBuffer, &topScreen, D3DTEXF_NONE));
             }
             backBuffer->Release();
 #endif
 
             // Release the shared surface back to the queue to dx11 can fill it anew.
-            hr = mHackerDeviceDM->mD3D9Producer->Enqueue(pTexture9, nullptr, 0, 0);
+            hr = mD3D9Producer->Enqueue(pTexture9, nullptr, 0, 0);
             if (FAILED(hr))
                 LogInfo("mD3D9Producer->Enqueue failed: %d\n", hr);
             pTexture9->Release();
@@ -941,9 +941,9 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
 		d3d9Flags |= D3DPRESENT_DONOTWAIT;
 
-    hr = mHackerDeviceDM->mD3D9Device->PresentEx(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
+    hr = mDevice9Ex->PresentEx(nullptr, nullptr, nullptr, nullptr, d3d9Flags);
     if (FAILED(hr))
-        LogInfo("mHackerDeviceDM->mD3D9Device->PresentEx failed: %d\n", hr);
+        LogInfo("mDevice9Ex->PresentEx failed: %d\n", hr);
 
     //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
@@ -1038,7 +1038,7 @@ void SetupResetState(
     // but set the dx9 to fullscreen.
     //
     // This crashes at exit in Flame In the Flood, and I think the reason is because we are
-    // called here from a different thread than where the mD3D9Device is created. The
+    // called here from a different thread than where the mDevice9Ex is created. The
     // documentation says the call will fail in that case, and I get an Invalid_Params
     // result for identical code that works in the test sample.
     // Same happens in ABZU, and presumably all UE4 games.
@@ -1066,12 +1066,12 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
 
         SetupResetState(!wind.Windowed, wind, full);
 
-        hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, Fullscreen ? &full : nullptr);
+        hr = mDevice9Ex->ResetEx(&wind, Fullscreen ? &full : nullptr);
         if (SUCCEEDED(hr))
         {
             mOrigDesc.Windowed           = !Fullscreen;
             mOrigFullScreenDesc.Windowed = !Fullscreen;
-            mHackerDeviceDM->BindD3D9();
+            BindD3D9();
         }
     }
 
@@ -1176,9 +1176,9 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 	    LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
 			wind.Windowed, wind.BackBufferCount, wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.FullScreen_RefreshRateInHz, wind.Flags);
 
-		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, wind.Windowed ? nullptr : &full);
+		hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
         if (FAILED(hr))	
-			LogInfo("  mD3D9Device->ResetEx failed = %x\n", hr);
+			LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
 
 	    if (BufferCount)
 			mOrigDesc.BufferCount = BufferCount;
@@ -1205,7 +1205,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 		mOrigDesc1.Format = NewFormat;
 		mOrigDesc1.Flags = SwapChainFlags;
 
-		mHackerDeviceDM->BindD3D9();
+		BindD3D9();
 	}
 
 #if _DEBUG_LAYER
@@ -1282,12 +1282,12 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
     //displaymode.Height = pNewTargetParameters->Height;
     //displaymode.RefreshRate = 120;// pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
 
-    //mHackerDeviceDM->mD3D9Device->SetRenderTarget(0, nullptr);
-    //mHackerDeviceDM->mD3D9Device->SetVertexShader(nullptr);
-    //mHackerDeviceDM->mD3D9Device->SetVertexDeclaration(nullptr);
-    //mHackerDeviceDM->mD3D9Device->SetStreamSource(0, nullptr, 0, 0);
+    //mDevice9Ex->SetRenderTarget(0, nullptr);
+    //mDevice9Ex->SetVertexShader(nullptr);
+    //mDevice9Ex->SetVertexDeclaration(nullptr);
+    //mDevice9Ex->SetStreamSource(0, nullptr, 0, 0);
 
-    hr = mHackerDeviceDM->mD3D9Device->ResetEx(&wind, wind.Windowed ? nullptr : &full);
+    hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
     if (SUCCEEDED(hr))
     {
         //mDisplayModeDesc = *pNewTargetParameters;
@@ -1301,7 +1301,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
             mOrigFullScreenDesc.RefreshRate       = pNewTargetParameters->RefreshRate;
             mOrigFullScreenDesc.ScanlineOrdering  = pNewTargetParameters->ScanlineOrdering;
         }
-        mHackerDeviceDM->BindD3D9();
+        BindD3D9();
     }
 
     hr = mOrigSwapChain->ResizeTarget(pNewTargetParameters);
@@ -1332,9 +1332,9 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
     //		displaymode.Height = pNewTargetParameters->Height;
     //		//if (newFormat != displaymode.Format || displaymode.Width)
     //		//{
-    //			hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    //			hr = mDevice9Ex->ResetEx(&params, &displaymode);
     //			if (SUCCEEDED(hr))
-    //				mHackerDeviceDM->BindD3D9();
+    //				BindD3D9();
     //		//}
     //	//}
     ////}else if (mDisplayModeDesc.RefreshRate.Numerator != pNewTargetParameters->RefreshRate.Numerator || mDisplayModeDesc.RefreshRate.Denominator != pNewTargetParameters->RefreshRate.Denominator || mDisplayModeDesc.Format != pNewTargetParameters->Format)
@@ -1348,12 +1348,12 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
     ////	D3DFORMAT newFormat = D3D9DisplayModeFormat(pNewTargetParameters->Format);
     ////	if (displaymode.Format != newFormat || displaymode.RefreshRate != (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator))
     ////	{
-    ////		hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    ////		hr = mDevice9Ex->ResetEx(&params, &displaymode);
     ////		if (SUCCEEDED(hr))
-    ////			mHackerDeviceDM->BindD3D9();
+    ////			BindD3D9();
     ////	}
     ////	//displaymode.RefreshRate = pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
-    ////	//hr = mHackerDeviceDM->mD3D9Device->ResetEx(&params, &displaymode);
+    ////	//hr = mDevice9Ex->ResetEx(&params, &displaymode);
     ////	//if (SUCCEEDED(hr))
     ////	//{
     ////	//	mOrigDesc.BufferDesc.Format = pNewTargetParameters->Format;
@@ -1364,7 +1364,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
 
     ////	//	mOrigFullScreenDesc.RefreshRate = pNewTargetParameters->RefreshRate;
 
-    ////	//	mHackerDeviceDM->BindD3D9();
+    ////	//	BindD3D9();
     ////	//}
     ////}
     //return hr;
@@ -1433,3 +1433,4 @@ HRESULT HackerSwapChainKatanga::ResizeTarget(const DXGI_MODE_DESC* pNewTargetPar
 {
     return HackerSwapChainDirectMode::ResizeTarget(pNewTargetParameters);
 }
+
