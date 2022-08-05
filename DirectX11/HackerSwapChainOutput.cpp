@@ -54,8 +54,13 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
       mD3D11Consumer(nullptr),
       mD3D11RTV(nullptr)
 {
+    LogInfo("HackerSwapChainD3D9::HackerSwapChainD3D9(%s@%p)\n", type_name(this), this);
+
+    mChildWindow = pOverrideSwapChainDesc->OutputWindow;
     mOrigDesc = *pOverrideSwapChainDesc;
 
+    mDevice9Ex   = CreateDX9Device(pOverrideSwapChainDesc);
+    
     if (mOrigDesc.BufferDesc.Width == 0 || mOrigDesc.BufferDesc.Height == 0)
     {
         RECT rect;
@@ -70,7 +75,7 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     IDirect3DSwapChain9*   pDX9SwapChain;
     IDirect3DSwapChain9Ex* pDX9SwapChainEx;
 
-    hr = pDevice9Ex->GetSwapChain(0, &pDX9SwapChain);
+    hr = mDevice9Ex->GetSwapChain(0, &pDX9SwapChain);
     if (FAILED(hr))
         LogInfo("  Failed to pDevice9Ex->GetSwapChain: %x\n", hr);
     hr = pDX9SwapChain->QueryInterface(__uuidof(IDirect3DSwapChain9Ex), (void**)&pDX9SwapChainEx);
@@ -83,6 +88,13 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
 
     mBackgroundColor = DXGI_RGBA{0, 0, 0, 1};
     mDisplayMode     = mOrigDesc.BufferDesc;
+
+    // TODO: Not sure we'll need upscaling for DX9 output.  The dx11 chain
+    // will be whatever the game wants, and it's surface copied over to the
+    // dx9 chain, where it can be stretched to fit fullscreen of whatever
+    // monitor is set to.
+    //if (G->SCREEN_UPSCALING == 0)		// Normal case
+    //{
 
     /*mDisplayModeDesc.Format = format;
 	mDisplayModeDesc.Scaling = scaling;
@@ -99,18 +111,32 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
 		mDisplayModeDesc.Width = width;
 	}*/
 
-    // Bump the refcounts on the device and context to make sure they can't
-    // be released as long as the swap chain is alive and we may be
-    // accessing them. We probably don't actually need to do this for the
-    // device, since the DirectX swap chain should already hold a reference
-    // to the DirectX device, but it shouldn't hurt and makes the code more
-    // semantically correct since we access the device as well. We could
-    // skip both by looking them up on demand, but that would need extra
-    // lookups in fast paths and there's no real need.
-    //
-    // The overlay also bumps these refcounts, which is technically
-    // unecessary given we now do so here, but also shouldn't hurt, and is
-    // safer in case we ever change this again and forget about it.
+    // TODO: possibly want this, but it would need to ResetEx instead.
+    //// For 3DMigoto's crash handler emergency switch to windowed mode function:
+    //if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
+    //	last_fullscreen_swap_chain = origSwapChain;
+
+
+    // TODO: Maybe necessary for shared surface draw? Check FrameActions
+    //D3D11_RASTERIZER_DESC rsDesc = {};
+    //rsDesc.ScissorEnable = false;
+    //GetPassThroughOrigDevice1()->CreateRasterizerState(&rsDesc, &mD3D11RSState);
+    //migotoResourceCount++;
+
+    // No longer creating a DX9 specific Overlay, because the DX11 one will
+    // be visible as long as we let it draw before we Present.
+
+    // TODO: not sure about these cursor handling for fullscreen.
+    //Clip(!origSwapChainDesc->Windowed);
+    // TODO: not sure we need upscaling hook protection.
+    get_tls()->upscaling_hooks_armed = true;
+
+    // Create shared surface queues for transferring DX11->DX9 output.
+    CreateSharedResource();
+
+    // Fetch, compile, and setup the DX9 outupt shader and pipeline.
+    hr = InitD3D9Ex();
+}
 
     // Once we have a IDirect3DDevice9Ex device created, attached to the main game
     // window, we want to finish setting up the DX11 SwapChain this call is requesting.

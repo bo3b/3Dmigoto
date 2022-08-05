@@ -51,8 +51,6 @@ public:
     DXGI_MODE_DESC                  mDisplayMode;
     //DXGI_MODE_DESC mDisplayModeDesc;
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
-	IDXGIOutput *mRestrictToOutput; 
-	IUnknown *mCoreWindow;
 
     HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
     void                       Delete();

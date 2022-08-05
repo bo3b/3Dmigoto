@@ -51,8 +51,6 @@ void                       override_swap_chain(DXGI_SWAP_CHAIN_DESC* pDesc, DXGI
 HackerSwapChain*           wrap_swap_chain(HackerDevice* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain);
 
 HackerSwapChainDirectMode* wrap_swap_chain(HackerDeviceDirectMode* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain);
-HackerSwapChainD3D9*       wrap_swap_chain_d3d9(HackerDeviceDirectMode* hackerDevice, IDirect3DDevice9Ex* pDevice9Ex, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
-HackerSwapChainD3D9*       wrap_swap_chain1_d3d9(HackerDeviceDirectMode* hackerDevice, IDirect3DDevice9Ex* pDevice9Ex, DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
 
 
 // Called from HookedDXGI
