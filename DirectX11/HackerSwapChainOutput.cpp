@@ -16,8 +16,13 @@
 #include <vector>
 #include <Windows.h>
 #include "D3D11Wrapper.h"
-// -----------------------------------------------------------------------------
 
+struct vertex_t
+{
+	float x, y;
+};
+
+    // -----------------------------------------------------------------------------
     // Create a HackerSwapChain wrap specifically for D3D9 use.
     // As a DXGISwapChain it will call Present and all other calls like a normal
     // DX11 SwapChain, but we'll route them for our use in drawing stereo to the
@@ -123,31 +128,283 @@ HWND HackerSwapChainD3D9::CreateChildWindow()
     // TODO: save and dispose the child_hwnd
     // TODO: too much copy/paste here, lots of duplicate code.
 }
+
+    // There are some weird problems that can happen if the thread calling ResetEx is
+    // different than the one creating the device here, so let's log these.
+
+IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc)
+{
+	LogInfo("HackerSwapChainD3D9::CreateDX9Device called on thread: %d\n", GetThreadId(GetCurrentThread()));
+
+    HRESULT               hr = E_FAIL;
+    IDirect3D9Ex*         d3d9;
+    IDirect3DDevice9Ex*   device9Ex;
+    D3DPRESENT_PARAMETERS d3d_pp    = {};
+    D3DDISPLAYMODEEX      d3dd_full = {};
+
+    // The key addition of making the DX9 device target the primary game window.
+    d3d_pp.hDeviceWindow            = G->hWnd;
+
+    d3d_pp.BackBufferCount          = 3;  // pOrigDesc->BufferCount;  Let's force 3 for now.
+    d3d_pp.BackBufferWidth          = pOrigDesc->BufferDesc.Width;
+    d3d_pp.BackBufferHeight         = pOrigDesc->BufferDesc.Height;
+    d3d_pp.BackBufferFormat         = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
+
+    d3d_pp.MultiSampleQuality       = 0;                    // pDesc->SampleDesc.Quality;
+    d3d_pp.MultiSampleType          = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+    d3d_pp.EnableAutoDepthStencil   = false;
+    d3d_pp.PresentationInterval     = D3DPRESENT_INTERVAL_DEFAULT;
+    d3d_pp.Flags                    = D3D9PresentFlags(pOrigDesc->Flags);
+
+    // There doesn't appear to be any reason to use flip effects, the games
+    // will always draw a new frame regardless.  Some flip modes also make
+    // the dx11 child window fail, so let's always use DISCARD. ???
+	// Test app suggests using FLIPEX is best for 3D Vision on 5xx.
+	// However DISCARD also seems to work, and FLIP doesn't matter for fullscreen.
+    d3d_pp.SwapEffect               = D3DSWAPEFFECT_DISCARD;
+
+	// We might want to force always fullscreen here.
+    if (pOrigDesc->Windowed)
+    {
+        d3d_pp.Windowed                   = true;
+        d3d_pp.FullScreen_RefreshRateInHz = 0;  // Must be zero for windowed.
     }
     else
     {
-        ID3D11DeviceContext* tmpContext = NULL;
-        // GetImmediateContext will bump the refcount for us.
-        // In the case of hooking, GetImmediateContext will not return
-        // a HackerContext, so we don't use it's return directly, but
-        // rather just use it to make GetHackerContext valid:
-        mHackerDeviceDM->GetImmediateContext(&tmpContext);
-        mHackerContextDM = mHackerDeviceDM->GetHackerContext();
+        d3d_pp.Windowed                   = false;
+        d3d_pp.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
+
+        d3dd_full.Size                    = sizeof(D3DDISPLAYMODEEX);
+        d3dd_full.Width                   = d3d_pp.BackBufferWidth;
+        d3dd_full.Height                  = d3d_pp.BackBufferHeight;
+        d3dd_full.Format                  = d3d_pp.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+        d3dd_full.RefreshRate             = 120;                      // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+        d3dd_full.ScanLineOrdering        = D3DSCANLINEORDERING_UNKNOWN;
     }
 
-    mHackerDeviceDM->SetHackerSwapChain(this);
+    // Create the D3D object, which is needed to create the D3DDevice.
+    if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
+        FatalBox(L"nvidia_dx9 output unable to Direct3DCreate9Ex.");
 
-    // Create shared surface queues for transferring DX11->DX9 output.
-    CreateSharedResource();
+    // Create the Direct3D device for drawing the stereo to 3D Vision.
+	// Worth noting that the hFocusWindow parameter is critical to have
+	// here.  Without it, resolutions below native monitor will not go
+	// into fullscreen mode, and will just move to top left corner.
+    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, G->hWnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
+        FatalBox(L"nvidia_dx9 output unable to d3d9->CreateDeviceEx.");
 
-    // TODO: Maybe necessary for shared surface draw? Check FrameActions
-    //D3D11_RASTERIZER_DESC rsDesc = {};
-    //rsDesc.ScissorEnable = false;
-    //mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRasterizerState(&rsDesc, &mHackerDeviceDM->mD3D11RSState);
-    //mHackerDeviceDM->migotoResourceCount++;
+    d3d9->Release();
 
-    // No longer creating a DX9 specific Overlay, because the DX11 one will
-    // be visible as long as we let it draw before we Present.
+    LogInfo("  direct_mode=nvidia_dx9 DX9 device created: %p\n", device9Ex);
+
+    return device9Ex;
+}
+
+IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)
+{
+    DXGI_SWAP_CHAIN_DESC pDesc = {};
+    pDesc.BufferDesc.Width           = pOrigDesc1->Width;
+    pDesc.BufferDesc.Height          = pOrigDesc1->Height;
+    pDesc.BufferDesc.Format          = pOrigDesc1->Format;
+    pDesc.BufferUsage                = pOrigDesc1->BufferUsage;
+    pDesc.BufferCount                = pOrigDesc1->BufferCount;
+    pDesc.SwapEffect                 = pOrigDesc1->SwapEffect;
+    pDesc.Flags                      = pOrigDesc1->Flags;
+	
+	return CreateDX9Device(&pDesc);
+}
+
+HRESULT HackerSwapChainD3D9::InitD3D9Ex()
+{
+    HRESULT hr;
+    HRSRC   hResource;
+    HGLOBAL hMemory;
+    DWORD   dwSize;
+    LPVOID  lpAddress;
+
+	// TODO: Is it better to use this shader approach to copy the bits from the
+	// DX11 shared surface, or is better to use StretchRect?  I use StretchRect
+	// in HelixVision. Current thinking is that drawing is better, because we can
+    // also scale and convert as needed, and it will match DX11 modes where scaling
+    // is part of the output.
+
+	hResource = FindResource(migoto_handle, MAKEINTRESOURCE(110), L"TEXT"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+	hMemory = LoadResource(migoto_handle, hResource);
+	dwSize = SizeofResource(migoto_handle, hResource);
+	lpAddress = LockResource(hMemory);
+
+	std::vector<char> dm_shaders;
+	dm_shaders.resize(dwSize);
+	std::memcpy(dm_shaders.data(), lpAddress, dwSize);
+
+	ID3DBlob *ppBytecode = NULL;
+	ID3DBlob *pErrorMsgs = NULL;
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleLeftPS", "ps_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+	if (pErrorMsgs) {
+		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+		pErrorMsgs->Release();
+	}
+
+	if (FAILED(hr))
+	{
+		LogOverlay(LOG_WARNING, "Error compiling direct mode SampleLeftPS shader\n");
+		LogInfo(" Error compiling direct mode SampleLeftPS shader\n");
+		return hr;
+	}
+	else
+	{
+		hr = mDevice9Ex->CreatePixelShader((const DWORD*)ppBytecode->GetBufferPointer(), &mSampleLeftPS);
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleLeftPS shader\n");
+			LogInfo(" Failed to create direct mode mSampleLeftPS shader\n");
+			return hr;
+		}
+		else {
+			//migotoResourceCount++;
+			ppBytecode->Release();
+		}
+		ppBytecode = NULL;
+	}
+
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleRightPS", "ps_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+	if (pErrorMsgs) {
+		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+		pErrorMsgs->Release();
+	}
+
+	if (FAILED(hr))
+	{
+		LogOverlay(LOG_WARNING, "Error compiling direct mode SampleRightPS shader\n");
+		LogInfo(" Error compiling direct mode SampleRightPS shader\n");
+		return hr;
+	}
+	else
+	{
+		hr = mDevice9Ex->CreatePixelShader((const DWORD*)ppBytecode->GetBufferPointer(), &mSampleRightPS);
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleRightPS shader\n");
+			LogInfo(" Failed to create direct mode mSampleRightPS shader\n");
+			return hr;
+		}
+		else {
+			//migotoResourceCount++;
+			ppBytecode->Release();
+		}
+		ppBytecode = NULL;
+	}
+
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "FullScreenQuadD3D9", "vs_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+	if (pErrorMsgs) {
+		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+		pErrorMsgs->Release();
+	}
+
+	if (FAILED(hr))
+	{
+		LogOverlay(LOG_WARNING, "Error compiling direct mode FullScreenQuadD3D9 shader\n");
+		LogInfo(" Error compiling direct mode FullScreenQuadD3D9 shader\n");
+		return hr;
+	}
+	else
+	{
+		hr = mDevice9Ex->CreateVertexShader((const DWORD*)ppBytecode->GetBufferPointer(), &mFullScreenQuadD3D9VS);
+		if (FAILED(hr))
+		{
+			LogOverlay(LOG_WARNING, "Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
+			LogInfo(" Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
+			return hr;
+		}
+		else {
+			//migotoResourceCount++;
+			ppBytecode->Release();
+		}
+		ppBytecode = NULL;
+	}
+	/*struct v2 { v2() {}; v2(float x_in, float y_in) { x = x_in; y = y_in; } float x, y; };
+	struct vertex_t { v2 pos;};
+	v2 operator*(v2 a, float b) { return v2(a.x * b, a.y * b); };
+	v2 operator*(v2 a, v2 b) { return v2(a.x * b.x, a.y * b.y); };*/
+	// Setup static vertex buffer for a full-screen quad.
+	D3DVERTEXELEMENT9 desc[2];
+	//IDirect3DVertexDeclaration9* decl;
+	desc[0].Stream = 0;
+	desc[0].Offset = 0;
+	desc[0].Type = D3DDECLTYPE_FLOAT2;
+	desc[0].Method = (BYTE)D3DDECLMETHOD_DEFAULT;
+	desc[0].Usage = (BYTE)D3DDECLUSAGE_POSITION;
+	desc[0].UsageIndex = 0;
+	desc[1] = D3DDECL_END();
+
+	if (FAILED(hr = mDevice9Ex->CreateVertexDeclaration(desc, &mD3D9VertexDeclaration)))
+		return hr;
+//	migotoResourceCount++;
+	if (FAILED(hr = mDevice9Ex->CreateVertexBuffer(sizeof(vertex_t) * 4, 0, 0, D3DPOOL_DEFAULT, &mD3D9VertexBuffer, NULL)))
+		return hr;
+	//migotoResourceCount++;
+
+	void* vertices;
+	if (FAILED(hr = mD3D9VertexBuffer->Lock(0, sizeof(vertex_t) * 4, &vertices, D3DLOCK_NOOVERWRITE)))
+		return hr;
+	vertex_t quad[4];
+
+	quad[0] = vertex_t{ -1.0f, -1.0f };//, 0.0f, 1.0f };
+	quad[1] = vertex_t{ -1.0f, 1.0f };// , 0.0f, 1.0f};
+	quad[2] = vertex_t{ 1.0f, -1.0f };// , 0.0f, 1.0f};
+
+	//quad[3] = vertex_t{ -1.0f, 1.0f, 0.0f, 1.0f };
+	quad[3] = vertex_t{ 1.0f, 1.0f };//, 0.0f, 1.0f};
+	//quad[5] = vertex_t{ 1.0f, -1.0f , 0.0f, 1.0f };
+
+	//for (int i = 0; i < 6; ++i)
+	//{
+	//	quad[i].pos = quad[i].pos * v2(2.0f, 2.0f);
+	//}
+
+	std::memcpy(vertices, quad, sizeof(vertex_t) * 4);
+	if (FAILED(hr = mD3D9VertexBuffer->Unlock()))
+		return hr;
+	NvAPI_Status nvret;
+	NvAPIOverride();
+	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mDevice9Ex, &mHackerDeviceDM->mStereoHandle);
+	if (nvret != NVAPI_OK)
+	{
+		mHackerDeviceDM->mStereoHandle = 0;
+		LogInfo("HackerDeviceDirectMode::CreateStereoParamResources NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
+
+        FatalBox(L"3D Vision is disabled or not installed");
+	}
+	mHackerDeviceDM->mParamTextureManager.mStereoHandle = mHackerDeviceDM->mStereoHandle;
+	NvAPIOverride();
+	nvret = NvAPI_Stereo_Activate(mHackerDeviceDM->mStereoHandle);
+	if (nvret != NVAPI_OK)
+	{
+		mHackerDeviceDM->mStereoHandle = 0;
+		LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
+		//return nvret;
+	}
+
+	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mHackerDeviceDM->mStereoHandle);
+
+	return BindD3D9();
+}
+
 // Since these are specific to the DX9 output path, we don't need to unbind these,
 // because no other drawing other than our output will happen.
 

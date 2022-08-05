@@ -15,6 +15,8 @@ class HackerSwapChainD3D9 : public HackerSwapChainDirectMode
 {
 protected:
     IDirect3DSwapChain9Ex*       mOrigSwapChainD3D9Ex;
+
+    HRESULT                      InitD3D9Ex();
     HRESULT                      BindD3D9();
 
     void                         CopyToOutput();
@@ -38,6 +40,8 @@ public:
 
     IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
 
+    static IDirect3DDevice9Ex* CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc);
+    static IDirect3DDevice9Ex* CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1* pOrigDesc1);
     static HWND                CreateChildWindow();
 
     /** IUnknown **/
