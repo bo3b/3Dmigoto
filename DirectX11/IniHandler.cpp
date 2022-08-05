@@ -4363,8 +4363,6 @@ void LoadConfigFile()
 
 	bool found     = false;
 	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
-    if (!found)
-        G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
 
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
 	G->decompiler_settings.gForceStereo = G->gForceStereo;
@@ -4865,8 +4863,6 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 		}
 		bool found     = false;
 		G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
-		if (!found)
-			G->gDirectMode = (DirectMode)GetIniInt(L"Device", L"direct_mode", 0, NULL);
 	}
 	
 
