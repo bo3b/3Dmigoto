@@ -30,6 +30,8 @@ public:
 
 	IDirect3DSwapChain9* GetOrigSwapChainD3D9();
 
+    static HWND                CreateChildWindow();
+
     /** IUnknown **/
 
 	ULONG STDMETHODCALLTYPE Release(void);

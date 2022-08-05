@@ -1802,47 +1802,6 @@ static void HookFactory2CreateSwapChainMethods(IDXGIFactory2* dxgiFactory)
 
 // -----------------------------------------------------------------------------
 
-    // Once we have a IDirect3DDevice9Ex device created, attached to the main game
-    // window, we want to finish setting up the DX11 SwapChain this call is requesting.
-    // However, we want this new DX11 SwapChain to target a child window of the main
-    // window, so let's set that up now.  We'll leave it invisible.
-
-HWND create_child_window()
-{
-    HRESULT hr;
-
-    // Make a new window class for the child window.  It does not have to match
-    // the parent window, and shouldn't, because we don't know their WndProc.
-	// This needs to be done, otherwise we crash for bad WndProc.
-
-    WNDCLASSEX wc = {};
-	wc.cbSize        = sizeof(WNDCLASSEX);
-    wc.style         = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc   = DefWindowProc;
-    wc.hInstance     = GetModuleHandle(nullptr);
-    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)COLOR_WINDOW;
-    wc.lpszClassName = L"ChildWindow";
-
-    // register the window class
-    RegisterClassEx(&wc);
-
-    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_CHILD, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
-    if (!child_hwnd)
-    {
-        hr = GetLastError();
-        LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
-        return nullptr;
-    }
-
-    LogInfo("->Created child window for dx11: %#p\n\n", child_hwnd);
-
-    return child_hwnd;
-    // TODO: save and dispose the child_hwnd
-    // TODO: too much copy/paste here, lots of duplicate code.
-}
-
-
 static HRESULT(__stdcall *fnOrigCreateSwapChain)(
 	IDXGIFactory * This,
 	/* [annotation][in] */

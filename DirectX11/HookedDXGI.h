@@ -54,7 +54,6 @@ HackerSwapChainDirectMode* wrap_swap_chain(HackerDeviceDirectMode* hackerDevice,
 HackerSwapChainD3D9*       wrap_swap_chain_d3d9(HackerDeviceDirectMode* hackerDevice, IDirect3DDevice9Ex* pDevice9Ex, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
 HackerSwapChainD3D9*       wrap_swap_chain1_d3d9(HackerDeviceDirectMode* hackerDevice, IDirect3DDevice9Ex* pDevice9Ex, DXGI_SWAP_CHAIN_DESC1* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
 
-HWND                       create_child_window();
 
 // Called from HookedDXGI
 
