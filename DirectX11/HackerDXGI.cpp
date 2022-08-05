@@ -694,6 +694,7 @@ void HackerSwapChain::ProcessResolution(UINT Width, UINT Height)
 			LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	}
 }
+
 void HackerSwapChain::Delete()
 {
 	if (mHackerDevice) {
@@ -710,6 +711,12 @@ void HackerSwapChain::Delete()
 
 	if (last_fullscreen_swap_chain == mOrigSwapChain)
 		last_fullscreen_swap_chain = NULL;
+
+	if (mOverlay)
+	{
+	    delete reinterpret_cast<Overlay*>(mOverlay);
+        mOverlay = nullptr;
+	}
 }
 
 HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)
@@ -1556,8 +1563,7 @@ ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 	if (ulRef <= 0)
 	{
 		Delete();
-		if (mOverlay)
-			delete reinterpret_cast<OverlayDM*>(mOverlay);
+
 		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
 
 		delete this;
@@ -2705,7 +2711,8 @@ void HackerSwapChainDirectMode::ProcessResolution(UINT Width, UINT Height)
 
 void HackerSwapChainDirectMode::Delete()
 {
-	HackerSwapChain::Delete();
+	HackerUpscalingSwapChain::Delete();
+
 	ReleaseFakeBackBufferResources();
 	ReleaseRealBackBufferResources();
 	if (mFakeSwapChain1) {
@@ -3267,9 +3274,6 @@ STDMETHODIMP_(ULONG) HackerSwapChain::Release(THIS)
 	if (ulRef <= 0)
 	{
 		Delete();
-
-		if (mOverlay)
-			delete reinterpret_cast<Overlay*>(mOverlay);
 
 		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
 
