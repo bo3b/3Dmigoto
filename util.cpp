@@ -701,3 +701,12 @@ void install_crash_handler(int level)
 	CreateThread(NULL, 0, exception_keyboard_monitor, NULL, 0, NULL);
 }
 #endif
+
+void FatalBox(wchar_t* error_string)
+{
+    BeepFailure2();
+    LogOverlayW(LogLevel::LOG_DIRE, error_string);
+
+    MessageBox(nullptr, error_string, L"Fatal Error", 0);
+    DoubleBeepExit();
+}

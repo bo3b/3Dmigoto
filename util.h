@@ -248,6 +248,7 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 	ExitProcess(0xc0000135);
 }
 
+void FatalBox(wchar_t* error_string);
 
 // -----------------------------------------------------------------------------------------------
 

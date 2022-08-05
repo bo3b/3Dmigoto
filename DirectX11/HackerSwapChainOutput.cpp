@@ -913,11 +913,9 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
 
-	BeepFailure2();
-    LogOverlay(LogLevel::LOG_DIRE, "HackerSwapChainD3D9::Present1 not yet implemented.");
-    MessageBox(NULL, L"HackerSwapChainD3D9::Present1 Not implemented.", L"fatal", 0);
+    FatalBox(L"HackerSwapChainD3D9::Present1 not yet implemented.");
 
-    DoubleBeepExit();
+    return E_FAIL;
 }
 
 // -----------------------------------------------------------------------------

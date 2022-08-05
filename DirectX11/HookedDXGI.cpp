@@ -1592,9 +1592,9 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::Nvidia_DX9) {
-			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, pWindow)))
-				goto out_release;
+		if (G->gDirectMode == DirectMode::Nvidia_DX9) 
+		{
+            FatalBox(L"nvidia_dx9 output for CreateSwapChainForCoreWindow not implemented.");
 		}
 		else
 		{
@@ -1699,9 +1699,9 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 
 	if (dm)
 	{
-		if (G->gDirectMode == DirectMode::Nvidia_DX9) {
-			if (FAILED(d3d9_swap_chain(reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice), pDesc, pDesc ? &overrideDesc : nullptr, &origDescCopy, ppSwapChain, This, pRestrictToOutput, nullptr)))
-				goto out_release;
+		if (G->gDirectMode == DirectMode::Nvidia_DX9) 
+		{
+            FatalBox(L"nvidia_dx9 output for CreateSwapChainForComposition not implemented.");
 		}
 		else
 		{
