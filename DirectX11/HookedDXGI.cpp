@@ -1089,8 +1089,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	LogInfo(" hWnd = %p,", hWnd);
 	LogInfo(" pDesc = %p,", pDesc);
     LogInfo(" pFullscreenDesc = %p,", pFullscreenDesc);
-	LogInfo(" pRestrictToOutput = %p,", pRestrictToOutput);
-	LogInfo(" ppSwapChain = %p\n", ppSwapChain);	// All on one line
+	LogInfo(" pRestrictToOutput = %p\n", pRestrictToOutput);	// All on one line
+	LogInfo(" ppSwapChain = %p\n", ppSwapChain);	// Out
 
 	LogInfo(" Input pDesc:\n");
 	LogInfo("  AlphaMode = %i\n", pDesc->AlphaMode);
@@ -1182,7 +1182,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 
 			if (retChain)
             {
-				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(&overrideDesc, nullptr);
+				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(&overrideDesc, &fullscreenCopy);
 
 			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain);
 
