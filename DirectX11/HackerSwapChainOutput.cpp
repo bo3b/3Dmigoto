@@ -136,6 +136,12 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
 
     // Fetch, compile, and setup the DX9 outupt shader and pipeline.
     hr = InitD3D9Ex();
+    if (FAILED(hr))
+        FatalBox(L"Failed to setup DX9 output mode.");
+
+    hr = Setup3DVision();
+    if (FAILED(hr))
+        FatalBox(L"Failed to setup 3D Vision DX9 output mode.");
 }
 
     // Once we have a IDirect3DDevice9Ex device created, attached to the main game
@@ -427,29 +433,41 @@ HRESULT HackerSwapChainD3D9::InitD3D9Ex()
 	std::memcpy(vertices, quad, sizeof(vertex_t) * 4);
 	if (FAILED(hr = mD3D9VertexBuffer->Unlock()))
 		return hr;
-	NvAPI_Status nvret;
+
+    hr =  BindD3D9();
+
+    return hr;
+}
+
+// This must be done as part of DX9 setup, because the stereo interface requires the
+// IUnknown for the DX9ExDevice.  
+
+HRESULT HackerSwapChainD3D9::Setup3DVision()
+{
+    NvAPI_Status nvret;
+
 	NvAPIOverride();
 	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mDevice9Ex, &mHackerDeviceDM->mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
-		mHackerDeviceDM->mStereoHandle = 0;
-		LogInfo("HackerDeviceDirectMode::CreateStereoParamResources NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
+		mHackerDeviceDM->mStereoHandle = nullptr;
+		LogInfo("HackerSwapChainD3D9::Setup3DVision NvAPI_Stereo_CreateHandleFromIUnknown failed: %d\n", nvret);
 
         FatalBox(L"3D Vision is disabled or not installed");
 	}
-	mHackerDeviceDM->mParamTextureManager.mStereoHandle = mHackerDeviceDM->mStereoHandle;
 	NvAPIOverride();
 	nvret = NvAPI_Stereo_Activate(mHackerDeviceDM->mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
-		mHackerDeviceDM->mStereoHandle = 0;
-		LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
-		//return nvret;
+		mHackerDeviceDM->mStereoHandle = nullptr;
+		LogInfo("HackerSwapChainD3D9::Setup3DVision NvAPI_Stereo_Activate failed: %d\n", nvret);
+        FatalBox(L"3D Vision failed to activate for nvidia_dx9 output mode.");
 	}
-
 	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mHackerDeviceDM->mStereoHandle);
 
-	return BindD3D9();
+    mHackerDeviceDM->mParamTextureManager.mStereoHandle = mHackerDeviceDM->mStereoHandle;
+
+    return NVAPI_OK;
 }
 
 // Since these are specific to the DX9 output path, we don't need to unbind these,

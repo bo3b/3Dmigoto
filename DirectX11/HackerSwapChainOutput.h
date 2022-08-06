@@ -36,6 +36,7 @@ private:
 
     HRESULT                      InitD3D9Ex();
     HRESULT                      BindD3D9();
+    HRESULT                      Setup3DVision();
 
     void                         CopyToOutput();
 

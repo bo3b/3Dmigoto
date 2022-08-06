@@ -402,7 +402,7 @@ void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain*
 
 DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc)
 {
-	DXGI_SWAP_CHAIN_DESC mOrigDesc;
+	DXGI_SWAP_CHAIN_DESC mOrigDesc = {};	// Must be zeroed out
 	mOrigDesc.BufferCount = pDesc->BufferCount;
 	mOrigDesc.BufferDesc.Format = pDesc->Format;
 	if (pDesc->Width == 0 || pDesc->Height == 0)
