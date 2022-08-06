@@ -171,11 +171,9 @@ HWND HackerSwapChainD3D9::CreateChildWindow()
         return nullptr;
     }
 
-    LogInfo("->Created child window for dx11: %#p\n\n", child_hwnd);
+    LogInfo("->Created child window for dx11 swapchain: %#p\n", child_hwnd);
 
     return child_hwnd;
-    // TODO: save and dispose the child_hwnd
-    // TODO: too much copy/paste here, lots of duplicate code.
 }
 
     // There are some weird problems that can happen if the thread calling ResetEx is
@@ -639,7 +637,7 @@ HRESULT HackerSwapChainD3D9::CreateSharedResource()
 		LogInfo("  *** Failed to CreateSurfaceQueue - %i.\n", hr);
 	else
 	{
-		LogInfo("  *** CreateSurfaceQueue, width - %i.\n", Desc.Width);
+		LogInfo("   CreateSurfaceQueue, width - %i.\n", Desc.Width);
 		SURFACE_QUEUE_CLONE_DESC cDesc;
 		cDesc.MetaDataSize = 0;
 		cDesc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;

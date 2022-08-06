@@ -698,7 +698,9 @@ static void override_factory2_swap_chain(
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
 		ID3D11Device *pDevice, bool dm)
 {
-	get_tls()->upscaling_hooks_armed = false;
+    LogInfo("override_factory2_swap_chain:\n");
+
+    get_tls()->upscaling_hooks_armed = false;
 	RECT rect;
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
@@ -896,7 +898,7 @@ HackerSwapChainDirectMode* wrap_swap_chain(
 
     Clip(!origSwapChainDesc->Windowed);
     get_tls()->upscaling_hooks_armed = true;
-    LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swap_chain_wrap, pSwapChain);
+    LogInfo("->HackerSwapChain = %p wrapper of ppSwapChain = %p\n", swap_chain_wrap, pSwapChain);
 
     return swap_chain_wrap;
 }
@@ -1027,7 +1029,7 @@ static void wrap_factory2_swap_chain(
 	*ppSwapChain = hackerSwapChain;
 	Clip(origFullscreenDesc && !origFullscreenDesc->Windowed);
 	get_tls()->upscaling_hooks_armed = true;
-	LogInfo("-> HackerSwapChain = %p wrapper of ppSwapChain = %p\n", hackerSwapChain, origSwapChain);
+	LogInfo("->HackerSwapChain = %p wrapper of ppSwapChain = %p\n", hackerSwapChain, origSwapChain);
 }
 
 // -----------------------------------------------------------------------------
@@ -1083,9 +1085,14 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	DXGI_SWAP_CHAIN_DESC1 origDescCopy = {};
 	
 	LogInfo("\n*** Hooked IDXGIFactory2::CreateSwapChainForHwnd(%p) called\n", This);
-	LogInfo("  Device = %p\n", pDevice);
-	LogInfo("  SwapChain = %p\n", ppSwapChain);
-	LogInfo("  Description1 = %p\n", pDesc);
+	LogInfo(" pDevice = %p,", pDevice);
+	LogInfo(" hWnd = %p,", hWnd);
+	LogInfo(" pDesc = %p,", pDesc);
+    LogInfo(" pFullscreenDesc = %p,", pFullscreenDesc);
+	LogInfo(" pRestrictToOutput = %p,", pRestrictToOutput);
+	LogInfo(" ppSwapChain = %p\n", ppSwapChain);	// All on one line
+
+	LogInfo(" Input pDesc:\n");
 	LogInfo("  AlphaMode = %i\n", pDesc->AlphaMode);
 	LogInfo("  BufferCount = %i\n", pDesc->BufferCount);
 	LogInfo("  BufferUsage = %i\n", pDesc->BufferUsage);
@@ -1103,17 +1110,16 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	LogInfo("  BufferUsage DXGI_CPU_ACCESS_FIELD = %i \n", pDesc->BufferUsage & DXGI_CPU_ACCESS_FIELD);*/
 	//DXGI_FORMAT_R8G8B8A8_UNORM_SRGB
 	LogInfo("  Flags = %i\n", pDesc->Flags);
-	LogInfo("  Format = %i\n", pDesc->Format);
+	LogInfo("  Format = %s\n", TexFormatStr(pDesc->Format));
 	LogInfo("  Height = %i\n", pDesc->Height);
 	LogInfo("  Width = %i\n", pDesc->Width);
 	LogInfo("  SwapEffect = %i\n", pDesc->SwapEffect);
 	LogInfo("  Scaling = %i\n", pDesc->Scaling);
 	LogInfo("  Stereo = %i\n", pDesc->Stereo);
-	LogInfo("  FullScreenDescription = %p\n", pFullscreenDesc);
-	LogInfo("  RestrictToOutput = %p\n", pRestrictToOutput);
 
 	if (pFullscreenDesc)
 	{
+    	LogInfo(" Input pFullscreenDesc:\n");
 		LogInfo("  Windowed = %i\n", pFullscreenDesc->Windowed);
 		LogInfo("  Scaling = %i\n", pFullscreenDesc->Scaling);
 		LogInfo("  RefreshRate.Denominator = %d\n", pFullscreenDesc->RefreshRate.Denominator);
@@ -1209,7 +1215,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;
 
-    		    LogInfo("-> HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);
+    		    LogInfo("->HackerSwapChainKatanga = %p wrapper of ppSwapChain = %p\n", katanga, retChain);
 			}
         }
 		else
