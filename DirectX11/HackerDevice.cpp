@@ -257,7 +257,8 @@ HackerDevice::HackerDevice(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pConte
 	UAVSlotCount(UAVSlotCount),
 	mHackerIniResourceView(nullptr), 
 	mStereoParams(nullptr),
-	mStereoParamsRes(nullptr)
+	mStereoParamsRes(nullptr),
+	depth_buffer(nullptr)
 	
 {
 	mOrigDevice1 = pDevice1;
@@ -2299,7 +2300,20 @@ STDMETHODIMP HackerDevice::CreateDepthStencilState(THIS_
 	/* [annotation] */
 	__out_opt  ID3D11DepthStencilState** ppDepthStencilState)
 {
-	return mOrigDevice1->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
+	if (pDepthStencilDesc) LogDebug("HackerDevice::CreateDepthStencilState called with\n"
+		"  DepthEnable = %d, DepthFunc = %d, DepthWriteMask = %d, StencilEnable = %d,\n"
+		"  StencilReadMask = %d, StencilWriteMask = %d, FrontFace.StencilFailOp = %d, FrontFace.StencilDepthFailOp = %d, FrontFace.StencilFunc = %d, FrontFace.StencilPassOp = %d, \n"
+		"  BackFace.StencilFailOp = %d, BackFace.StencilDepthFailOp = %d, BackFace.StencilFunc = %d, BackFace.StencilPassOp = %d \n",
+		pDepthStencilDesc->DepthEnable, pDepthStencilDesc->DepthFunc, pDepthStencilDesc->DepthWriteMask, pDepthStencilDesc->StencilEnable,
+		pDepthStencilDesc->StencilReadMask, pDepthStencilDesc->StencilWriteMask, pDepthStencilDesc->FrontFace.StencilFailOp,
+		pDepthStencilDesc->FrontFace.StencilDepthFailOp, pDepthStencilDesc->FrontFace.StencilFunc, pDepthStencilDesc->FrontFace.StencilPassOp,
+		pDepthStencilDesc->BackFace.StencilFailOp,	pDepthStencilDesc->BackFace.StencilDepthFailOp, pDepthStencilDesc->BackFace.StencilFunc, pDepthStencilDesc->BackFace.StencilPassOp);
+	HRESULT hr = mOrigDevice1->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
+
+	if (ppDepthStencilState && *ppDepthStencilState)
+	LogDebug("	returns = %p \n", *ppDepthStencilState);
+
+	return hr;
 }
 
 STDMETHODIMP HackerDevice::CreateSamplerState(THIS_
@@ -2786,7 +2800,20 @@ STDMETHODIMP HackerDevice::CreateTexture2D(THIS_
 		G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 	{
-		if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
+		{
+			if (PossibleGameResDepthStencilCreatedAspectRatio(pDesc->Height, pDesc->Width))
+			{
+				if (pDesc->Width != G->mResolutionInfo.width || pDesc->Height != G->mResolutionInfo.height)
+				{
+					G->mResolutionInfo.width = pDesc->Width;
+					G->mResolutionInfo.height = pDesc->Height;
+					LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+						G->mResolutionInfo.width, G->mResolutionInfo.height);
+				}
+			}
+		}
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
 		{
 			bool bestGuessGameRes = PossibleGameResDepthStencilCreated(pDesc->Height, pDesc->Width);
 			if (G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
@@ -3802,6 +3829,29 @@ bool HackerDevice::PossibleGameResDepthStencilCreated(UINT Height, UINT Width)
 	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 	return ret;
 }
+bool HackerDevice::PossibleGameResDepthStencilCreatedAspectRatio(UINT Height, UINT Width)
+{
+	bool ret = false;
+	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	if (Width / Height == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+	{
+		bool foundExisting = false;
+		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+			if (iter->first.y / iter->first.x == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+			{
+				foundExisting = true;
+				if (Height >= iter->first.x && Width >= iter->first.y)
+					ret = true;
+				break;
+			}
+		}
+		if (!foundExisting)
+			ret = true;
+	}
+	G->mResolutionInfo.depthStencilSizes[DirectX::SimpleMath::Vector2(Height, Width)]++;
+	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	return ret;
+}
 void HackerDevice::PossibleGameResDepthStencilDeleted(UINT Height, UINT Width)
 {
 	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
@@ -3809,37 +3859,71 @@ void HackerDevice::PossibleGameResDepthStencilDeleted(UINT Height, UINT Width)
 	(*pCount)--;
 	if ((*pCount) == 0)
 	{
+		LogInfo("delete depthStencilSize, width - %i, height - %i \n", Width, Height);
 		G->mResolutionInfo.depthStencilSizes.erase(DirectX::SimpleMath::Vector2(Height, Width));
-		if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width && G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+		if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
 		{
-			bool found = false;
-			for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
-				if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
-				{
-					if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+			if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width)
+			{
+				bool found = false;
+				for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+					if (iter->first.y / iter->first.x == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 					{
-						G->mResolutionInfo.width = iter->first.y;
-						G->mResolutionInfo.height = iter->first.x;
-						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+						if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+						{
+							G->mResolutionInfo.width = iter->first.y;
+							G->mResolutionInfo.height = iter->first.x;
+							LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+								G->mResolutionInfo.width, G->mResolutionInfo.height);
+						}
+
+						found = true;
+						break;
+					}
+				}
+				if (!found)
+				{
+					if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+						G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+						LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
 					}
-
-					found = true;
-					break;
-				}
-			}
-			if (!found)
-			{
-				if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
-				{
-					G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
-					G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
-					LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
-						G->mResolutionInfo.width, G->mResolutionInfo.height);
 				}
 			}
 		}
+		else {
+			if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width && G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+			{
+				bool found = false;
+				for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+					if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+						{
+							G->mResolutionInfo.width = iter->first.y;
+							G->mResolutionInfo.height = iter->first.x;
+							LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+								G->mResolutionInfo.width, G->mResolutionInfo.height);
+						}
 
+						found = true;
+						break;
+					}
+				}
+				if (!found)
+				{
+					if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+						G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+						LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
+							G->mResolutionInfo.width, G->mResolutionInfo.height);
+					}
+				}
+			}
+		}
 	}
 	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 }

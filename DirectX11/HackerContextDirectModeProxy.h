@@ -23,6 +23,8 @@ class HackerResource;
 // Self forward reference for the factory interface.
 class HackerContextDirectModeProxy;
 
+struct DrawContextDM;
+
 // Forward declaration to allow circular reference between HackerContextDirectModeProxy and HackerDevice. 
 // We need this to allow each to reference the other as needed.
 
@@ -98,7 +100,7 @@ class HackerContextDirectModeProxy : public ID3D11DeviceContext1
 {
 private:
 	//HackerDeviceDirectMode* mHackerDevice;
-	void BeforeDraw(DrawCallInfoDM& data);
+	void BeforeDraw(DrawContextDM& data);
 	//ID3D11Device1 *mOrigDevice1;
 	
 	void SwitchDMOutputMergerLeft();
@@ -110,8 +112,7 @@ private:
 
 	//void SwitchDMDepthStencilRight();
 	//void SwitchDMOutputMergerDepthStencilRight();
-	void ShadersBeforeDraw(DrawCallInfoDM* call_info);
-	
+		
 	void StereoResourcesBeforeDispatch(DispatchCallInfoDM* call_info);
 	void SwitchResourcesBeforeDispatch(DispatchCallInfoDM* call_info);
 	void StereoSRVsBeforeDispatch(std::vector<std::pair<UINT, std::pair<HackerShaderResourceView*, Eye>*>>* pStereoSRVs, UINT* pNumStereoSRVs, HackerShader* pShader, std::vector<std::pair<HackerShaderResourceView*, Eye>>* pshader_resources);
@@ -127,7 +128,8 @@ private:
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
 		void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews, std::vector<std::pair<HackerShaderResourceView*, Eye>> *shader_resources, ID3D11ShaderResourceView *pCurrentlyBoundBuffer, Eye eye);
 public:
-	void ShadersAfterRenderTargets(DrawCallInfoDM* call_info);
+	void ShadersBeforeDraw(DrawCallInfoDM* call_info);
+	void ShadersAfterRenderTargets(DrawContextDM* call_info);
 	void ShadersAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info);
 	
 	HackerContextDirectModeProxy(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, HackerContextDirectMode *pHackerContext);

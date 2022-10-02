@@ -29,6 +29,8 @@ class HackerRasterizerState;
 enum class FrameAnalysisOptions;
 class ResourceCopyTarget;
 
+extern std::vector<std::wstring> ini_global_variable_names;
+
 template <class HackerDevice, class HackerContext>
 class CommandListState {
 public:
@@ -112,21 +114,62 @@ static EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
 	{NULL, VariableFlags::INVALID} // End of list marker
 };
 
-class CommandListVariable {
+class Variable {
 public:
 	wstring name;
-	// TODO: Additional types, such as hash
-	float fval;
 	VariableFlags flags;
-
-	CommandListVariable(wstring name, float fval, VariableFlags flags) :
-		name(name), fval(fval), flags(flags)
-	{}
+	virtual float* get_pval() = 0;
+	virtual void set_fval(float fval) = 0;
+	Variable(wstring name, VariableFlags flags) :
+		name(name), flags(flags)
+	{
+	};
 };
-
-typedef std::unordered_map<std::wstring, class CommandListVariable> CommandListVariables;
-extern CommandListVariables command_list_globals;
-extern std::vector<CommandListVariable*> persistent_variables;
+class IniGlobal : public Variable{
+private:
+	float* _pVal;
+public:
+	float* get_pval() override { return _pVal; };
+	void set_fval(float fval) override { *_pVal = fval;  };
+	IniGlobal(wstring name, float* pVal, VariableFlags flags) : Variable(name, flags), _pVal(pVal)
+	{
+		ini_global_variable_names.emplace_back(name);
+	};
+};
+class CommandListVariable : public Variable {
+private:
+	float _fval;
+public:
+	float* get_pval() override { return &_fval; };
+	void set_fval(float fval) override { _fval = fval; };
+	CommandListVariable(wstring name, float fval, VariableFlags flags) : Variable(name, flags), _fval(fval)
+	{};
+};
+class AutoConvVariable : public IniGlobal {
+public:
+	void set_fval(float fval) override;
+	/*{ 
+		Variable::fval(fval);
+		G->dm_auto_conv_params_dirty = true;
+	};*/
+	AutoConvVariable(wstring name, float* pVal, VariableFlags flags) :
+		IniGlobal(name, pVal, flags)
+	{};
+};
+class AutoHudVariable : public IniGlobal {
+public:
+	void set_fval(float fval) override;
+	//{
+	//	Variable::fval(fval);
+	//	G->dm_auto_hud_params_dirty = true;
+	//};
+	AutoHudVariable(wstring name, float* pVal, VariableFlags flags) :
+		IniGlobal(name, pVal, flags)
+	{};
+};
+typedef std::unordered_map<std::wstring, std::unique_ptr<Variable>> GlobalVariables;
+extern GlobalVariables command_list_globals;
+extern std::vector<Variable*> persistent_variables;
 
 // The scope object is used to declare local variables in a command list. The
 // multiple levels are to isolate variables declared inside if blocks from
@@ -681,7 +724,8 @@ enum class ResourceCopyTargetType {
 	FAKE_SWAP_CHAIN, // need this for upscaling used with "f_bb"
 	CPU, // For staging resources to the CPU, e.g. for auto-convergence
 	DEPTH_BUFFER,
-	SHADER_MATRIX
+	SHADER_MATRIX,
+	HUD_TEX
 };
 
 class ResourceCopyTarget {
@@ -1027,7 +1071,31 @@ enum class ParamOverrideType {
 	NEAREST_W,
 	AUTOCONVERGENCE_ENABLED,
 	NEAREST_W_ENABLED,
-	HUD_DEPTH_MAX_OFFSET_IN//,
+	//HUD_DEPTH_MAX_OFFSET_IN, 
+//	HUD_DEPTH,
+	SHADER_MATRIX_DP4,
+
+	/*DM_MIN_CONVERGENCE,
+	DM_MAX_CONVERGENCE_SOFT,
+	DM_MAX_CONVERGENCE_HARD,
+	DM_POPOUT_BIAS,
+	DM_SLOW_CONVERGENCE_RATE,
+	DM_SLOW_CONVERGENCE_THRESHOLD_NEAR,
+	DM_SLOW_CONVERGENCE_THRESHOLD_FAR,
+	DM_INSTANT_CONVERGENCE_THRESHOLD,
+	DM_ANTI_JUDDER_THRESHOLD,
+	DM_AUTO_CONVERGENCE,
+
+	DM_STATIC_HUD_DEPTH,
+	DM_AUTO_HUD_DEPTH,
+	DM_AUTO_HUD_OFFSET_SLOW_RATE,
+	DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_NEAR,
+	DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_FAR,
+	DM_AUTO_HUD_OFFSET_MIN,
+	DM_AUTO_HUD_OFFSET_MAX,
+	DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD*/
+
+	//,
 	//HUD_DEPTH_OVERRIDE
 };
 static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] = {
@@ -1075,8 +1143,31 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{L"nearest_w", ParamOverrideType::NEAREST_W},
 	{L"autoconvergence_enabled", ParamOverrideType::AUTOCONVERGENCE_ENABLED},
 	{L"nearest_w_enabled", ParamOverrideType::NEAREST_W_ENABLED},
-	{L"hud_depth_max_offset_in", ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN},
+	//{L"hud_depth_max_offset_in", ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN},
+	//{L"hud_depth", ParamOverrideType::HUD_DEPTH},
+	{L"shader_matrix_dp4", ParamOverrideType::SHADER_MATRIX_DP4},
 	//{L"hud_depth_override", ParamOverrideType::HUD_DEPTH_OVERRIDE},
+
+	//{L"dm_min_convergence", ParamOverrideType::DM_MIN_CONVERGENCE },
+	//{L"dm_max_convergence_soft", ParamOverrideType::DM_MAX_CONVERGENCE_SOFT },
+	//{L"dm_max_convergence_hard", ParamOverrideType::DM_MAX_CONVERGENCE_HARD },
+	//{L"dm_popout_bias", ParamOverrideType::DM_POPOUT_BIAS },
+	//{L"dm_slow_convergence_rate", ParamOverrideType::DM_SLOW_CONVERGENCE_RATE },
+	//{L"dm_slow_convergence_threshold_near", ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_NEAR },
+	//{L"dm_slow_convergence_threshold_far", ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_FAR },
+	//{L"dm_instant_convergence_threshold", ParamOverrideType::DM_INSTANT_CONVERGENCE_THRESHOLD },
+	//{L"dm_anti_judder_threshold", ParamOverrideType::DM_ANTI_JUDDER_THRESHOLD },
+	//{L"dm_auto_convergence", ParamOverrideType::DM_AUTO_CONVERGENCE },
+
+	//{L"dm_static_hud_depth", ParamOverrideType::DM_STATIC_HUD_DEPTH },
+	//{L"dm_auto_hud_depth", ParamOverrideType::DM_AUTO_HUD_DEPTH },
+	//{L"dm_auto_hud_offset_slow_rate", ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_RATE },
+	//{L"dm_auto_hud_offset_slow_threshold_near", ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_NEAR },
+	//{L"dm_auto_hud_offset_slow_threshold_far", ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_FAR },
+	//{L"dm_auto_hud_offset_min", ParamOverrideType::DM_AUTO_HUD_OFFSET_MIN },
+	//{L"dm_auto_hud_offset_max", ParamOverrideType::DM_AUTO_HUD_OFFSET_MAX },
+	//{L"dm_auto_hud_offset_instant_threshold", ParamOverrideType::DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD },
+
 	{NULL, ParamOverrideType::INVALID} // End of list marker
 };
 class CommandListOperand :
@@ -1098,6 +1189,7 @@ public:
 
 	// For VARIABLE type:
 	float *var_ftarget;
+	//Variable* var_target;
 
 	// For texture filters:
 	ResourceCopyTarget texture_filter_target;
@@ -1160,7 +1252,7 @@ public:
 
 class VariableAssignment : public AssignmentCommand {
 public:
-	CommandListVariable *var;
+	Variable *var;
 
 	VariableAssignment() :
 		var(NULL)
@@ -1564,5 +1656,5 @@ std::shared_ptr<RunLinkedCommandList>
 		LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line);
 void optimise_command_lists(HackerDevice *device);
 void optimise_command_lists(HackerDeviceDirectMode* device);
-bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, CommandListVariable **target);
+bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, Variable **target);
 bool valid_variable_name(const wstring &name);

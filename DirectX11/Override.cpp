@@ -34,7 +34,7 @@ void Override::ParseIniSection(LPCWSTR section)
 {
 	IniSectionVector *section_vec = NULL;
 	IniSectionVector::iterator entry;
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 	float DirectX::XMFLOAT4::*param_component;
 	int param_idx;
 	CommandListExpression expression;
@@ -74,7 +74,7 @@ void Override::ParseIniSection(LPCWSTR section)
 
 				mOverrideParams[OverrideParam(param_idx, param_component)] = expression;
 			}
-		} else if (entry->first.c_str()[0] == L'$') {
+		} else if (entry->first.c_str()[0] == L'$' || std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), entry->first) != ini_global_variable_names.end()) {
 			if (!parse_command_list_var_name(entry->first.c_str(), &entry->ini_namespace, &var)) {
 				LogOverlay(LOG_WARNING, "WARNING: Undeclared variable %S\n", entry->first.c_str());
 				continue;
@@ -268,8 +268,8 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 {
 	std::map<OverrideParam, struct KeyOverrideCycleParam> param_bufs;
 	std::map<OverrideParam, struct KeyOverrideCycleParam>::iterator j;
-	std::map<CommandListVariable*, struct KeyOverrideCycleParam> var_bufs;
-	std::map<CommandListVariable*, struct KeyOverrideCycleParam>::iterator k;
+	std::map<Variable*, struct KeyOverrideCycleParam> var_bufs;
+	std::map<Variable*, struct KeyOverrideCycleParam>::iterator k;
 	struct KeyOverrideCycleParam separation, convergence;
 	struct KeyOverrideCycleParam transition, release_transition;
 	struct KeyOverrideCycleParam transition_type, release_transition_type;
@@ -285,7 +285,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 	CommandList activate_command_list, deactivate_command_list;
 	IniSectionVector *section_vec = NULL;
 	IniSectionVector::iterator entry;
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 	float DirectX::XMFLOAT4::*param_component;
 	int param_idx;
 	//float val;
@@ -301,7 +301,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 			G->iniParamsReserved = max(G->iniParamsReserved, param_idx + 1);
 
 			GetIniString(section, entry->first.c_str(), 0, &param_bufs[OverrideParam(param_idx, param_component)].buf);
-		} else if (entry->first.c_str()[0] == L'$') {
+		} else if (entry->first.c_str()[0] == L'$' || std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), entry->first) != ini_global_variable_names.end()) {
 			if (!parse_command_list_var_name(entry->first.c_str(), &entry->ini_namespace, &var)) {
 				LogOverlay(LOG_WARNING, "WARNING: Undeclared variable %S\n", entry->first.c_str());
 				continue;
@@ -407,11 +407,11 @@ bool Override::MatchesCurrent(HackerDevice *device)
 	}
 
 	for (j = begin(mOverrideVars); j != end(mOverrideVars); j++) {
-		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		std::map<Variable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = j->first->fval;
+			val = *(j->first->get_pval());
 
 		if (j->second.evaluate<HackerDevice, HackerContext>(nullptr, device) != val)
 			return false;
@@ -480,11 +480,11 @@ bool Override::MatchesCurrent(HackerDeviceDirectMode* device)
 	}
 
 	for (j = begin(mOverrideVars); j != end(mOverrideVars); j++) {
-		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		std::map<Variable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = j->first->fval;
+			val = *(j->first->get_pval());
 
 		if (j->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, device) != val)
 			return false;
@@ -964,7 +964,7 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 				i->second.evaluate<HackerDevice, HackerContext>(nullptr, wrapper), now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
-		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), *(j->first->get_pval()),
 				j->second.evaluate<HackerDevice, HackerContext>(nullptr, wrapper), now, time, transition_type);
 	}
 	LogInfo("\n");
@@ -1002,7 +1002,7 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 			i->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, wrapper), now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
-		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), *(j->first->get_pval()),
 			j->second.evaluate<HackerDeviceDirectMode, HackerContextDirectMode>(nullptr, wrapper), now, time, transition_type);
 	}
 	LogInfo("\n");
@@ -1010,7 +1010,7 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 		float target_separation, float target_convergence,
 		std::map<OverrideParam, float> *targets,
-		std::map<CommandListVariable*, float> *var_targets,
+		std::map<Variable*, float> *var_targets,
 		int time, TransitionType transition_type)
 {
 	ULONGLONG now = GetTickCount64();
@@ -1018,7 +1018,7 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 	float current;
 	char buf[8];
 	std::map<OverrideParam, float>::iterator i;
-	std::map<CommandListVariable*, float>::iterator j;
+	std::map<Variable*, float>::iterator j;
 
 	LogInfoNoNL(" Override");
 	if (time) {
@@ -1045,7 +1045,7 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 				i->second, now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
-		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), *(j->first->get_pval()),
 				j->second, now, time, transition_type);
 	}
 	LogInfo("\n");
@@ -1053,14 +1053,14 @@ void OverrideTransition::ScheduleTransition(HackerDevice *wrapper,
 void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 	float target_separation, float target_convergence,
 	std::map<OverrideParam, float>* targets,
-	std::map<CommandListVariable*, float>* var_targets,
+	std::map<Variable*, float>* var_targets,
 	int time, TransitionType transition_type)
 {
 	ULONGLONG now = GetTickCount64();
 	float current;
 	char buf[8];
 	std::map<OverrideParam, float>::iterator i;
-	std::map<CommandListVariable*, float>::iterator j;
+	std::map<Variable*, float>::iterator j;
 
 	LogInfoNoNL(" Override");
 	if (time) {
@@ -1083,7 +1083,7 @@ void OverrideTransition::ScheduleTransition(HackerDeviceDirectMode* wrapper,
 			i->second, now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
-		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), j->first->fval,
+		_ScheduleTransition(&vars[j->first], j->first->name.c_str(), *(j->first->get_pval()),
 			j->second, now, time, transition_type);
 	}
 	LogInfo("\n");
@@ -1136,7 +1136,7 @@ static float _UpdateTransition(struct OverrideTransitionParam *transition, ULONG
 void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 {
 	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
-	std::map<CommandListVariable*, OverrideTransitionParam>::iterator j;
+	std::map<Variable*, OverrideTransitionParam>::iterator j;
 	ULONGLONG now = GetTickCount64();
 	float val;
 
@@ -1172,8 +1172,8 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 		LogDebugNoNL(" Variables remapped to ");
 		for (j = vars.begin(); j != vars.end();) {
 			float val = _UpdateTransition(&j->second, now);
-			if (j->first->fval != val) {
-				j->first->fval = val;
+			if (*(j->first->get_pval()) != val) {
+				j->first->set_fval(val);
 				if (j->first->flags & VariableFlags::PERSIST)
 					G->user_config_dirty |= 1;
 			}
@@ -1195,7 +1195,7 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 void OverrideTransition::UpdateTransitions(HackerDevice *wrapper)
 {
 	std::map<OverrideParam, OverrideTransitionParam>::iterator i;
-	std::map<CommandListVariable*, OverrideTransitionParam>::iterator j;
+	std::map<Variable*, OverrideTransitionParam>::iterator j;
 	ULONGLONG now = GetTickCount64();
 	NvAPI_Status err;
 	float val;
@@ -1240,8 +1240,8 @@ void OverrideTransition::UpdateTransitions(HackerDevice *wrapper)
 		LogDebugNoNL(" Variables remapped to ");
 		for (j = vars.begin(); j != vars.end();) {
 			float val = _UpdateTransition(&j->second, now);
-			if (j->first->fval != val) {
-				j->first->fval = val;
+			if (*(j->first->get_pval()) != val) {
+				j->first->set_fval(val);
 				if (j->first->flags & VariableFlags::PERSIST)
 					G->user_config_dirty |= 1;
 			}
@@ -1417,11 +1417,11 @@ void OverrideGlobalSave::Save(HackerDeviceDirectMode* wrapper, Override* preset)
 	}
 
 	for (j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); j++) {
-		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		std::map<Variable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = j->first->fval;
+			val = *(j->first->get_pval());
 
 		preset->mSavedVars[j->first] = val;
 		vars[j->first].Save(val);
@@ -1474,11 +1474,11 @@ void OverrideGlobalSave::Save(HackerDevice *wrapper, Override *preset)
 	}
 
 	for (j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); j++) {
-		std::map<CommandListVariable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
+		std::map<Variable*, OverrideTransitionParam>::iterator transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = j->first->fval;
+			val = *(j->first->get_pval());
 
 		preset->mSavedVars[j->first] = val;
 		vars[j->first].Save(val);

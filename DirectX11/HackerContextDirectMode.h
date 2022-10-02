@@ -3,7 +3,18 @@
 #include "HackerContext.h"
 #include "HackerContextDirectModeProxy.h"
 #include "HackerDeviceDirectMode.h"
-
+#include <array>
+struct CopiedMatrix;
+struct RelativeMatrix
+{
+	float write;
+	int offsets[4];
+	std::array<std::array<float, 4>, 4> matrix;
+};
+struct Plane
+{
+	float a, b, c, d;
+};
 UINT vertex_count(DrawCallInfo& call_info);
 
 struct DrawContextDM : public DrawContext
@@ -16,6 +27,14 @@ struct DrawContextDM : public DrawContext
 		DrawContext(type, VertexCount, IndexCount, InstanceCount,
 			FirstVertex, FirstIndex, FirstInstance, indirect_buffer, 
 			args_offset), call_info_dm(DrawCallInfoDM(pHackerBuffer))
+	{}
+	DrawContextDM(DrawCall type,
+		UINT VertexCount, UINT IndexCount, UINT InstanceCount,
+		UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
+		ID3D11Buffer** indirect_buffer, UINT args_offset, Eye eye, HackerBuffer* pHackerBuffer) :
+		DrawContext(type, VertexCount, IndexCount, InstanceCount,
+			FirstVertex, FirstIndex, FirstInstance, indirect_buffer,
+			args_offset), call_info_dm(DrawCallInfoDM(eye, pHackerBuffer))
 	{}
 };
 struct DispatchContextDM : public DispatchContext
@@ -125,7 +144,7 @@ class HackerContextDirectMode : public HackerContext
 {
 protected:
 	void BeforeDrawHunting(DrawContext& data);
-	void AfterDraw(DrawContext& data);
+	void AfterDraw(DrawContextDM& data);
 	void _ExecuteCommandList(ID3D11CommandList* pCommandList, BOOL RestoreContextState);
 	HRESULT _FinishCommandList(BOOL RestoreDeferredContextState, ID3D11CommandList** ppCommandList);
 	void DepthBufferDetection(DrawContextDM& data, bool game_res_viewport, bool partial_scissor);
@@ -147,6 +166,9 @@ private:
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
 	HackerDeviceDirectMode* mHackerDeviceDM;
+
+	//ID3D11Buffer* copied_matrix;
+	std::unordered_map<CopiedMatrix*, HackerVertexShader*> copied_matrices;
 	//template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(
 	//	ID3D11Shader** ppPixelShader,
 	//	ID3D11ClassInstance** ppClassInstances,
@@ -161,14 +183,13 @@ private:
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 		void BindStereoResourcesDM();
-	bool ShouldSetVSHudShader(bool game_res_viewport, DrawContextDM* pData);
 	void BeforeDrawAutoScissor(bool partial_scissor, HackerRasterizerShader* pTransformShader);
 	void UpdateScissorBuffer(HackerRasterizerShader* pTransformShader);
 	bool findPatchSetDeferredAutoScissorShaders(HackerRasterizerShader* pShaderFeedingRasterizer);
 	bool BeforeDispatch(DispatchContextDM* data);
 	void ShadersBeforeDrawFixDisabled(DrawContextDM* data);
 	void ShadersBeforeDraw(DrawContextDM* data);
-	void ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport);
+	//void ShadersAfterRenderTargets(DrawContextDM* data, bool game_res_viewport);
 	void ShadersAfterRenderTargets(DrawContextDM* data);
 	void ShadersAfterRenderTargetsFixDisabled(DrawContextDM* data);
 	void ShadersBeforeDrawAutoScissor(DrawContextDM* data, UINT *pAutoScissorCount);
@@ -240,6 +261,10 @@ public:
 	//ID3D11DeviceContext1* GetPassThroughOrigContext1();
 	void HookContext();
 
+	int ShouldSetVSHudShader(DrawContextDM* pData);
+	//std::vector<HackerTexture2D*> hudInputs;
+	//UINT hudInputCount;
+
 	std::unordered_map<iniParam, float> mIniParams;
 	std::unordered_map<iniParam, float> mCurrentIniParams;
 
@@ -274,15 +299,21 @@ public:
 	INT start_clear_index;
 	draw_stats start_clear_stats;
 	draw_stats current_clear_stats;
+
 	std::unordered_map<HackerTexture2D*, depth_source_info> depth_info;
 	bool depth_enabled;
+	D3D11_DEPTH_WRITE_MASK depth_write_mask;
 	D3D11_COMPARISON_FUNC depth_func;
+	//D3D11_DEPTH_STENCIL_DESC depth_desc;
+
 	RECT mMappedScissorRect;
 	float mMappedViewportWidth;
 	float mMappedViewportX;
 
 	bool mScissorEnabled;
 
+	bool game_res_viewport;
+	bool partial_scissor;
 	D3D11_VIEWPORT mViewport;
 	RECT mScissorRect;
 	bool stereo_rt_bound;
@@ -337,7 +368,6 @@ public:
 	UINT mNumFilteredUAVsCS;
 
 	std::vector<int> mMonoUAVWriteAccess;
-
 
 	HackerRasterizerState* mHackerRasterizerState;
 	HackerDepthStencilView* mSetDepthStencilView;
@@ -1443,4 +1473,10 @@ public:
 		/* [annotation] */
 		_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 		UINT NumRects);
+
+	draw_stats* pCurrentClearStats;
+	draw_stats* pStartClearStats;
+	INT* pStartClearIndex;
+	draw_stats* pStats;
+	void PreserveDepthBuffer();
 };

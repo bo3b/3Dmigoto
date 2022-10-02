@@ -6,12 +6,13 @@ struct PossibleMatrixSrc
 {
 	uint32_t cbBindPoint;
 	uint32_t cbOffset;
+	std::vector<std::vector<uint32_t>> relOffset;
 	bool DP4;
 	bool standardPattern;
 
 	bool operator==(const PossibleMatrixSrc& p) const
 	{
-		return (cbBindPoint == p.cbBindPoint && cbOffset == p.cbOffset && DP4 == p.DP4 && standardPattern == p.standardPattern);//&& swizzlePos == p.swizzlePos);
+		return (cbBindPoint == p.cbBindPoint && cbOffset == p.cbOffset && relOffset == p.relOffset && DP4 == p.DP4 && standardPattern == p.standardPattern);//&& swizzlePos == p.swizzlePos);
 	}
 };
 struct PossibleMatrixDst
@@ -48,6 +49,11 @@ namespace std {
 			std::size_t res = 0;
 			hash_combine(res, param.cbBindPoint);
 			hash_combine(res, param.cbOffset);
+			for (int x = 0; x < param.relOffset.size(); x++) 
+			{
+				for (int i = 0; i < param.relOffset[x].size(); i++)
+					hash_combine(res, param.relOffset[x][i]);
+			}
 			hash_combine(res, param.DP4);
 			hash_combine(res, param.standardPattern);
 			return res;
@@ -403,28 +409,28 @@ bool is_declaration(OPCODE_TYPE eOpcode)
 	case OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_RAW:
 	case OPCODE_DCL_STREAM:
 	case OPCODE_DCL_GS_INSTANCE_COUNT:
-	/*case OPCODE_DCL_STREAM:
-	case OPCODE_DCL_FUNCTION_BODY:
-	case OPCODE_DCL_FUNCTION_TABLE:
-	case OPCODE_DCL_INTERFACE:
+		/*case OPCODE_DCL_STREAM:
+		case OPCODE_DCL_FUNCTION_BODY:
+		case OPCODE_DCL_FUNCTION_TABLE:
+		case OPCODE_DCL_INTERFACE:
 
-	case OPCODE_DCL_INPUT_CONTROL_POINT_COUNT:
-	case OPCODE_DCL_OUTPUT_CONTROL_POINT_COUNT:
-	case OPCODE_DCL_TESS_DOMAIN:
-	case OPCODE_DCL_TESS_PARTITIONING:
-	case OPCODE_DCL_TESS_OUTPUT_PRIMITIVE:
-	case OPCODE_DCL_HS_MAX_TESSFACTOR : 
-	case OPCODE_DCL_HS_FORK_PHASE_INSTANCE_COUNT:*/
+		case OPCODE_DCL_INPUT_CONTROL_POINT_COUNT:
+		case OPCODE_DCL_OUTPUT_CONTROL_POINT_COUNT:
+		case OPCODE_DCL_TESS_DOMAIN:
+		case OPCODE_DCL_TESS_PARTITIONING:
+		case OPCODE_DCL_TESS_OUTPUT_PRIMITIVE:
+		case OPCODE_DCL_HS_MAX_TESSFACTOR :
+		case OPCODE_DCL_HS_FORK_PHASE_INSTANCE_COUNT:*/
 	case OPCODE_DCL_HS_JOIN_PHASE_INSTANCE_COUNT:
 
-	//case OPCODE_DCL_THREAD_GROUP:
-	//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
-	//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_RAW:
-	//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED:
-	//case OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_RAW:
-	//case OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_STRUCTURED:
-	//case OPCODE_DCL_RESOURCE_RAW:
-	//case OPCODE_DCL_RESOURCE_STRUCTURED:
+		//case OPCODE_DCL_THREAD_GROUP:
+		//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
+		//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_RAW:
+		//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED:
+		//case OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_RAW:
+		//case OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_STRUCTURED:
+		//case OPCODE_DCL_RESOURCE_RAW:
+		//case OPCODE_DCL_RESOURCE_STRUCTURED:
 		return true;
 	default:
 		return false;
@@ -457,10 +463,10 @@ bool isOutput(OPCODE_TYPE opcode)
 		return false;
 	}
 }
-void OffsetOutputReg(uint32_t *ins_token, int &ins_offset, uint32_t ins_length)//std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pIns_operands)
+void OffsetOutputReg(uint32_t* ins_token, int& ins_offset, uint32_t ins_length)//std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pIns_operands)
 {
-	uint32_t *operand = (ins_token + ins_offset);
-	uint32_t *operand_reg = nullptr;
+	uint32_t* operand = (ins_token + ins_offset);
+	uint32_t* operand_reg = nullptr;
 	uint32_t num_tokens = 1;
 	OPERAND_TYPE type = DecodeOperandType(*operand);
 	OPERAND_NUM_COMPONENTS eNumComponents = DecodeOperandNumComponents(*operand);
@@ -631,10 +637,10 @@ void OffsetInputOutputReg(uint32_t* ins_token, int& ins_offset, uint32_t ins_len
 	ins_offset += num_tokens;
 	//operand_index++;
 }
-void OffsetInputReg(uint32_t *ins_token, int &ins_offset, uint32_t ins_length, bool vPosDef, UINT vPosReg)//std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pIns_operands)
+void OffsetInputReg(uint32_t* ins_token, int& ins_offset, uint32_t ins_length, bool vPosDef, UINT vPosReg)//std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pIns_operands)
 {
-	uint32_t *operand = (ins_token + ins_offset);
-	uint32_t *operand_reg = nullptr;
+	uint32_t* operand = (ins_token + ins_offset);
+	uint32_t* operand_reg = nullptr;
 	uint32_t num_tokens = 1;
 	OPERAND_TYPE type = DecodeOperandType(*operand);
 	OPERAND_NUM_COMPONENTS eNumComponents = DecodeOperandNumComponents(*operand);
@@ -723,7 +729,7 @@ void OffsetInputReg(uint32_t *ins_token, int &ins_offset, uint32_t ins_length, b
 	ins_offset += num_tokens;
 	//operand_index++;
 }
-void OffsetInstructionOutputReg(uint32_t *ins_token, uint32_t ins_length)// std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pInsOperands)
+void OffsetInstructionOutputReg(uint32_t* ins_token, uint32_t ins_length)// std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pInsOperands)
 {
 	int x = 0;
 	while (DecodeIsOpcodeExtended(*(ins_token + x)) && x < ins_length)
@@ -747,7 +753,7 @@ void OffsetInstructionInputOutputReg(uint32_t* ins_token, uint32_t ins_length)//
 	while (x < ins_length)
 		OffsetInputOutputReg(ins_token, x, ins_length);
 }
-void OffsetInstructionInputReg(uint32_t *ins_token, uint32_t ins_length, bool vPosDef, UINT vPosReg)// std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pInsOperands)
+void OffsetInstructionInputReg(uint32_t* ins_token, uint32_t ins_length, bool vPosDef, UINT vPosReg)// std::unordered_map<std::string, Matrix> *pMatrices, vector<Operand> *pInsOperands)
 {
 	int x = 0;
 	while (DecodeIsOpcodeExtended(*(ins_token + x)) && x < ins_length)
@@ -759,9 +765,9 @@ void OffsetInstructionInputReg(uint32_t *ins_token, uint32_t ins_length, bool vP
 	while (x < ins_length)
 		OffsetInputReg(ins_token, x, ins_length, vPosDef, vPosReg);
 }
-bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int32_t *p_insertPos, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchPixelShader(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t* p_extra_tokens, vector<uint32_t>* p_to_insert, int32_t* p_insertPos, UINT vPosReg, bool vPosDef, uint32_t* svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
-	uint32_t *pTempDecl = nullptr;
+	uint32_t* pTempDecl = nullptr;
 	//int position_index = -1;
 	bool declarations = false;
 	bool posInput = false;
@@ -805,28 +811,28 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 				{
 				case OPCODE_RET:
 					break;
-				/*case OPCODE_LD_STRUCTURED:
-				case OPCODE_LD_RAW:
-				case OPCODE_LD_UAV_TYPED:
-					if (pUAVsRead)
-					{
-						slot = *(pui32CurrentToken + (ui32TokenLength - 1));
-						if (std::find(pUAVsRead->begin(), pUAVsRead->end(), slot) != pUAVsRead->end())
-							pUAVsRead->emplace_back(slot);
-					}
-					OffsetInstructionInputReg(pui32CurrentToken, ui32TokenLength, vPosDef, vPosReg);
-					break;
-				case OPCODE_STORE_STRUCTURED:
-				case OPCODE_STORE_RAW:
-				case OPCODE_STORE_UAV_TYPED:
-					if (pUAVsWrite)
-					{
-						slot = *(pui32CurrentToken + (ui32TokenLength - 1));
-						if (std::find(pUAVsWrite->begin(), pUAVsWrite->end(), slot) != pUAVsWrite->end())
-							pUAVsWrite->emplace_back(slot);
-					}
-					OffsetInstructionInputReg(pui32CurrentToken, ui32TokenLength, vPosDef, vPosReg);
-					break;*/
+					/*case OPCODE_LD_STRUCTURED:
+					case OPCODE_LD_RAW:
+					case OPCODE_LD_UAV_TYPED:
+						if (pUAVsRead)
+						{
+							slot = *(pui32CurrentToken + (ui32TokenLength - 1));
+							if (std::find(pUAVsRead->begin(), pUAVsRead->end(), slot) != pUAVsRead->end())
+								pUAVsRead->emplace_back(slot);
+						}
+						OffsetInstructionInputReg(pui32CurrentToken, ui32TokenLength, vPosDef, vPosReg);
+						break;
+					case OPCODE_STORE_STRUCTURED:
+					case OPCODE_STORE_RAW:
+					case OPCODE_STORE_UAV_TYPED:
+						if (pUAVsWrite)
+						{
+							slot = *(pui32CurrentToken + (ui32TokenLength - 1));
+							if (std::find(pUAVsWrite->begin(), pUAVsWrite->end(), slot) != pUAVsWrite->end())
+								pUAVsWrite->emplace_back(slot);
+						}
+						OffsetInstructionInputReg(pui32CurrentToken, ui32TokenLength, vPosDef, vPosReg);
+						break;*/
 				default:
 					OffsetInstructionInputReg(pui32CurrentToken, ui32TokenLength, vPosDef, vPosReg);
 					/*for (uint32_t i = 1; i < ui32TokenLength; ++i)
@@ -853,7 +859,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 				}
 			}
 		}
-		
+
 		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
 	}
 	if (*p_insertPos < 0)
@@ -877,7 +883,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 
 	//*p_extra_tokens = 8;
 
-	
+
 	uint32_t tempIndex = 0;
 	//*p_extra_tokens = 0;
 
@@ -953,7 +959,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 			(*pShaderBytecodeOut)[*p_insertPos + 8] = 1;
 		}
 	}
-	
+
 	/*p_to_insert->push_back(OPCODE_ROUND_NI + (5 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
 	p_to_insert->push_back(tempIndex);
@@ -973,7 +979,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	//p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
 	//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
 	//p_to_insert->push_back(tempIndex);
-	
+
 
 	/*p_to_insert->push_back(OPCODE_ADD + (7 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
@@ -998,7 +1004,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	p_to_insert->push_back(newVPosReg);
 	p_to_insert->push_back(((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
 	p_to_insert->push_back(0);
-	
+
 	/*p_to_insert->push_back(OPCODE_LT + (7 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
 	p_to_insert->push_back(tempIndex);
@@ -1022,7 +1028,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	p_to_insert->push_back(0);
 	p_to_insert->push_back(((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
 	p_to_insert->push_back(newVPosReg);
-	
+
 	/*p_to_insert->push_back(OPCODE_LT + (7 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
 	p_to_insert->push_back(tempIndex);
@@ -1077,7 +1083,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	p_to_insert->push_back(0);
 	p_to_insert->push_back(((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
 	p_to_insert->push_back(newVPosReg);
-	
+
 	p_to_insert->push_back((OPCODE_DISCARD | ((1 << 18) & 0x00040000)) + (3 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
 	p_to_insert->push_back(tempIndex);
@@ -1089,7 +1095,7 @@ bool PatchPixelShader(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLen
 	return true;
 }
 
-bool PatchGeometryHullDomainShader(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int64_t *p_insertPos, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchGeometryHullDomainShader(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t* p_extra_tokens, vector<uint32_t>* p_to_insert, int64_t* p_insertPos, UINT vPosReg, int inputVPosReg, int* pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	//int64_t retPos = -1;
 	bool declarations = false;
@@ -1232,27 +1238,27 @@ bool PatchGeometryHullDomainShader(ShaderByteCode *pShaderBytecodeOut, int64_t s
 
 	//if (inputCount < 0)
 	//{
-		if (inputVPosReg < 0)
-		{
-			*p_extra_tokens = 18;
-			(*pShaderBytecodeOut)[decl_index + 0] = OPCODE_DCL_INPUT + (4 << 24);
-			(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-			(*pShaderBytecodeOut)[decl_index + 2] = 0;
-			(*pShaderBytecodeOut)[decl_index + 3] = 0x5000;
-			(*pShaderBytecodeOut)[decl_index + 4] = OPCODE_DCL_INPUT + (4 << 24);
-			(*pShaderBytecodeOut)[decl_index + 5] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-			(*pShaderBytecodeOut)[decl_index + 6] = 1;
-			(*pShaderBytecodeOut)[decl_index + 7] = 0x5555;
-			(*pShaderBytecodeOut)[decl_index + 8] = OPCODE_DCL_INPUT_SIV + (5 << 24);
-			(*pShaderBytecodeOut)[decl_index + 9] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-			(*pShaderBytecodeOut)[decl_index + 10] = newVPosReg;
-			(*pShaderBytecodeOut)[decl_index + 11] = NAME_POSITION;
-			(*pShaderBytecodeOut)[decl_index + 12] = 0x5555;
-			(*pShaderBytecodeOut)[decl_index + 13] = OPCODE_DCL_OUTPUT_SIV + (5 << 24);
-			(*pShaderBytecodeOut)[decl_index + 14] = ((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
-			(*pShaderBytecodeOut)[decl_index + 15] = newVPosReg;
-			(*pShaderBytecodeOut)[decl_index + 16] = NAME_POSITION;
-			(*pShaderBytecodeOut)[decl_index + 17] = 0x5555;
+	if (inputVPosReg < 0)
+	{
+		*p_extra_tokens = 18;
+		(*pShaderBytecodeOut)[decl_index + 0] = OPCODE_DCL_INPUT + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+		(*pShaderBytecodeOut)[decl_index + 2] = 0;
+		(*pShaderBytecodeOut)[decl_index + 3] = 0x5000;
+		(*pShaderBytecodeOut)[decl_index + 4] = OPCODE_DCL_INPUT + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 5] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+		(*pShaderBytecodeOut)[decl_index + 6] = 1;
+		(*pShaderBytecodeOut)[decl_index + 7] = 0x5555;
+		(*pShaderBytecodeOut)[decl_index + 8] = OPCODE_DCL_INPUT_SIV + (5 << 24);
+		(*pShaderBytecodeOut)[decl_index + 9] = ((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+		(*pShaderBytecodeOut)[decl_index + 10] = newVPosReg;
+		(*pShaderBytecodeOut)[decl_index + 11] = NAME_POSITION;
+		(*pShaderBytecodeOut)[decl_index + 12] = 0x5555;
+		(*pShaderBytecodeOut)[decl_index + 13] = OPCODE_DCL_OUTPUT_SIV + (5 << 24);
+		(*pShaderBytecodeOut)[decl_index + 14] = ((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);
+		(*pShaderBytecodeOut)[decl_index + 15] = newVPosReg;
+		(*pShaderBytecodeOut)[decl_index + 16] = NAME_POSITION;
+		(*pShaderBytecodeOut)[decl_index + 17] = 0x5555;
 		//}
 		//else {
 		//	*p_extra_tokens = 13;
@@ -1351,10 +1357,10 @@ enum PatchType
 	LD,
 	//Eye, 
 	RawSeparation,
-	Ret, 
+	Ret,
 	Retc,
 	Emit,
-	Position, 
+	Position,
 	UAV
 };
 struct Operand1
@@ -1368,6 +1374,7 @@ struct Operand1
 	uint32_t componet_sel;
 	std::vector<uint32_t> indexDimsImmediate;
 	std::vector<Operand1*> indexDimsRelative;
+	std::vector<std::vector<uint32_t>> relAddress;
 	uint32_t extended;
 };
 struct patch
@@ -1380,18 +1387,6 @@ struct patch
 	uint32_t op_index;
 	Operand1 operand;
 	std::unordered_map<uint32_t, uint32_t> components;
-	
-};
-struct pair_hash
-{
-	template <class T1, class T2>
-	std::size_t operator() (const std::pair<T1, T2>& pair) const {
-		//	return std::hash<T1>()(pair.first) ^ std::hash<T2>()(pair.second);
-		std::size_t res = 0;
-		hash_combine(res, pair.first);
-		hash_combine(res, pair.second);
-		return res;
-	}
 };
 struct computePatch
 {
@@ -1408,7 +1403,7 @@ struct computePatch
 };
 struct Operand
 {
-	uint32_t *operand;
+	uint32_t* operand;
 	int operand_reg;
 	uint32_t num_tokens;
 	OPERAND_TYPE type;
@@ -1608,6 +1603,7 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 	}
 	//if (iIndexDims == 0)
 	//	operand_reg = *(operand + num_tokens);
+	std::vector<std::vector<uint32_t>> relAddress;
 	std::vector<uint32_t> indexDimsImmediate;
 	std::vector<Operand1*> indexDimsRelative;
 	for (uint32_t i = 0; i < iIndexDims; ++i)
@@ -1628,6 +1624,9 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 			int _ins_offset = ins_offset;
 			_ins_offset += num_tokens;
 			ParseOperand1(ins_eOpcode, ins_token, _ins_offset, ins_length, pIns_operands);
+			relAddress.emplace_back(std::vector<uint32_t>());
+			for (int x = 0; x < (*pIns_operands)[pIns_operands->size() - 1].num_tokens; x++)
+				relAddress[relAddress.size() - 1].emplace_back(*((*pIns_operands)[pIns_operands->size() - 1].operand + x));
 			indexDimsRelative.push_back(&((*pIns_operands)[pIns_operands->size() - 1]));
 			num_tokens++;
 			break;
@@ -1638,10 +1637,16 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 				operand_reg = *(operand + num_tokens);
 			else
 				indexDimsImmediate.push_back(*(operand + num_tokens));
+			relAddress.emplace_back(std::vector<uint32_t>());
+			//for (int x = 0; x < num_tokens; x++)
+			relAddress[relAddress.size() - 1].emplace_back(*(operand + num_tokens));
 			num_tokens++;
 			int _ins_offset = ins_offset;
 			_ins_offset += num_tokens;
 			ParseOperand1(ins_eOpcode, ins_token, _ins_offset, ins_length, pIns_operands);
+			relAddress.emplace_back(std::vector<uint32_t>());
+			for (int x = 0; x < (*pIns_operands)[pIns_operands->size() - 1].num_tokens; x++)
+				relAddress[relAddress.size() - 1].emplace_back(*((*pIns_operands)[pIns_operands->size() - 1].operand + x));
 			indexDimsRelative.push_back(&((*pIns_operands)[pIns_operands->size() - 1]));
 			num_tokens++;
 			break;
@@ -1653,7 +1658,7 @@ void ParseOperand1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, int& ins_offset
 		}
 		num_tokens++;
 	}
-	pIns_operands->push_back(Operand1{ operand, operand_reg, num_tokens, type, DecodeOperand4CompSelMode(*operand), DecodeOperand4CompMask(*operand), DecodeOperand4CompSel1(*operand), indexDimsImmediate, indexDimsRelative, extended });
+	pIns_operands->push_back(Operand1{ operand, operand_reg, num_tokens, type, DecodeOperand4CompSelMode(*operand), DecodeOperand4CompMask(*operand), DecodeOperand4CompSel1(*operand), indexDimsImmediate, indexDimsRelative, relAddress, extended });
 	ins_offset += num_tokens;
 }
 void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uint32_t ins_length, vector<Operand1>* pInsOperands)
@@ -1669,7 +1674,7 @@ void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uin
 	while (x < ins_length)
 		ParseOperand1(ins_eOpcode, ins_token, x, ins_length, pInsOperands);
 }
-void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uint32_t ins_length, uint32_t *pInsExtended, vector<Operand1>* pInsOperands)
+void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uint32_t ins_length, uint32_t* pInsExtended, vector<Operand1>* pInsOperands)
 {
 	int x = 0;
 	//uint32_t operand_index = 0;
@@ -1696,122 +1701,85 @@ void ParseInstructionOperands1(OPCODE_TYPE ins_eOpcode, uint32_t* ins_token, uin
 //	while (x < ins_length)
 //		ParseOperand(ins_eOpcode, ins_token, x, ins_length, pstereo_param_temp_regs_sep, pstereo_param_temp_regs_conv, ppatch, pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, pInsOperands, positionIndex, rewritePosTempIndex);
 //}
-bool addMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, uint32_t *swizzlePos, uint32_t *swizzleCB, uint32_t *pCBOperandIndex, uint32_t *pPosOperandIndex)// bool *pStandardVPos)
+struct matrixIns
 {
-	//*pStandardVPos = false;
+	uint32_t cbOperandIndex = 0;
+	uint32_t swizzleCB = 0;
+	uint32_t swizzlePos = 0;
+	uint32_t operandSwizzle;
+	uint32_t posOperandIndex;
+};
+bool addMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, std::vector<matrixIns> *pMatrixIns)
+{
 	if (pInsOperands->size() == 3)
 	{
-		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 2;
-			*pPosOperandIndex = 1;
-		}
-		else if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 1;
-			*pPosOperandIndex = 2;
-		}
-
-		if ((*pInsOperands)[*pCBOperandIndex].type == OPERAND_TYPE_CONSTANT_BUFFER)// && DecodeOperand4CompSelMode(*(*pInsOperands)[*pCBOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[0].operand) == OPERAND_4_COMPONENT_MASK_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[*pPosOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE)// && DecodeOperand4CompSelMode(*(*pInsOperands)[3].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand) == NO_SWIZZLE)
-		{
-			//if (pDstComponents->size() == 4 && DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand) == NO_SWIZZLE && DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == NO_SWIZZLE)
-				//*pStandardVPos = true;
-
-			*swizzlePos = DecodeOperand4CompSwizzle(*(*pInsOperands)[*pPosOperandIndex].operand);
-			*swizzleCB = DecodeOperand4CompSwizzle(*(*pInsOperands)[*pCBOperandIndex].operand);
-			////check unique swizzles
-			//std::unordered_set<uint32_t> cbSwizzles;
-			//std::unordered_set<uint32_t> operandSwizzles;
-			//for (uint32_t i = 0; i < pDstComponents->size(); i++)
-			//{
-			//	cbSwizzles.emplace((DecodeOperand4CompSwizzleSource(*(*pInsOperands)[2].operand, i)));
-			//	operandSwizzles.emplace((DecodeOperand4CompSwizzleSource(*(*pInsOperands)[1].operand, i)));
-			//}
-			//if (cbSwizzles.size() == pDstComponents->size() && operandSwizzles.size() == pDstComponents->size())
+		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), 0, 2 });
+		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), 0, 1 });
+		if (pMatrixIns->size() > 0)
 			return true;
-		}
 	}
 	return false;
 }
-bool mulMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, uint32_t *pSwizzlePos, uint32_t *pSwizzleCB, uint32_t *pCBOperandIndex)//, bool *pStandardVPos)
+bool mulMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, std::vector<matrixIns> *pMatrixIns)
 {
-	//*pStandardVPos = false;
 	if (pInsOperands->size() == 3)
 	{
-		uint32_t posOperandIndex = 0;
-		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 2;
-			posOperandIndex = 1;
-		}
-		else if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 1;
-			posOperandIndex = 2;
-		}
-		//uint32_t cbSwizzle = 0;
-		//for (uint32_t i = 0; i < pDstComponents->size(); i++)
-		//	cbSwizzle |= ((*pDstComponents)[i] << (2 * i));
-		//if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER && DecodeOperand4CompSelMode(*(*pInsOperands)[2].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[0].operand) == OPERAND_4_COMPONENT_MASK_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[1].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && ((DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == XXXX_SWIZZLE) || (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == YYYY_SWIZZLE) || (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == ZZZZ_SWIZZLE) || (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == WWWW_SWIZZLE)))// && DecodeOperand4CompSelMode(*(*pInsOperands)[3].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand) == NO_SWIZZLE)
-		if ((*pInsOperands)[*pCBOperandIndex].type == OPERAND_TYPE_CONSTANT_BUFFER)// && DecodeOperand4CompSelMode(*(*pInsOperands)[*pCBOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[0].operand) == OPERAND_4_COMPONENT_MASK_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[posOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE)
-		{
-			////check unique swizzles
-			//std::unordered_set<uint32_t> cbSwizzles;
-			//for (uint32_t i = 0; i < pDstComponents->size(); i++)
-			//	cbSwizzles.emplace((DecodeOperand4CompSwizzleSource(*(*pInsOperands)[2].operand, i)));
-			//if (cbSwizzles.size() == pDstComponents->size())
-			//	return true;
-		//	if (pDstComponents->size() == 4 && (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand) == NO_SWIZZLE) && (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == YYYY_SWIZZLE))
-			//	*pStandardVPos = true;
-			*pSwizzlePos = (DecodeOperand4CompSwizzle(*(*pInsOperands)[posOperandIndex].operand));
-			*pSwizzleCB = (DecodeOperand4CompSwizzle(*(*pInsOperands)[*pCBOperandIndex].operand));
+		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), 0, 0});
+		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) 
+			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), 0, 0});
+		if (pMatrixIns->size() > 0)
 			return true;
-		}
 	}
 	return false;
 }
-bool dp4MatrixIns(vector<Operand1>* pInsOperands, uint32_t *pSwizzlePos, uint32_t *pSwizzleCB, uint32_t* pCBOperandIndex )
-{
-	//*pStandardVPos = false;
-	if (pInsOperands->size() == 3)
-	{
-		uint32_t posOperandIndex = 0;
-		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 2;
-			posOperandIndex = 1;
-		}
-		else if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 1;
-			posOperandIndex = 2;
-		}
-
-		if ((*pInsOperands)[*pCBOperandIndex].type == OPERAND_TYPE_CONSTANT_BUFFER)// && DecodeOperand4CompSelMode(*(*pInsOperands)[posOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[0].operand) == OPERAND_4_COMPONENT_MASK_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[*pCBOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE)
-		{
-			*pSwizzlePos =	DecodeOperand4CompSwizzle(*(*pInsOperands)[posOperandIndex].operand);
-			*pSwizzleCB = DecodeOperand4CompSwizzle(*(*pInsOperands)[*pCBOperandIndex].operand);
-			//if (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand) == NO_SWIZZLE && DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand) == NO_SWIZZLE)
-				//*pStandardVPos = true;
-			return true;
-		}
-	}
-	return false;
-}
-bool madMatrixIns(vector<Operand1>* pInsOperands, uint32_t *pPosSwizzle, uint32_t* pCBSwizzle, uint32_t *pOperandSwizzle, uint32_t *pCBOperandIndex)//, bool* pStandardVPos)
+bool dp4MatrixInsRelAddress(vector<Operand1>* pInsOperands, std::vector<matrixIns>* pMatrixIns)
 {
 	if (pInsOperands->size() == 4)
 	{
 		uint32_t posOperandIndex = 0;
-		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 1;
-			posOperandIndex = 2;
-		}
-		else if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) {
-			*pCBOperandIndex = 2;
-			posOperandIndex = 1;
-		}
-		if ((*pInsOperands)[*pCBOperandIndex].type == OPERAND_TYPE_CONSTANT_BUFFER)// && DecodeOperand4CompSelMode(*(*pInsOperands)[*pCBOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[0].operand) == OPERAND_4_COMPONENT_MASK_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[posOperandIndex].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE && DecodeOperand4CompSelMode(*(*pInsOperands)[3].operand) == OPERAND_4_COMPONENT_SWIZZLE_MODE)
-		{
-			*pCBSwizzle = (DecodeOperand4CompSwizzle(*(*pInsOperands)[*pCBOperandIndex].operand));
-			*pPosSwizzle = (DecodeOperand4CompSwizzle(*(*pInsOperands)[posOperandIndex].operand));
-			*pOperandSwizzle = (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand));
+		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), 0, 0});
+		if ((*pInsOperands)[3].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 3, (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), 0, 0});
+		if (pMatrixIns->size() > 0)
 			return true;
+	}
+	return false;
+}
+bool dp4MatrixIns(vector<Operand1>* pInsOperands, std::vector<matrixIns> *pMatrixIns)
+{
+	if (pInsOperands->size() == 3)
+	{
+		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), 0, 0 });
+		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), 0, 0 });
+		if (pMatrixIns->size() > 0)
+			return true;
+	}
+	return false;
+}
+bool madMatrixIns(vector<Operand1>* pInsOperands, std::vector<matrixIns>* pMatrixIns)
+{
+	if (pInsOperands->size() == 4)
+	{
+		uint32_t posOperandIndex = 0;
+		uint32_t swizzlePos = 0;
+		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER) {
+			swizzlePos = (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand));
+			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), swizzlePos, (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), 0 });
 		}
+		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER) {
+			swizzlePos = (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand));
+			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), swizzlePos, (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), 0 });
+		}
+		if ((*pInsOperands)[3].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			pMatrixIns->emplace_back(matrixIns{ 3, (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), swizzlePos, (DecodeOperand4CompSwizzle(*(*pInsOperands)[3].operand)), 0 });
+		if (pMatrixIns->size() > 0)
+			return true;
 	}
 	return false;
 }
@@ -1859,7 +1827,7 @@ namespace std {
 			for (auto offset : param.offsets)
 				hash_combine(res, offset);
 			for (auto component : param.components)
-				hash_combine(res, component); 
+				hash_combine(res, component);
 			hash_combine(res, param.DP4);
 			hash_combine(res, param.standardPattern);
 			return res;
@@ -1930,7 +1898,7 @@ struct analysisSort {
 		return false;
 	}
 };
-void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bindPoint, uint32_t cbOffset, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<MatrixAnalysis> *pAnalysis)//std::unordered_set<uint32_t> *pComponentsWritten, std::set<uint32_t> *pOffsets, bool* pStandardVPos)// MatrixBinding** ppMatrix, bool* pStandardVPos, std::set<uint32_t>* pCBOffsets)//, std::vector<uint32_t> *pDstComponents)
+void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bindPoint, uint32_t cbOffset, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<MatrixAnalysis>* pAnalysis)//std::unordered_set<uint32_t> *pComponentsWritten, std::set<uint32_t> *pOffsets, bool* pStandardVPos)// MatrixBinding** ppMatrix, bool* pStandardVPos, std::set<uint32_t>* pCBOffsets)//, std::vector<uint32_t> *pDstComponents)
 {
 	std::map <uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>> orderedSources;
 	for (uint32_t i = 0; i < 4; i++)
@@ -1949,7 +1917,7 @@ void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 	uint32_t index = 0;
 	for (auto source : orderedSources)
 	{
-		for (auto &map : possibleMatrices)
+		for (auto& map : possibleMatrices)
 		{
 			if (map.size() < 4 && ((*(map.begin())).first + 4 > source.first))
 				map[source.first].insert(source.second.begin(), source.second.end());
@@ -1998,7 +1966,7 @@ void RegWrittenByPossibleMatrix(OPERAND_TYPE type, uint32_t reg, std::unordered_
 			}
 		}
 	}
-	
+
 	for (auto binding : orderedSourcesBinding)
 	{
 		std::vector<std::unordered_map<uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>>> possibleMatrices;
@@ -2096,63 +2064,187 @@ void _PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uin
 	std::set<std::set<uint32_t>, parsedMatricesSort>* pOffsets = &(*pMatrices)[bindPoint];
 	pOffsets->emplace(pAnalysis->offsets);
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices )
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int* pMatrixMulCount)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
-	if (pAnalysis->offsets.size() >= 3)
+	if (pAnalysis->offsets.size() >= 3) {
 		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+		if (pAnalysis->offsets.size() == 3)
+			(*pMatrixMulCount)++;
+	}
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis *pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding *pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
 	if (pAnalysis->offsets.size() >= 3)
 	{
 		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+		if (pAnalysis->offsets.size() == 3)
+			(*pMatrixMulCount)++;
 		*pPosMatrixBinding = MatrixBinding(*(pAnalysis->offsets.begin()) * 16, bindPoint);
 		*pPosMatrixOffsets = pAnalysis->offsets;
 		*pPosMatrixStandardPattern = (pAnalysis->standardPattern && pAnalysis->components.size() == 4 && pAnalysis->offsets.size() == 4);
 		*pPosMatrixDP4 = pAnalysis->DP4;
 		*pPosMatrixFound = true;
 	}
-	
+
 }
-static void _VPos(uint32_t *pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void _VPos(uint32_t* pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	if (*pMostComponents < pAnalysis->components.size())
 	{
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 		*pMostComponents = pAnalysis->components.size();
 		if (*pMostOffsets < pAnalysis->offsets.size())
 			*pMostOffsets = pAnalysis->offsets.size();
 	}
 	else if (*pMostOffsets < pAnalysis->offsets.size()) {
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 		*pMostOffsets = pAnalysis->offsets.size();
 		if (*pMostComponents < pAnalysis->components.size())
 			*pMostComponents = pAnalysis->components.size();
 	}
-	else PossibleMatrix(bindPoint, pAnalysis, pMatrices);
+	else PossibleMatrix(bindPoint, pAnalysis, pMatrices, pMatrixMulCount);
 }
-static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pAnalysis))
 	{
 		//if (analysis.components.size() >= 2)
-			_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+		_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 	}
 }
-static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pMapAnalysis)) {
 		for (auto anal : analysis.second)
-			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 	}
 }
-static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+static void defaultRelAddress(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<uint32_t>* pParsedMatrices)
+{
+	bool updated = false;
+	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+	{
+		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
+		if (it != pPossibleMatrices->end())
+			pPossibleMatrices->erase(it);
+	}
+	for (uint32_t i = 1; i < pInsOperands->size(); i++)
+	{
+		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
+		{
+			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+			std::vector<uint32_t> srcMaskComponents;
+			switch (selMode)
+			{
+			case OPERAND_4_COMPONENT_MASK_MODE:
+				if ((*pInsOperands)[i].write_mask == 0)
+					srcMaskComponents = { 0, 1, 2, 3 };
+				else
+				{
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+						srcMaskComponents.push_back(0);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+						srcMaskComponents.push_back(1);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+						srcMaskComponents.push_back(2);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+						srcMaskComponents.push_back(3);
+				}
+
+				break;
+			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+				for (uint32_t x = 0; x < 4; x++)
+					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+				break;
+			case OPERAND_4_COMPONENT_SELECT_1_MODE:
+				srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+				break;
+			}
+			for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+			{
+				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
+				{
+					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
+					if (it != pPossibleMatrices->end()) {
+						std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
+						for (auto it : it->second)
+							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
+						updated = true;
+					}
+				}
+			}
+		}
+	}
+	if (updated) {
+
+	}
+}
+static void eraseExisting(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices)
+{
+	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+	{
+		bool erase = true;
+		if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
+		{
+			for (uint32_t i = 1; i < pInsOperands->size(); i++)
+			{
+				if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP && (*pInsOperands)[0].operand_reg == (*pInsOperands)[i].operand_reg)
+				{
+					OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+					std::vector<uint32_t> srcMaskComponents;
+					switch (selMode)
+					{
+					case OPERAND_4_COMPONENT_MASK_MODE:
+						if ((*pInsOperands)[i].write_mask == 0)
+							srcMaskComponents = { 0, 1, 2, 3 };
+						else
+						{
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								srcMaskComponents.push_back(0);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								srcMaskComponents.push_back(1);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								srcMaskComponents.push_back(2);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								srcMaskComponents.push_back(3);
+						}
+
+						break;
+					case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+						for (uint32_t x = 0; x < 4; x++)
+							srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+						break;
+					case OPERAND_4_COMPONENT_SELECT_1_MODE:
+						srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+						break;
+					}
+					for (uint32_t c = 0; c < srcMaskComponents.size(); c++)
+					{
+						if ((*pDstMaskComponents)[x] == srcMaskComponents[c]) {
+							erase = false;
+							break;
+						}
+					}
+				}
+				if (!erase)
+					break;
+			}
+		}
+		if (erase)
+		{
+			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
+			if (it != pPossibleMatrices->end())
+				pPossibleMatrices->erase(it);
+		}
+	}
+}
+static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	//if (pInsOperands->size() > 0)
 	//{
@@ -2165,79 +2257,130 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 	//		dstMaskComponents.push_back(2);
 	//	if ((*pInsOperands)[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 	//		dstMaskComponents.push_back(3);
-		bool updated = false;
-		for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+	bool updated = false;
+	/*for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+	{
+		bool erase = true;
+		if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
+		{
+			for (uint32_t i = 1; i < pInsOperands->size(); i++)
+			{
+				if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP && (*pInsOperands)[0].operand_reg == (*pInsOperands)[i].operand_reg)
+				{
+					OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+					std::vector<uint32_t> srcMaskComponents;
+					switch (selMode)
+					{
+					case OPERAND_4_COMPONENT_MASK_MODE:
+						if ((*pInsOperands)[i].write_mask == 0)
+							srcMaskComponents = { 0, 1, 2, 3 };
+						else
+						{
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								srcMaskComponents.push_back(0);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								srcMaskComponents.push_back(1);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								srcMaskComponents.push_back(2);
+							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								srcMaskComponents.push_back(3);
+						}
+
+						break;
+					case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+						for (uint32_t x = 0; x < 4; x++)
+							srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+						break;
+					case OPERAND_4_COMPONENT_SELECT_1_MODE:
+						srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+						break;
+					}
+					for (uint32_t c = 0; c < srcMaskComponents.size(); c++)
+					{
+						if ((*pDstMaskComponents)[x] == srcMaskComponents[c]) {
+							erase = false;
+							break;
+						}
+					}
+				}
+				if (!erase)
+					break;
+			}
+		}
+		if (erase)
 		{
 			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
 			if (it != pPossibleMatrices->end())
 				pPossibleMatrices->erase(it);
 		}
-		for (uint32_t i = 1; i < pInsOperands->size(); i++)
+	}*/
+	eraseExisting(pInsOperands, pDstMaskComponents, pPossibleMatrices);
+	for (uint32_t i = 1; i < pInsOperands->size(); i++)
+	{
+		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
 		{
-			if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
+			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+			std::vector<uint32_t> srcMaskComponents;
+			switch (selMode)
 			{
-				OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
-				std::vector<uint32_t> srcMaskComponents;
-				switch (selMode)
+			case OPERAND_4_COMPONENT_MASK_MODE:
+				if ((*pInsOperands)[i].write_mask == 0)
+					srcMaskComponents = { 0, 1, 2, 3 };
+				else
 				{
-				case OPERAND_4_COMPONENT_MASK_MODE:
-					if ((*pInsOperands)[i].write_mask == 0)
-						srcMaskComponents = { 0, 1, 2, 3 };
-					else
-					{
-						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
-							srcMaskComponents.push_back(0);
-						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-							srcMaskComponents.push_back(1);
-						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-							srcMaskComponents.push_back(2);
-						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
-							srcMaskComponents.push_back(3);
-					}
-
-					break;
-				case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-					for (uint32_t x = 0; x < 4; x++)
-						srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
-					break;
-				case OPERAND_4_COMPONENT_SELECT_1_MODE:
-					srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
-					break;
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+						srcMaskComponents.push_back(0);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+						srcMaskComponents.push_back(1);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+						srcMaskComponents.push_back(2);
+					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+						srcMaskComponents.push_back(3);
 				}
-				for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+
+				break;
+			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+				for (uint32_t x = 0; x < 4; x++)
+					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+				break;
+			case OPERAND_4_COMPONENT_SELECT_1_MODE:
+				srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+				break;
+			}
+			for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+			{
+				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
 				{
-					for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
-					{
-						std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
-						if (it != pPossibleMatrices->end()) {
-							std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
-							for (auto it : it->second)
-								pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.DP4, false });
-							updated = true;
-						}
+					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
+					if (it != pPossibleMatrices->end()) {
+						std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
+						for (auto it : it->second)
+							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
+						updated = true;
 					}
 				}
 			}
 		}
-		if (updated) {
+	}
+	if (updated) {
 
-			std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-			RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
-			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-				VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-			else
-			{
-				for (auto analysis : mapAnalysis) {
-					for (auto anal : analysis.second) {
-						//if (anal.components.size() >= 2)
-						PossibleMatrix(analysis.first, &anal, pParsedMatrices);
-					}
+		std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+		RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
+		if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+			VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		else
+		{
+			for (auto analysis : mapAnalysis) {
+				for (auto anal : analysis.second) {
+					//if (anal.components.size() >= 2)
+					PossibleMatrix(analysis.first, &anal, pParsedMatrices, pMatrixMulCount);
 				}
 			}
 		}
-//	}
+	}
+	//	}
 }
-void ParseMatricesDP4(vector<Operand1>* pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int32_t positionReg, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, std::unordered_set<uint32_t>*pMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount, ShaderByteCode *pByteCode)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2259,38 +2402,92 @@ void ParseMatricesDP4(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 		}
 		else {
-			uint32_t swizzlePos;
-			uint32_t swizzleCB;
-			uint32_t cbOperandIndex = 0;
-			if (!dp4MatrixIns(pInsOperands, &swizzlePos, &swizzleCB, &cbOperandIndex))
+			//uint32_t swizzlePos;
+			//uint32_t swizzleCB;
+			//uint32_t cbOperandIndex = 0;
+			std::vector<matrixIns> matrixIns;
+			if (!dp4MatrixIns(pInsOperands, &matrixIns))
 			{
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+				if (dp4MatrixInsRelAddress(pInsOperands, &matrixIns))
+				{
+					for (uint32_t m = 0; m < matrixIns.size(); m++)
+					{
+						std::vector<std::vector<uint32_t>> relOffset;
+						for (int y = 0; y < (*pInsOperands)[matrixIns[m].cbOperandIndex].relAddress.size(); y++)
+						{
+							relOffset.emplace_back(std::vector<uint32_t>());
+							for (int z = 0; z < (*pInsOperands)[matrixIns[m].cbOperandIndex].relAddress[y].size(); z++)
+								relOffset[y].emplace_back((*pInsOperands)[matrixIns[m].cbOperandIndex].relAddress[y][z]);
+
+						}
+						(*pPossibleMatricesRelAddress)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0])] = { PossibleMatrixSrc{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, 0, relOffset,  true, false } };
+						std::vector<std::vector<std::vector<uint32_t>>> relOffsets;
+						uint32_t component_count = 0;
+						for (uint32_t i = 0; i < 4; i++)
+						{
+							std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatricesRelAddress->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, i });
+							if (it != pPossibleMatricesRelAddress->end())
+							{
+								for (auto source : it->second)
+								{
+									if (source.cbBindPoint == (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg && source.DP4 == true) {
+										relOffsets.emplace_back(source.relOffset);
+										component_count++;
+									}
+								}
+							}
+						}
+						if (component_count >= 3)
+							pMatricesRelAddress->emplace((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg);
+						if (component_count == 4)
+						{
+							if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+							{
+								uint32_t pos = ((*pInsOperands)[pInsOperands->size() - 1].operand - pByteCode->data()) + (*pInsOperands)[pInsOperands->size() - 1].num_tokens;
+								(*pPosMatrixRelAddress) = PosMatrixRelAddress{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, pos, relOffsets };
+							}
+						}
+					}
+				}
+				else
+					defaultRelAddress(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatricesRelAddress, pMatricesRelAddress);
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 
 				//std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0]));
 				//if (it != pPossibleMatrices->end())
 					//pPossibleMatrices->erase(it);
 			}
 			else {
-				(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0])] = { PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], true, swizzlePos == NO_SWIZZLE && swizzleCB == NO_SWIZZLE } };
-				std::unordered_set<MatrixAnalysis> analysis;
-				RegWrittenByPossibleMatrixDP4((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis);
-				if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-					VPos((*pInsOperands)[cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-				else {
-					for (auto anal : analysis)
-					//{
-						//if (anal.components.size() >= 2)
-							PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
-					//}
-				}		
+				for (uint32_t y = 0; y < matrixIns.size(); y++)
+				{
+					eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+					(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), true, matrixIns.size() == 1 ? matrixIns[y].swizzlePos == NO_SWIZZLE && matrixIns[y].swizzleCB == NO_SWIZZLE : false} );
+					std::unordered_set<MatrixAnalysis> analysis;
+					RegWrittenByPossibleMatrixDP4((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis);
+					if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+						VPos((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+					else {
+						for (auto anal : analysis)
+							//{
+								//if (anal.components.size() >= 2)
+							PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
+						//}
+					}
+				}
 			}
 		}
 	}
 }
-void ParseMatricesMul(vector<Operand1>* pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int32_t positionReg, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+bool singleComponentSwizzle(uint32_t swizzle)
+{
+	if (swizzle ==  XXXX_SWIZZLE || swizzle == YYYY_SWIZZLE || swizzle == ZZZZ_SWIZZLE || swizzle == WWWW_SWIZZLE)
+		return true;
+	return false;
+}
+void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2304,37 +2501,24 @@ void ParseMatricesMul(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 		if ((*pInsOperands)[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 			dstMaskComponents.push_back(3);
 
-		//if (dstMaskComponents.size() < 2)
-		//{
-		//	default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-
-		//	/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-		//	{
-		//		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-		//		if (it != pPossibleMatrices->end())
-		//			pPossibleMatrices->erase(it);
-		//	}*/
-		//}
-		//else {
-			//bool standardVPos = false;
-			uint32_t swizzlePos;
-			uint32_t swizzleCB;
-			uint32_t cbOperandIndex = 0;
-			if (!mulMatrixIns(pInsOperands, &dstMaskComponents, &swizzlePos, &swizzleCB, &cbOperandIndex))//, &standardVPos))
+		std::vector<matrixIns> matrixIns;
+		if (!mulMatrixIns(pInsOperands, &dstMaskComponents, &matrixIns))
+		{
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		}
+		else {
+			eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+			for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-				/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+				if (matrixIns.size() == 1)
+					(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[0].swizzlePos) && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4} );
+				else
 				{
-					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-					if (it != pPossibleMatrices->end())
-						pPossibleMatrices->erase(it);
-				}*/
+					for (uint32_t y = 0; y < matrixIns.size(); y++)
+						(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, false} );
+				}
 			}
-			else {
-				for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-					(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])] = { PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], false, swizzlePos == YYYY_SWIZZLE && swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4} };
-			}
-		//}
+		}
 	}
 }
 bool shouldInsertOffset(uint32_t cbOffset, std::set<uint32_t> *pOffsets)
@@ -2343,9 +2527,9 @@ bool shouldInsertOffset(uint32_t cbOffset, std::set<uint32_t> *pOffsets)
 		return true;
 	if (pOffsets->size() >= 4)
 		return false;
-	return (cbOffset < *(pOffsets->begin()) ? (int32_t)cbOffset > ((int32_t)*(pOffsets->rbegin()) - 4) : *(pOffsets->begin()) + 4 > cbOffset);
+	return (cbOffset < *(pOffsets->begin()) ? (int32_t)cbOffset >((int32_t) * (pOffsets->rbegin()) - 4) : *(pOffsets->begin()) + 4 > cbOffset);
 }
-void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int32_t positionReg, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2371,25 +2555,28 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 		//}
 		//else {
 			//bool currentStandardVPos = false;
-			uint32_t swizzlePos;
-			uint32_t swizzleCB;
-			uint32_t cbOperandIndex = 0;
-			uint32_t posOperandIndex = 0;
-			if (!addMatrixIns(pInsOperands, &dstMaskComponents, &swizzlePos, &swizzleCB, &cbOperandIndex, &posOperandIndex))
+		//uint32_t swizzlePos;
+		//uint32_t swizzleCB;
+		//uint32_t cbOperandIndex = 0;
+		//uint32_t posOperandIndex = 0;
+		std::vector<matrixIns> matrixIns;
+		if (!addMatrixIns(pInsOperands, &dstMaskComponents, &matrixIns))
+		{
+			/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
-				/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-				{
-					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-					if (it != pPossibleMatrices->end())
-						pPossibleMatrices->erase(it);
-				}*/
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-			}
-			else {
+				std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+				if (it != pPossibleMatrices->end())
+					pPossibleMatrices->erase(it);
+			}*/
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		}
+		else {
+			for (uint32_t m = 0; m < matrixIns.size(); m++)
+			{
 				//check state of operand 1, given this cb offset
 				std::set<MatrixAnalysis, analysisSort> analysis;
 				std::unordered_set<PossibleMatrixSrc> sources;
-				RegWrittenByPossibleMatrixMad((*pInsOperands)[posOperandIndex].type, (*pInsOperands)[posOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 2);
+				RegWrittenByPossibleMatrixMad((*pInsOperands)[matrixIns[m].posOperandIndex].type, (*pInsOperands)[matrixIns[m].posOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 2);
 				uint32_t mostComponents = 0;
 				uint32_t mostOffsets = 0;
 				bool inserted = false;
@@ -2398,47 +2585,48 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 					//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
 					//if (anal.components.size() >= 2)// && anal.offsets.size() >= 3)
 					//{
-						if (shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets))// && !inserted)
+					if (shouldInsertOffset((*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], &anal.offsets))// && !inserted)
+					{
+						anal.offsets.emplace((*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0]);
+						if (!inserted)
 						{
-							anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
-							if (!inserted)
+							bool standardPattern = matrixIns.size() == 1 && matrixIns[m].swizzlePos == NO_SWIZZLE && matrixIns[m].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4;
+							eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+							for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 							{
-								bool standardPattern = swizzlePos == NO_SWIZZLE && swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4;
-								for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-								{
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
-									for (auto source : sources)
-										(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
+								//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
+								for (auto source : sources)
+									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
 
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], false, standardPattern });
-									//anal.components.emplace(i);
-								}
-								anal.standardPattern = anal.standardPattern && standardPattern;
-								inserted = true;
+								(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
+								//anal.components.emplace(i);
 							}
-							
-						}//else if (shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets))
-							//anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
-						//if we now have enough cb offsets
-						//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
-						if (anal.offsets.size() >= 3) {
-							if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-								/*if (mostComponents < anal.components.size())
-								{
-									PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-									mostComponents = anal.components.size();
-								}
-								else if (mostOffsets < anal.offsets.size()) {
-									PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-									mostOffsets = anal.offsets.size();
-								}
-								else PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices);*/
-		
-							//}
-							else
-								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
+							anal.standardPattern = anal.standardPattern && standardPattern;
+							inserted = true;
 						}
+
+					}//else if (shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets))
+						//anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
+					//if we now have enough cb offsets
+					//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
+					if (anal.offsets.size() >= 3) {
+						if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
+							_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						/*if (mostComponents < anal.components.size())
+						{
+							PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							mostComponents = anal.components.size();
+						}
+						else if (mostOffsets < anal.offsets.size()) {
+							PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							mostOffsets = anal.offsets.size();
+						}
+						else PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices);*/
+
+						//}
+						else
+							PossibleMatrix((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
+					}
 
 					//}
 					/*else {
@@ -2452,7 +2640,7 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 				}
 				if (!inserted)
 				{
-					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 					/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 					{
 						std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
@@ -2460,13 +2648,13 @@ void ParseMatricesAdd(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 							pPossibleMatrices->erase(it);
 					}*/
 				}
-				
 			}
+		}
 		//}
 	}
 }
 
-void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<PossibleMatrixDst,std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int32_t positionReg, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2491,74 +2679,101 @@ void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 		//	default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		//}
 		//else {
-			uint32_t posSwizzle;
-			uint32_t cbSwizzle;
-			uint32_t operandSwizzle;
-			uint32_t cbOperandIndex = 0;
-			if (!madMatrixIns(pInsOperands, &posSwizzle, &cbSwizzle, &operandSwizzle, &cbOperandIndex))
+		//uint32_t posSwizzle;
+		//uint32_t cbSwizzle;
+	//	uint32_t operandSwizzle;
+	//	uint32_t cbOperandIndex = 0;
+		std::vector<matrixIns> matrixIns;
+		if (!madMatrixIns(pInsOperands, &matrixIns))
+		{
+			/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
-				/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+				std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+				if (it != pPossibleMatrices->end())
+					pPossibleMatrices->erase(it);
+			}*/
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		}
+		else {
+
+			bool inserted = false;
+			if ((*pInsOperands)[3].type == OPERAND_TYPE_CONSTANT_BUFFER)
+			{
+				if ((matrixIns.size() == 2 && matrixIns[1].cbOperandIndex == 3 && matrixIns[0].cbOperandIndex != matrixIns[1].cbOperandIndex && abs((int)matrixIns[0].cbOperandIndex - (int)matrixIns[1].cbOperandIndex) <= 3))
 				{
-					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-					if (it != pPossibleMatrices->end())
-						pPossibleMatrices->erase(it);
-				}*/
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+					inserted = true;
+					eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+					{
+						//if (matrixIns.size() == 1)
+						//	(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, matrixIns[0].swizzlePos == YYYY_SWIZZLE && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4 });
+						//else
+						//{
+						for (uint32_t y = 0; y < matrixIns.size(); y++)
+							(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4 });
+						//}
+					}
+				}
+				
 			}
 			else {
-				//check state of operand 3, given the new cb offset
-				std::set<MatrixAnalysis, analysisSort> analysis;
-				//analysis.standardVPos = true;
-				std::unordered_set<PossibleMatrixSrc> sources;
-				RegWrittenByPossibleMatrixMad((*pInsOperands)[3].type, (*pInsOperands)[3].operand_reg, (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 1);
-				uint32_t mostComponents = 0;
-				uint32_t mostOffsets = 0;
-				bool inserted = false;
-				for (auto anal : analysis)
+				for (uint32_t y = 0; y < matrixIns.size(); y++)
 				{
-					//if (anal.components.size() >= 2)//< 2)// || anal.offsets.size() < 1)
-					//{
-						/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-						{
-							std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-							if (it != pPossibleMatrices->end())
-								pPossibleMatrices->erase(it);
+					//check state of operand 3, given the new cb offset
+					std::set<MatrixAnalysis, analysisSort> analysis;
+					//analysis.standardVPos = true;
+					std::unordered_set<PossibleMatrixSrc> sources;
+					RegWrittenByPossibleMatrixMad((*pInsOperands)[3].type, (*pInsOperands)[3].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 1);
+					uint32_t mostComponents = 0;
+					uint32_t mostOffsets = 0;
+					for (auto anal : analysis)
+					{
+						//if (anal.components.size() >= 2)//< 2)// || anal.offsets.size() < 1)
+						//{
+							/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+							{
+								std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+								if (it != pPossibleMatrices->end())
+									pPossibleMatrices->erase(it);
+							}
 						}
-					}
-					else {*/
-						if ((shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets)))
+						else {*/
+						if ((shouldInsertOffset((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], &anal.offsets)))
 						{
-							anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
+							anal.offsets.emplace((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0]);
 							if (!inserted)
 							{
-								
+
 								//if (!inserted)
 								//{
-								bool standardPattern = dstMaskComponents.size() == 4 && cbSwizzle == NO_SWIZZLE && operandSwizzle == NO_SWIZZLE;
-								switch (anal.offsets.size())
+								//bool standardPattern = (matrixIns.size() == 1 || (matrixIns.size() == 2 && matrixIns[1].cbOperandIndex == 3 && ((anal.offsets.size() - y) == 1))) && dstMaskComponents.size() == 4 && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
+								bool standardPattern = matrixIns.size() == 1 && dstMaskComponents.size() == 4 && singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
+
+								/*switch (anal.offsets.size())
 								{
 								case 2:
-									if (posSwizzle != XXXX_SWIZZLE)
+									if (matrixIns[y].swizzlePos != XXXX_SWIZZLE)
 										standardPattern = false;
 									break;
 								case 3:
-									if (posSwizzle != ZZZZ_SWIZZLE)
+									if (matrixIns[y].swizzlePos != ZZZZ_SWIZZLE)
 										standardPattern = false;
 									break;
 								case 4:
-									if (posSwizzle != WWWW_SWIZZLE)
+									if (matrixIns[y].swizzlePos != WWWW_SWIZZLE)
 										standardPattern = false;
 									break;
 								default:
 									break;
-								}
+								}*/
+								eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
 								for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 								{
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
+									//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
 									for (auto source : sources)
 										(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
 
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], false, standardPattern });
+									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
 									//anal.components.emplace(i);
 								}
 								anal.standardPattern = anal.standardPattern && standardPattern;
@@ -2606,7 +2821,7 @@ void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 						//	for (uint32_t i = 0; i < dstMaskComponents.size(); i++) 
 						//		anal.components.emplace(i);
 						//}
-						
+
 						//if we now have enough offsets
 						//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
 						if (anal.offsets.size() >= 3)
@@ -2623,24 +2838,27 @@ void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 									mostOffsets = anal.offsets.size();
 								}
 								else PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices);*/
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						//	}
+								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							//	}
 							else
-								PossibleMatrix((*pInsOperands)[cbOperandIndex].operand_reg, &anal, pMatrices);
+								PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
 						}
-					//}
-				}
-				if (!inserted)
-				{
-					/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-					{
-						std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-						if (it != pPossibleMatrices->end())
-							pPossibleMatrices->erase(it);
-					}*/
-					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+						//}
+					}
+
 				}
 			}
+			if (!inserted)
+			{
+				/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+				{
+					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+					if (it != pPossibleMatrices->end())
+						pPossibleMatrices->erase(it);
+				}*/
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			}
+		}
 		//}
 	}
 }
@@ -2686,7 +2904,7 @@ void ParseMatricesMad(vector<Operand1>* pInsOperands, std::unordered_map<Possibl
 //
 //	}
 //}
-void ToInsertEye(vector<uint32_t>* p_to_insert, int tempIndex, int RTArrayReg)
+void ToInsertEye(vector<uint32_t>*p_to_insert, int tempIndex, int RTArrayReg)
 {
 	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
@@ -2694,7 +2912,7 @@ void ToInsertEye(vector<uint32_t>* p_to_insert, int tempIndex, int RTArrayReg)
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
 	p_to_insert->push_back(tempIndex + 1);
 }
-void ToInsertTransformMov(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg)
+void ToInsertTransformRet(vector<uint32_t>*p_to_insert, vector<uint32_t>*p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg)
 {
 	p_to_insert->push_back(OPCODE_ADD + (8 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
@@ -2944,7 +3162,44 @@ void ToInsertTransformMov(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
 	p_to_insert->push_back(tempIndex);
 }
-void ToInsertStart(vector<uint32_t>* p_to_insert, int RTArrayReg, int tempIndex, int stereoReg)
+void ToInsertStartHud(vector<uint32_t>*p_to_insert, int RTArrayReg, int tempIndex, int stereoReg)
+{
+	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+	p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+	p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+	p_to_insert->push_back(1);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	p_to_insert->push_back(stereoReg);
+
+	if (RTArrayReg >= 0)
+	{
+		p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+		p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+		p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex + 1);
+		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+		p_to_insert->push_back(0);
+		p_to_insert->push_back(0);
+		p_to_insert->push_back(0);
+		p_to_insert->push_back(0);
+		p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert->push_back(stereoReg);
+
+		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert->push_back(RTArrayReg);
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		p_to_insert->push_back(tempIndex + 1);
+	}
+}
+void ToInsertStart(vector<uint32_t>*p_to_insert, int RTArrayReg, int tempIndex, int stereoReg)
 {
 	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
 	p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
@@ -2968,7 +3223,43 @@ void ToInsertStart(vector<uint32_t>* p_to_insert, int RTArrayReg, int tempIndex,
 		p_to_insert->push_back(tempIndex + 1);
 	}
 }
-void ToInsertTransformMovc(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)
+void ToInsertTransformRetcHud(vector<uint32_t>*p_to_insert, vector<uint32_t>*p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)
+{
+	p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((cComp << 4) & 0x00000030)));
+	p_to_insert->push_back(cReg);
+
+	p_to_insert->push_back(OPCODE_RCP + (5 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+
+	p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+
+	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(positionIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	p_to_insert->push_back(tempIndex);
+
+	p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+}
+void ToInsertTransformRetc(vector<uint32_t>*p_to_insert, vector<uint32_t>*p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)
 {
 	p_to_insert->push_back(OPCODE_ADD + (8 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
@@ -3225,7 +3516,7 @@ void ToInsertTransformMovc(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
 	p_to_insert->push_back(tempIndex);
 }
-void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int32_t* pExtra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
+void InsertBytes(ShaderByteCode * pShaderBytecodeOut, int32_t * pExtra_tokens, int64_t origPos, vector<uint32_t>*p_to_insert)
 {
 	if (p_to_insert->size() == 0)
 		return;
@@ -3235,7 +3526,7 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int32_t* pExtra_tokens, int
 	LogDebug("Direct Mode Patching - to_insert.size() - %zu \n", p_to_insert->size());
 	*pExtra_tokens += (uint32_t)p_to_insert->size();
 }
-static void defaultRasterizerOpCode(Operand1 *pDst, int32_t positionIndex, uint32_t* pTempDecl, ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, uint32_t** ppScissorOperand)
+static void defaultRasterizerOpCode(Operand1 * pDst, int32_t positionIndex, uint32_t * pTempDecl, ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutAutoScissor, uint32_t * *ppScissorOperand)
 {
 	if (pDst->type == OPERAND_TYPE_OUTPUT)
 	{
@@ -3266,18 +3557,586 @@ static void defaultRasterizerOpCode(Operand1 *pDst, int32_t positionIndex, uint3
 		}*/
 	}
 }
-bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, int32_t *p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg)
+template<void(ToInsertRetc)(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)>
+void PatchRS(std::vector<patch> &to_patch, ShaderByteCode * pShaderBytecodeOut, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, int vPosReg, int32_t tempIndex, std::vector<uint32_t> &transform)
 {
-	uint32_t *pTempDecl = nullptr;
+	int32_t diff = 0;
+	std::vector<uint32_t> toInsert;
+	for (uint32_t i = 0; i < to_patch.size(); i++)
+	{
+		patch* p = &to_patch[i];
+		switch (p->type)
+		{
+		case PatchType::UAV:
+			for (uint32_t i = 0; i < p->ins_extended; i++)
+			{
+				if (DecodeExtendedOpcodeType(*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens))) == EXTENDED_OPCODE_RESOURCE_DIM)
+				{
+					switch (DecodeExtendedResourceDimension((*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)))))
+					{
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
+						i = p->ins_extended;
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
+						i = p->ins_extended;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
+						//clear resource dimension
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
+						//upscale to array
+						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
+						i = p->ins_extended;
+						break;
+					default:
+						break;
+					}
+				}
+			}
+
+			toInsert.emplace_back(OPCODE_MOV + ((3 + p->operand.num_tokens) << 24));
+			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+			toInsert.emplace_back(tempIndex + 3);
+			toInsert.insert(toInsert.end(), (*pShaderBytecodeOut).data() + (p->op_index + *p_extra_tokens), (*pShaderBytecodeOut).data() + (p->op_index + p->operand.num_tokens + *p_extra_tokens));
+
+			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + p->ins_index)), toInsert.begin(), toInsert.end());
+			(*p_extra_tokens) += toInsert.size();
+			toInsert.clear();
+			diff = 0;
+			if (p->operand.num_tokens != 2)
+			{
+				diff = 2 - ((int32_t)p->operand.num_tokens);
+				if (diff > 0)
+					pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + (p->op_index + p->operand.num_tokens + *p_extra_tokens), diff, 0);
+				else
+					pShaderBytecodeOut->erase(pShaderBytecodeOut->begin() + (p->op_index + 2 + *p_extra_tokens), pShaderBytecodeOut->begin() + (p->op_index + p->operand.num_tokens + *p_extra_tokens));
+
+				//clear ins length
+				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) &= ~0x7f000000;
+				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) |= (((p->ins_length + diff) << 24) & 0x7f000000);
+
+			}
+
+			*((*pShaderBytecodeOut).data() + (p->op_index + *p_extra_tokens)) = ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_Z << 6)) << 4) & 0x00000ff0));
+			*((*pShaderBytecodeOut).data() + (p->op_index + 1 + *p_extra_tokens)) = tempIndex + 3;
+
+			(*p_extra_tokens) += diff;
+			break;
+		case Ret:
+			if (vPosReg >= 0)
+				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &transform);
+			break;
+		case Retc:
+			if (vPosReg >= 0) {
+				toInsert.clear();
+				(*ToInsertRetc)(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, p->operand.operand_reg, p->operand.componet_sel);
+				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &toInsert);
+			}
+			break;
+		}
+	}
+}
+void ToInsertHudMatrix(vector<uint32_t>* p_to_insert, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, PosMatrixRelAddress* pRelativeAddress)
+{
+	p_to_insert->push_back(OPCODE_LD_STRUCTURED + (10 << 24));
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_Y << 4) & 0x000000f0)));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0);
+	p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	p_to_insert->push_back(1);
+	p_to_insert->push_back(0);
+
+	p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+
+	/*p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+
+		p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((0 << 18) & 0x00040000));
+		p_to_insert->push_back((((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		p_to_insert->push_back(VertexIDReg);
+
+			p_to_insert->push_back(OPCODE_IMM_ATOMIC_ALLOC + (6 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+			p_to_insert->push_back(0);
+			p_to_insert->push_back(0);
+
+			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0x3f800000);
+
+			p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (9 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_X << 4) & 0x00000030));
+			p_to_insert->push_back(1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+
+			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0xc0000000);
+
+			p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0x42a00000);
+
+			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0x40800000);
+
+			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 2);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0x41800000);*/
+
+		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex + 1);
+		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert->push_back(4);
+
+		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex + 1);
+		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		p_to_insert->push_back(20);
+
+		for (int x = 0; x < pRelativeAddress->offsets.size(); x++)
+		{
+			std::vector<std::vector<uint32_t>>* offset = &(pRelativeAddress->offsets[x]);
+			for (int i = 0; i < offset->size(); i++)
+			{
+				std::vector<uint32_t>* operand = &(*offset)[i];
+				if (i == 0)
+				{
+					p_to_insert->push_back(OPCODE_MOV + ((3 + (operand->size() == 1) + operand->size()) << 24));
+					p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					p_to_insert->push_back(tempIndex + 1);
+					if (operand->size() == 1)
+						p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+					p_to_insert->insert(p_to_insert->end(), operand->begin(), operand->end());
+				}
+				else {
+					p_to_insert->push_back(OPCODE_IADD + ((5 + (operand->size() == 1) + operand->size()) << 24));
+					p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					p_to_insert->push_back(tempIndex + 1);
+					p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+					p_to_insert->push_back(tempIndex + 1);
+					if (operand->size() == 1)
+						p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+					p_to_insert->insert(p_to_insert->end(), operand->begin(), operand->end());
+				}
+			}
+
+			p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (9 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_X << 4) & 0x00000030));
+			p_to_insert->push_back(1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0);
+			p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+			p_to_insert->push_back(tempIndex + 1);
+
+			p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (11 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+			p_to_insert->push_back(1);
+			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			p_to_insert->push_back(0);
+			p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+			p_to_insert->push_back(tempIndex + 1);
+			p_to_insert->push_back(((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)) | ((2 << (22 + 3 * ((1) & 3))) & (0x3 << (22 + 3 * ((1) & 3)))));
+			p_to_insert->push_back(pRelativeAddress->cbBuffer);
+			p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+			p_to_insert->push_back(tempIndex + 1);
+
+			if (x < pRelativeAddress->offsets.size() - 1)
+			{
+				p_to_insert->push_back(OPCODE_IADD + (7 << 24));
+				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+				p_to_insert->push_back(tempIndex + 1);
+				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+				p_to_insert->push_back(tempIndex + 1);
+				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				p_to_insert->push_back(4);
+
+				p_to_insert->push_back(OPCODE_IADD + (7 << 24));
+				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+				p_to_insert->push_back(tempIndex + 1);
+				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+				p_to_insert->push_back(tempIndex + 1);
+				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				p_to_insert->push_back(16);
+			}
+			//p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+			//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+			//p_to_insert->push_back(tempIndex + 2);
+			//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+			//p_to_insert->push_back(tempIndex + 2);
+			//p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			//p_to_insert->push_back(0x41800000);
+		}
+
+		//p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+
+	p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+}
+void ToInsertHud(vector<uint32_t>*p_to_insert, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, PosMatrixRelAddress* pRelativeAddress)
+{
+	//if (RTArrayReg >= 0)
+	//{
+	//	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+	//	p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+	//	p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+	//	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	//	p_to_insert->push_back(tempIndex + 1);
+	//	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+	//	p_to_insert->push_back(0);
+	//	p_to_insert->push_back(0);
+	//	p_to_insert->push_back(0);
+	//	p_to_insert->push_back(0);
+	//	p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+	//	p_to_insert->push_back(stereo_reg);
+
+	//	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+	//	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	//	p_to_insert->push_back(RTArrayReg);
+	//	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	//	p_to_insert->push_back(tempIndex + 1);
+	//}
+
+	//p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
+	//p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
+	//p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
+	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+	//p_to_insert->push_back(tempIndex + 1);
+	//p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
+	//p_to_insert->push_back(1);
+	//p_to_insert->push_back(0);
+	//p_to_insert->push_back(0);
+	//p_to_insert->push_back(0);
+	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	//p_to_insert->push_back(stereo_reg);
+
+	/*p_to_insert->push_back(OPCODE_LT + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0x47435000);*/
+
+	/*p_to_insert->push_back(OPCODE_GE + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex);
+	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	p_to_insert->push_back(0xc7435000);
+
+	p_to_insert->push_back(OPCODE_AND + (7 << 24));
+	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);
+	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	p_to_insert->push_back(tempIndex + 1);*/
+
+	//p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	//p_to_insert->push_back(tempIndex + 1);
+	if (pRelativeAddress->offsets.size() == 4)
+	{
+		p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert->push_back(tempIndex + 1);
+
+		ToInsertTransformRet(p_to_insert, nullptr, tempIndex, positionIndex, stereo_reg, RTArrayReg, per_context_reg);
+
+		p_to_insert->push_back(OPCODE_ELSE + (1 << 24));
+	}
+
+
+		p_to_insert->push_back(OPCODE_RCP + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex + 1);
+		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		p_to_insert->push_back(tempIndex);
+
+		p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex);
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert->push_back(tempIndex);
+		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		p_to_insert->push_back(tempIndex + 1);
+
+		p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		p_to_insert->push_back(tempIndex);
+		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		p_to_insert->push_back(tempIndex);
+		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		p_to_insert->push_back(tempIndex + 1);
+
+		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
+		p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		p_to_insert->push_back(positionIndex);
+		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		p_to_insert->push_back(tempIndex);
+
+		if (pRelativeAddress->offsets.size() == 4)
+			p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+		//if (VertexIDReg >= 0 && CBReg >= 0 && pRelativeAddress)
+		//{
+		//	p_to_insert->push_back(OPCODE_LD_STRUCTURED + (10 << 24));
+		//	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_W << 4) & 0x000000f0)));
+		//	p_to_insert->push_back(tempIndex + 1);
+		//	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//	p_to_insert->push_back(0);
+		//	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//	p_to_insert->push_back(0);
+		//	p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+		//	p_to_insert->push_back(1);
+		//	p_to_insert->push_back(0);
+
+		//	p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((1 << 18) & 0x00040000));
+		//	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+		//	p_to_insert->push_back(tempIndex + 1);
+
+		//		p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((0 << 18) & 0x00040000));
+		//		p_to_insert->push_back((((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		//		p_to_insert->push_back(VertexIDReg);
+
+		//			p_to_insert->push_back(OPCODE_IMM_ATOMIC_ALLOC + (6 << 24));
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+		//			p_to_insert->push_back(0);
+		//			p_to_insert->push_back(0);
+
+		//			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//			p_to_insert->push_back(0xbf800000);
+
+		//			p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//			p_to_insert->push_back(0x42a00000);
+
+		//			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//			p_to_insert->push_back(0x40800000);
+
+		//			p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		//			p_to_insert->push_back(tempIndex + 1);
+		//			p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//			p_to_insert->push_back(0x41800000);
+
+		//			for (int x = 0; x < 4; x++)
+		//			{
+		//				std::vector<std::vector<uint32_t>>* offset = (*pRelativeAddress)[x];
+		//				for (int i = 0; i < offset->size(); i++)
+		//				{
+		//					std::vector<uint32_t>* operand = &(*offset)[i];
+		//					if (i == 0)
+		//					{
+		//						p_to_insert->push_back(OPCODE_MOV + ((3 + operand->size()) << 24));
+		//						p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		//						p_to_insert->push_back(tempIndex);
+		//						p_to_insert->insert(p_to_insert->end(), operand->begin(), operand->end());
+		//					}
+		//					else {
+		//						p_to_insert->push_back(OPCODE_ADD + ((5 + operand->size()) << 24));
+		//						p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		//						p_to_insert->push_back(tempIndex);
+		//						p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		//						p_to_insert->push_back(tempIndex);
+		//						p_to_insert->insert(p_to_insert->end(), operand->begin(), operand->end());
+		//					}
+		//				}
+
+		//				p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (9 << 24));
+		//				p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_X << 4) & 0x00000030));
+		//				p_to_insert->push_back(1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//				p_to_insert->push_back(0);
+		//				p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		//				p_to_insert->push_back(tempIndex);
+
+		//				p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (11 << 24));
+		//				p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+		//				p_to_insert->push_back(1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//				p_to_insert->push_back(0);
+		//				p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)) | ((2 << (22 + 3 * ((1) & 3))) & (0x3 << (22 + 3 * ((1) & 3)))));
+		//				p_to_insert->push_back(CBReg);
+		//				p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+		//				p_to_insert->push_back(tempIndex);
+
+		//				p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		//				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//				p_to_insert->push_back(0x40800000);
+
+		//				p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+		//				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+		//				p_to_insert->push_back(tempIndex + 1);
+		//				p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+		//				p_to_insert->push_back(0x41800000);
+		//			}
+
+		//		p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+
+		//	p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+		//}
+
+		
+
+	//p_to_insert->push_back(OPCODE_ELSE + (1 << 24));
+
+	//	p_to_insert->push_back(OPCODE_IF + (3 << 24) | ((0 << 18) & 0x00040000));
+	//	p_to_insert->push_back((((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
+	//	p_to_insert->push_back(VertexIDReg);
+
+	//		p_to_insert->push_back(OPCODE_IMM_ATOMIC_ALLOC + (6 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(0);
+
+	//		p_to_insert->push_back(OPCODE_LD_STRUCTURED + (10 << 24));
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_W << 4) & 0x000000f0)));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(0);
+
+	//		p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0x3f800000);
+
+	//		p_to_insert->push_back(OPCODE_MUL + (7 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0x40800000);
+
+	//		p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (9 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_X << 4) & 0x00000030));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030)));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
+	//		p_to_insert->push_back(tempIndex + 1);
+
+	//		p_to_insert->push_back(OPCODE_ADD + (7 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	//		p_to_insert->push_back(tempIndex + 1);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0x3f800000);
+
+	//		p_to_insert->push_back(OPCODE_STORE_STRUCTURED + (9 << 24));
+	//		p_to_insert->push_back(((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((OPERAND_4_COMPONENT_MASK_X << 4) & 0x00000030));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+	//		p_to_insert->push_back(0);
+	//		p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
+	//		p_to_insert->push_back(tempIndex + 1);
+
+	//	p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+
+	//	ToInsertTransformMov(p_to_insert, nullptr, tempIndex, positionIndex, stereo_reg, RTArrayReg, per_context_reg);
+
+	//p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
+}
+bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int32_t * p_extra_tokens_hud, int32_t * p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+{
+	uint32_t* pTempDecl = nullptr;
 	vector<Operand1> operands;
-	uint32_t *scissorOperand = nullptr;
+	uint32_t* scissorOperand = nullptr;
 	//CurrentTokeni += 2;
 	uint32_t slot;
 	int32_t startPos = -1;
 	int32_t tempIndex = 0;
 	//int32_t positionIndex = -1;
 	bool declarations = false;
- 
+
 	//map<uint32_t, std::pair<uint32_t, uint32_t>> retPos;
 
 	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
@@ -3604,11 +4463,36 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 	//	}
 	//}
 	std::vector<uint32_t> toInsert;
+	std::vector<uint32_t> toInsertHud;
 	std::vector<uint32_t> transform;
+	std::vector<uint32_t> transformHud;
 	if (vPosReg >= 0 || RTArrayReg >= 0)
 	{
 		if (vPosReg >= 0)
 		{
+			if (pShaderBytecodeOutHud && RTArrayReg >= 0)
+			{
+				*p_extra_tokens_hud = *p_extra_tokens;
+				pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->end(), pShaderBytecodeOut->begin(), pShaderBytecodeOut->end());
+				pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->begin() + decl_index + *p_extra_tokens_hud, 4, 0);
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud] = OPCODE_DCL_INPUT_SIV + (4 << 24);
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 1] = (((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 2] = VertexIDReg;
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 3] = NAME_VERTEX_ID & 0x0000ffff;
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 4] = (OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED | ((12 << 11) & 0x0000f800)) + (4 << 24);// | ((2 << 11) & 0x0000f800)) + (4 << 24);
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 5] = ((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 6] = 1;
+				//(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 7] = 84;
+
+				(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud] = (OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED | ((12 << 11) & 0x0000f800)) + (4 << 24);// | ((2 << 11) & 0x0000f800)) + (4 << 24);
+				(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 1] = ((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+				(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 2] = 1;
+				(*pShaderBytecodeOutHud)[decl_index + *p_extra_tokens_hud + 3] = 84;
+
+				(*p_extra_tokens_hud) += 4;
+
+				ToInsertStartHud(&toInsertHud, RTArrayReg, tempIndex + 1, stereo_reg);
+			}
 			ToInsertStart(&toInsert, RTArrayReg, tempIndex + 1, stereo_reg);
 			if (contains2DUAV)
 			{
@@ -3617,9 +4501,21 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 				toInsert.emplace_back(tempIndex + 3);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0);
+				if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size())
+				{
+					toInsertHud.emplace_back(OPCODE_MOV + (5 << 24));
+					toInsertHud.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+					toInsertHud.emplace_back(tempIndex + 3);
+					toInsertHud.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+					toInsertHud.emplace_back(0);
+				}
 			}
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
-			ToInsertTransformMov(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
+			if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size()) {
+				InsertBytes(pShaderBytecodeOutHud, p_extra_tokens_hud, startPos, &toInsertHud);
+				ToInsertHud(&transformHud, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, pPosMatrixRelAddress);
+			}
+			ToInsertTransformRet(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
 		}
 		else if (RTArrayReg >= 0)
 		{
@@ -3633,7 +4529,8 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 				toInsert.emplace_back(0);
 			}
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
-		}else if (contains2DUAV)
+		}
+		else if (contains2DUAV)
 		{
 			toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
@@ -3642,7 +4539,8 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 			toInsert.emplace_back(0);
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 		}
-	}else if (contains2DUAV)
+	}
+	else if (contains2DUAV)
 	{
 		toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 		toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
@@ -3651,92 +4549,276 @@ bool _PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *
 		toInsert.emplace_back(0);
 		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 	}
-	toInsert.clear();
-	int32_t diff = 0;
-	for (uint32_t i = 0; i < to_patch.size(); i++)
+
+	if (pShaderBytecodeOutHud && pPosMatrixRelAddress && pPosMatrixRelAddress->offsets.size() == 4)
 	{
-		patch* p = &to_patch[i];
-		switch (p->type)
-		{
-		case PatchType::UAV:
-			for (uint32_t i = 0; i < p->ins_extended; i++)
-			{
-				if (DecodeExtendedOpcodeType(*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens))) == EXTENDED_OPCODE_RESOURCE_DIM)
-				{
-					switch (DecodeExtendedResourceDimension((*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)))))
-					{
-					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
-						//clear resource dimension
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
-						//upscale to array
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 6) & 0x000007C0);
-						i = p->ins_extended;
-						break;
-					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
-						//clear resource dimension
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
-						//upscale to array
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 6) & 0x000007C0);
-						i = p->ins_extended;
-					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
-						//clear resource dimension
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) &= ~0x000007C0;
-						//upscale to array
-						*(pShaderBytecodeOut->data() + (p->ins_index + i + 1 + *p_extra_tokens)) |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 6) & 0x000007C0);
-						i = p->ins_extended;
-						break;
-					default:
-						break;
-					}
-				}
-			}
-
-			toInsert.emplace_back(OPCODE_MOV + ((3 + p->operand.num_tokens) << 24));
-			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
-			toInsert.emplace_back(tempIndex + 3);
-			toInsert.insert(toInsert.end(), (*pShaderBytecodeOut).data() + (p->op_index + *p_extra_tokens), (*pShaderBytecodeOut).data() + (p->op_index + p->operand.num_tokens + *p_extra_tokens));
-
-			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + p->ins_index)), toInsert.begin(), toInsert.end());
-			(*p_extra_tokens) += toInsert.size();
-			toInsert.clear();
-			diff = 0;
-			if (p->operand.num_tokens != 2)
-			{
-				diff = 2 - ((int32_t)p->operand.num_tokens);
-				if (diff > 0)
-					pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + (p->op_index + p->operand.num_tokens + *p_extra_tokens), diff, 0);
-				else
-					pShaderBytecodeOut->erase(pShaderBytecodeOut->begin() + (p->op_index + 2 + *p_extra_tokens), pShaderBytecodeOut->begin() + (p->op_index + p->operand.num_tokens + *p_extra_tokens));
-
-				//clear ins length
-				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) &= ~0x7f000000;
-				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) |= (((p->ins_length + diff) << 24) & 0x7f000000);
-	
-			}
-
-			*((*pShaderBytecodeOut).data() + (p->op_index + *p_extra_tokens)) = ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_Z << 6)) << 4) & 0x00000ff0));
-			*((*pShaderBytecodeOut).data() + (p->op_index + 1 + *p_extra_tokens)) = tempIndex + 3;
-
-			(*p_extra_tokens) += diff;
-			break;
-		case Ret:
-			if (vPosReg >= 0)
-				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &transform);
-			break;
-		case Retc:
-			if (vPosReg >= 0) {
-				toInsert.clear();
-				ToInsertTransformMovc(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, p->operand.operand_reg, p->operand.componet_sel);
-				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &toInsert);
-			}
-			break;
-		}
+		std::vector<uint32_t> toInsertHudMatrix;
+		ToInsertHudMatrix(&toInsertHudMatrix, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, pPosMatrixRelAddress);
+		InsertBytes(pShaderBytecodeOutHud, p_extra_tokens_hud, pPosMatrixRelAddress->shaderPos, &toInsertHudMatrix);
 	}
+	//toInsert.clear();
+	//int32_t diff = 0;
+	//std::vector<uint32_t> toInsert;
+	PatchRS<&ToInsertTransformRetc>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transform);
+	if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size())
+		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOutHud, stereo_reg, p_extra_tokens_hud, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud);
 
 	return true;
 
 }
-static void defaultGSShaderOpCode(Operand1 *pDst, int32_t positionIndex, uint32_t* pTempDecl, ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, uint32_t** ppScissorOperand, UINT *pInsSinceLastEmit)
+bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+{
+	uint32_t* pTempDecl = nullptr;
+	vector<Operand1> operands;
+	uint32_t* scissorOperand = nullptr;
+	uint32_t slot;
+	int32_t startPos = -1;
+	int32_t tempIndex = 0;
+	bool declarations = false;
+
+	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;
+	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
+
+	std::vector<patch> to_patch;
+	std::vector<uint32_t> uavRegs;
+	uint32_t insExtended = 0;
+	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
+	{
+		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
+		uint32_t ui32TokenLength;
+		if (eOpcode == OPCODE_CUSTOMDATA)
+		{
+			//skip past custom data
+			ui32TokenLength = pui32CurrentToken[1];
+		}
+		else {
+			ui32TokenLength = DecodeInstructionLength(*pui32CurrentToken);
+			if (is_declaration(eOpcode))
+			{
+				declarations = true;
+				switch (eOpcode)
+				{
+				case OPCODE_DCL_TEMPS:
+					pTempDecl = (pui32CurrentToken + 1);
+					tempIndex = *pTempDecl;
+					break;
+				case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
+					switch (DecodeResourceDimension(*pui32CurrentToken))
+					{
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
+						//clear resource dimension
+						*pui32CurrentToken &= ~0x0000f800;
+						//upscale to array
+						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
+						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						break;
+					default:
+						break;
+					}
+					break;
+				}
+			}
+			else if (declarations)
+			{
+				if (startPos == -1)
+					startPos = pui32CurrentToken - (*pShaderBytecodeOut).data();
+				switch (eOpcode)
+				{
+				case OPCODE_RETC:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					to_patch.push_back(patch{ PatchType::Retc, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[0].operand - (*pShaderBytecodeOut).data()), operands[0] });
+					operands.clear();
+					break;
+				case OPCODE_RET:
+					to_patch.push_back(patch{ PatchType::Ret, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, std::vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
+					break;
+				case OPCODE_LD_UAV_TYPED:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[2].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					if (operands.size() > 0)
+						defaultRasterizerOpCode(&operands[0], vPosReg, pTempDecl, pShaderBytecodeOut, nullptr, &scissorOperand);
+					operands.clear();
+					break;
+				case OPCODE_ATOMIC_AND:
+				case OPCODE_ATOMIC_CMP_STORE:
+				case OPCODE_ATOMIC_IADD:
+				case OPCODE_ATOMIC_IMAX:
+				case OPCODE_ATOMIC_IMIN:
+				case OPCODE_ATOMIC_OR:
+				case OPCODE_ATOMIC_UMAX:
+				case OPCODE_ATOMIC_UMIN:
+				case OPCODE_ATOMIC_XOR:
+				case OPCODE_STORE_UAV_TYPED:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 2 && std::find(uavRegs.begin(), uavRegs.end(), operands[0].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1] });
+					if (operands.size() > 0)
+						defaultRasterizerOpCode(&operands[0], vPosReg, pTempDecl, pShaderBytecodeOut, nullptr, &scissorOperand);
+					operands.clear();
+					break;
+				case OPCODE_IMM_ATOMIC_AND:
+				case OPCODE_IMM_ATOMIC_CMP_EXCH:
+				case OPCODE_IMM_ATOMIC_EXCH:
+				case OPCODE_IMM_ATOMIC_IADD:
+				case OPCODE_IMM_ATOMIC_IMAX:
+				case OPCODE_IMM_ATOMIC_IMIN:
+				case OPCODE_IMM_ATOMIC_OR:
+				case OPCODE_IMM_ATOMIC_UMAX:
+				case OPCODE_IMM_ATOMIC_UMIN:
+				case OPCODE_IMM_ATOMIC_XOR:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() >= 3 && std::find(uavRegs.begin(), uavRegs.end(), operands[1].operand_reg) != uavRegs.end())
+						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[2].operand - (*pShaderBytecodeOut).data()), operands[2] });
+					if (operands.size() > 0)
+						defaultRasterizerOpCode(&operands[0], vPosReg, pTempDecl, pShaderBytecodeOut, nullptr, &scissorOperand);
+					operands.clear();
+					break;
+				default:
+					ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insExtended, &operands);
+					if (operands.size() > 0)
+						defaultRasterizerOpCode(&operands[0], vPosReg, pTempDecl, pShaderBytecodeOut, nullptr, &scissorOperand);
+					operands.clear();
+					break;
+				}
+			}
+		}
+		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
+	}
+
+	uint64_t decl_index = ((pui32FirstToken + 2) - pShaderBytecodeOut->data());
+	LogDebug("Direct Mode Patching - decl_index - %zu \n", decl_index);
+	uint32_t extra_temps = 0;
+	if (vPosReg >= 0)
+		extra_temps += 3;
+	else if (RTArrayReg >= 0)
+		extra_temps += 1;
+	if (contains2DUAV)
+		extra_temps += 1;
+
+	if (((vPosReg >= 0 || contains2DUAV) && to_patch.size() == 0) || startPos == -1)
+	{
+		if (vPosReg >= 0 && to_patch.size() == 0)
+			LogDebug("Direct Mode Patching - Could not find vertex return position \n");
+		if (contains2DUAV && to_patch.size() == 0)
+			LogDebug("Direct Mode Patching - Could not find 2D UAV instructions \n");
+		if (RTArrayReg >= 0 && startPos == -1)
+			LogDebug("Direct Mode Patching - Could not find shader start position \n");
+
+		return false;
+	}
+	if (pTempDecl)
+	{
+		LogDebug("Direct Mode Patching, pTempDecl \n");
+		if (RTArrayReg >= 0)
+			*p_extra_tokens = 12;
+		else
+			*p_extra_tokens = 8;
+		*pTempDecl += extra_temps;
+		LogDebug("Direct Mode Patching, pShaderBytecodeOut->insert \n");
+		pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + decl_index, *p_extra_tokens, 0);
+		(*pShaderBytecodeOut)[decl_index + 0] = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+		(*pShaderBytecodeOut)[decl_index + 2] = stereo_reg;
+		(*pShaderBytecodeOut)[decl_index + 3] = 0x5555;
+		//(*pShaderBytecodeOut)[decl_index + 4] = OPCODE_DCL_INPUT_SIV + (4 << 24);
+		//(*pShaderBytecodeOut)[decl_index + 5] = (((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		//(*pShaderBytecodeOut)[decl_index + 6] = VertexIDReg;
+		//(*pShaderBytecodeOut)[decl_index + 7] = NAME_VERTEX_ID & 0x0000ffff;
+		(*pShaderBytecodeOut)[decl_index + 4] = (OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED | ((12 << 11) & 0x0000f800)) + (4 << 24);// | ((2 << 11) & 0x0000f800)) + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 5] = ((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+		(*pShaderBytecodeOut)[decl_index + 6] = 1;
+		(*pShaderBytecodeOut)[decl_index + 7] = 84;
+
+		if (RTArrayReg >= 0)
+		{
+			LogDebug("Direct Mode Patching, RTArrayReg \n");
+			(*pShaderBytecodeOut)[decl_index + 8] = OPCODE_DCL_OUTPUT_SIV + (4 << 24);
+			(*pShaderBytecodeOut)[decl_index + 9] = (((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+			(*pShaderBytecodeOut)[decl_index + 10] = RTArrayReg;
+			(*pShaderBytecodeOut)[decl_index + 11] = NAME_RENDER_TARGET_ARRAY_INDEX & 0x0000ffff;
+		}
+
+	}
+	else {
+		LogDebug("Direct Mode Patching, !pTempDecl \n");
+		if (RTArrayReg >= 0)
+			*p_extra_tokens = 14;
+		else
+			*p_extra_tokens = 10;
+		LogDebug("Direct Mode Patching, pShaderBytecodeOut->insert \n");
+		pShaderBytecodeOut->insert(pShaderBytecodeOut->begin() + decl_index, *p_extra_tokens, 0);
+		(*pShaderBytecodeOut)[decl_index + 0] = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);// | ((2 << 11) & 0x0000f800)) + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 1] = ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+		(*pShaderBytecodeOut)[decl_index + 2] = stereo_reg;
+		(*pShaderBytecodeOut)[decl_index + 3] = 0x5555;
+		//(*pShaderBytecodeOut)[decl_index + 4] = OPCODE_DCL_INPUT_SIV + (4 << 24);
+		//(*pShaderBytecodeOut)[decl_index + 5] = (((OPERAND_TYPE_INPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+		//(*pShaderBytecodeOut)[decl_index + 6] = VertexIDReg;
+		//(*pShaderBytecodeOut)[decl_index + 7] = NAME_VERTEX_ID & 0x0000ffff;
+		(*pShaderBytecodeOut)[decl_index + 4] = (OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED | ((12 << 11) & 0x0000f800)) + (4 << 24);// | ((2 << 11) & 0x0000f800)) + (4 << 24);
+		(*pShaderBytecodeOut)[decl_index + 5] = ((OPERAND_TYPE_UNORDERED_ACCESS_VIEW << 12) & 0x000ff000) | ((1 << 20) & 0x00300000);// | (1 & 0x00000003);
+		(*pShaderBytecodeOut)[decl_index + 6] = 1;
+		(*pShaderBytecodeOut)[decl_index + 7] = 84;
+		(*pShaderBytecodeOut)[decl_index + 8] = OPCODE_DCL_TEMPS + (2 << 24);
+		(*pShaderBytecodeOut)[decl_index + 9] = extra_temps;
+
+		if (RTArrayReg >= 0)
+		{
+			LogDebug("Direct Mode Patching, RTArrayReg \n");
+			(*pShaderBytecodeOut)[decl_index + 10] = OPCODE_DCL_OUTPUT_SIV + (4 << 24);
+			(*pShaderBytecodeOut)[decl_index + 11] = (((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
+			(*pShaderBytecodeOut)[decl_index + 12] = RTArrayReg;
+			(*pShaderBytecodeOut)[decl_index + 13] = NAME_RENDER_TARGET_ARRAY_INDEX & 0x0000ffff;
+		}
+	}
+
+	LogDebug("Direct Mode Patching - temp index - %i \n", tempIndex);
+	std::vector<uint32_t> toInsertHud;
+	std::vector<uint32_t> transformHud;
+	if (vPosReg >= 0 && RTArrayReg >= 0)
+	{
+		ToInsertStartHud(&toInsertHud, RTArrayReg, tempIndex + 1, stereo_reg);
+		if (contains2DUAV)
+		{
+			toInsertHud.emplace_back(OPCODE_MOV + (5 << 24));
+			toInsertHud.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+			toInsertHud.emplace_back(tempIndex + 3);
+			toInsertHud.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+			toInsertHud.emplace_back(0);
+		}
+
+		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsertHud);
+
+		if (pPosMatrixRelAddress && pPosMatrixRelAddress->offsets.size() == 4)
+		{
+			std::vector<uint32_t> toInsertHudMatrix;
+			ToInsertHudMatrix(&toInsertHudMatrix, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, pPosMatrixRelAddress);
+			InsertBytes(pShaderBytecodeOut, p_extra_tokens, pPosMatrixRelAddress->shaderPos, &toInsertHudMatrix);
+		}
+
+		ToInsertHud(&transformHud, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, pPosMatrixRelAddress);
+
+		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud);
+	}
+	return true;
+
+}
+static void defaultGSShaderOpCode(Operand1 * pDst, int32_t positionIndex, uint32_t * pTempDecl, ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutAutoScissor, uint32_t * *ppScissorOperand, UINT * pInsSinceLastEmit)
 {
 	(*pInsSinceLastEmit)++;
 	if (pDst->type == OPERAND_TYPE_OUTPUT)
@@ -3766,7 +4848,7 @@ static void defaultGSShaderOpCode(Operand1 *pDst, int32_t positionIndex, uint32_
 			OffsetInstructionOutputReg(pShaderBytecodeOutAutoScissor->data() + (pui32CurrentToken - pShaderBytecodeOut->data()), ui32TokenLength);*/
 	}
 }
-bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t* p_extra_tokens, int32_t* p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool _PatchGSShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int32_t * p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand1> operands;
@@ -3777,7 +4859,7 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 	int32_t tempIndex = 0;
 	//int32_t positionIndex = -1;
 	bool declarations = false;
-//	vector<uint32_t> emitPos;
+	//	vector<uint32_t> emitPos;
 	UINT insSinceLastEmit = 1;
 
 	uint32_t mask = 0;
@@ -3788,7 +4870,7 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 
 	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
 	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
-	
+
 	std::vector<patch> to_patch;
 	std::vector<uint32_t> uavRegs;
 	uint32_t insExtended = 0;
@@ -4138,7 +5220,7 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 			if (RTArrayReg >= 0)
 				ToInsertEye(&transform, tempIndex + 1, RTArrayReg);
-			ToInsertTransformMov(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
+			ToInsertTransformRet(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
 			//for (UINT i = 0; i < emitPos.size(); i++)
 				//InsertBytes(pShaderBytecodeOut, p_extra_tokens, emitPos[i], &transform);
 		}
@@ -4157,7 +5239,8 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 			ToInsertEye(&transform, tempIndex, RTArrayReg);
 			//for (UINT i = 0; i < emitPos.size(); i++)
 				//InsertBytes(pShaderBytecodeOut, p_extra_tokens, emitPos[i], &transform);
-		}else if (containsTexture2DUAV)
+		}
+		else if (containsTexture2DUAV)
 		{
 			toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
@@ -4236,7 +5319,7 @@ bool _PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderB
 				//clear ins length
 				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) &= ~0x7f000000;
 				*((*pShaderBytecodeOut).data() + (p->ins_index + *p_extra_tokens)) |= (((p->ins_length + diff) << 24) & 0x7f000000);
-			
+
 			}
 			*((*pShaderBytecodeOut).data() + (p->op_index + *p_extra_tokens)) = ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_Z << 6)) << 4) & 0x00000ff0));
 			*((*pShaderBytecodeOut).data() + (p->op_index + 1 + *p_extra_tokens)) = tempIndex + 3;
@@ -4260,14 +5343,14 @@ struct regUpdatePositions
 	int64_t w = 0;
 };
 
-void PatchMode1(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, uint32_t* pui32CurrentToken, uint32_t ui32TokenLength, int *p_positionIndex, uint32_t *pTempDecl, OPCODE_TYPE eOpcode, int64_t *p_InsertPos, int32_t *p_XRegIndex, int32_t *p_WRegIndex, uint32_t *p_XComponent, uint32_t *p_WComponent, uint32_t *p_PosMask, vector<Operand> *pInsOperands, std::unordered_map<UINT, regUpdatePositions> *pUpdatePositions)
+void PatchMode1(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, uint32_t * pui32CurrentToken, uint32_t ui32TokenLength, int* p_positionIndex, uint32_t * pTempDecl, OPCODE_TYPE eOpcode, int64_t * p_InsertPos, int32_t * p_XRegIndex, int32_t * p_WRegIndex, uint32_t * p_XComponent, uint32_t * p_WComponent, uint32_t * p_PosMask, vector<Operand> *pInsOperands, std::unordered_map<UINT, regUpdatePositions> *pUpdatePositions)
 {
 	if (pInsOperands->size() == 0)
 		return;
-	Operand *pDst = &(*pInsOperands)[0];
+	Operand* pDst = &(*pInsOperands)[0];
 	if (pDst->type == OPERAND_TYPE_TEMP)
 	{
-		regUpdatePositions *pPos = &(*pUpdatePositions)[pDst->operand_reg];
+		regUpdatePositions* pPos = &(*pUpdatePositions)[pDst->operand_reg];
 		if (pDst->write_mask & OPERAND_4_COMPONENT_MASK_X)
 			pPos->x = ((pui32CurrentToken + ui32TokenLength) - pShaderBytecodeOut->data());
 		if (pDst->write_mask & OPERAND_4_COMPONENT_MASK_Y)
@@ -4294,30 +5377,30 @@ void PatchMode1(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytec
 		{
 			if (eOpcode == OPCODE_MOV && (*pInsOperands)[1].type == OPERAND_TYPE_TEMP && (((pDst->write_mask & OPERAND_4_COMPONENT_MASK_X) && (pDst->write_mask & OPERAND_4_COMPONENT_MASK_W)) || ((pDst->write_mask & OPERAND_4_COMPONENT_MASK_X) && (*p_PosMask & OPERAND_4_COMPONENT_MASK_W)) || ((pDst->write_mask & OPERAND_4_COMPONENT_MASK_W) && (*p_PosMask & OPERAND_4_COMPONENT_MASK_X))))
 			{
-				Operand *pSrc = &(*pInsOperands)[1];
-				regUpdatePositions *pTempReg = &(*pUpdatePositions)[pSrc->operand_reg];
+				Operand* pSrc = &(*pInsOperands)[1];
+				regUpdatePositions* pTempReg = &(*pUpdatePositions)[pSrc->operand_reg];
 				OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*(pSrc->operand));
 
-				if (pDst->write_mask & OPERAND_4_COMPONENT_MASK_X) 
+				if (pDst->write_mask & OPERAND_4_COMPONENT_MASK_X)
 				{
 					*p_XRegIndex = pSrc->operand_reg;
 					switch (selMode)
 					{
-						case OPERAND_4_COMPONENT_MASK_MODE:
-							if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_X)
-								*p_XComponent = OPERAND_4_COMPONENT_X;
-							else if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_Y)
-								*p_XComponent = OPERAND_4_COMPONENT_Y;
-							else if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_Z)
-								*p_XComponent = OPERAND_4_COMPONENT_Z;
-							else
-								*p_XComponent = OPERAND_4_COMPONENT_W;
-							break;
-						case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-							*p_XComponent = DecodeOperand4CompSwizzleSource(*(pSrc->operand), 0);
-							break;
-						case OPERAND_4_COMPONENT_SELECT_1_MODE:
-							*p_XComponent = DecodeOperand4CompSel1(*(pSrc->operand));
+					case OPERAND_4_COMPONENT_MASK_MODE:
+						if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_X)
+							*p_XComponent = OPERAND_4_COMPONENT_X;
+						else if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_Y)
+							*p_XComponent = OPERAND_4_COMPONENT_Y;
+						else if (*(pSrc->operand) & OPERAND_4_COMPONENT_MASK_Z)
+							*p_XComponent = OPERAND_4_COMPONENT_Z;
+						else
+							*p_XComponent = OPERAND_4_COMPONENT_W;
+						break;
+					case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+						*p_XComponent = DecodeOperand4CompSwizzleSource(*(pSrc->operand), 0);
+						break;
+					case OPERAND_4_COMPONENT_SELECT_1_MODE:
+						*p_XComponent = DecodeOperand4CompSel1(*(pSrc->operand));
 					}
 					switch (*p_XComponent)
 					{
@@ -4359,7 +5442,7 @@ void PatchMode1(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytec
 							swizzle_num += 1;
 						if (pDst->write_mask & (OPERAND_4_COMPONENT_MASK_Z))
 							swizzle_num += 1;*/
-							*p_WComponent = DecodeOperand4CompSwizzleSource(*(pSrc->operand), 3);
+						*p_WComponent = DecodeOperand4CompSwizzleSource(*(pSrc->operand), 3);
 						break;
 					case OPERAND_4_COMPONENT_SELECT_1_MODE:
 						*p_WComponent = DecodeOperand4CompSel1(*(pSrc->operand));
@@ -4383,7 +5466,7 @@ void PatchMode1(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytec
 							*p_InsertPos = pTempReg->w;
 						break;
 					}
-				}	
+				}
 			}
 			else
 			{
@@ -4424,7 +5507,7 @@ void PatchMode1(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytec
 		}
 	}
 }
-std::vector<uint32_t> componentsOfSource(Operand1* pSrc)
+std::vector<uint32_t> componentsOfSource(Operand1 * pSrc)
 {
 	OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*(pSrc->operand));
 	std::vector<uint32_t> srcMaskComponents;
@@ -4456,7 +5539,7 @@ std::vector<uint32_t> componentsOfSource(Operand1* pSrc)
 	}
 	return srcMaskComponents;
 }
-void defaultPatching(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, uint32_t* pui32CurrentToken, uint32_t ui32TokenLength, uint32_t insExtended, std::vector<patch>* pToPatch, std::vector<Operand1>* pOperands,  std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>* pEye, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>* pRawSep, std::vector<uint32_t>* pEyeLDOffsets, std::vector<uint32_t>* pRawSepLDOffsets, std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash>* pLdOffsets)
+void defaultPatching(ShaderByteCode * pShaderBytecodeOut, OPCODE_TYPE eOpcode, uint32_t * pui32CurrentToken, uint32_t ui32TokenLength, uint32_t insExtended, std::vector<patch>*pToPatch, std::vector<Operand1>*pOperands, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>*pEye, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>*pRawSep, std::vector<uint32_t>*pEyeLDOffsets, std::vector<uint32_t>*pRawSepLDOffsets, std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash>*pLdOffsets)
 {
 	if (pOperands->size() > 0)
 	{
@@ -4464,7 +5547,7 @@ void defaultPatching(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, ui
 		{
 			if ((*pOperands)[i].type == OPERAND_TYPE_TEMP)
 			{
-				std:vector<uint32_t> src = componentsOfSource(&(*pOperands)[i]);
+			std:vector<uint32_t> src = componentsOfSource(&(*pOperands)[i]);
 				for (uint32_t x = 0; x < src.size(); x++)
 				{
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_eye = std::find(pEye->begin(), pEye->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
@@ -4505,7 +5588,7 @@ void defaultPatching(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, ui
 		pOperands->clear();
 	}
 }
-void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, uint32_t* pui32CurrentToken, uint32_t ui32TokenLength, uint32_t insExtended, std::vector<computePatch> *pToPatch, std::vector<Operand1> *pOperands, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pSep, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pConv, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pEye, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pRawSep, std::vector<uint32_t> *pEyeLDOffsets, std::vector<uint32_t>* pRawSepLDOffsets, std::unordered_map<uint32_t, std::map<uint32_t, uint32_t>> *pMixed, std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash> *pLdOffsets, std::unordered_map<std::pair<uint32_t, uint32_t>, std::vector<computePatch*>, pair_hash>* pComponentPatches)
+void defaultPatchingCS(ShaderByteCode * pShaderBytecodeOut, OPCODE_TYPE eOpcode, uint32_t * pui32CurrentToken, uint32_t ui32TokenLength, uint32_t insExtended, std::vector<computePatch> *pToPatch, std::vector<Operand1> *pOperands, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pSep, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pConv, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pEye, std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pRawSep, std::vector<uint32_t> *pEyeLDOffsets, std::vector<uint32_t>*pRawSepLDOffsets, std::unordered_map<uint32_t, std::map<uint32_t, uint32_t>> *pMixed, std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash> *pLdOffsets, std::unordered_map<std::pair<uint32_t, uint32_t>, std::vector<computePatch*>, pair_hash>*pComponentPatches)
 {
 	if (pOperands->size() > 0)
 	{
@@ -4519,7 +5602,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 			std::vector<uint32_t> swizzle;
 			if ((*pOperands)[i].type == OPERAND_TYPE_TEMP)
 			{
-				std:vector<uint32_t> src = componentsOfSource(&(*pOperands)[i]);
+			std:vector<uint32_t> src = componentsOfSource(&(*pOperands)[i]);
 				for (uint32_t x = 0; x < src.size(); x++)
 				{
 					std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>::iterator it_sep = std::find(pSep->begin(), pSep->end(), std::make_pair((*pOperands)[i].operand_reg, src[x]));
@@ -4788,7 +5871,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 							(*pComponentPatches)[rc].emplace_back(p);
 					}
 				}
-				if (conv >= 0 || sep >= 0) 
+				if (conv >= 0 || sep >= 0)
 				{
 					for (uint32_t i = swizzle.size(); i < 4; i++)
 						swizzle.emplace_back(swizzle[swizzle.size() - 1]);
@@ -4878,7 +5961,7 @@ void defaultPatchingCS(ShaderByteCode* pShaderBytecodeOut, OPCODE_TYPE eOpcode, 
 //		pOperands->clear();
 //	}
 //}
-uint32_t componentOfSource(Operand1* pSrc, uint32_t writingToComponentIndex)
+uint32_t componentOfSource(Operand1 * pSrc, uint32_t writingToComponentIndex)
 {
 	OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*(pSrc->operand));
 	std::vector<uint32_t> srcMaskComponents;
@@ -4900,7 +5983,7 @@ uint32_t componentOfSource(Operand1* pSrc, uint32_t writingToComponentIndex)
 		return DecodeOperand4CompSel1(*(pSrc->operand));
 	}
 }
-bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t* p_extra_tokens, vector<uint32_t>* p_to_insert, int per_context_reg, bool containsTexture2DUAV, int CBReg)
+bool _PatchShaderReplacementCS(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, vector<uint32_t>*p_to_insert, int per_context_reg, bool containsTexture2DUAV, int CBReg)
 {
 	uint32_t* pTempDecl = nullptr;
 	bool stereo_param_decl = false;
@@ -5355,7 +6438,7 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 				toInsert.emplace_back(0xbf800000);
 				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
 				toInsert.emplace_back(0x3f800000);
-				
+
 			}
 			if (toInsert.size() > 0)
 			{
@@ -5395,33 +6478,33 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 
 				break;
 			}
-			
+
 			*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
 			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 0);
 			*p_extra_tokens += 1;
 			break;
-		//case PatchType::Convergence:
-		//	if (it->ins_index == prevInsIndex)
-		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-		//	else
-		//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-		//	prevInsIndex = it->ins_index;
-		//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-		//	//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+			//case PatchType::Convergence:
+			//	if (it->ins_index == prevInsIndex)
+			//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			//	else
+			//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			//	prevInsIndex = it->ins_index;
+			//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			//	//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24); 
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
 
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
 
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
-		//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 0);
-		//	*p_extra_tokens += 1;
-		//	break;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = CBReg;
+			//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->operand.extended)), 0);
+			//	*p_extra_tokens += 1;
+			//	break;
 		case PatchType::RawSeparation:
 			if (it->ins_index == prevInsIndex)
 				*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
@@ -5464,9 +6547,9 @@ bool _PatchShaderReplacementCS(ShaderByteCode* pShaderBytecodeOut, uint32_t prev
 	}
 	return true;
 }
-bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, vector<uint32_t> *p_to_insert, int per_context_reg, bool containsTexture2DUAV)
+bool _PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, vector<uint32_t> *p_to_insert, int per_context_reg, bool containsTexture2DUAV)
 {
-	uint32_t *pTempDecl = nullptr;
+	uint32_t* pTempDecl = nullptr;
 	bool stereo_param_decl = false;
 	std::vector<Operand1> operands;
 
@@ -5632,7 +6715,8 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 						to_patch.push_back(patch{ PatchType::UAV, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, operands, (uint32_t)(operands[1].operand - (*pShaderBytecodeOut).data()), operands[1], std::unordered_map<uint32_t, uint32_t>() });
 					if (stereo_param_temp_regs_eye.size() > 0 || stereo_param_temp_regs_raw_sep.size() > 0) {
 						defaultPatching(pShaderBytecodeOut, eOpcode, pui32CurrentToken, ui32TokenLength, insExtended, &to_patch, &operands, &stereo_param_temp_regs_eye, &stereo_param_temp_regs_raw_sep, &eye, &rawSep, &ldOffsets);
-					}else
+					}
+					else
 						operands.clear();
 					break;
 				case OPCODE_STORE_UAV_TYPED:
@@ -5732,7 +6816,7 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 				tempOffset = decl_index + 1;
 			}
 		}
-		
+
 	}
 	tempOffset += *p_extra_tokens;
 	std::vector<uint32_t> toInsert;
@@ -5791,11 +6875,11 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 			toInsert.emplace_back(tempIndex);
 			toInsert.insert(toInsert.end(), (*pShaderBytecodeOut).data() + (it->op_index + *p_extra_tokens), (*pShaderBytecodeOut).data() + (it->op_index + it->operand.num_tokens + *p_extra_tokens));
 
-		/*	toInsert.emplace_back(OPCODE_MOV + (5 << 24));
-			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-			toInsert.emplace_back(tempIndex);
-			toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-			toInsert.emplace_back(0);*/
+			/*	toInsert.emplace_back(OPCODE_MOV + (5 << 24));
+				toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+				toInsert.emplace_back(tempIndex);
+				toInsert.emplace_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
+				toInsert.emplace_back(0);*/
 
 			pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + it->ins_index)), toInsert.begin(), toInsert.end());
 			(*p_extra_tokens) += toInsert.size();
@@ -5865,55 +6949,55 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 				toInsert.clear();
 			}
 			break;
-		//case PatchType::Eye:
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030);
-		//	break;
-		//case PatchType::RawSeparation:
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-		//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
+			//case PatchType::Eye:
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030);
+			//	break;
+			//case PatchType::RawSeparation:
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->operand.extended)) = *(pShaderBytecodeOut->data() + tempOffset);
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			//	//*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030);
 
-		//	break;
-		//case PatchType::Separation:
-		//	if (it->ins_index == prevInsIndex)
-		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-		//	else
-		//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-		//	prevInsIndex = it->ins_index;
-		//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-		//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-		//	*p_extra_tokens += 1;
-		//	break;11
-		//case PatchType::Convergence:
-		//	if (it->ins_index == prevInsIndex)
-		//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
-		//	else
-		//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
-		//	prevInsIndex = it->ins_index;
-		//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+			//	break;
+			//case PatchType::Separation:
+			//	if (it->ins_index == prevInsIndex)
+			//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			//	else
+			//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			//	prevInsIndex = it->ins_index;
+			//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
+			//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
+			//	*p_extra_tokens += 1;
+			//	break;11
+			//case PatchType::Convergence:
+			//	if (it->ins_index == prevInsIndex)
+			//		*(pShaderBytecodeOut->begin() + prevInsOffset) += (1 << 24);
+			//	else
+			//		*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->ins_index))) += (1 << 24);
+			//	prevInsIndex = it->ins_index;
+			//	prevInsOffset = (*p_extra_tokens + (it->ins_index));
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x000ff000; // clear type
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00300000;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((2 << 20) & 0x00300000);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000003;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= (2 & 0x00000003);
 
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) &= ~0x00000030; // clear selection
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index))) |= ((OPERAND_4_COMPONENT_X << 4) & 0x00000030);
 
-		//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
-		//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
-		//	*p_extra_tokens += 1;
-		//	break;
+			//	*(pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 1 + it->op_extended)) = stereo_reg;
+			//	pShaderBytecodeOut->insert((pShaderBytecodeOut->begin() + (*p_extra_tokens + (it->op_index) + 2 + it->op_extended)), 0);
+			//	*p_extra_tokens += 1;
+			//	break;
 		}
 	}
 	return true;
@@ -6072,13 +7156,13 @@ bool _PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevSh
 //		}
 //	}
 //}
-static void defaultRasterizerReplacementOpCode(bool _stereoTransform, const OPCODE_TYPE eOpcode, uint32_t* pui32CurrentToken, uint32_t ui32TokenLength, uint32_t *pInsExtended, std::vector<Operand1> *pOperands, int32_t positionIndex, uint32_t* pTempDecl, ShaderByteCode* pShaderBytecodeOut,
-std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pStereo_param_temp_regs_raw_sep,
-std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pStereo_param_temp_regs_eye,
-std::vector<uint32_t> *pEye,
-std::vector<uint32_t> *pRawSep,
-std::vector<patch> *pTo_patch,
-std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash>* pLdOffset)
+static void defaultRasterizerReplacementOpCode(bool _stereoTransform, const OPCODE_TYPE eOpcode, uint32_t * pui32CurrentToken, uint32_t ui32TokenLength, uint32_t * pInsExtended, std::vector<Operand1> *pOperands, int32_t positionIndex, uint32_t * pTempDecl, ShaderByteCode * pShaderBytecodeOut,
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pStereo_param_temp_regs_raw_sep,
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> *pStereo_param_temp_regs_eye,
+	std::vector<uint32_t> *pEye,
+	std::vector<uint32_t> *pRawSep,
+	std::vector<patch> *pTo_patch,
+	std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash>*pLdOffset)
 {
 	if (_stereoTransform)
 	{
@@ -6116,9 +7200,9 @@ std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash>* pLdOffse
 		}
 	}
 }
-bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t *p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
+bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
 {
-	uint32_t *pTempDecl = nullptr;
+	uint32_t* pTempDecl = nullptr;
 	bool stereo_param_decl = false;
 	std::vector<Operand1> operands;
 	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash> stereo_param_temp_regs_raw_sep;
@@ -6163,20 +7247,20 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 					tempIndex = *pTempDecl;
 					//tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
 					break;
-				//case OPCODE_DCL_OUTPUT_SIV:
-				//	if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
-				//	{
-				//		positionIndex = *(pui32CurrentToken + 2);
-				//		LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
-				//	}
-				//	break;
-				//case OPCODE_DCL_OUTPUT:
-				//	if (positionIndex < 0 && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
-				//	{
-				//		positionIndex = *(pui32CurrentToken + 2);
-				//		LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
-				//	}
-				//	break;
+					//case OPCODE_DCL_OUTPUT_SIV:
+					//	if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
+					//	{
+					//		positionIndex = *(pui32CurrentToken + 2);
+					//		LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
+					//	}
+					//	break;
+					//case OPCODE_DCL_OUTPUT:
+					//	if (positionIndex < 0 && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
+					//	{
+					//		positionIndex = *(pui32CurrentToken + 2);
+					//		LogDebug("Direct Mode Patching - reg %i \n", positionIndex);
+					//	}
+					//	break;
 				case OPCODE_DCL_RESOURCE:
 					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
 					{
@@ -6493,7 +7577,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 				(*pShaderBytecodeOut)[decl_index + 5] = extraTemps;
 				//tempOffset = decl_index + 5;
 			}
-			
+
 		}
 	}
 	//tempOffset += *p_extra_tokens;
@@ -6526,7 +7610,8 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 			toInsert.emplace_back(0);
 		}
 		InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
-	}else if(containsTexture2DUAV)
+	}
+	else if (containsTexture2DUAV)
 	{
 
 		toInsert.emplace_back(OPCODE_MOV + (5 << 24));
@@ -6541,7 +7626,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 	int32_t prevInsOffset = -1;
 	vector<uint32_t>::iterator _it;
 	std::vector<uint32_t> transform;
-	ToInsertTransformMov(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
+	ToInsertTransformRet(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
 	int32_t diff = 0;
 	for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
 		switch (it->type)
@@ -6619,7 +7704,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 		case PatchType::Retc:
 			if (_stereoTransform && vPosReg >= 0)
 			{
-				ToInsertTransformMovc(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, it->operand.operand_reg, it->operand.componet_sel);
+				ToInsertTransformRetc(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, it->operand.operand_reg, it->operand.componet_sel);
 				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &toInsert);
 				toInsert.clear();
 			}
@@ -7447,12 +8532,12 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, uint3
 //	//}
 //	return true;
 //}
-static void defaultGeometryReplacementOpCode(UINT *pInsSinceLastEmit, bool _stereoTransform, const OPCODE_TYPE eOpcode, uint32_t* pui32CurrentToken, uint32_t ui32TokenLength, uint32_t* pInsExtended, std::vector<Operand1>* pOperands, int32_t positionIndex, uint32_t* pTempDecl, ShaderByteCode* pShaderBytecodeOut,
-	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>* pStereo_param_temp_regs_raw_sep,
-	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>* pStereo_param_temp_regs_eye,
-	std::vector<uint32_t>* pEye,
-	std::vector<uint32_t>* pRawSep,
-	std::vector<patch>* pTo_patch,
+static void defaultGeometryReplacementOpCode(UINT * pInsSinceLastEmit, bool _stereoTransform, const OPCODE_TYPE eOpcode, uint32_t * pui32CurrentToken, uint32_t ui32TokenLength, uint32_t * pInsExtended, std::vector<Operand1>*pOperands, int32_t positionIndex, uint32_t * pTempDecl, ShaderByteCode * pShaderBytecodeOut,
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>*pStereo_param_temp_regs_raw_sep,
+	std::unordered_set<std::pair<uint32_t, uint32_t>, pair_hash>*pStereo_param_temp_regs_eye,
+	std::vector<uint32_t>*pEye,
+	std::vector<uint32_t>*pRawSep,
+	std::vector<patch>*pTo_patch,
 	std::unordered_map<std::pair<uint32_t, uint32_t>, uint32_t, pair_hash> *pLdOffsets)
 {
 	(*pInsSinceLastEmit)++;
@@ -7494,7 +8579,7 @@ static void defaultGeometryReplacementOpCode(UINT *pInsSinceLastEmit, bool _ster
 		}
 	}
 }
-bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t* p_extra_tokens, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool _PatchGeometryShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int32_t * p_extra_tokens, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform, bool containsTexture2DUAV, int vPosReg)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand> insOperands;
@@ -7555,7 +8640,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				case OPCODE_DCL_OUTPUT:
 				case OPCODE_DCL_OUTPUT_SGV:
 					mask = DecodeOperand4CompMask(*(pui32CurrentToken + 1));
-					if (mask & OPERAND_4_COMPONENT_MASK_X) 
+					if (mask & OPERAND_4_COMPONENT_MASK_X)
 						outputSize++;
 					if (mask & OPERAND_4_COMPONENT_MASK_Y)
 						outputSize++;
@@ -7594,10 +8679,10 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 					if ((1024.0f / ((float)outputSize + (RTArrayReg >= 0 ? 1.0f : 0.0f))) < (float)curMax)
 						*(pui32CurrentToken + 1) = (uint32_t)(floor(((1024.0f / ((float)outputSize + 1.0f))) / verticesPerPrimitive) * verticesPerPrimitive);
 					break;
-				//case OPCODE_DCL_CONSTANT_BUFFER:
-				//	if (*(pui32CurrentToken + 2) == 12)
-				//		_stereoTransform = false;
-				//	break;
+					//case OPCODE_DCL_CONSTANT_BUFFER:
+					//	if (*(pui32CurrentToken + 2) == 12)
+					//		_stereoTransform = false;
+					//	break;
 				case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
 					switch (DecodeResourceDimension(*pui32CurrentToken))
 					{
@@ -7932,7 +9017,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 			if (RTArrayReg >= 0)
 				ToInsertEye(&transform, tempIndex + 1, RTArrayReg);
-			ToInsertTransformMov(&transform, nullptr, tempIndex, vPosReg, stereoReg, RTArrayReg, per_context_reg);
+			ToInsertTransformRet(&transform, nullptr, tempIndex, vPosReg, stereoReg, RTArrayReg, per_context_reg);
 		}
 		else if (RTArrayReg >= 0)
 		{
@@ -7947,7 +9032,8 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 			}
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 			ToInsertEye(&transform, tempIndex, RTArrayReg);
-		}else if (containsTexture2DUAV)
+		}
+		else if (containsTexture2DUAV)
 		{
 			toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 			toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
@@ -7956,7 +9042,8 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 			toInsert.emplace_back(0);
 			InsertBytes(pShaderBytecodeOut, p_extra_tokens, startPos, &toInsert);
 		}
-	}else if (containsTexture2DUAV)
+	}
+	else if (containsTexture2DUAV)
 	{
 		toInsert.emplace_back(OPCODE_MOV + (5 << 24));
 		toInsert.emplace_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
@@ -8032,7 +9119,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 				//clear ins length
 				*((*pShaderBytecodeOut).data() + (it->ins_index + *p_extra_tokens)) &= ~0x7f000000;
 				*((*pShaderBytecodeOut).data() + (it->ins_index + *p_extra_tokens)) |= (((it->ins_length + diff) << 24) & 0x7f000000);
-	
+
 			}
 			*((*pShaderBytecodeOut).data() + (it->op_index + *p_extra_tokens)) = ((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_Z << 6)) << 4) & 0x00000ff0));
 			*((*pShaderBytecodeOut).data() + (it->op_index + 1 + *p_extra_tokens)) = tempIndex + 3;
@@ -8105,119 +9192,6 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, uint32_
 	}
 	return true;
 }
-void ToInsertHud(vector<uint32_t> *p_to_insert, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg)
-{
-	if (RTArrayReg >= 0)
-	{
-		p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
-		p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
-		p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
-		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-		p_to_insert->push_back(tempIndex + 1);
-		p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
-		p_to_insert->push_back(0);
-		p_to_insert->push_back(0);
-		p_to_insert->push_back(0);
-		p_to_insert->push_back(0);
-		p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
-		p_to_insert->push_back(stereo_reg);
-
-		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
-		p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-		p_to_insert->push_back(RTArrayReg);
-		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-		p_to_insert->push_back(tempIndex + 1);
-	}
-
-	//p_to_insert->push_back(OPCODE_MOVC + (13 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	//p_to_insert->push_back(per_eye_reg);
-	//p_to_insert->push_back(0);
-	//p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
-	//p_to_insert->push_back(eye_agnostic_reg);
-	//p_to_insert->push_back(0);
-	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	//p_to_insert->push_back(eye_agnostic_reg);
-	//p_to_insert->push_back(0);
-	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
-	p_to_insert->push_back((2 & 0x0000003f) | ((1 << 6) & 0x000007C0) | ((1 << 31) & 0x80000000));
-	p_to_insert->push_back((3 & 0x0000003f) | ((5 << (0 * 4 + 6))) | ((5 << (1 * 4 + 6))) | ((5 << (2 * 4 + 6))) | ((5 << (3 * 4 + 6))));
-	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	p_to_insert->push_back(tempIndex + 1);
-	p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (2 & 0x00000003));
-	p_to_insert->push_back(1);
-	p_to_insert->push_back(0);
-	p_to_insert->push_back(0);
-	p_to_insert->push_back(0);
-	p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	p_to_insert->push_back(stereo_reg);
-
-	p_to_insert->push_back(OPCODE_ADD + (7 << 24));
-	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	p_to_insert->push_back(tempIndex);
-	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
-	p_to_insert->push_back(tempIndex);
-	p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
-	p_to_insert->push_back(tempIndex + 1);
-
-	//p_to_insert->push_back(OPCODE_MAD + (9 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex);
-
-	//p_to_insert->push_back(OPCODE_ADD + (9 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((1 << 31) & 0x80000000) | ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-	//p_to_insert->push_back((1 & 0x0000003f) | ((1 << 6) & 0x00003fc0));
-	//p_to_insert->push_back(eye_agnostic_reg);
-	//p_to_insert->push_back(0);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex);
-
-	//p_to_insert->push_back(OPCODE_MAD + (10 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Y) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-	//p_to_insert->push_back(per_eye_reg);
-	//p_to_insert->push_back(0);
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-	//p_to_insert->push_back(tempIndex);
-
-	//p_to_insert->push_back(OPCODE_NE + (7 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_IMMEDIATE32 << 12) & 0x000ff000) | (1 & 0x00000003));
-	//p_to_insert->push_back(0x3F800000);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_W << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex);
-
-	//p_to_insert->push_back(OPCODE_MOVC + (9 << 24));
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
-	//p_to_insert->push_back(tempIndex);
-	//p_to_insert->push_back((((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030)));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Y << 4) & 0x00000030));
-	//p_to_insert->push_back(tempIndex + 1);
-	//p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
-	//p_to_insert->push_back(tempIndex + 1);
-
-	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
-	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
-	p_to_insert->push_back(positionIndex);
-	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
-	p_to_insert->push_back(tempIndex);
-}
 void ToInsert(vector<uint32_t> *p_to_insert, vector<uint32_t> *p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg)
 {
 	p_to_insert->push_back(OPCODE_LD | ((1 << 31) & 0x80000000) + (12 << 24));
@@ -8235,11 +9209,11 @@ void ToInsert(vector<uint32_t> *p_to_insert, vector<uint32_t> *p_to_insert_auto_
 
 	if (RTArrayReg >= 0)
 	{
-	/*	p_to_insert->push_back(OPCODE_FTOI + (5 << 24));
-		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
-		p_to_insert->push_back(tempIndex + 2);
-		p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
-		p_to_insert->push_back(tempIndex + 2);*/
+		/*	p_to_insert->push_back(OPCODE_FTOI + (5 << 24));
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_Z) << 4) & 0x000000f0));
+			p_to_insert->push_back(tempIndex + 2);
+			p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_Z << 4) & 0x00000030));
+			p_to_insert->push_back(tempIndex + 2);*/
 
 		p_to_insert->push_back(OPCODE_MOV + (5 << 24));
 		p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
@@ -8462,7 +9436,7 @@ void ToInsert(vector<uint32_t> *p_to_insert, vector<uint32_t> *p_to_insert_auto_
 		p_to_insert_auto_scissor->push_back(tempIndex);
 
 	}
-	
+
 	p_to_insert->push_back(OPCODE_MAD + (9 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X) << 4) & 0x000000f0));
 	p_to_insert->push_back(tempIndex + 1);
@@ -8496,7 +9470,7 @@ void ToInsert(vector<uint32_t> *p_to_insert, vector<uint32_t> *p_to_insert_auto_
 	p_to_insert->push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((2 << 2) & 0x0000000c) | ((OPERAND_4_COMPONENT_X << 4) & 0x00000030));
 	p_to_insert->push_back(tempIndex);
 
-	
+
 	p_to_insert->push_back(OPCODE_MOV + (5 << 24));
 	p_to_insert->push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
 	p_to_insert->push_back(positionIndex);
@@ -8568,7 +9542,7 @@ void ToInsertReplacement(vector<uint32_t> *p_to_insert, int RTArrayReg, bool ste
 //
 //	return true;
 //}
-void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int32_t* pExtra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
+void InsertBytes(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int32_t * pExtra_tokens, int64_t origPos, vector<uint32_t>*p_to_insert)
 {
 	uint64_t insertPos = origPos + *pExtra_tokens;
 	LogDebug("Direct Mode Patching - insertPos - %zu \n", insertPos);
@@ -8587,12 +9561,12 @@ void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSi
 		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
 	}
 }
-void InsertBytes(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, int32_t extra_tokens, int64_t origPos, vector<uint32_t>* p_to_insert)
+void InsertBytes(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, int32_t extra_tokens, int64_t origPos, vector<uint32_t>*p_to_insert)
 {
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 }
-bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
+bool PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
 {
 	int32_t extra_tokens = 0;
 	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber, containsTexture2DUAV, vPosReg))
@@ -8657,11 +9631,12 @@ bool PatchRasterizerShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_
 //
 //	return true;
 //}
-bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *pShaderBytecodeOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
 {
 	int32_t extra_tokens = 0;
+	int32_t extra_tokens_hud = 0;
 	int32_t extra_tokens_auto_scissor = 0;
-	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg))
+	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_hud, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress))
 		return false;
 	//if (pShaderBytecodeOutHud)
 		//InsertBytes(pShaderBytecodeOutHud, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert_hud);
@@ -8679,10 +9654,45 @@ bool PatchRasterizerShader(ShaderByteCode *pShaderBytecodeOut, ShaderByteCode *p
 		*offset += extra_bytes;
 		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
 	}
-	
+
+	if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size())
+	{
+		*(pShaderBytecodeOutHud->begin() + ui32ShaderLengthi) += extra_tokens_hud;
+
+		LogDebug("Direct Mode Patching - extra_tokens_hud - %i \n", extra_tokens_hud);
+		int32_t extra_bytes = (extra_tokens_hud * 4);
+		LogDebug("Direct Mode Patching - extra_bytes - %i \n", extra_bytes);
+		*(pShaderBytecodeOutHud->begin() + shaderChunkHeaderSizei) += extra_bytes;
+		for (auto it = begin(*pChunk_offsets); it != end(*pChunk_offsets); ++it) {
+			uint32_t* offset = (pShaderBytecodeOutHud->begin() + (*it))._Ptr;
+			*offset += extra_bytes;
+			LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
+		}
+	}
+
 	return true;
 }
-bool PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+{
+	int32_t extra_tokens = 0;
+	if (!_PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+		return false;
+
+	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
+
+	LogDebug("Direct Mode Patching - extra_tokens - %i \n", extra_tokens);
+	int32_t extra_bytes = (extra_tokens * 4);
+	LogDebug("Direct Mode Patching - extra_bytes - %i \n", extra_bytes);
+	*(pShaderBytecodeOut->begin() + shaderChunkHeaderSizei) += extra_bytes;
+	for (auto it = begin(*pChunk_offsets); it != end(*pChunk_offsets); ++it) {
+		uint32_t* offset = (pShaderBytecodeOut->begin() + (*it))._Ptr;
+		*offset += extra_bytes;
+		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
+	}
+
+	return true;
+}
+bool PatchGSShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
 {
 	int32_t extra_tokens = 0;
 	int32_t extra_tokens_auto_scissor = 0;
@@ -8717,10 +9727,10 @@ bool PatchGSShader(ShaderByteCode* pShaderBytecodeOut, ShaderByteCode* pShaderBy
 	//		LogDebug("Direct Mode Patching - Chunk_offsets - %i \n", *offset);
 	//	}
 	//}
-	
+
 	return true;
 }
-bool PatchShaderAutoScissorPS(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, bool vPosDef, uint32_t *svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchShaderAutoScissorPS(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, bool vPosDef, uint32_t * svgInputs)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	int32_t extra_tokens = 0;
 	int32_t insertPos = -1;
@@ -8730,7 +9740,7 @@ bool PatchShaderAutoScissorPS(ShaderByteCode *pShaderBytecodeOut, int64_t shader
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, insertPos, &to_insert);
 	return true;
 }
-bool PatchShaderAutoScissor(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, int inputVPosReg, int *pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool PatchShaderAutoScissor(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, UINT vPosReg, int inputVPosReg, int* pOutputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	int32_t extra_tokens = 0;
 	int64_t insertPos = -1;
@@ -8739,7 +9749,7 @@ bool PatchShaderAutoScissor(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 		return false;
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, insertPos, &to_insert);
 }
-bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool PatchGeometryShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereoReg, int per_context_reg, bool stereoTransform, int maxTransform, bool containsTexture2DUAV, int vPosReg)
 {
 	int32_t extra_tokens = 0;
 	if (!_PatchGeometryShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, &extra_tokens, RTArrayReg, stereoReg, per_context_reg, stereoTransform, maxTransform, containsTexture2DUAV, vPosReg))
@@ -8758,7 +9768,7 @@ bool PatchGeometryShaderReplacement(ShaderByteCode* pShaderBytecodeOut, int64_t 
 	}
 	return true;
 }
-bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, const wchar_t *shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, const wchar_t* shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -8788,13 +9798,13 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 			if (!_PatchShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &to_insert, per_context_reg, containsTexture2DUAV))
 				return false;
 		}
-		
+
 		if (extra_tokens != 0 || to_insert.size() > 0)// {
 			//if (to_insert.size() > 0)
-				InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
-			//else
-				//*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
-		//}
+			InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
+		//else
+			//*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
+	//}
 	}
 	//else {
 		//if (!PatchHullDomainShader(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, pui32FirstToken, pui32CurrentToken, stereo_reg, &extra_tokens, &to_insert, &retPos))
@@ -8870,14 +9880,14 @@ bool PatchShaderReplacement(ShaderByteCode *pShaderBytecodeOut, int64_t shaderCh
 //	}
 //	return true;
 //}
-bool PatchD3D11SignatureAutoScissor(ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32i, int Num, const int minPrec, const int streams,  UINT vsVPosIndex, std::vector<output_param> *pVSOutputSignature, bool vPos, uint32_t svgInputs)
+bool PatchD3D11SignatureAutoScissor(ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32i, int Num, const int minPrec, const int streams, UINT vsVPosIndex, std::vector<output_param> *pVSOutputSignature, bool vPos, uint32_t svgInputs)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
-	uint32_t *pui32 = pShaderBytecodeOutAutoScissor->data() + pui32i;
+	uint32_t* pui32 = pShaderBytecodeOutAutoScissor->data() + pui32i;
 	//chunck size
 	uint32_t prev_chuncksize = *(pShaderBytecodeOutAutoScissor->data() + shaderChunkHeaderSizei);
-	
+
 	uint32_t num_tokens_per_element = 6;
 	uint32_t num_extra_elements = 1;
 	uint32_t reg_token_offset = 4;
@@ -8892,20 +9902,20 @@ bool PatchD3D11SignatureAutoScissor(ShaderByteCode *pShaderBytecodeOutAutoScisso
 
 	pui32++;
 	pui32++;
-	
+
 	uint32_t insertPosi = pui32 - pShaderBytecodeOutAutoScissor->data();
 	uint32_t firstOffset = prevNumElements > 0 ? *pui32 : 8;
 
 	if (streams)
 	{
-		num_tokens_per_element ++;
+		num_tokens_per_element++;
 		reg_token_offset++;
 		sys_value_offset++;
 		mask_offset++;
 	}
 
 	if (minPrec)
-		num_tokens_per_element ++;
+		num_tokens_per_element++;
 
 	uint32_t num_extra_bytes = num_tokens_per_element * num_extra_elements * 4;
 	for (uint32_t i = 0; i < nonSVGNum; ++i)
@@ -8966,7 +9976,7 @@ bool PatchD3D11SignatureAutoScissor(ShaderByteCode *pShaderBytecodeOutAutoScisso
 		for (UINT i = nonSVGNum; i <= vsVPosIndex; i++)
 		{
 			LogDebug("Direct Mode Patching - i - %i \n", i);
-			output_param *param = &(*pVSOutputSignature)[i];
+			output_param* param = &(*pVSOutputSignature)[i];
 
 			if (streams)
 				to_insert.push_back(0);
@@ -9032,15 +10042,16 @@ bool PatchD3D11SignatureAutoScissor(ShaderByteCode *pShaderBytecodeOutAutoScisso
 		InsertBytes(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, &_extra_tokens, insertPosi, &to_insert);
 		//*(pShaderBytecodeOutAutoScissor->data() + shaderChunkHeaderSizei) += (num_extra_bytes + 4);
 		to_insert.clear();
-	}else
+	}
+	else
 		InsertBytes(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, insertPosi, &to_insert_p);
-		
+
 	to_insert.push_back((uint32_t)'P');
 	//to_insert.push_back((uint32_t)'P');
 
 	int32_t __extra_tokens = 0;
 	InsertBytes(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, &__extra_tokens, shaderChunkHeaderSizei + firstOffset / 4 + extra_tokens + _extra_tokens + 1, &to_insert);
-	
+
 	//to_insert.clear();
 	//for (UINT i = Num; i <= vsVPosReg; i++)
 	//{
@@ -9063,11 +10074,66 @@ bool PatchD3D11SignatureAutoScissor(ShaderByteCode *pShaderBytecodeOutAutoScisso
 	}
 	return true;
 }
-bool PatchD3D11OutputSignatureRTArrayIndex(ShaderByteCode *pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32Outputsi, int NumOutputs, const int minPrec, const int streams, int RTArrayIndex)
+//bool PatchD3D11InputSignatureHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, uint32_t pui32Inputsi, int NumInputs, const int minPrec, const int streams, int VertexIDIndex)
+//{
+//	int32_t extra_tokens = 0;
+//	vector<uint32_t> to_insert;
+//	uint32_t* pui32Inputs = pShaderBytecodeOut->data() + pui32Inputsi;
+//	//chunck size
+//	uint32_t prev_chuncksize = *(pShaderBytecodeOut->data() + shaderChunkHeaderSizei);
+//	//element count
+//	//uint32_t prev_element_count = *pui32Outputs;
+//
+//	*pui32Inputs += 1;
+//
+//	pui32Inputs++;
+//	pui32Inputs++;
+//
+//	uint32_t num_element_tokens = 6;
+//	if (streams)
+//		num_element_tokens++;
+//
+//	if (minPrec)
+//		num_element_tokens++;
+//
+//	//first element
+//	//uint32_t *pFirstElement = pui32Inputs;
+//
+//	for (uint32_t i = 0; i < NumInputs; ++i)
+//	{
+//		*(pui32Inputs + streams) += (num_element_tokens * 4);
+//		//if (i < prev_element_count - 1)
+//		pui32Inputs += num_element_tokens;
+//	}
+//
+//	if (streams)
+//		to_insert.push_back(0);
+//	to_insert.push_back(prev_chuncksize + (num_element_tokens * 4));
+//	to_insert.push_back(0);
+//	to_insert.push_back(NAME_VERTEX_ID);
+//	to_insert.push_back(1);
+//	to_insert.push_back(VertexIDIndex);
+//	to_insert.push_back((1 & 0x7F) | ((14 << 8) & 0x7F00));
+//	if (minPrec)
+//		to_insert.push_back(0);
+//
+//	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, pui32Inputs - pShaderBytecodeOut->data(), &to_insert);
+//
+//	to_insert.clear();
+//	to_insert.push_back((uint32_t)'V');
+//
+//
+//	int32_t _extra_tokens = 0;
+//	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &_extra_tokens, shaderChunkHeaderSizei + (prev_chuncksize / 4) + extra_tokens + 1, &to_insert);
+//
+//
+//	return true;
+//}
+bool PatchD3D11OutputSignatureRTArrayIndex(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32Outputsi, int NumOutputs, const int minPrec, const int streams, int RTArrayIndex)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
-	uint32_t *pui32Outputs = pShaderBytecodeOut->data() + pui32Outputsi;
+	uint32_t* pui32Outputs = pShaderBytecodeOut->data() + pui32Outputsi;
 	//chunck size
 	uint32_t prev_chuncksize = *(pShaderBytecodeOut->data() + shaderChunkHeaderSizei);
 	//element count
@@ -9080,7 +10146,7 @@ bool PatchD3D11OutputSignatureRTArrayIndex(ShaderByteCode *pShaderBytecodeOut, i
 	uint32_t num_element_tokens = 6;
 	if (streams)
 		num_element_tokens++;
-	
+
 	if (minPrec)
 		num_element_tokens++;
 
@@ -9117,14 +10183,14 @@ bool PatchD3D11OutputSignatureRTArrayIndex(ShaderByteCode *pShaderBytecodeOut, i
 	return true;
 
 }
-bool PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(ShaderByteCode *pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32Outputsi, int NumOutputs, const int minPrec, const int streams, int RTArrayIndex)
+bool PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, uint32_t pui32Outputsi, int NumOutputs, const int minPrec, const int streams, int RTArrayIndex)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
-	uint32_t *pui32Outputs = pShaderBytecodeOutAutoScissor->data() + pui32Outputsi;
+	uint32_t* pui32Outputs = pShaderBytecodeOutAutoScissor->data() + pui32Outputsi;
 	//chunck size
 	uint32_t prev_chuncksize = *(pShaderBytecodeOutAutoScissor->data() + shaderChunkHeaderSizei);
-	
+
 	uint32_t num_tokens_per_element = 6;
 	uint32_t num_extra_elements = 2;
 	uint32_t reg_token_offset = 4;
@@ -9136,14 +10202,14 @@ bool PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(ShaderByteCode *pShader
 
 	if (streams)
 	{
-		num_tokens_per_element ++;
+		num_tokens_per_element++;
 		reg_token_offset++;
 	}
 
 	if (minPrec)
-		num_tokens_per_element ++;
+		num_tokens_per_element++;
 
-	uint32_t *pInsertPos = pui32Outputs;
+	uint32_t* pInsertPos = pui32Outputs;
 	uint32_t firstOffset = *pInsertPos;
 	uint32_t extra_bytes = num_extra_elements * num_tokens_per_element * 4;
 	for (uint32_t i = 0; i < NumOutputs; ++i)
@@ -9211,21 +10277,21 @@ bool PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(ShaderByteCode *pShader
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiInputSignature, int64_t * p_shaderChunkHeaderSizeiInputSignature1, int64_t * p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32Inputs, uint32_t * *ppui32Inputs1, uint32_t * pNumInputs, uint32_t * pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
 	//int64_t shaderChunkHeaderSizei;
-	DXBCChunkHeader *pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
 
-	DXBCChunkHeader *pShaderChunkHeaderInputSignature = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderInputSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature1 = nullptr;
 
 	//DXBCChunkHeader *pShaderChunkHeaderOutputSignature = nullptr;
 	//DXBCChunkHeader *pShaderChunkHeaderOutputSignature1 = nullptr;
 	//DXBCChunkHeader *pShaderChunkHeaderOutputSignatureStream = nullptr;
 	//vector<int64_t> chunk_offsets;
-	DXBCContainerHeader *pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
 	uint32_t i;
 	uint32_t chunkCount;
 	uint32_t* chunkOffsets;
@@ -9321,21 +10387,21 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiInputSignature, int64_t *p_shaderChunkHeaderSizeiInputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignature, int64_t *p_shaderChunkHeaderSizeiOutputSignature1, int64_t *p_shaderChunkHeaderSizeiOutputSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_output_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t *pNumInputs, uint32_t *pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiInputSignature, int64_t * p_shaderChunkHeaderSizeiInputSignature1, int64_t * p_shaderChunkHeaderSizeiOutputSignature, int64_t * p_shaderChunkHeaderSizeiOutputSignature1, int64_t * p_shaderChunkHeaderSizeiOutputSignatureStream, int64_t * p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_input_signature, vector<int64_t> *p_chunk_offsets_after_output_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32Outputs, uint32_t * *ppui32Outputs1, uint32_t * *ppui32OutputsStream, uint32_t * pNumOutputs, uint32_t * pNumOutputs1, uint32_t * pNumOutputsStream, uint32_t * *ppui32Inputs, uint32_t * *ppui32Inputs1, uint32_t * pNumInputs, uint32_t * pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
 	//int64_t shaderChunkHeaderSizei;
-	DXBCChunkHeader *pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
 
-	DXBCChunkHeader *pShaderChunkHeaderInputSignature = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderInputSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature1 = nullptr;
 
-	DXBCChunkHeader *pShaderChunkHeaderOutputSignature = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderOutputSignature1 = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderOutputSignatureStream = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignatureStream = nullptr;
 	//vector<int64_t> chunk_offsets;
-	DXBCContainerHeader *pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
 	uint32_t i;
 	uint32_t chunkCount;
 	uint32_t* chunkOffsets;
@@ -9431,17 +10497,143 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_shaderChunkHeaderSizeiSignature, int64_t *p_shaderChunkHeaderSizeiSignature1, int64_t *p_shaderChunkHeaderSizeiSignatureStream, int64_t *p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t *p_ui32ShaderLengthi, uint32_t *p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t *pui32MajorVersion, uint32_t *pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t *pNumOutputs, uint32_t *pNumOutputs1, uint32_t *pNumOutputsStream, std::vector<unsigned int> *pChunkOrder)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiInputSignature, int64_t * p_shaderChunkHeaderSizeiInputSignature1, int64_t * p_shaderChunkHeaderSizeiOutputSignature, int64_t * p_shaderChunkHeaderSizeiOutputSignature1, int64_t * p_shaderChunkHeaderSizeiOutputSignatureStream, int64_t * p_shaderChunkHeaderSizeiShader, vector<int64_t>*p_chunk_offsets_after_input_signature, vector<int64_t>*p_chunk_offsets_after_output_signature, vector<int64_t>*p_chunk_offsets_after_shader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32Outputs, uint32_t * *ppui32Outputs1, uint32_t * *ppui32OutputsStream, uint32_t * pNumOutputs, uint32_t * pNumOutputs1, uint32_t * pNumOutputsStream, uint32_t * *ppui32Inputs, uint32_t * *ppui32Inputs1, uint32_t * pNumInputs, uint32_t * pNumInputs1, std::vector<unsigned int> *pChunkOrder)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+{
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderInputSignature1 = nullptr;
+
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderOutputSignatureStream = nullptr;
+	//vector<int64_t> chunk_offsets;
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	uint32_t i;
+	uint32_t chunkCount;
+	uint32_t* chunkOffsets;
+	uint32_t* shaderChunk = 0;
+	chunkOffsets = (uint32_t*)(pHeader + 1);
+	chunkCount = pHeader->chunkCount;
+	for (i = 0; i < chunkCount; ++i)
+	{
+		uint32_t offset = chunkOffsets[i];
+		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+		switch (chunk->fourcc)
+		{
+		case FOURCC_ISGN:
+		{
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderInputSignature = chunk;
+			*ppui32Inputs = (uint32_t*)(chunk + 1);
+			*pNumInputs = **ppui32Inputs;
+			if (pShaderChunkHeaderOutputSignature || pShaderChunkHeaderOutputSignature1 || pShaderChunkHeaderOutputSignatureStream)
+				p_chunk_offsets_after_output_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		}
+		case FOURCC_ISG1:
+		{
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderInputSignature1 = chunk;
+			*ppui32Inputs1 = (uint32_t*)(chunk + 1);
+			*pNumInputs1 = **ppui32Inputs1;
+			if (pShaderChunkHeaderOutputSignature || pShaderChunkHeaderOutputSignature1 || pShaderChunkHeaderOutputSignatureStream)
+				p_chunk_offsets_after_output_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		}
+		case FOURCC_OSGN:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderOutputSignature = chunk;
+			*ppui32Outputs = (uint32_t*)(chunk + 1);
+			*pNumOutputs = **ppui32Outputs;
+			if (pShaderChunkHeaderInputSignature || pShaderChunkHeaderInputSignature1)
+				p_chunk_offsets_after_input_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_OSG1:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderOutputSignature1 = chunk;
+			*ppui32Outputs1 = (uint32_t*)(chunk + 1);
+			*pNumOutputs1 = **ppui32Outputs1;
+			if (pShaderChunkHeaderInputSignature || pShaderChunkHeaderInputSignature1)
+				p_chunk_offsets_after_input_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_OSG5:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderOutputSignatureStream = chunk;
+			*ppui32OutputsStream = (uint32_t*)(chunk + 1);
+			*pNumOutputsStream = **ppui32OutputsStream;
+			if (pShaderChunkHeaderInputSignature || pShaderChunkHeaderInputSignature1)
+				p_chunk_offsets_after_input_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_SHDR:
+		case FOURCC_SHEX:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			if (pShaderChunkHeaderInputSignature || pShaderChunkHeaderInputSignature1)
+				p_chunk_offsets_after_input_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderOutputSignature || pShaderChunkHeaderOutputSignature1 || pShaderChunkHeaderOutputSignatureStream)
+				p_chunk_offsets_after_output_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			pShaderChunkHeaderShader = chunk;
+			shaderChunk = (uint32_t*)(chunk + 1);
+			break;
+		default:
+		{
+			if (pShaderChunkHeaderInputSignature || pShaderChunkHeaderInputSignature1)
+				p_chunk_offsets_after_input_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderOutputSignature || pShaderChunkHeaderOutputSignature1 || pShaderChunkHeaderOutputSignatureStream)
+				p_chunk_offsets_after_output_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
+			break;
+		}
+		}
+	}
+	if (!shaderChunk)
+		return false;
+
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
+	*p_prevShaderLength = shaderChunk[1];
+
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
+
+	*p_shaderChunkHeaderSizeiInputSignature = (&pShaderChunkHeaderInputSignature->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiInputSignature1 = (&pShaderChunkHeaderInputSignature1->size - pShaderBytecodeOut->data());
+
+	*p_shaderChunkHeaderSizeiOutputSignature = (&pShaderChunkHeaderOutputSignature->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiOutputSignature1 = (&pShaderChunkHeaderOutputSignature1->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiOutputSignatureStream = (&pShaderChunkHeaderOutputSignatureStream->size - pShaderBytecodeOut->data());
+
+	return true;
+}
+bool PatchD3D11ShaderDirectMode(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiSignature, int64_t * p_shaderChunkHeaderSizeiSignature1, int64_t * p_shaderChunkHeaderSizeiSignatureStream, int64_t * p_shaderChunkHeaderSizeiShader, vector<int64_t> *p_chunk_offsets_after_signature, vector<int64_t> *p_chunk_offsets_after_shader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32Outputs, uint32_t * *ppui32Outputs1, uint32_t * *ppui32OutputsStream, uint32_t * pNumOutputs, uint32_t * pNumOutputs1, uint32_t * pNumOutputsStream, std::vector<unsigned int> *pChunkOrder)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
 	//int64_t shaderChunkHeaderSizei;
-	DXBCChunkHeader *pShaderChunkHeaderShader = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderSignature = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderSignature1 = nullptr;
-	DXBCChunkHeader *pShaderChunkHeaderSignatureStream = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignatureStream = nullptr;
 	//vector<int64_t> chunk_offsets;
-	DXBCContainerHeader *pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
 	uint32_t i;
 	uint32_t chunkCount;
 	uint32_t* chunkOffsets;
@@ -9520,7 +10712,109 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode *pShaderBytecodeOut, int64_t *p_s
 	return true;
 
 }
-bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiShader, vector<int64_t>* p_chunk_offsets_after_shader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion)
+bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiSignature, int64_t* p_shaderChunkHeaderSizeiSignature1, int64_t* p_shaderChunkHeaderSizeiSignatureStream, int64_t* p_shaderChunkHeaderSizeiShader, vector<int64_t>* p_chunk_offsets_after_signature, vector<int64_t>* p_chunk_offsets_after_shader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t* pNumOutputs, uint32_t* pNumOutputs1, uint32_t* pNumOutputsStream, std::vector<unsigned int>* pChunkOrder, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t* pNumInputs, uint32_t* pNumInputs1)//, int *p_output_index)//, const wchar_t *shaderType, std::map<UINT, UINT> *pBound2DTextures, bool *pStereoTex, bool *pStereoRes, bool *pStereoUAV)
+{
+	//int64_t ui32ShaderLengthi;
+	//uint32_t* pui32FirstToken = nullptr;
+	//int64_t shaderChunkHeaderSizei;
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignatureStream = nullptr;
+
+	//vector<int64_t> chunk_offsets;
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	uint32_t i;
+	uint32_t chunkCount;
+	uint32_t* chunkOffsets;
+	uint32_t* shaderChunk = 0;
+	chunkOffsets = (uint32_t*)(pHeader + 1);
+	chunkCount = pHeader->chunkCount;
+	for (i = 0; i < chunkCount; ++i)
+	{
+		uint32_t offset = chunkOffsets[i];
+		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+		switch (chunk->fourcc)
+		{
+		case FOURCC_ISGN:
+		{
+			*ppui32Inputs = (uint32_t*)(chunk + 1);
+			*pNumInputs = **ppui32Inputs;
+			break;
+		}
+		case FOURCC_ISG1:
+		{
+			*ppui32Inputs1 = (uint32_t*)(chunk + 1);
+			*pNumInputs1 = **ppui32Inputs1;
+			break;
+		}
+		case FOURCC_OSGN:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderSignature = chunk;
+			*ppui32Outputs = (uint32_t*)(chunk + 1);
+			*pNumOutputs = **ppui32Outputs;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_OSG1:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderSignature1 = chunk;
+			*ppui32Outputs1 = (uint32_t*)(chunk + 1);
+			*pNumOutputs1 = **ppui32Outputs1;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_OSG5:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			pShaderChunkHeaderSignatureStream = chunk;
+			*ppui32OutputsStream = (uint32_t*)(chunk + 1);
+			*pNumOutputsStream = **ppui32OutputsStream;
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			break;
+		case FOURCC_SHDR:
+		case FOURCC_SHEX:
+			pChunkOrder->emplace_back(chunk->fourcc);
+			if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
+				p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			pShaderChunkHeaderShader = chunk;
+			shaderChunk = (uint32_t*)(chunk + 1);
+			break;
+		default:
+			if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
+				p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			if (pShaderChunkHeaderShader)
+				p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
+			break;
+		}
+	}
+	if (!shaderChunk)
+		return false;
+
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
+	*p_prevShaderLength = shaderChunk[1];
+
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+
+	//*ppui32CurrentToken++;//Move to shader length
+	//*ppui32CurrentToken++;//Move to after shader length (usually a declaration)
+	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignature = (&pShaderChunkHeaderSignature->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignature1 = (&pShaderChunkHeaderSignature1->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignatureStream = (&pShaderChunkHeaderSignatureStream->size - pShaderBytecodeOut->data());
+
+	return true;
+
+}
+bool PatchD3D11ShaderDirectMode(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiShader, vector<int64_t>*p_chunk_offsets_after_shader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion)
 {
 
 	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
@@ -9583,7 +10877,109 @@ bool PatchD3D11ShaderDirectMode(ShaderByteCode* pShaderBytecodeOut, int64_t* p_s
 	return true;
 
 }
-bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiSignature, int64_t* p_shaderChunkHeaderSizeiSignature1, int64_t* p_shaderChunkHeaderSizeiSignatureStream, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t** ppui32ResDef, uint32_t* pNumOutputs, uint32_t* pNumOutputs1, uint32_t* pNumOutputsStream, uint32_t* pNumResDef)
+bool InputOutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiSignature, int64_t* p_shaderChunkHeaderSizeiSignature1, int64_t* p_shaderChunkHeaderSizeiSignatureStream, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Outputs, uint32_t** ppui32Outputs1, uint32_t** ppui32OutputsStream, uint32_t** ppui32ResDef, uint32_t* pNumOutputs, uint32_t* pNumOutputs1, uint32_t* pNumOutputsStream, uint32_t* pNumResDef, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t* pNumInputs, uint32_t* pNumInputs1)
+{
+	//int64_t ui32ShaderLengthi;
+	//uint32_t* pui32FirstToken = nullptr;
+	//int64_t shaderChunkHeaderSizei;
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignature1 = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderSignatureStream = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderResDef = nullptr;
+
+	//vector<int64_t> chunk_offsets;
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	uint32_t i;
+	uint32_t chunkCount;
+	uint32_t* chunkOffsets;
+	uint32_t* shaderChunk = 0;
+	chunkOffsets = (uint32_t*)(pHeader + 1);
+	chunkCount = pHeader->chunkCount;
+	for (i = 0; i < chunkCount; ++i)
+	{
+		uint32_t offset = chunkOffsets[i];
+		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+		switch (chunk->fourcc)
+		{
+		case FOURCC_RDEF:
+			pShaderChunkHeaderResDef = chunk;
+			*ppui32ResDef = (uint32_t*)(chunk + 1);
+			*pNumResDef = **ppui32ResDef;
+			break;
+		case FOURCC_ISGN:
+		{
+			*ppui32Inputs = (uint32_t*)(chunk + 1);
+			*pNumInputs = **ppui32Inputs;
+			break;
+		}
+		case FOURCC_ISG1:
+		{
+			*ppui32Inputs1 = (uint32_t*)(chunk + 1);
+			*pNumInputs1 = **ppui32Inputs1;
+			break;
+		}
+		case FOURCC_OSGN:
+		{
+			pShaderChunkHeaderSignature = chunk;
+			*ppui32Outputs = (uint32_t*)(chunk + 1);
+			*pNumOutputs = **ppui32Outputs;
+			break;
+		}
+		case FOURCC_OSG1:
+		{
+			pShaderChunkHeaderSignature1 = chunk;
+			*ppui32Outputs1 = (uint32_t*)(chunk + 1);
+			*pNumOutputs1 = **ppui32Outputs1;
+			break;
+		}
+		case FOURCC_OSG5:
+			pShaderChunkHeaderSignatureStream = chunk;
+			*ppui32OutputsStream = (uint32_t*)(chunk + 1);
+			*pNumOutputsStream = **ppui32OutputsStream;
+			break;
+		case FOURCC_SHDR:
+		case FOURCC_SHEX:
+		{
+			//if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
+			//	p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+			pShaderChunkHeaderShader = chunk;
+			shaderChunk = (uint32_t*)(chunk + 1);
+			break;
+		}
+		default:
+		{
+			//if (pShaderChunkHeaderSignature || pShaderChunkHeaderSignature1 || pShaderChunkHeaderSignatureStream)
+		//		p_chunk_offsets_after_signature->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+	//		if (pShaderChunkHeaderShader)
+			///	p_chunk_offsets_after_shader->push_back(&chunkOffsets[i] - pShaderBytecodeOut->data());
+		//	LogDebug("Direct Mode Patching - orig chunk offsets %i \n", chunkOffsets[i]);
+			break;
+		}
+		}
+	}
+	if (!shaderChunk)
+		return false;
+
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
+	*p_prevShaderLength = shaderChunk[1];
+
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignature = (&pShaderChunkHeaderSignature->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignature1 = (&pShaderChunkHeaderSignature1->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiSignatureStream = (&pShaderChunkHeaderSignatureStream->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiResDef = (&pShaderChunkHeaderResDef->size - pShaderBytecodeOut->data());
+	return true;
+}
+bool OutputSignatureAndResourceDef(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiSignature, int64_t * p_shaderChunkHeaderSizeiSignature1, int64_t * p_shaderChunkHeaderSizeiSignatureStream, int64_t * p_shaderChunkHeaderSizeiResDef, int64_t * p_shaderChunkHeaderSizeiShader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32Outputs, uint32_t * *ppui32Outputs1, uint32_t * *ppui32OutputsStream, uint32_t * *ppui32ResDef, uint32_t * pNumOutputs, uint32_t * pNumOutputs1, uint32_t * pNumOutputsStream, uint32_t * pNumResDef)
 {
 	//int64_t ui32ShaderLengthi;
 	//uint32_t* pui32FirstToken = nullptr;
@@ -9673,7 +11069,7 @@ bool OutputSignatureAndResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* 
 	return true;
 
 }
-bool ResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32ResDef, uint32_t* pNumResDef)
+bool ResourceDef(ShaderByteCode * pShaderBytecodeOut, int64_t * p_shaderChunkHeaderSizeiResDef, int64_t * p_shaderChunkHeaderSizeiShader, int64_t * p_ui32ShaderLengthi, uint32_t * p_prevShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion, uint32_t * *ppui32ResDef, uint32_t * pNumResDef)
 {
 	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
 	DXBCChunkHeader* pShaderChunkHeaderResDef = nullptr;
@@ -9727,7 +11123,75 @@ bool ResourceDef(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeade
 	return true;
 
 }
-void PatchedShader(ShaderByteCode *pShaderBytecodeOut, SIZE_T *BytecodeLengthOut)
+bool ResourceDefInputSignature(ShaderByteCode* pShaderBytecodeOut, int64_t* p_shaderChunkHeaderSizeiResDef, int64_t* p_shaderChunkHeaderSizeiShader, int64_t* p_ui32ShaderLengthi, uint32_t* p_prevShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32ResDef, uint32_t* pNumResDef, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t* pNumInputs, uint32_t* pNumInputs1)
+{
+	DXBCChunkHeader* pShaderChunkHeaderShader = nullptr;
+	DXBCChunkHeader* pShaderChunkHeaderResDef = nullptr;
+
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	uint32_t i;
+	uint32_t chunkCount;
+	uint32_t* chunkOffsets;
+	uint32_t* shaderChunk = 0;
+	chunkOffsets = (uint32_t*)(pHeader + 1);
+	chunkCount = pHeader->chunkCount;
+	for (i = 0; i < chunkCount; ++i)
+	{
+		uint32_t offset = chunkOffsets[i];
+		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+		switch (chunk->fourcc)
+		{
+		case FOURCC_RDEF:
+			pShaderChunkHeaderResDef = chunk;
+			*ppui32ResDef = (uint32_t*)(chunk + 1);
+			*pNumResDef = **ppui32ResDef;
+			break;
+		case FOURCC_ISGN:
+		{
+			*ppui32Inputs = (uint32_t*)(chunk + 1);
+			*pNumInputs = **ppui32Inputs;
+			break;
+		}
+		case FOURCC_ISG1:
+		{
+			*ppui32Inputs1 = (uint32_t*)(chunk + 1);
+			*pNumInputs1 = **ppui32Inputs1;
+			break;
+		}
+		case FOURCC_SHDR:
+		case FOURCC_SHEX:
+		{
+			pShaderChunkHeaderShader = chunk;
+			shaderChunk = (uint32_t*)(chunk + 1);
+			break;
+		}
+		default:
+		{
+			break;
+		}
+		}
+	}
+	if (!shaderChunk)
+		return false;
+
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_ui32ShaderLengthi = &shaderChunk[1] - pShaderBytecodeOut->data();
+	*p_prevShaderLength = shaderChunk[1];
+
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+	LogDebug("Direct Mode Patching - ui32ShaderLength = %u \n", *p_prevShaderLength);
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_shaderChunkHeaderSizeiShader = (&pShaderChunkHeaderShader->size - pShaderBytecodeOut->data());
+	*p_shaderChunkHeaderSizeiResDef = (&pShaderChunkHeaderResDef->size - pShaderBytecodeOut->data());
+
+	return true;
+
+}
+void PatchedShader(ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut)
 {
 	*BytecodeLengthOut = pShaderBytecodeOut->size() * 4;
 	pShaderBytecodeOut->data()[6] = (uint32_t)*BytecodeLengthOut;
@@ -9739,7 +11203,7 @@ void PatchedShader(ShaderByteCode *pShaderBytecodeOut, SIZE_T *BytecodeLengthOut
 	pShaderBytecodeOut->data()[3] = hash[2];
 	pShaderBytecodeOut->data()[4] = hash[3];
 }
-bool InitByteCode(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut)
+bool InitByteCode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut)
 {
 	pShaderBytecodeOut->reserve(BytecodeLengthIn / 4);
 	const uint8_t* ptr = (uint8_t*)pShaderBytecodeIn;
@@ -9753,7 +11217,7 @@ bool InitByteCode(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, Shade
 	}
 	return true;
 }
-bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, UINT vPosReg, UINT vPosIndex, std::vector<output_param> *pVSOutputSignature, bool psVPos)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool AutoScissorPassthroughD3D11PS(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, UINT vPosReg, UINT vPosIndex, std::vector<output_param> *pVSOutputSignature, bool psVPos)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut)) {
 		LogDebug("Direct Mode Patching - failed to init byte code \n");
@@ -9791,7 +11255,7 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 		LogDebug("Direct Mode Patching -failed to parse bytecode \n");
 		return false;
 	}
-		
+
 	uint32_t svgInputs = 0;
 	if (pui32Inputs)
 	{
@@ -9815,7 +11279,7 @@ bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T Byteco
 
 	return true;
 }
-bool AutoScissorPassthroughD3D11(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, UINT vPosReg, UINT vPosIndex, std::vector<output_param> *pVSOutputSignature, int inputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool AutoScissorPassthroughD3D11(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, UINT vPosReg, UINT vPosIndex, std::vector<output_param> *pVSOutputSignature, int inputVPosReg)//, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	//if (shaderType[0] == 'p')
 		//return AutoScissorPassthroughD3D11PS(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut, BytecodeLengthOut, pExistingInputSignature, VSOutputSignatureStartIndex, pVSOutputSignature);
@@ -9913,7 +11377,7 @@ bool AutoScissorPassthroughD3D11(const void * pShaderBytecodeIn, SIZE_T Bytecode
 	return true;
 }
 
-bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, SIZE_T *BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -9962,13 +11426,13 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))
 						return false;
 					break;
 				default:
 					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
 						return false;
-					if (pShaderBytecodeOutHud)
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
 						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
 							return false;
 					if (pShaderBytecodeOutAutoScissor)
@@ -9987,13 +11451,13 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				default:
 					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
 						return false;
-					if (pShaderBytecodeOutHud)
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
 						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
 							return false;
 					if (pShaderBytecodeOutAutoScissor)
@@ -10012,13 +11476,13 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				default:
 					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
 						return false;
-					if (pShaderBytecodeOutHud)
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
 						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
 							return false;
 					if (pShaderBytecodeOutAutoScissor)
@@ -10036,7 +11500,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 			{
 			case FOURCC_SHDR:
 			case FOURCC_SHEX:
-				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 					return false;
 				break;
 			default:
@@ -10068,14 +11532,487 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void * pShaderBytecodeIn, SIZE_T
 	}
 
 	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
-	if (pShaderBytecodeOutHud)
+	if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
 		PatchedShader(pShaderBytecodeOutHud, BytecodeLengthOutHud);
 	if (pShaderBytecodeOutAutoScissor)
 		PatchedShader(pShaderBytecodeOutAutoScissor, BytecodeLengthOutAutoScissor);
 
 	return true;
 }
-bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, SIZE_T* BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDIndex, PosMatrixRelAddress* pPosMatrixRelAddress)
+{
+	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
+		return false;
+
+	int64_t shaderChunkHeaderSizeiShader;
+
+	int64_t shaderChunkHeaderSizeiOutputSignature;
+	int64_t shaderChunkHeaderSizeiOutputSignature1;
+	int64_t shaderChunkHeaderSizeiOutputSignatureStream;
+
+	vector<int64_t> chunk_offsets_after_output_signature;
+	vector<int64_t> chunk_offsets_after_shader;
+	int64_t ui32ShaderLengthi;
+	uint32_t prevShaderLength;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
+
+	uint32_t major_ver;
+	uint32_t minor_ver;
+
+	uint32_t* pui32Outputs = nullptr;
+	uint32_t* pui32Outputs1 = nullptr;
+	uint32_t* pui32OutputsStream = nullptr;
+
+	uint32_t NumOutputs;
+	uint32_t NumOutputs1;
+	uint32_t NumOutputsStream;
+
+	uint32_t pui32Outputsi;
+	uint32_t pui32Outputs1i;
+	uint32_t pui32OutputsStreami;
+
+	uint32_t NumInputs;
+	uint32_t NumInputs1;
+
+	uint32_t* pui32Inputs = nullptr;
+	uint32_t* pui32Inputs1 = nullptr;
+
+	uint32_t pui32Inputsi;
+	uint32_t pui32Inputs1i;
+
+	int64_t shaderChunkHeaderSizeiInputSignature;
+	int64_t shaderChunkHeaderSizeiInputSignature1;
+
+	vector<int64_t> chunk_offsets_after_input_signature;
+
+	std::vector<unsigned int> chunkOrder;
+
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1, &chunkOrder))
+		return false;
+
+	if (RTArrayIndex >= 0)
+	{
+		if (pui32Outputs)
+		{
+			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0) {
+						if (!PatchRasterizerShader(pShaderBytecodeOut, nullptr, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+							return false;
+						if (!PatchRasterizerShaderHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+							return false;
+					}
+					else {
+						if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+							return false;
+					}
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+							return false;
+					break;
+				default:
+					/*if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() == 0)
+						pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->end(), pShaderBytecodeOut->begin(), pShaderBytecodeOut->end());
+					if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDIndex))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDIndex))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+
+		if (pui32Outputs1)
+		{
+			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+						return false;
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+							return false;
+					break;
+				default:
+					/*if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() == 0)
+						pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->end(), pShaderBytecodeOut->begin(), pShaderBytecodeOut->end());
+					if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDIndex))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDIndex))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+
+		if (pui32OutputsStream)
+		{
+			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+						return false;
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+						return false;
+					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
+						if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOutHud, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+							return false;
+					if (pShaderBytecodeOutAutoScissor)
+						if (!PatchD3D11OutputSignatureAutoScissorAndRTArrayIndex(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+							return false;
+					break;
+				default:
+					/*if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() == 0)
+						pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->end(), pShaderBytecodeOut->begin(), pShaderBytecodeOut->end());
+					if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDIndex))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDIndex))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+	}
+	else
+	{
+		if (pui32Inputs)
+			pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+		if (pui32Inputs1)
+			pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+		for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+		{
+			switch (chunkOrder[i])
+			{
+			case FOURCC_SHDR:
+			case FOURCC_SHEX:
+				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					return false;
+				break;
+			case FOURCC_OSG1:
+			case FOURCC_OSG5:
+			case FOURCC_OSGN:
+				if (pShaderBytecodeOutAutoScissor)
+				{
+					if (pui32Outputs)
+					{
+						pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, 0, nullptr, true, 0))
+							return false;
+					}
+
+					if (pui32Outputs1)
+					{
+						pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, 0, nullptr, true, 0))
+							return false;
+					}
+
+					if (pui32OutputsStream)
+					{
+						pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
+						if (!PatchD3D11SignatureAutoScissor(pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, 0, nullptr, true, 0))
+							return false;
+					}
+				}
+				break;
+			default:
+				/*if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() == 0)
+					pShaderBytecodeOutHud->insert(pShaderBytecodeOutHud->end(), pShaderBytecodeOut->begin(), pShaderBytecodeOut->end());
+				if (pui32Inputs)
+				{
+					if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDIndex))
+						return false;
+				}
+				if (pui32Inputs1)
+				{
+					if (!PatchD3D11InputSignatureHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDIndex))
+						return false;
+				}*/
+				break;
+			}
+		}
+	}
+
+	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
+	if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0)
+		PatchedShader(pShaderBytecodeOutHud, BytecodeLengthOutHud);
+	if (pShaderBytecodeOutAutoScissor)
+		PatchedShader(pShaderBytecodeOutAutoScissor, BytecodeLengthOutAutoScissor);
+
+	return true;
+}
+bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+{
+	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
+		return false;
+
+	int64_t shaderChunkHeaderSizeiShader;
+
+	int64_t shaderChunkHeaderSizeiOutputSignature;
+	int64_t shaderChunkHeaderSizeiOutputSignature1;
+	int64_t shaderChunkHeaderSizeiOutputSignatureStream;
+
+	vector<int64_t> chunk_offsets_after_output_signature;
+	vector<int64_t> chunk_offsets_after_shader;
+	int64_t ui32ShaderLengthi;
+	uint32_t prevShaderLength;
+	uint32_t FirstTokeni = 0;
+	uint32_t CurrentTokeni = 0;
+
+	uint32_t major_ver;
+	uint32_t minor_ver;
+
+	uint32_t* pui32Outputs = nullptr;
+	uint32_t* pui32Outputs1 = nullptr;
+	uint32_t* pui32OutputsStream = nullptr;
+
+	uint32_t NumOutputs;
+	uint32_t NumOutputs1;
+	uint32_t NumOutputsStream;
+
+	uint32_t pui32Outputsi;
+	uint32_t pui32Outputs1i;
+	uint32_t pui32OutputsStreami;
+
+	std::vector<unsigned int> chunkOrder;
+
+	uint32_t NumInputs;
+	uint32_t NumInputs1;
+
+	uint32_t* pui32Inputs = nullptr;
+	uint32_t* pui32Inputs1 = nullptr;
+
+	uint32_t pui32Inputsi;
+	uint32_t pui32Inputs1i;
+
+	int64_t shaderChunkHeaderSizeiInputSignature;
+	int64_t shaderChunkHeaderSizeiInputSignature1;
+
+	vector<int64_t> chunk_offsets_after_input_signature;
+
+
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1, &chunkOrder))
+		return false;
+
+	if (RTArrayIndex >= 0)
+	{
+		if (pui32Outputs)
+		{
+			pui32Outputsi = pui32Outputs - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+						return false;
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature, &chunk_offsets_after_output_signature, pui32Outputsi, NumOutputs, 0, 0, RTArrayIndex))
+						return false;
+					break;
+				default:
+					/*if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDReg))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDReg))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+
+		if (pui32Outputs1)
+		{
+			pui32Outputs1i = pui32Outputs1 - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+						return false;
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignature1, &chunk_offsets_after_output_signature, pui32Outputs1i, NumOutputs1, 1, 1, RTArrayIndex))
+						return false;
+					break;
+				default:
+					/*if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDReg))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDReg))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+
+		if (pui32OutputsStream)
+		{
+			pui32OutputsStreami = pui32OutputsStream - pShaderBytecodeOut->data();
+			if (pui32Inputs)
+				pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+			if (pui32Inputs1)
+				pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+			for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+			{
+				switch (chunkOrder[i])
+				{
+				case FOURCC_SHDR:
+				case FOURCC_SHEX:
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+						return false;
+					break;
+				case FOURCC_OSG1:
+				case FOURCC_OSG5:
+				case FOURCC_OSGN:
+					if (!PatchD3D11OutputSignatureRTArrayIndex(pShaderBytecodeOut, shaderChunkHeaderSizeiOutputSignatureStream, &chunk_offsets_after_output_signature, pui32OutputsStreami, NumOutputsStream, 0, 1, RTArrayIndex))
+						return false;
+					break;
+				default:
+					/*if (pui32Inputs)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDReg))
+							return false;
+					}
+					if (pui32Inputs1)
+					{
+						if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDReg))
+							return false;
+					}*/
+					break;
+				}
+			}
+		}
+	}
+	else
+	{
+		if (pui32Inputs)
+			pui32Inputsi = pui32Inputs - pShaderBytecodeOut->data();
+		if (pui32Inputs1)
+			pui32Inputs1i = pui32Inputs1 - pShaderBytecodeOut->data();
+		for (int i = (chunkOrder.size() - 1); i >= 0; i--)
+		{
+			switch (chunkOrder[i])
+			{
+			case FOURCC_SHDR:
+			case FOURCC_SHEX:
+				if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+					return false;
+				break;
+			case FOURCC_ISG1:
+			case FOURCC_ISGN:
+				/*if (pui32Inputs)
+				{
+					if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature, &chunk_offsets_after_input_signature, pui32Inputsi, NumInputs, 0, 0, VertexIDReg))
+						return false;
+				}
+				if (pui32Inputs1)
+				{
+					if (!PatchD3D11InputSignatureHud(pShaderBytecodeOut, shaderChunkHeaderSizeiInputSignature1, &chunk_offsets_after_input_signature, pui32Inputs1i, NumInputs1, 1, 1, VertexIDReg))
+						return false;
+				}*/
+				break;
+			}
+		}
+	}
+
+	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
+
+	return true;
+}
+bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -10225,7 +12162,7 @@ bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T Bytecode
 
 	return true;
 }
-static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int64_t shaderChunkHeaderSizei, vector<int64_t>* pChunk_offsets, int64_t ui32ShaderLengthi)
+static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi)
 {
 	std::vector<patch> to_patch;
 	std::vector<uint32_t> uavRegs;
@@ -10449,7 +12386,61 @@ static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode* pShaderBytecodeOut, ui
 	}
 
 }
-bool ParseD3D11Shader(ShaderByteCode* pShaderBytecodeOut, uint32_t* p_ShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion)
+bool ParseD3D11Shader(ShaderByteCode* pShaderBytecodeOut, uint32_t* p_ShaderLength, uint32_t* pui32FirstTokeni, uint32_t* pui32CurrentTokeni, uint32_t* pui32MajorVersion, uint32_t* pui32MinorVersion, uint32_t** ppui32Inputs, uint32_t** ppui32Inputs1, uint32_t* pNumInputs, uint32_t* pNumInputs1)
+{
+	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
+	uint32_t i;
+	uint32_t chunkCount;
+	uint32_t* chunkOffsets;
+	uint32_t* shaderChunk = 0;
+	chunkOffsets = (uint32_t*)(pHeader + 1);
+	chunkCount = pHeader->chunkCount;
+	for (i = 0; i < chunkCount; ++i)
+	{
+		uint32_t offset = chunkOffsets[i];
+		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)pShaderBytecodeOut->data() + offset);
+		switch (chunk->fourcc)
+		{
+		case FOURCC_ISGN:
+		{
+			*ppui32Inputs = (uint32_t*)(chunk + 1);
+			*pNumInputs = **ppui32Inputs;
+			break;
+		}
+		case FOURCC_ISG1:
+		{
+			*ppui32Inputs1 = (uint32_t*)(chunk + 1);
+			*pNumInputs1 = **ppui32Inputs1;
+			break;
+		}
+		case FOURCC_SHDR:
+		case FOURCC_SHEX:
+		{
+			shaderChunk = (uint32_t*)(chunk + 1);
+			break;
+		}
+		default:
+		{
+			break;
+		}
+		}
+	}
+	if (!shaderChunk)
+		return false;
+
+	*pui32CurrentTokeni = shaderChunk - pShaderBytecodeOut->data();
+	*p_ShaderLength = shaderChunk[1];
+
+	*pui32MajorVersion = DecodeProgramMajorVersion(shaderChunk[0]);
+	*pui32MinorVersion = DecodeProgramMinorVersion(shaderChunk[0]);
+
+	(*pui32CurrentTokeni)++;//Move to shader length
+	(*pui32CurrentTokeni)++;//Move to after shader length (usually a declaration)
+
+	*pui32FirstTokeni = shaderChunk - pShaderBytecodeOut->data();
+	return true;
+}
+bool ParseD3D11Shader(ShaderByteCode * pShaderBytecodeOut, uint32_t * p_ShaderLength, uint32_t * pui32FirstTokeni, uint32_t * pui32CurrentTokeni, uint32_t * pui32MajorVersion, uint32_t * pui32MinorVersion)
 {
 	DXBCContainerHeader* pHeader = (DXBCContainerHeader*)pShaderBytecodeOut->data();
 	uint32_t i;
@@ -10492,7 +12483,7 @@ bool ParseD3D11Shader(ShaderByteCode* pShaderBytecodeOut, uint32_t* p_ShaderLeng
 	return true;
 
 }
-bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut)
+bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -10509,16 +12500,16 @@ bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T Bytecod
 	int64_t ui32ShaderLengthi;
 	uint32_t prevShaderLength;
 
-	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, &ui32ShaderLengthi, &ShaderLength , &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
+	if (!PatchD3D11ShaderDirectMode(pShaderBytecodeOut, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, &ui32ShaderLengthi, &ShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
 		return false;
 
 	PatchD3D11ShaderDirectModeUAV(pShaderBytecodeOut, ShaderLength, FirstTokeni, CurrentTokeni, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi);
-	
+
 	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
 
 	return true;
 }
-bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t * shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t* shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -11024,7 +13015,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void * pShaderBytecodeIn, SIZE_
 //	PatchedShader(pShaderBytecodeOut, BytecodeLengthOut);
 //	return true;
 //}
-bool _ParseD3D11Shader(ShaderByteCode *pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
+bool _ParseD3D11Shader(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT> *pUAVsRead, std::vector<UINT> *pUAVsWrite, std::vector<UINT> *pUAVsReadWrite)
 {
 	vector<Operand> insOperands;
 	uint32_t slot;
@@ -11128,7 +13119,7 @@ struct referencesSort {
 		return false;
 	}
 };
-static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std::set<uint32_t>*, referencesSort>> *pReferences, std::vector<std::pair<const std::set<uint32_t>* , std::set<const std::set<uint32_t>*, referencesSort>>> *pCurrentSets)
+static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std::set<uint32_t>*, referencesSort>> *pReferences, std::vector<std::pair<const std::set<uint32_t>*, std::set<const std::set<uint32_t>*, referencesSort>>> *pCurrentSets)
 {
 	std::map<int32_t, std::vector<std::pair<const std::set<uint32_t>*, std::set<const std::set<uint32_t>*, referencesSort>>>> currentSetLowestRefCount;
 	int32_t highestLowestRefCount = -1;
@@ -11138,7 +13129,7 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 			for (auto __it = (*_it)->begin(); __it != (*_it)->end(); __it++)
 				refCopy[(*__it)].erase((*_it));
 			int32_t lowestRefCount = -1;
-			for (auto ___it = refCopy.begin();___it != refCopy.end(); ___it++) {
+			for (auto ___it = refCopy.begin(); ___it != refCopy.end(); ___it++) {
 				if (lowestRefCount == -1)
 					lowestRefCount = ___it->second.size();
 				else if (it->second.size() < lowestRefCount)
@@ -11184,15 +13175,22 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 	//return nullptr;
 }
 
-static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, int* pOutputMaxReg, std::unordered_map<MatrixBinding, std::set<uint32_t>>* pMatrices = nullptr,  MatrixBinding *pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool *pPosMatrixFound = nullptr)
+static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int* pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pOutputMaxReg = nullptr, int* pOutputVPosReg = nullptr, std::unordered_map<MatrixBinding, std::set<uint32_t>>*pMatrices = nullptr, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress = nullptr, PosMatrixRelAddress* pPosMatrixRelAddress = nullptr, bool* pVPosXYScaled = nullptr, int* pMatrixMulCount = nullptr, MatrixBinding * pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool* pPosMatrixFound = nullptr)
 {
 	//bool vPosMatrixFound = false;
+	bool targetPossiblyNonUniform = false;
+	std::vector<UINT> outputTargetRegs;
+	UINT target_count = 0;
+	std::unordered_set<uint32_t> uniform_reg;
 	std::set<UINT> _boundTextures;
 	std::map<UINT, UAVAccess> _uavs;
 	vector<Operand1> insOperands;
 	std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> possibleMatrices;
 	std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> parsedMatrices;
+	std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> possibleMatricesRelAddress;
+	std::unordered_set<uint32_t> parsedPossibleMatricesRelAddress;
 	bool declarations = false;
+	bool initOutputTargetRegs = false;
 	//uint32_t slot;
 	int32_t positionReg = -1;
 	uint32_t reg = 0;
@@ -11231,31 +13229,31 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 						//slot = *(pui32CurrentToken + (ui32TokenLength - 2));
 					if (*(pui32CurrentToken + 2) != stereo_reg && *(pui32CurrentToken + 2) != ini_reg)
 						_boundTextures.emplace(*(pui32CurrentToken + 2));
-						break;
-						//if (std::find(pBoundTextures->begin(), pBoundTextures->end(), slot) == pBoundTextures->end())
-							//pBoundTextures->emplace_back(slot);
-				//		break;
-				//	default:
-				//		break;
-				//	}
-				//	break;
+					break;
+					//if (std::find(pBoundTextures->begin(), pBoundTextures->end(), slot) == pBoundTextures->end())
+						//pBoundTextures->emplace_back(slot);
+			//		break;
+			//	default:
+			//		break;
+			//	}
+			//	break;
 				case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
 					//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_RAW:
 					//case OPCODE_DCL_UNORDERED_ACCESS_VIEW_STRUCTURED:
 					//if (pUAVs)
 					//{
-						switch (DecodeResourceDimension(*pui32CurrentToken))
-						{
-						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
-						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
-						case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
-							if (pContainsTexture2DUAVs)
-								*pContainsTexture2DUAVs = true;
-							break;
-						default:
-							break;
-						}
-				//	}
+					switch (DecodeResourceDimension(*pui32CurrentToken))
+					{
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2D:
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
+					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
+						if (pContainsTexture2DUAVs)
+							*pContainsTexture2DUAVs = true;
+						break;
+					default:
+						break;
+					}
+					//	}
 					break;
 				case OPCODE_DCL_OUTPUT_SIV:
 					if (pPosMatrix)
@@ -11263,7 +13261,26 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 						if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
 							positionReg = *(pui32CurrentToken + 2);
 					}
+					if (pOutputMaxReg)
+					{
+						reg = *(pui32CurrentToken + 2);
+						if (reg >= *pOutputMaxReg)
+							*pOutputMaxReg = (reg + 1);
+					}
+					break;
 				case OPCODE_DCL_OUTPUT:
+					if (pOutputTargetRegs)
+					{
+						LogInfo("reg - %i \n", *(pui32CurrentToken + 2));
+						pOutputTargetRegs->emplace_back(*(pui32CurrentToken + 2));
+					}
+					if (pOutputMaxReg)
+					{
+						reg = *(pui32CurrentToken + 2);
+						if (reg >= *pOutputMaxReg)
+							*pOutputMaxReg = (reg + 1);
+					}
+					break;
 				case OPCODE_DCL_OUTPUT_SGV:
 					if (pOutputMaxReg)
 					{
@@ -11278,6 +13295,13 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 			}
 			else if (declarations)
 			{
+				if (!initOutputTargetRegs)
+				{
+					initOutputTargetRegs = true;
+					if (pOutputTargetRegs)
+						outputTargetRegs = *pOutputTargetRegs;
+					target_count = outputTargetRegs.size();
+				}
 				//main shader instructions
 				switch (eOpcode)
 				{
@@ -11291,9 +13315,142 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 							_uavs[insOperands[insOperands.size() - 1].operand_reg] |= UAVAccess::Read;
 						//if (std::find(pUAVsRead->begin(), pUAVsRead->end(), slot) == pUAVsRead->end())
 							//pUAVsRead->emplace_back(slot);
+						if (insOperands.size() > 0)
+						{
+							std::vector<uint32_t> dstMaskComponents;
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								dstMaskComponents.push_back(0);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								dstMaskComponents.push_back(1);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								dstMaskComponents.push_back(2);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								dstMaskComponents.push_back(3);
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								{
+									if (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)))
+									{
+										uniform_reg.emplace(insOperands[0].operand_reg);
+									}
+									else
+										uniform_reg.erase(insOperands[0].operand_reg);
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									bool uniform = (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)));
+									std::vector<UINT>::iterator target = std::find(outputTargetRegs.begin(), outputTargetRegs.end(), insOperands[0].operand_reg);
+									if (target != outputTargetRegs.end())// || outputDepthReg == insOperands[0].operand_reg)
+									{
+										if (uniform)
+										{
+											if (pUniformTarget)
+											{
+												outputTargetRegs.erase(target);
+											}
+											//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+											//{
+											//	*pUniformDepth = true;
+											//}
+										}
+										else
+										{
+											std::unordered_set<uint32_t>::iterator it = uniform_reg.find(insOperands[1].operand_reg);
+											if (it != uniform_reg.end())
+											{
+												if (pUniformTarget)
+												{
+													outputTargetRegs.erase(target);
+												}
+												//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+												//{
+												//	*pUniformDepth = true;
+												//}
+												//uniform_reg.erase(it);
+											}
+										}
+									}
+									if (!uniform && std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									{
+										targetPossiblyNonUniform = true;
+									}
+								}
+							}
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
+						}
+						insOperands.clear();
+					}else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							std::vector<uint32_t> dstMaskComponents;
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								dstMaskComponents.push_back(0);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								dstMaskComponents.push_back(1);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								dstMaskComponents.push_back(2);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								dstMaskComponents.push_back(3);
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								{
+									if (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)))
+									{
+										uniform_reg.emplace(insOperands[0].operand_reg);
+									}else
+										uniform_reg.erase(insOperands[0].operand_reg);
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									bool uniform = (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)));
+									std::vector<UINT>::iterator target = std::find(outputTargetRegs.begin(), outputTargetRegs.end(), insOperands[0].operand_reg);
+									if (target != outputTargetRegs.end())// || outputDepthReg == insOperands[0].operand_reg)
+									{
+										if (uniform)
+										{
+											if (pUniformTarget)
+											{
+												outputTargetRegs.erase(target);
+											}
+											//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+											//{
+											//	*pUniformDepth = true;
+											//}
+										}
+										else
+										{
+											std::unordered_set<uint32_t>::iterator it = uniform_reg.find(insOperands[1].operand_reg);
+											if (it != uniform_reg.end())
+											{
+												if (pUniformTarget)
+												{
+													outputTargetRegs.erase(target);
+												}
+												//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+												//{
+												//	*pUniformDepth = true;
+												//}
+												//uniform_reg.erase(it);
+											}
+										}
+									}
+									if (!uniform && std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									{
+										targetPossiblyNonUniform = true;
+									}
+								}
+							}
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
+						}
 						insOperands.clear();
 					}
-					
+
 					break;
 				case OPCODE_IMM_ATOMIC_ALLOC:
 				case OPCODE_IMM_ATOMIC_AND:
@@ -11313,6 +13470,58 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 						if (insOperands[1].type == OPERAND_TYPE_UNORDERED_ACCESS_VIEW) {
 							_uavs[insOperands[1].operand_reg] |= UAVAccess::Read;
 							_uavs[insOperands[1].operand_reg] |= UAVAccess::Write;
+						}
+						if (insOperands.size() > 0)
+						{
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+							std::vector<uint32_t> dstMaskComponents;
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								dstMaskComponents.push_back(0);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								dstMaskComponents.push_back(1);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								dstMaskComponents.push_back(2);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								dstMaskComponents.push_back(3);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
+						}
+						insOperands.clear();
+					}else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+							std::vector<uint32_t> dstMaskComponents;
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								dstMaskComponents.push_back(0);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								dstMaskComponents.push_back(1);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								dstMaskComponents.push_back(2);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								dstMaskComponents.push_back(3);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
 						}
 						insOperands.clear();
 					}
@@ -11337,63 +13546,18 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 						//slot = insOperands[0].operand_reg;
 						//if (std::find(pUAVsWrite->begin(), pUAVsWrite->end(), slot) == pUAVsWrite->end())
 						//	pUAVsWrite->emplace_back(slot);
-						insOperands.clear();
-					}
-					
-					break;
-				case OPCODE_MUL:
-					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						ParseMatricesMul(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						insOperands.clear();
-					}
-					break;
-				case OPCODE_MAD:
-					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						ParseMatricesMad(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern , pPosMatrixFound);
-						insOperands.clear();
-					}
-					break;
-				case OPCODE_ADD:
-					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						ParseMatricesAdd(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						insOperands.clear();
-					}
-					break;
-				case OPCODE_DP4:
-					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						ParseMatricesDP4(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						insOperands.clear();
-					}
-					break;
-				/*case OPCODE_DIV:
-					if (pMatrices || (pPosMatrix && !(*pVPosMatrixFound))) {
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						ParseMatricesDiv(&insOperands, &possibleMatrices, pMatrices, positionReg, pPosMatrix, pVPosMatrixFound);
-						insOperands.clear();
-					}
-					break;*/
-				//case OPCODE_MAD:
-				//	//possible matrix
-				//	if (pPosMatrix && !vPosMatrixFound) {
-				//		ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-				//		ParseVPosMatricesMAD(&insOperands, &possibleVPosMatrices, positionReg, pPosMatrix, &vPosMatrixFound);
-				//		insOperands.clear();
-				//	}
-				//	break;
-				case OPCODE_MOV:
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound)))
-					{
-						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						if (insOperands.size() == 2)
+						if (insOperands.size() > 0)
 						{
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
 							std::vector<uint32_t> dstMaskComponents;
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
 								dstMaskComponents.push_back(0);
@@ -11403,57 +13567,208 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							if (insOperands[0].type == OPERAND_TYPE_OUTPUT && insOperands[0].operand_reg == positionReg && insOperands[1].type == OPERAND_TYPE_TEMP)
-							{
-								bool updated = false;
-								for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
-								{
-									std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1],dstMaskComponents[x]) });
-									if (it != possibleMatrices.end()) {
-										possibleMatrices[PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
-										updated = true;
-									}
-								}
-								if (updated) {
-									std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-									RegWrittenByPossibleMatrix(OPERAND_TYPE_OUTPUT, positionReg, &possibleMatrices, &mapAnalysis);
-									VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-								}
-							}
-							else {
-								bool updated = false;
-								for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
-								{
-									std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg,  dstMaskComponents[x] });
-									if (it != possibleMatrices.end())
-										possibleMatrices.erase(it);
-									if (insOperands[1].type == OPERAND_TYPE_TEMP)
-									{
-										it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1], dstMaskComponents[x]) });
-										if (it != possibleMatrices.end()) {
-											possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
-											updated = true;
-										}
-									}
-								}
-								if (updated) {
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 
-									std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-									RegWrittenByPossibleMatrix(insOperands[0].type, insOperands[0].operand_reg, &possibleMatrices, &mapAnalysis);
-									for (auto analysis : mapAnalysis) {
-										for (auto anal : analysis.second)
-											//{
-												//if (anal.components.size() >= 2)
-											PossibleMatrix(analysis.first, &anal, &parsedMatrices);
-										//}
-
-									}
-								}
-							}
 						}
-						else
+						insOperands.clear();
+					}
+					else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+							std::vector<uint32_t> dstMaskComponents;
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+								dstMaskComponents.push_back(0);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+								dstMaskComponents.push_back(1);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+								dstMaskComponents.push_back(2);
+							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+								dstMaskComponents.push_back(3);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
+						}
+						insOperands.clear();
+					}
+					break;
+				case OPCODE_MUL:
+					//possible matrix
+					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if ((pUniformDepth || pUniformTarget))
 						{
 							if (insOperands.size() > 0)
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+						}
+						ParseMatricesMul(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						insOperands.clear();
+					}
+					else if ((pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+							{
+								if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									targetPossiblyNonUniform = true;
+							}
+							else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								uniform_reg.erase(insOperands[0].operand_reg);
+						}
+						insOperands.clear();
+					}
+					break;
+				case OPCODE_MAD:
+					//possible matrix
+					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if ((pUniformDepth || pUniformTarget))
+						{
+							if (insOperands.size() > 0)
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+						}
+						ParseMatricesMad(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						insOperands.clear();
+					}
+					else if ((pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+							{
+								if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									targetPossiblyNonUniform = true;
+							}
+							else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								uniform_reg.erase(insOperands[0].operand_reg);
+						}
+						insOperands.clear();
+					}
+					break;
+				case OPCODE_ADD:
+					//possible matrix
+					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if ((pUniformDepth || pUniformTarget))
+						{
+							if (insOperands.size() > 0)
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+						}
+						ParseMatricesAdd(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						insOperands.clear();
+					}
+					else if ((pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+							{
+								if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									targetPossiblyNonUniform = true;
+							}
+							else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								uniform_reg.erase(insOperands[0].operand_reg);
+						}
+						insOperands.clear();
+					}
+					break;
+				case OPCODE_DP3:
+				case OPCODE_DP4:
+					//possible matrix
+					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if ((pUniformDepth || pUniformTarget))
+						{
+							if (insOperands.size() > 0)
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}
+								else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+						}
+						ParseMatricesDP4(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, &parsedPossibleMatricesRelAddress, pPosMatrixRelAddress, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount, pShaderBytecodeOut);
+						insOperands.clear();
+					}
+					else if ((pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if (insOperands.size() > 0)
+						{
+							if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+							{
+								if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+									targetPossiblyNonUniform = true;
+							}
+							else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+								uniform_reg.erase(insOperands[0].operand_reg);
+						}
+						insOperands.clear();
+					}
+					break;
+					/*case OPCODE_DIV:
+						if (pMatrices || (pPosMatrix && !(*pVPosMatrixFound))) {
+							ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+							ParseMatricesDiv(&insOperands, &possibleMatrices, pMatrices, positionReg, pPosMatrix, pVPosMatrixFound);
+							insOperands.clear();
+						}
+						break;*/
+						//case OPCODE_MAD:
+						//	//possible matrix
+						//	if (pPosMatrix && !vPosMatrixFound) {
+						//		ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						//		ParseVPosMatricesMAD(&insOperands, &possibleVPosMatrices, positionReg, pPosMatrix, &vPosMatrixFound);
+						//		insOperands.clear();
+						//	}
+						//	break;
+				case OPCODE_MOV:
+					if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					{
+						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
+						if ((pUniformDepth || pUniformTarget))
+						{
+							if (insOperands[0].type == OPERAND_TYPE_TEMP)
 							{
 								std::vector<uint32_t> dstMaskComponents;
 								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
@@ -11464,20 +13779,173 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 									dstMaskComponents.push_back(2);
 								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 									dstMaskComponents.push_back(3);
-								default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								if (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || insOperands[1].type == OPERAND_TYPE_INPUT || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)))
+								{
+									uniform_reg.emplace(insOperands[0].operand_reg);
+								}
+								else
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
+							else if (insOperands[0].type == OPERAND_TYPE_OUTPUT) 
+							{
+								std::vector<uint32_t> dstMaskComponents;
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+									dstMaskComponents.push_back(0);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+									dstMaskComponents.push_back(1);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+									dstMaskComponents.push_back(2);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+									dstMaskComponents.push_back(3);
+								bool uniform = (dstMaskComponents.size() == 4 && (insOperands[1].type == OPERAND_TYPE_IMMEDIATE32 || insOperands[1].type == OPERAND_TYPE_IMMEDIATE64 || (insOperands[1].type == OPERAND_TYPE_CONSTANT_BUFFER && insOperands[1].relAddress.size() == 0)));
+								std::vector<UINT>::iterator target = std::find(outputTargetRegs.begin(), outputTargetRegs.end(), insOperands[0].operand_reg);
+								if (target != outputTargetRegs.end())// || outputDepthReg == insOperands[0].operand_reg)
+								{
+									LogInfo("dstMaskComponents.size() - %i, insOperands[1].type - %i, insOperands[1].relAddress.size() - %i, pUniformTarget - %p\n", dstMaskComponents.size(), insOperands[1].type, insOperands[1].relAddress.size(), pUniformTarget);
+									if (uniform)
+									{
+										LogInfo("blah \n");
+										if (pUniformTarget)
+										{
+											LogInfo("blah1 \n");
+											outputTargetRegs.erase(target);
+											LogInfo("outputTargetRegs.size() - %i \n", outputTargetRegs.size());
+										}
+										//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+										//{
+										//	*pUniformDepth = true;
+										//}
+									}
+									else
+									{
+										std::unordered_set<uint32_t>::iterator it = uniform_reg.find(insOperands[1].operand_reg);
+										if (it != uniform_reg.end())
+										{
+											if (pUniformTarget)
+											{
+												outputTargetRegs.erase(target);
+											}
+											//if (pUniformDepth && outputDepthReg == insOperands[0].operand_reg)
+											//{
+											//	*pUniformDepth = true;
+											//}
+											//uniform_reg.erase(it);
+										}
+									}
+								}
+								if (!uniform && std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+								{
+									targetPossiblyNonUniform = true;
+								}
+							}
+						}
+						if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))))
+						{
+							if (insOperands.size() == 2)
+							{
+								std::vector<uint32_t> dstMaskComponents;
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+									dstMaskComponents.push_back(0);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+									dstMaskComponents.push_back(1);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+									dstMaskComponents.push_back(2);
+								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+									dstMaskComponents.push_back(3);
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT && insOperands[0].operand_reg == positionReg && insOperands[1].type == OPERAND_TYPE_TEMP)
+								{
+									bool updated = false;
+									std::vector<uint32_t> sourceComponents = componentsOfSource(&insOperands[1]);
+									//	bool standard_pattern = dstMaskComponents.size() == 4 && sourceComponents.size() == 4;
+									for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+									{
+										std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1],dstMaskComponents[x]) });
+										if (it != possibleMatrices.end()) {
+											//if (standard_pattern)
+											possibleMatrices[PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
+											//else
+										//	{
+											//	for (auto s : it->second)
+											//		possibleMatrices[PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg, dstMaskComponents[x] }].emplace(PossibleMatrixSrc{s.cbBindPoint, s.cbOffset, s.relOffset, s.DP4, false});
+											//}
+											updated = true;
+										}
+									}
+									if (updated) {
+										std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+										RegWrittenByPossibleMatrix(OPERAND_TYPE_OUTPUT, positionReg, &possibleMatrices, &mapAnalysis);
+										VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+									}
+								}
+								else {
+									bool updated = false;
+									for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+									{
+										std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg,  dstMaskComponents[x] });
+										if (it != possibleMatrices.end())
+											possibleMatrices.erase(it);
+										if (insOperands[1].type == OPERAND_TYPE_TEMP)
+										{
+											it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1], dstMaskComponents[x]) });
+											if (it != possibleMatrices.end()) {
+												possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
+												//for (auto s : it->second)
+													//possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }].emplace(PossibleMatrixSrc{ s.cbBindPoint, s.cbOffset, s.relOffset, s.DP4, false });
+												updated = true;
+											}
+										}
+									}
+									if (updated) {
 
+										std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+										RegWrittenByPossibleMatrix(insOperands[0].type, insOperands[0].operand_reg, &possibleMatrices, &mapAnalysis);
+										for (auto analysis : mapAnalysis) {
+											for (auto anal : analysis.second)
+												//{
+													//if (anal.components.size() >= 2)
+												PossibleMatrix(analysis.first, &anal, &parsedMatrices, pMatrixMulCount);
+											//}
+
+										}
+									}
+								}
+							}
+							else
+							{
+								if (insOperands.size() > 0)
+								{
+									std::vector<uint32_t> dstMaskComponents;
+									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
+										dstMaskComponents.push_back(0);
+									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+										dstMaskComponents.push_back(1);
+									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+										dstMaskComponents.push_back(2);
+									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
+										dstMaskComponents.push_back(3);
+									default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+
+								}
 							}
 						}
 						insOperands.clear();
 					}
 					break;
 				default:
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound)))
+					if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
-						
 						if (insOperands.size() > 0)
 						{
+							if ((pUniformDepth || pUniformTarget))
+							{
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT)
+								{
+									if (std::find(pOutputTargetRegs->begin(), pOutputTargetRegs->end(), insOperands[0].operand_reg) != pOutputTargetRegs->end())
+										targetPossiblyNonUniform = true;
+								}else if (insOperands[0].type == OPERAND_TYPE_TEMP)
+									uniform_reg.erase(insOperands[0].operand_reg);
+							}
 							std::vector<uint32_t> dstMaskComponents;
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_X)
 								dstMaskComponents.push_back(0);
@@ -11487,92 +13955,45 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
 
 						}
-						//	bool updated = false;
-						//	for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
-						//	{
-						//		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg,  dstMaskComponents[x] });
-						//		if (it != possibleMatrices.end())
-						//			possibleMatrices.erase(it);
-						//	}
-						//	for (uint32_t i = 1; i < insOperands.size(); i++)
-						//	{
-						//		if (insOperands[i].type == OPERAND_TYPE_TEMP)
-						//		{
-						//			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*(insOperands[i].operand));
-						//			std::vector<uint32_t> srcMaskComponents;
-						//			switch (selMode)
-						//			{
-						//			case OPERAND_4_COMPONENT_MASK_MODE:
-						//				if (insOperands[i].write_mask == 0)
-						//					srcMaskComponents = { 0, 1, 2, 3 };
-						//				else
-						//				{
-						//					if (insOperands[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
-						//						srcMaskComponents.push_back(0);
-						//					if (insOperands[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-						//						srcMaskComponents.push_back(1);
-						//					if (insOperands[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-						//						srcMaskComponents.push_back(2);
-						//					if (insOperands[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
-						//						srcMaskComponents.push_back(3);
-						//				}
-
-						//				break;
-						//			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-						//				for (uint32_t x = 0; x < 4; x++)
-						//					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*(insOperands[i].operand), x));
-						//				break;
-						//			case OPERAND_4_COMPONENT_SELECT_1_MODE:
-						//				srcMaskComponents.push_back(DecodeOperand4CompSel1(*(insOperands[i].operand)));
-						//				break;
-						//			}
-						//			for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
-						//			{
-						//				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
-						//				{
-						//					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[i].type, insOperands[i].operand_reg, a });
-						//					if (it != possibleMatrices.end()) {
-						//						std::unordered_set<PossibleMatrixSrc>* pSources = &possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }];
-						//						for (auto it : it->second)
-						//							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.DP4, false });
-						//						updated = true;
-						//					}
-						//				}
-						//			}
-						//		}
-						//	}
-						//	if (updated) {
-
-						//		std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-						//		RegWrittenByPossibleMatrix(insOperands[0].type, insOperands[0].operand_reg, &possibleMatrices, &mapAnalysis);
-						//		if (insOperands[0].type == OPERAND_TYPE_OUTPUT && insOperands[0].operand_reg == positionReg)
-						//			VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						//		else
-						//		{
-						//			for (auto analysis : mapAnalysis) {
-						//				for (auto anal : analysis.second) {
-						//					//if (anal.components.size() >= 2)
-						//						PossibleMatrix(analysis.first, &anal, &parsedMatrices);
-						//				}
-						//			}
-						//		}
-						//	}
-						//}
 						insOperands.clear();
 					}
 					break;
-				}			
+				}
 			}
 		}
 		pui32CurrentToken = pui32CurrentToken + (ui32TokenLength > 0 ? ui32TokenLength : 1);
 	}
+	if (pUniformTarget)
+		LogInfo(" target_count - %i, outputTargetRegs.size() = %i \n", target_count, outputTargetRegs.size());
+	if (pUniformTarget && target_count > 0 && outputTargetRegs.size() == 0 && !targetPossiblyNonUniform)
+		*pUniformTarget = true;
 	if (pBoundTextures && _boundTextures.size() > 0)
 		pBoundTextures->insert(pBoundTextures->begin(), _boundTextures.begin(), _boundTextures.end());
 	if (pUAVs && _uavs.size() > 0)
 		pUAVs->insert(pUAVs->begin(), _uavs.begin(), _uavs.end());
+	if (pCBsPossibleMatricesRelAddress && parsedPossibleMatricesRelAddress.size() > 0)
+		pCBsPossibleMatricesRelAddress->insert(pCBsPossibleMatricesRelAddress->begin(), parsedPossibleMatricesRelAddress.begin(), parsedPossibleMatricesRelAddress.end());
+	if (pVPosXYScaled && pOutputVPosReg && *pOutputVPosReg >= 0)
+	{
+		for (uint32_t i = 0; i < 2; i++)
+		{
+			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg, i });
+			if (it != possibleMatrices.end())
+			{
+				*pVPosXYScaled = true;
+				break;
+			}
+			it = possibleMatricesRelAddress.find(PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg, i });
+			if (it != possibleMatricesRelAddress.end())
+			{
+				*pVPosXYScaled = true;
+				break;
+			}
+		}
+	}
 	//if (pUAVsWrite)
 		//pUAVsWrite->insert(pUAVsWrite->begin(), _uavsWrite.begin(), _uavsWrite.end());
 	for (auto matrix : parsedMatrices)
@@ -11614,7 +14035,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 					std::set<const std::set<uint32_t>*, referencesSort> set = { currentSet };
 					currentSetsVec.emplace_back(std::make_pair(currentSet, set));
 				}
-					
+
 				pSelectSet = filterSet(&references, &currentSetsVec);
 			}
 			(*pMatrices)[MatrixBinding((*(pSelectSet->begin())) * 16, matrix.first)] = *pSelectSet;// std::make_pair(matrix.first.second, *(pSelectSet));
@@ -11629,7 +14050,7 @@ static void _ShaderReflection(ShaderByteCode* pShaderBytecodeOut, uint32_t Shade
 		}
 	}
 }
-void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHeaderSizei, uint32_t pui32i, int Num, const int minPrec, const int streams, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex)
+void ParseOutputSignature(ShaderByteCode * pShaderBytecode, int64_t shaderChunkHeaderSizei, uint32_t pui32i, int Num, const int minPrec, const int streams, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex)//, std::vector<UINT>* pTargetOutputs, int *pDepthOutput)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -11638,14 +14059,14 @@ void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHe
 	uint32_t prev_chuncksize = *(pShaderBytecode->data() + shaderChunkHeaderSizei);
 
 	uint32_t num_tokens_per_element = 6;
-	
+
 	uint32_t element_name_offset = 0;
 	uint32_t semantic_index_offset = 1;
 	uint32_t sys_value_offset = 2;
 	uint32_t component_offset = 3;
 	uint32_t reg_token_offset = 4;
 	uint32_t mask_offset = 5;
-	
+
 	uint32_t prevNumElements = *pui32;
 	//*pui32 += num_extra_elements;
 
@@ -11687,12 +14108,13 @@ void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHe
 		*pOutputMaxReg = -1;
 	if (pContainsRTArrayIndex)
 		*pContainsRTArrayIndex = false;
+	uint32_t start_offset = *pui32;
 	for (uint32_t i = 0; i < Num; ++i)
 	{
 		uint32_t sys_val = *(pui32 + sys_value_offset);
 		uint32_t reg_val = *(pui32 + reg_token_offset);
 		uint32_t mask_val = *(pui32 + mask_offset);
-	
+
 		//*pui32 += num_extra_bytes + 4;
 		if ((pOutputVPosReg || pOutputVPosIndex) && sys_val == NAME_POSITION)
 		{
@@ -11703,6 +14125,15 @@ void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHe
 		}
 		else if (pContainsRTArrayIndex && sys_val == NAME_RENDER_TARGET_ARRAY_INDEX)
 			*pContainsRTArrayIndex = true;
+		/*else if (pTargetOutputs && sys_val == D3D_NAME_TARGET)
+		{
+			pTargetOutputs->emplace_back(reg_val);
+		}
+		else if (pDepthOutput && sys_val == D3D_NAME_DEPTH)
+		{
+			*pDepthOutput = reg_val;
+		}*/
+	//	LogInfo("sys_val - %i \n", sys_val);
 
 		if (pOutputMaxReg)
 		{
@@ -11733,7 +14164,7 @@ void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHe
 			std::string semanticName;
 			for (uint32_t i = 0; i < nameByteVec.size(); i++)
 			{
-				byte c = nameByteVec[nameByteVec.size() - ((shaderChunkHeaderSizei * 4) - *pui32)];
+				byte c = nameByteVec[(*pui32 - start_offset) + i];
 				if (c == 0)
 					break;
 				semanticName.push_back(c);
@@ -11746,7 +14177,7 @@ void ParseOutputSignature(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHe
 	}
 }
 
-void ParseResourceDefinition(ShaderByteCode* pShaderBytecode, int64_t shaderChunkHeaderSizei, uint32_t pui32i, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> *pMatrixInfos)
+void ParseResourceDefinition(ShaderByteCode * pShaderBytecode, int64_t shaderChunkHeaderSizei, uint32_t pui32i, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> *pMatrixInfos)
 {
 	uint32_t* pui32 = pShaderBytecode->data() + pui32i;
 
@@ -11764,7 +14195,7 @@ void ParseResourceDefinition(ShaderByteCode* pShaderBytecode, int64_t shaderChun
 	//uint32_t last_cb_bind = 0;
 	//uint32_t last_cb_bind_point = 0;
 	uint32_t* first_binding_desc = (pShaderBytecode->data() + shaderChunkHeaderSizei + 1 + (offset_to_resource_binding_descriptions / 4));
-	
+
 	std::unordered_map<std::string, uint32_t> cb_bind_points;
 	for (uint32_t i = 0; i < constantBufferCount; i++)
 	{
@@ -11846,7 +14277,7 @@ void ParseResourceDefinition(ShaderByteCode* pShaderBytecode, int64_t shaderChun
 		for (uint32_t x = 0; x < var_count; x++)
 		{
 			uint32_t var_name_offset = *(first_var_description + (x * 10));
-			uint32_t *name = (pShaderBytecode->data() + shaderChunkHeaderSizei + 1 + (var_name_offset / 4));
+			uint32_t* name = (pShaderBytecode->data() + shaderChunkHeaderSizei + 1 + (var_name_offset / 4));
 			uint32_t cb_offset = *(first_var_description + (x * 10) + 1);
 			uint32_t var_flags = *(first_var_description + (x * 10) + 3);
 			if (var_flags == 2)
@@ -11939,11 +14370,12 @@ void ParseResourceDefinition(ShaderByteCode* pShaderBytecode, int64_t shaderChun
 						if (arrSize > 0)
 						{
 							for (uint32_t ar = 0; ar < arrSize; ar++) {
-								(*pMatrixInfos)[std::make_pair(bind_point, cb_offset)] = MatrixDef( matrixName, (*(var_type + 1) & 0xFF), ((*(var_type + 1) >> (16)) & 0xFF), arrSize);
+								(*pMatrixInfos)[std::make_pair(bind_point, cb_offset)] = MatrixDef(matrixName, (*(var_type + 1) & 0xFF), ((*(var_type + 1) >> (16)) & 0xFF), arrSize);
 								cb_offset += 64;
 							}
-						}else
-							(*pMatrixInfos)[std::make_pair(bind_point, cb_offset)] = MatrixDef( matrixName, *(var_type + 1) & 0xFF, (*(var_type + 1) >> (16)) & 0xFF, 0 );
+						}
+						else
+							(*pMatrixInfos)[std::make_pair(bind_point, cb_offset)] = MatrixDef(matrixName, *(var_type + 1) & 0xFF, (*(var_type + 1) >> (16)) & 0xFF, 0);
 						//pMatrices->push_back(MatrixInfo{matrixName, cb_offset, bind_point});
 					}
 					break;
@@ -11955,7 +14387,7 @@ void ParseResourceDefinition(ShaderByteCode* pShaderBytecode, int64_t shaderChun
 		//number_of_cbs_since_last++;
 	}
 }
-void ParseInputSignature(ShaderByteCode* pShaderBytecode, uint32_t pui32i, int Num, const int minPrec, const int streams, int* pInputVPosReg)
+void ParseInputSignature(ShaderByteCode * pShaderBytecode, uint32_t pui32i, int Num, const int minPrec, const int streams, int* pInputVPosReg, int* pInputMaxReg)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -11981,22 +14413,28 @@ void ParseInputSignature(ShaderByteCode* pShaderBytecode, uint32_t pui32i, int N
 		num_tokens_per_element++;
 
 	//if (pInputVPosReg)
-	*pInputVPosReg = -1;
+	if (pInputVPosReg)
+		*pInputVPosReg = -1;
+	if (pInputMaxReg)
+		*pInputMaxReg = -1;
 	for (uint32_t i = 0; i < Num; ++i)
 	{
 		//uint32_t sys_val = *(pui32 + sys_value_offset);
 		//uint32_t reg_val = *(pui32 + reg_token_offset);
-
-		if (*(pui32 + sys_value_offset) == NAME_POSITION)
+		if (pInputVPosReg)
 		{
-			//if (pInputVPosReg)
-			*pInputVPosReg = *(pui32 + reg_token_offset);
-			break;
+			if (*(pui32 + sys_value_offset) == NAME_POSITION)
+				*pInputVPosReg = *(pui32 + reg_token_offset);
+		}
+		if (pInputMaxReg)
+		{
+			if (((int)*(pui32 + reg_token_offset) + 1) > *pInputMaxReg)
+				*pInputMaxReg = *(pui32 + reg_token_offset) + 1;
 		}
 		pui32 += num_tokens_per_element;
 	}
 }
-void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex)
+void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>*pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>*pMatrixDefs, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, int* pMatrixMulCount, MatrixBinding * pPosMatrix, MatrixInfo * pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
 	ShaderByteCode shaderBytecode;
 	if (!InitByteCode(pShaderBytecode, BytecodeLength, &shaderBytecode))
@@ -12036,50 +14474,104 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	uint32_t pui32ResDefi;
 
 	//std::vector<MatrixInfo> matrix_defs;
-	std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrix_defs;
+	//std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrix_defs;
+	uint32_t* pui32Inputs = nullptr;
+	uint32_t* pui32Inputs1 = nullptr;
+
+	uint32_t NumInputs;
+	uint32_t NumInputs1;
+
+	uint32_t pui32Inputsi;
+	uint32_t pui32Inputs1i;
+
 	if (pPosMatrix)
 	{
 		if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
 		{
-			if (!OutputSignatureAndResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &pui32ResDef, &NumOutputs, &NumOutputs1, &NumOutputsStream, &NumResDef))
+			/*if (pInputMaxReg)
 			{
-				LogDebug("ShaderAnalyzer - failed to parse output signature and resource def \n");
-				return;
+				if (!InputOutputSignatureAndResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &pui32ResDef, &NumOutputs, &NumOutputs1, &NumOutputsStream, &NumResDef, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse input signature, output signature and resource def \n");
+					return;
+				}
+				if (pui32Inputs)
+				{
+					pui32Inputsi = pui32Inputs - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0,  0, nullptr, pInputMaxReg);
+				}
+
+				if (pui32Inputs1)
+				{
+					pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, nullptr, pInputMaxReg);
+
+				}
 			}
+			else {*/
+				if (!OutputSignatureAndResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &pui32ResDef, &NumOutputs, &NumOutputs1, &NumOutputsStream, &NumResDef))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse output signature and resource def \n");
+					return;
+				}
+			//}
+
 			if (pui32ResDef)
 			{
 				pui32ResDefi = pui32ResDef - shaderBytecode.data();
-				ParseResourceDefinition(&shaderBytecode, shaderChunkHeaderSizeiResDef, pui32ResDefi, &matrix_defs);
+				ParseResourceDefinition(&shaderBytecode, shaderChunkHeaderSizeiResDef, pui32ResDefi, pMatrixDefs);
 			}
 			if (pui32Outputs)
 			{
 				pui32Outputsi = pui32Outputs - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 			}
 
 			if (pui32Outputs1)
 			{
 				pui32Outputs1i = pui32Outputs1 - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 
 			}
 
 			if (pui32OutputsStream)
 			{
 				pui32OutputsStreami = pui32OutputsStream - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 			}
 		}
 		else {
-			if (!ResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32ResDef, &NumResDef))
+			/*if (pInputMaxReg)
 			{
-				LogDebug("ShaderAnalyzer - failed to parse resource def \n");
-				return;
+				if (!ResourceDefInputSignature(&shaderBytecode, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32ResDef, &NumResDef, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse resource def \n");
+					return;
+				}
+				if (pui32Inputs)
+				{
+					pui32Inputsi = pui32Inputs - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, nullptr, pInputMaxReg);
+				}
+
+				if (pui32Inputs1)
+				{
+					pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, nullptr, pInputMaxReg);
+
+				}
 			}
+			else {*/
+				if (!ResourceDef(&shaderBytecode, &shaderChunkHeaderSizeiResDef, &shaderChunkHeaderSizeiShader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32ResDef, &NumResDef))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse resource def \n");
+					return;
+				}
+			//}
 			if (pui32ResDef)
 			{
 				pui32ResDefi = pui32ResDef - shaderBytecode.data();
-				ParseResourceDefinition(&shaderBytecode, shaderChunkHeaderSizeiResDef, pui32ResDefi, &matrix_defs);
+				ParseResourceDefinition(&shaderBytecode, shaderChunkHeaderSizeiResDef, pui32ResDefi, pMatrixDefs);
 			}
 		}
 	}
@@ -12087,37 +14579,82 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 		if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
 		{
 			std::vector<unsigned int> chunkOrder;
-			if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
+			/*if (pInputMaxReg)
 			{
-				LogDebug("ShaderAnalyzer - failed to parse shader \n");
-				return;
+				if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse shader \n");
+					return;
+				}
+				if (pui32Inputs)
+				{
+					pui32Inputsi = pui32Inputs - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0,  nullptr, pInputMaxReg);
+				}
+
+				if (pui32Inputs1)
+				{
+					pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, nullptr, pInputMaxReg);
+
+				}
 			}
+			else {*/
+				if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse shader \n");
+					return;
+				}
+			//}
+
 			if (pui32Outputs)
 			{
 				pui32Outputsi = pui32Outputs - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 			}
 
 			if (pui32Outputs1)
 			{
 				pui32Outputs1i = pui32Outputs1 - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 
 			}
 
 			if (pui32OutputsStream)
 			{
 				pui32OutputsStreami = pui32OutputsStream - shaderBytecode.data();
-				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+				ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , nullptr, nullptr);
 			}
 		}
 		else
 		{
-			if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
+			/*if (pInputMaxReg)
 			{
-				LogDebug("ShaderAnalyzer - failed to parse shader \n");
-				return;
+				if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse shader \n");
+					return;
+				}
+				if (pui32Inputs)
+				{
+					pui32Inputsi = pui32Inputs - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, nullptr, pInputMaxReg);
+				}
+
+				if (pui32Inputs1)
+				{
+					pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
+					ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, nullptr, pInputMaxReg);
+
+				}
 			}
+			else {*/
+				if (!ParseD3D11Shader(&shaderBytecode, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver))
+				{
+					LogDebug("ShaderAnalyzer - failed to parse shader \n");
+					return;
+				}
+			//}
 		}
 	}
 
@@ -12130,13 +14667,13 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	if (pBoundTextures || pUAVs || pMatrices || pPosMatrix)
 	{
 		if (pPosMatrix && pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, &matrixAnalysis, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pMatrixMulCount, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pPosMatrix)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, nullptr, nullptr, nullptr, pPosMatrixRelAddress, nullptr, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg, &matrixAnalysis);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, nullptr, pVPosXYScaled, pMatrixMulCount);
 		else
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg);
 	}
 	//remove overlapping
 	/*int32_t current_offset = -1;
@@ -12159,10 +14696,10 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 		}
 	}*/
 
-	if (matrix_defs.size() != matrixAnalysis.size()) {
+	if (pMatrixDefs->size() != matrixAnalysis.size()) {
 		LogDebug("matrix_defs.size() != matrixAnalysis.size() \n");
 		std::vector<std::string> printedNames;
-		for (auto matrix_def : matrix_defs) {
+		for (auto matrix_def : (*pMatrixDefs)) {
 			if (matrix_def.second.arrCount > 0)
 			{
 				if (std::find(printedNames.begin(), printedNames.end(), matrix_def.second.name) == printedNames.end()) {
@@ -12170,41 +14707,41 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 					printedNames.emplace_back(matrix_def.second.name);
 				}
 			}
-				
+
 		}
 	}
 	std::vector<std::string> printedNames;
-	if (matrix_defs.size() > 0 && gLogDebug)
+	if (pMatrixDefs->size() > 0 && gLogDebug)
 	{
 		LogDebug("matrix_defs \n");
-		for (auto matrix : matrix_defs) {
+		for (auto matrix : (*pMatrixDefs)) {
 			if (std::find(printedNames.begin(), printedNames.end(), matrix.second.name) == printedNames.end()) {
 				LogDebug("%s\n", matrix.second.name.c_str());
 				printedNames.emplace_back(matrix.second.name);
 			}
 		}
 	}
-	if (matrix_defs.size() > 0 && (matrixAnalysis.size() > 0 || *pPosMatrixFound))
+	if (pMatrixDefs->size() > 0 && (matrixAnalysis.size() > 0 || (pPosMatrixFound && *pPosMatrixFound)))
 	{
-		LogDebug("matrix_defs - %i, matrix_analysis - %i \n", matrix_defs.size(), matrixAnalysis.size());
+		LogDebug("matrix_defs - %i, matrix_analysis - %i \n", pMatrixDefs->size(), matrixAnalysis.size());
 
-		for (auto matrix : matrixAnalysis){
-			auto it = matrix_defs.find(std::make_pair(matrix.first.mBufferBindPoint, matrix.first.mMatrixOffset));// std::find(matrix_defs.begin(), matrix_defs.end(), std::make_pair(Matrix.mBufferBindPoint, Matrix.mMatrixOffset));
+		for (auto matrix : matrixAnalysis) {
+			auto it = pMatrixDefs->find(std::make_pair(matrix.first.mBufferBindPoint, matrix.first.mMatrixOffset));// std::find(matrix_defs.begin(), matrix_defs.end(), std::make_pair(Matrix.mBufferBindPoint, Matrix.mMatrixOffset));
 			//std::string matchedName = "";
 			MatrixDef def;
-			if (it != matrix_defs.end())
+			if (it != pMatrixDefs->end())
 				def = it->second;
-			else 
+			else
 				LogDebug("unable to match matrix def \n");
 			(*pMatrices)[matrix.first] = MatrixInfo(&def, &matrix.second);
 		}
-		if (*pPosMatrixFound)
+		if (pPosMatrixFound && *pPosMatrixFound)
 		{
-			auto it = matrix_defs.find(std::make_pair(pPosMatrix->mBufferBindPoint, pPosMatrix->mMatrixOffset));
+			auto it = pMatrixDefs->find(std::make_pair(pPosMatrix->mBufferBindPoint, pPosMatrix->mMatrixOffset));
 			//std::find(matrix_defs.begin(), matrix_defs.end(), std::make_pair(posMatrix.mBufferBindPoint, posMatrix.mMatrixOffset));
 			//std::string matchedName = "";
 			//*pVPosMatrixInfo = "";
-			if (it != matrix_defs.end())
+			if (it != pMatrixDefs->end())
 				*pPosMatrixInfo = MatrixInfo(&it->second, &posMatrixOffsets); //it->second;
 			else
 			{
@@ -12214,18 +14751,18 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 			//*pPosMatrix = posMatrix;
 		}
 	}
-	else if (matrixAnalysis.size() > 0 || *pPosMatrixFound)
+	else if (matrixAnalysis.size() > 0 || (pPosMatrixFound && *pPosMatrixFound))
 	{
 		for (auto matrix : matrixAnalysis)
 			(*pMatrices)[matrix.first] = MatrixInfo(&matrix.second);
-		if (*pPosMatrixFound)
+		if (pPosMatrixFound && *pPosMatrixFound)
 			*pPosMatrixInfo = MatrixInfo(&posMatrixOffsets);
-			//*pPosMatrix = posMatrix;
+		//*pPosMatrix = posMatrix;
 	}
-	
+
 	LogDebug("ShaderAnalyzer, boundTextures - %i, boundUAVs - %i , vPosReg - %i \n", pBoundTextures ? pBoundTextures->size() : -1, pUAVs ? pUAVs->size() : -1, pOutputVPosReg ? *pOutputVPosReg : -1);
 }
-void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContainsTexture2DUAVs, int stereo_reg, int ini_reg, int* pInputVPosReg, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex)
+void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth, int* pInputVPosReg, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
 	ShaderByteCode shaderBytecode;
 	if (!InitByteCode(pShaderBytecode, BytecodeLength, &shaderBytecode))
@@ -12273,7 +14810,7 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 
 	uint32_t pui32Inputsi;
 	uint32_t pui32Inputs1i;
-	if ((pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg) && pInputVPosReg)
+	if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg || pOutputTargetRegs || pOutputDepthReg)// && (pInputVPosReg || pInputMaxReg))
 	{
 		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 		{
@@ -12284,35 +14821,35 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		if (pui32Inputs)
 		{
 			pui32Inputsi = pui32Inputs - shaderBytecode.data();
-			ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, pInputVPosReg);
+			ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, pInputVPosReg, pInputMaxReg);
 		}
 		if (pui32Inputs1)
 		{
 
 			pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
-			ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, pInputVPosReg);
+			ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, pInputVPosReg, pInputMaxReg);
 		}
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 		}
 
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 
 		}
 
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 
 		}
 	}
-	else if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)
+	else if (pOutput_signature || pOutputVPosReg || pOutputVPosIndex || pOutputMaxReg)// || pOutputTargetRegs || pOutputDepthReg)
 	{
 		std::vector<unsigned int> chunkOrder;
 		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiOutputSignature, &shaderChunkHeaderSizeiOutputSignature1, &shaderChunkHeaderSizeiOutputSignatureStream, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_output_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Outputs, &pui32Outputs1, &pui32OutputsStream, &NumOutputs, &NumOutputs1, &NumOutputsStream, &chunkOrder))
@@ -12323,26 +14860,26 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		if (pui32Outputs)
 		{
 			pui32Outputsi = pui32Outputs - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature, pui32Outputsi, NumOutputs, 0, 0, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 		}
 
 		if (pui32Outputs1)
 		{
 			pui32Outputs1i = pui32Outputs1 - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignature1, pui32Outputs1i, NumOutputs1, 1, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 
 		}
 
 		if (pui32OutputsStream)
 		{
 			pui32OutputsStreami = pui32OutputsStream - shaderBytecode.data();
-			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);
+			ParseOutputSignature(&shaderBytecode, shaderChunkHeaderSizeiOutputSignatureStream, pui32OutputsStreami, NumOutputsStream, 0, 1, pOutput_signature, pOutputVPosReg, pOutputVPosReg, pOutputMaxReg, pContainsRTArrayIndex);// , pOutputTargetRegs, pOutputDepthReg);
 
 		}
 		//ParseOutputSignature(&shaderBytecode, )
 		//OutputSignature(pReflector, &shader_desc, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex);
 	}
-	else if (pInputVPosReg) {
+	else if (pInputVPosReg || pInputMaxReg) {
 		if (!PatchD3D11ShaderDirectMode(&shaderBytecode, &shaderChunkHeaderSizeiInputSignature, &shaderChunkHeaderSizeiInputSignature1, &shaderChunkHeaderSizeiShader, &chunk_offsets_after_input_signature, &chunk_offsets_after_shader, &ui32ShaderLengthi, &prevShaderLength, &FirstTokeni, &CurrentTokeni, &major_ver, &minor_ver, &pui32Inputs, &pui32Inputs1, &NumInputs, &NumInputs1))
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
@@ -12351,13 +14888,13 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		if (pui32Inputs)
 		{
 			pui32Inputsi = pui32Inputs - shaderBytecode.data();
-			ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, pInputVPosReg);
+			ParseInputSignature(&shaderBytecode, pui32Inputsi, NumInputs, 0, 0, pInputVPosReg, pInputMaxReg);
 		}
 		if (pui32Inputs1)
 		{
 
 			pui32Inputs1i = pui32Inputs1 - shaderBytecode.data();
-			ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, pInputVPosReg);
+			ParseInputSignature(&shaderBytecode, pui32Inputs1i, NumInputs1, 1, 1, pInputVPosReg, pInputMaxReg);
 		}
 		//InputSignature(pReflector, &shader_desc, pInputVPosReg);
 	}
@@ -12367,10 +14904,13 @@ void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std:
 		{
 			LogDebug("Shader Reflection - failed to parse shader \n");
 			return;
-		}	
+		}
 	}
-
-	_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputMaxReg);
+	//if (pOutputDepthReg)
+	//	LogInfo(" outputDepthReg - %i \n", *pOutputDepthReg);
+	//if (pOutputTargetRegs)
+	//	LogInfo(" outputTargetsReg.size() - %i \n", pOutputTargetRegs->size());
+	_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth, pOutputMaxReg);
 
 	//if (pBoundUnorderedAccessViews && pOutputMerger)
 		//_ShaderReflection(pReflector, &shader_desc, pBoundTextures, pOutput_signature, pBoundUnorderedAccessViews, pOutputMerger);

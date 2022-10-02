@@ -13,6 +13,11 @@ public:
 	//BoundEye mEyeLastBoundAsInput;
 	D3D11_SHADER_RESOURCE_VIEW_DESC right_desc;
 
+	//bool hud_aspect_ratio;
+	//bool hud_aspect_ratio_only;
+	//bool hud_render_target;
+	//bool hud_render_target_only;
+
 	ID3D11ShaderResourceView* get(Eye eye);
 	ID3D11ShaderResourceView* get_right();
 

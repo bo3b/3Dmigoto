@@ -8,6 +8,7 @@ class HackerRasterizerShader;
 class HackerBuffer;
 struct EyeBufferPair;
 struct DispatchEyeBufferPair;
+struct CopiedMatrixRelAddress;
 enum Eye;
 // These values can now be exposed through draw_type and their values should
 // not be changed. Any additions should be added to the end of the list.
@@ -84,6 +85,7 @@ struct DrawCallInfoDM
 	bool resources_bound;
 	bool duplicate;
 	bool stereo_inputs;
+	bool possibly_hud;
 	bool stereo_uav_outputs;
 	bool mono_read_write_uavs;
 	bool forced_mono_read_write_uavs;
@@ -94,6 +96,16 @@ struct DrawCallInfoDM
 	EyeBufferPair* eyeBufferPair;
 	EyeBufferPair* monoEyeBufferPair;
 	HackerBuffer* mHackerBuffer;
+	//bool hud_render_target;
+	//bool hud_aspect_ratio;
+	CopiedMatrixRelAddress *copied_matrix_rel_address;
+	bool hud_duplicate;
+	ID3D11DepthStencilView* hud_orig_dsv;
+	ID3D11BlendState* hud_orig_bs;
+	FLOAT hud_orig_bf[4];
+	UINT hud_orig_sm;
+	//bool hud_render_target_only;
+	//bool hud_aspect_ratio_only;
 };
 struct DispatchCallInfoDM
 {

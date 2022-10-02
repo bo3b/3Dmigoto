@@ -28,13 +28,19 @@
 #define IDR_CSO10                       121
 #define IDR_CSO11                       122
 #define IDR_CSO12                       123
+#define IDR_CSO13                       124
+#define IDR_CSO14                       125
+#define IDR_CSO15                       128
+#define IDR_CSO16                       129
+#define IDR_CSO17                       130
+#define IDR_CSO18                       131
 #define SPRITEFONT                      256
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        124
+#define _APS_NEXT_RESOURCE_VALUE        132
 #define _APS_NEXT_COMMAND_VALUE         40001
 #define _APS_NEXT_CONTROL_VALUE         1001
 #define _APS_NEXT_SYMED_VALUE           101

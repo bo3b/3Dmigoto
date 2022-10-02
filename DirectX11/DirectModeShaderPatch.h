@@ -68,7 +68,7 @@ struct output_param
 		this->Mask = Mask;
 		this->ReadWriteMask = ReadWriteMask;
 	}
-	bool operator==(const output_param &p) const
+	bool operator==(const output_param& p) const
 	{
 		return (SemanticName == p.SemanticName && SemanticIndex == p.SemanticIndex && RegIndex == p.RegIndex && ComponentType == p.ComponentType && SystemValueType == p.SystemValueType && Mask == p.Mask);
 	}
@@ -117,17 +117,36 @@ struct MatrixInfo
 	MatrixDef def;
 	std::set<uint32_t> offsets;
 	MatrixInfo() : def(MatrixDef()), offsets(std::set<uint32_t>()) {};
-	MatrixInfo(MatrixDef* pDef, std::set<uint32_t> *pOffsets) : def(*pDef), offsets(*pOffsets){};
+	MatrixInfo(MatrixDef* pDef, std::set<uint32_t>* pOffsets) : def(*pDef), offsets(*pOffsets) {};
 	MatrixInfo(std::set<uint32_t>* pOffsets) : offsets(*pOffsets) {};
 };
+struct pair_hash
+{
+	template <class T1, class T2>
+	std::size_t operator() (const std::pair<T1, T2>& pair) const {
+		//	return std::hash<T1>()(pair.first) ^ std::hash<T2>()(pair.second);
+		std::size_t res = 0;
+		hash_combine(res, pair.first);
+		hash_combine(res, pair.second);
+		return res;
+	}
+};
+struct PosMatrixRelAddress
+{
+	uint32_t cbBuffer;
+	uint32_t shaderPos;
+	std::vector<std::vector<std::vector<uint32_t>>> offsets;
+};
 typedef std::vector<uint32_t> ShaderByteCode;
-bool PatchD3D11ShaderDirectModeRasterizer(const void *pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode *pShaderBytecodeOut, SIZE_T *BytecodeLengthOut, ShaderByteCode *pShaderBytecodeOutHud, SIZE_T *BytecodeLengthOutHud, ShaderByteCode *pShaderBytecodeOutAutoScissor, SIZE_T *BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg);
+bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, ShaderByteCode* pShaderBytecodeOutHud, SIZE_T* BytecodeLengthOutHud, ShaderByteCode* pShaderBytecodeOutAutoScissor, SIZE_T* BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg);
+bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, ShaderByteCode* pShaderBytecodeOutHud, SIZE_T* BytecodeLengthOutHud, ShaderByteCode* pShaderBytecodeOutAutoScissor, SIZE_T* BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg, int VertexIDIndex, PosMatrixRelAddress* pPosMatrixRelAddress);
+bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg, int VertexIDIndex, PosMatrixRelAddress* pPosMatrixRelAddress);
 bool PatchD3D11ShaderDirectModeGS(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, ShaderByteCode* pShaderBytecodeOutAutoScissor, SIZE_T* BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg);
-bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut);																																																																																																									  
+bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut);
 
-bool AutoScissorPassthroughD3D11PS(const void * pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, UINT vPosReg, UINT vsVPosIndex, std::vector<output_param> *pVSOutputSignature, bool psVPos);
+bool AutoScissorPassthroughD3D11PS(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, UINT vPosReg, UINT vsVPosIndex, std::vector<output_param>* pVSOutputSignature, bool psVPos);
 
-bool PatchD3D11ShaderReplacementDirectMode(const void *pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode *pShaderBytecodeOut, SIZE_T *BytecodeLengthOut, const wchar_t *shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAVs, int vPosReg);
+bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode* pShaderBytecodeOut, SIZE_T* BytecodeLengthOut, const wchar_t* shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAVs, int vPosReg);
 
-void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo> *pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>* pBoundTextures = nullptr, std::vector<std::pair<UINT, UAVAccess>> *pUAVs = nullptr, bool* pContainsTexture2DUAVs = nullptr, std::vector<output_param>* pOutput_signature = nullptr, int* pOutputVPosReg = nullptr, int* pOutputVPosIndex = nullptr, int* pOutputMaxReg = nullptr, bool* pContainsRTArrayIndex = nullptr);
-void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContainsTexture2DUAVs, int stereo_reg, int ini_reg, int* pInputVPosReg = nullptr, std::vector<output_param>* pOutput_signature = nullptr, int* pOutputVPosReg = nullptr, int* pOutputVPosIndex = nullptr, int* pOutputMaxReg = nullptr, bool* pContainsRTArrayIndex = nullptr);
+void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>* pMatrixDefs, std::vector<uint32_t>* pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, int* pMatrixMulCount, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>* pBoundTextures = nullptr, std::vector<std::pair<UINT, UAVAccess>>* pUAVs = nullptr, bool* pContainsTexture2DUAVs = nullptr, std::vector<output_param>* pOutput_signature = nullptr, int* pOutputVPosReg = nullptr, int* pOutputVPosIndex = nullptr, int* pOutputMaxReg = nullptr, bool* pContainsRTArrayIndex = nullptr, int* pInputMaxReg = nullptr);
+void DMShaderReflection(const void* pShaderBytecode, SIZE_T BytecodeLength, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int *pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pInputVPosReg = nullptr, std::vector<output_param>* pOutput_signature = nullptr, int* pOutputVPosReg = nullptr, int* pOutputVPosIndex = nullptr, int* pOutputMaxReg = nullptr, bool* pContainsRTArrayIndex = nullptr, int* pInputMaxReg = nullptr);

@@ -375,6 +375,7 @@ protected:
 	void Autoconvergence();
 	void ProcessResolution(UINT Width, UINT Height);
 	void Delete();
+	void HudDetectionTex();
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
 	bool mOrigUAV;
@@ -389,6 +390,7 @@ private:
 	//void RunFrameActions();
 	void NearestW();
 	void AutoconvergenceUAV();
+	void NearestWUAV();
 	void Init(HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext);
 	
 public:

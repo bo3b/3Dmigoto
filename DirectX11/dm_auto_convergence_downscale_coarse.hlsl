@@ -16,11 +16,11 @@ void downscale_coarse(
 	float y = tpos.y * tex_height;
 	if (tpos.x < 0.5)
 	{
-		float x = tpos.x * tex_width * 2;
+		float x = tpos.x * 2 * tex_width;
 		result = zbuffer_array.Load(int4(x, y, 0, 0));
 	}
 	else {
-		float x = tpos.x * tex_width / 2;
+		float x = (tpos.x - 0.5) * 2 * tex_width;
 		result = zbuffer_array.Load(int4(x, y, 1, 0));
 	}
 }

@@ -14,6 +14,7 @@
 static const GUID Unknown_uuid = {
 	0x79d2046c, 0x22ef, 0x451b, {0x9e, 0x74, 0x22, 0x45, 0xd9, 0xc7, 0x60, 0xea} };
 #include "HackerResource.h"
+class HackerShaderResourceView;
 class HackerTexture2D : public ID3D11Texture2D, public HackerResource
 {
 private:
@@ -29,6 +30,8 @@ private:
 	//bool _dm_game_3dvision_fix_stereo_sig;
 	//SurfaceCreateMode mCreateMode;
 public:
+	//bool containsHud;
+	//bool hudInput;
 	void Delete();
 	//bool possibleDepthBuffer;
 	//void Bound();
@@ -182,11 +185,21 @@ public:
 	ID3D11ShaderResourceView *depth_buffer_copied_by_game_shader_resource;
 	ID3D11ShaderResourceView *last_depth_buffer_copied_by_game_shader_resource;
 
+	//HackerTexture2D* hacker_depth_buffer_copied_by_game;
+	//HackerTexture2D* hacker_depth_buffer_shader_resource;
+	//HackerShaderResourceView* hacker_depth_buffer_copied_by_game_shader_resource;
+	//HackerShaderResourceView* hacker_depth_buffer_shader_resource_view;
+	
+
 	//D3D11_COMPARISON_FUNC depth_func;
 
 	//void CopyDepthBuffer();
 	void GetDepthBufferSRV(ID3D11ShaderResourceView **ppResourceView);
-	void GetDepthBufferViewAndResource(ID3D11ShaderResourceView **ppResourceView, ID3D11Resource **ppTexture);
+	void GetDepthBufferResource(ID3D11Resource **ppResource);
+	//void GetDepthBufferSRV(HackerShaderResourceView** ppResourceView);
+	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView **ppResourceView, ID3D11Texture2D **ppTexture);
+	//void GetDepthBufferViewAndResourceWrapper(HackerShaderResourceView** ppResourceView, HackerTexture2D** ppTexture);
+	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView** ppResourceView, ID3D11Resource** ppTexture);
 	void PreserveDepthBuffer(HackerContext *pContext);
 
 };

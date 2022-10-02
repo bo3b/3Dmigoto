@@ -1,8 +1,12 @@
 #include "HackerCommandList.h"
-
-HackerCommandList::HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams)
-	: mHackerDevice(pHackerDevice), mOrigCommandList(pCommandList), setSep(setSep), setConv(setConv), cbParamUsed(cbParamUsed), iniParams(*pIniParams)
+#include "HackerShader.h"
+HackerCommandList::HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices)
+	: mHackerDevice(pHackerDevice), mOrigCommandList(pCommandList), setSep(setSep), setConv(setConv), cbParamUsed(cbParamUsed), iniParams(*pIniParams)//, copiedMatrices(*pCopiedMatrices)
 {
+	for (auto it : *(pCopiedMatrices)) {
+		it.second->mOrigShader->AddRef();
+		copiedMatrices.emplace(it);
+	}
 }
 
 HRESULT STDMETHODCALLTYPE HackerCommandList::QueryInterface(
@@ -45,6 +49,8 @@ STDMETHODIMP_(ULONG) HackerCommandList::Release(THIS)
 		if (!gLogDebug)
 			LogInfo("HackerCommandList::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
+		for (auto it : copiedMatrices)
+			it.second->Release();
 		delete this;
 		return 0L;
 	}
@@ -125,7 +131,7 @@ UINT STDMETHODCALLTYPE HackerCommandList::GetContextFlags(THIS_)
 
 	return ret;
 }
-HackerCommandListDepthStats::HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList * pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams, draw_stats *pStats, UINT start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info)// , std::vector<draw_stats> *pDepth_buffer_clears)
-	: HackerCommandList(pHackerDevice, pCommandList, setSep, setConv, cbParamUsed, pIniParams), stats(*pStats), start_clear_index(start_clear_index), start_clear_stats(*pStart_clear_stats), end_clear_stats(*pEnd_clear_stats), depth_info(*pDepth_info)//, depth_buffer_clears(*pDepth_buffer_clears)
+HackerCommandListDepthStats::HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList * pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams, draw_stats *pStats, UINT start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices)// , std::vector<draw_stats> *pDepth_buffer_clears)
+	: HackerCommandList(pHackerDevice, pCommandList, setSep, setConv, cbParamUsed, pIniParams, pCopiedMatrices), stats(*pStats), start_clear_index(start_clear_index), start_clear_stats(*pStart_clear_stats), end_clear_stats(*pEnd_clear_stats), depth_info(*pDepth_info)//, depth_buffer_clears(*pDepth_buffer_clears)
 {
 }

@@ -91,11 +91,52 @@
     <None Include="..\couriersmall.spritefont" />
     <None Include="..\arial.spritefont" />
     <None Include="text1.bin" />
-    <None Include="cso1.bin" />
     <None Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.inl">
       <Filter>SurfaceQueue</Filter>
     </None>
     <None Include="packages.config" />
+    <None Include="dm_depth_info_downscale_half_max.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_depth_info_downscale_half_max_uav.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_depth_info_nearest_w.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_depth_info_nearest_w_auto_hud_uav.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_depth_info_nearest_w_uav.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_update_conv.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_update_iniparams.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_update_sep.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_auto_hud_uav.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_max_4_2.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_max_32_16.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_min_4_2.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_min_32_16.cso">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="dm_auto_convergence_uav.cso">
+      <Filter>Shaders</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -201,12 +242,6 @@
     </Text>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="dm_auto_convergence_depth_blend_ps.hlsl">
-      <Filter>Shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="dm_auto_convergence_depth_blend_vs.hlsl">
-      <Filter>Shaders</Filter>
-    </FxCompile>
     <FxCompile Include="dm_auto_convergence_max_4_2.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
@@ -216,7 +251,7 @@
     <FxCompile Include="dm_auto_convergence_min_4_2.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
-    <FxCompile Include="dm_auto_convergence_uav.hlsl">
+    <FxCompile Include="dm_auto_convergence_auto_hud_uav.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="dm_auto_convergence_min_32_16.hlsl">
@@ -241,6 +276,15 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="dm_update_sep.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_auto_convergence_uav.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_nearest_w_auto_hud_uav.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_nearest_w_uav.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
   </ItemGroup>

@@ -31,6 +31,7 @@ class HackerGeometryShader;
 class HackerDomainShader;
 class HackerComputeShader;
 class HackerShaderResourceView;
+class HackerTexture2D;
 struct ShaderOverride;
 template <typename DescType>
 bool is_square_surface(DescType* desc);
@@ -63,6 +64,7 @@ protected:
 	void RegisterForReload(HackerShader* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
 		ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, FILETIME timeStamp, wstring text, bool deferred_replacement_candidate);
 	bool PossibleGameResDepthStencilCreated(UINT Height, UINT Width);
+	bool PossibleGameResDepthStencilCreatedAspectRatio(UINT Height, UINT Width);
 	ID3D11Device1* mOrigDevice1;
 	ID3D11Device1* mRealOrigDevice1;
 	ID3D11DeviceContext1* mOrigContext1;
@@ -169,6 +171,7 @@ private:
 	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);
 
 public:
+	HackerTexture2D* depth_buffer;
 	UINT UAVSlotCount;
 	std::atomic<UINT> mCreateShaderCount;
 	std::atomic<bool> mShaderOverrideReload;

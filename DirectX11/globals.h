@@ -384,12 +384,14 @@ enum class GetResolutionFrom {
 	INVALID       = -1,
 	SWAP_CHAIN,
 	DEPTH_STENCIL,
-	LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE
+	LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE,
+	DEPTH_BUFFER_DETECTION
 };
 static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
 	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
 	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
 	{L"large_2d_depth_stencil_if_swap_chain_native", GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE},
+	{L"depth_buffer_detection", GetResolutionFrom::DEPTH_BUFFER_DETECTION},
 	//{L"largest_depth_stencil", GetResolutionFrom::LARGEST_DEPTH_STENCIL},
 	{NULL, GetResolutionFrom::INVALID} // End of list marker
 };
@@ -559,8 +561,9 @@ struct Globals
 	//bool gComputeShaderFixCreateParams;
 	
 	bool auto_detect_depth_buffer;
+	int auto_detect_depth_buffer_source_mode;
 	bool repeat_command_list_depth_buffer_stats;
-	bool detect_depth_buffer_ignore_draws_scissor_enabled;
+	bool detect_depth_buffer_draw_state_filter;
 	bool preserve_depth_buffers;
 	UINT clear_index_override;
 	bool resolve_msaa_depth_buffers;
@@ -698,12 +701,27 @@ struct Globals
 	float dm_final_separation;
 	//float dm_hud_depth_override;
 	unsigned int dm_hud_detection;
-	bool dm_hud_detection_override_fix;
+	bool dm_hud_detection_disable_scissor;
+	bool dm_hud_detection_depth_stencil_tex;
 	unsigned int dm_auto_convergence;
 	bool dm_auto_convergence_compute;
 	bool dm_auto_convergence_post_present;
 	unsigned int dm_nearest_w;
-	float dm_hud_depth_max_offset_in;
+	//float dm_hud_depth_max_offset_in;
+
+	float dm_static_hud_depth;
+	bool dm_auto_hud_depth;
+
+	float dm_auto_hud_offset_slow_rate;
+	float dm_auto_hud_offset_slow_threshold_near;
+	float dm_auto_hud_offset_slow_threshold_far;
+	float dm_auto_hud_offset_min;
+	float dm_auto_hud_offset_max;
+	float dm_auto_hud_offset_instant_threshold;
+
+	bool dm_auto_conv_state_dirty;
+	//bool dm_auto_conv_params_dirty;
+
 	//unsigned int dm_patching_mode;
 	//bool dm_no_depth_buffer_disable_transform;
 	bool dm_auto_scissor_rect;
@@ -722,6 +740,15 @@ struct Globals
 	bool dm_auto_convergence_hud_enabled;
 	float dm_auto_convergence_hud_timeout;
 	bool dm_warn_no_z_buffer;
+
+	float dm_min_convergence_absolute_override;
+	float dm_max_convergence_soft_absolute_override;
+	float dm_max_convergence_hard_absolute_override;
+	float dm_slow_convergence_rate_absolute_override;
+	float dm_slow_convergence_threshold_near_absolute_override;
+	float dm_slow_convergence_threshold_far_absolute_override;
+	float dm_instant_convergence_threshold_absolute_override;
+	float dm_anti_judder_threshold_absolute_override;
 
 	bool dm_game_3dvision_fix;
 	bool dm_game_3dvision_fix_direct_mode;
@@ -925,8 +952,9 @@ struct Globals
 
 
 		auto_detect_depth_buffer(false),
-		repeat_command_list_depth_buffer_stats(false),
-		detect_depth_buffer_ignore_draws_scissor_enabled(false),
+		auto_detect_depth_buffer_source_mode(0),
+		repeat_command_list_depth_buffer_stats(true),
+			detect_depth_buffer_draw_state_filter(false),
 		preserve_depth_buffers(true),
 		clear_index_override((std::numeric_limits<UINT>::max)()),
 		ignore_msaa_depth_buffers(false),
@@ -957,12 +985,23 @@ struct Globals
 		dm_convergence(4.0f),
 		//dm_hud_depth_override(-1.0f),
 		dm_hud_detection(0),
-		dm_hud_detection_override_fix(false),
+		dm_hud_detection_disable_scissor(true),
+		dm_hud_detection_depth_stencil_tex(true),
 		dm_auto_convergence(0),
 			dm_auto_convergence_compute(true),
 			dm_auto_convergence_post_present(false),
 			dm_nearest_w(0),
-		dm_hud_depth_max_offset_in(0.002f),
+		//dm_hud_depth_max_offset_in(0.002f),
+			dm_static_hud_depth(0.2f),
+			dm_auto_hud_depth(true),
+			dm_auto_hud_offset_instant_threshold(0.05f),
+			dm_auto_hud_offset_max(0.05),
+			dm_auto_hud_offset_min(-0.03),
+			dm_auto_hud_offset_slow_rate(0.01f),
+			dm_auto_hud_offset_slow_threshold_far(0.0f),
+			dm_auto_hud_offset_slow_threshold_near(0.0f),
+			dm_auto_conv_state_dirty(false),
+		//	dm_auto_conv_params_dirty(false),
 		//dm_scale_single_frame(true),
 		dm_min_convergence(0.1f),
 		dm_max_convergence_soft(11.0f),
@@ -976,6 +1015,14 @@ struct Globals
 		dm_auto_convergence_hud_enabled(true),
 		dm_auto_convergence_hud_timeout(2.0f),
 		dm_warn_no_z_buffer(true),
+			dm_min_convergence_absolute_override(-1.0f),
+			dm_max_convergence_soft_absolute_override(-1.0f),
+			dm_max_convergence_hard_absolute_override(-1.0f),
+			dm_slow_convergence_threshold_near_absolute_override(-1.0f),
+			dm_slow_convergence_threshold_far_absolute_override(-1.0f),
+			dm_slow_convergence_rate_absolute_override(-1.0f),
+			dm_instant_convergence_threshold_absolute_override(-1.0f),
+			dm_anti_judder_threshold_absolute_override(-1.0f),
 		//dm_patching_mode(0),
 //		dm_no_depth_buffer_disable_transform(false),
 		dm_auto_scissor_rect(true)//,

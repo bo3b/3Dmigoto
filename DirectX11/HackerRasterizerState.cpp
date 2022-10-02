@@ -1,11 +1,11 @@
 #include "HackerRasterizerState.h"
 //
 HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState * pRasterizerState, D3D11_RASTERIZER_DESC *pOrigDesc)
-	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(nullptr), mOrigDesc(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable)//, mState1(false)
+	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(nullptr), mOrigDesc(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable), mOrigRasterizerStateScissorDisabled(nullptr)//, mState1(false)
 {
 }
 HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc)
-	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(pRasterizerState), mOrigDesc1(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable)//, mState1(true)
+	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(pRasterizerState), mOrigDesc1(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable), mOrigRasterizerStateScissorDisabled(nullptr)//, mState1(true)
 {
 }
 HRESULT STDMETHODCALLTYPE HackerRasterizerState::QueryInterface(
@@ -50,6 +50,11 @@ STDMETHODIMP_(ULONG) HackerRasterizerState::Release(THIS)
 			it.second->Release();
 		mHackerDevice->migotoResourceCount -= (UINT)mMergedRasterStates.size();
 		mMergedRasterStates.clear();
+		if (mOrigRasterizerStateScissorDisabled) 
+		{
+			mHackerDevice->migotoResourceCount--;
+			mOrigRasterizerStateScissorDisabled->Release();
+		}
 		if (!gLogDebug)
 			LogInfo("HackerRasterizerState::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");

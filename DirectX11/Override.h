@@ -66,7 +66,7 @@ static inline bool operator<(const OverrideParam &lhs, const OverrideParam &rhs)
 	        (uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(rhs.component)));
 }
 typedef std::map<OverrideParam, CommandListExpression> OverrideParams;
-typedef std::map<CommandListVariable*, CommandListExpression> OverrideVars;
+typedef std::map<Variable*, CommandListExpression> OverrideVars;
 
 class OverrideBase
 {
@@ -96,7 +96,7 @@ public:
 	CommandListExpression mConvergence;
 
 	std::map<OverrideParam, float> mSavedParams;
-	std::map<CommandListVariable*, float> mSavedVars;
+	std::map<Variable*, float> mSavedVars;
 	float mUserSeparation;
 	float mUserConvergence;
 
@@ -270,7 +270,7 @@ class OverrideTransition
 {
 public:
 	std::map<OverrideParam, OverrideTransitionParam> params;
-	std::map<CommandListVariable*, OverrideTransitionParam> vars;
+	std::map<Variable*, OverrideTransitionParam> vars;
 	OverrideTransitionParam separation, convergence;
 
 	void ScheduleTransition(HackerDevice *wrapper,
@@ -283,11 +283,11 @@ public:
 		int time, TransitionType transition_type);
 	void ScheduleTransition(HackerDevice* wrapper,
 		float target_separation, float target_convergence,
-		std::map<OverrideParam, float>* targets, std::map<CommandListVariable*, float>* vars,
+		std::map<OverrideParam, float>* targets, std::map<Variable*, float>* vars,
 		int time, TransitionType transition_type);
 	void ScheduleTransition(HackerDeviceDirectMode* wrapper,
 		float target_separation, float target_convergence,
-		std::map<OverrideParam, float>* targets, std::map<CommandListVariable*, float>* vars,
+		std::map<OverrideParam, float>* targets, std::map<Variable*, float>* vars,
 		int time, TransitionType transition_type);
 	void UpdatePresets(HackerDevice *wrapper);
 	void UpdatePresets(HackerDeviceDirectMode* wrapper);
@@ -318,7 +318,7 @@ class OverrideGlobalSave
 {
 public:
 	std::map<OverrideParam, OverrideGlobalSaveParam> params;
-	std::map<CommandListVariable*, OverrideGlobalSaveParam> vars;
+	std::map<Variable*, OverrideGlobalSaveParam> vars;
 	OverrideGlobalSaveParam separation, convergence;
 
 	void Reset(HackerDevice* wrapper);

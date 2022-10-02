@@ -956,8 +956,40 @@ void HackerContextDirectModeProxy::SwitchShaderResources(DrawCallInfoDM * call_i
 			oe_last_emplaced_reg = -2;
 		}
 		std::pair<HackerShaderResourceView*, Eye> *pshaderResource = &(*pshader_resources)[reg];
+//		if (G->dm_hud_detection > 0 && pshaderResource->first) {
+//			//if (pshaderResource->first->hud_render_target)
+//			//	call_info->hud_render_target = true;
+//			//if (pshaderResource->first->hud_aspect_ratio)
+//			//	call_info->hud_aspect_ratio = true;
+//			if (pshaderResource->first && pshaderResource->first->mHackerResource && pshaderResource->first->mHackerResource->wrappedTex2D)
+//			{
+//				mHackerContext->hudInputs[mHackerContext->hudInputCount] = pshaderResource->first->mHackerResource->wrappedTex2D;
+//				mHackerContext->hudInputCount++;
+//			}
+//
+////			if (pshaderResource->first->hud_render_target_only)
+//			//	call_info->hud_render_target_only = true;
+//		//	if (pshaderResource->first->hud_aspect_ratio_only)
+//				//call_info->hud_aspect_ratio_only = true;
+//		}
 		if (pshaderResource->first && pshaderResource->first->is_stereo())
 		{
+			if (G->dm_hud_detection > 0 && mHackerContext->mSetVertexShader && mHackerContext->mSetVertexShader->mHudShader)
+			{
+				//if (pshaderResource->first->mHackerResource->wrappedTex2D && pshaderResource->first->mHackerResource->wrappedTex2D->containsHud)
+				//	call_info->possibly_hud = false;
+				//else 
+				if (!pshaderResource->first->mHackerResource->dm_game_3dvision_fix_stereo_sig)
+				{
+					if (G->dm_hud_detection == 2)
+					{
+						if (find(pShader->mBoundTexturesOrig.begin(), pShader->mBoundTexturesOrig.end(), reg) != pShader->mBoundTexturesOrig.end())
+							call_info->possibly_hud = false;
+					}
+					else
+						call_info->possibly_hud = false;
+				}
+			}
 			if (pshaderResource->second != eye)
 			{
 				if (mHackerContext->switch_before_draw.numViews == 0)
@@ -1422,6 +1454,7 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 }
 void HackerContextDirectModeProxy::VertexShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
+	call_info->rasterShaderCount++;
 	if (mHackerContext->mSetVertexShader->mBoundTextures.size() > 0)
 	{
 		call_info->resources_bound = true;
@@ -1454,6 +1487,7 @@ void HackerContextDirectModeProxy::PixelShaderBeforeDraw(DrawCallInfoDM* call_in
 template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews)>
 static void RasterizerShaderBeforeDraw(HackerContextDirectModeProxy *context, DrawCallInfoDM* call_info, HackerShader* pShader, std::vector<std::pair<HackerShaderResourceView*, Eye>> *pShaderResources, std::vector<SwitchSRVsBatch> *pSwitchAfterDraw, UINT *pNumBatches)
 {
+	call_info->rasterShaderCount++;
 	if (pShader->mBoundTextures.size() > 0)
 	{
 		call_info->resources_bound = true;
@@ -1523,6 +1557,7 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 }
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)
 {
+	call_info->rasterShaderCount++;
 	if (mHackerContext->mSetHullShader->mBoundTextures.size() > 0)
 	{
 		call_info->resources_bound = true;
@@ -1565,7 +1600,7 @@ void HackerContextDirectModeProxy::ShadersBeforeDraw(DrawCallInfoDM * call_info)
 		GeometryShaderBeforeDraw(call_info);
 	else
 		mHackerContext->NumBatchesGS = 0;
-	call_info->stereo_inputs = (call_info->stereo_inputs || mHackerContext->NumBatchesPS || mHackerContext->NumBatchesVS || mHackerContext->NumBatchesGS || mHackerContext->NumBatchesDS || mHackerContext->NumBatchesHS);
+	call_info->stereo_inputs = (call_info->stereo_inputs || (call_info->mHackerBuffer && call_info->mHackerBuffer->rightResource) || mHackerContext->NumBatchesPS || mHackerContext->NumBatchesVS || mHackerContext->NumBatchesGS || mHackerContext->NumBatchesDS || mHackerContext->NumBatchesHS);
 }
 void HackerContextDirectModeProxy::VertexShaderAfterRenderTargets(DrawCallInfoDM* call_info)
 {
@@ -1615,18 +1650,86 @@ void HackerContextDirectModeProxy::DomainShaderAfterRenderTargetsFixDisabled(Dra
 		mHackerContext->mSetDomainShader->DeferredSetNonFixedShader(mHackerContext);
 	RasterizerShaderAfterRenderTargets<HackerDomainShader>(mHackerContext, call_info, mHackerContext->mSetDomainShader);
 }
-void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawCallInfoDM* call_info)
+void HackerContextDirectModeProxy::ShadersAfterRenderTargets(DrawContextDM* call_info)
 {
+	//if (mHackerContext->mSetPixelShader != nullptr)
+	//	PixelShaderAfterRenderTargets(call_info);
+	//if (mHackerContext->mSetGeometryShader != nullptr)
+	//	GeometryShaderAfterRenderTargets(call_info);
+	//if (mHackerContext->mSetDomainShader != nullptr)
+	//	DomainShaderAfterRenderTargets(call_info);
+	//if (mHackerContext->mSetHullShader != nullptr)
+	//	HullShaderAfterRenderTargets(call_info);
+	//if (mHackerContext->mSetVertexShader != nullptr)
+	//	VertexShaderAfterRenderTargets(call_info);
 	if (mHackerContext->mSetPixelShader != nullptr)
-		PixelShaderAfterRenderTargets(call_info);
+		PixelShaderAfterRenderTargets(&call_info->call_info_dm);
+
 	if (mHackerContext->mSetGeometryShader != nullptr)
-		GeometryShaderAfterRenderTargets(call_info);
+		GeometryShaderAfterRenderTargets(&call_info->call_info_dm);
+
 	if (mHackerContext->mSetDomainShader != nullptr)
-		DomainShaderAfterRenderTargets(call_info);
+		DomainShaderAfterRenderTargets(&call_info->call_info_dm);
+
 	if (mHackerContext->mSetHullShader != nullptr)
-		HullShaderAfterRenderTargets(call_info);
+		HullShaderAfterRenderTargets(&call_info->call_info_dm);
+
 	if (mHackerContext->mSetVertexShader != nullptr)
-		VertexShaderAfterRenderTargets(call_info);
+	{
+		if (mHackerContext->mSetVertexShader->mHudShader)
+		{
+			int ret = mHackerContext->ShouldSetVSHudShader(call_info);
+			if (ret == 1) {
+				mHackerContext->mSetVertexShader->DeferredSetHudShader(mHackerContext);
+				//mOrigContext1->PSSetShader(mHackerContext->mSetPixelShader->mNonFixedShader, nullptr, 0);
+				mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, &call_info->call_info_dm);
+				if (mHackerContext->mSetVertexShader->mVPosReg >= 0 && !call_info->call_info_dm.transformShader)
+					call_info->call_info_dm.transformShader = mHackerContext->mSetVertexShader;
+			}
+			//else if (ret == -1)
+			//{
+			//	mHackerContext->mSetVertexShader->DeferredSetTransformShader(mHackerContext);
+			//	//mOrigContext1->PSSetShader(mHackerContext->mSetPixelShader->mNonFixedShader, nullptr, 0);
+			//	//mHackerContext->mSetPixelShader->DeferredSetAutoScissorShader(mHackerContext);
+			//	mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, &call_info->call_info_dm);
+			//	if (mHackerContext->mSetVertexShader->mVPosReg >= 0) {
+			//		if (!call_info->call_info_dm.transformShader) {
+			//			call_info->call_info_dm.transformShader = mHackerContext->mSetVertexShader;
+			//		}
+			//	}
+			//}
+			else if (mHackerContext->mSetVertexShader->mShaderFix)
+			{
+				if (mHackerContext->defer_BindStereoVertex)
+				{
+					mHackerContext->defer_BindStereoVertex = false;
+					mHackerContext->mSetVertexShader->BindStereoResourcesForShaderFix(mOrigContext1);
+				}
+				if (mHackerContext->mSetRealShaderVS != mHackerContext->mSetVertexShader->mOrigShader) {
+					mHackerContext->mSetRealShaderVS = mHackerContext->mSetVertexShader->mOrigShader;
+					mOrigContext1->VSSetShader(mHackerContext->mSetVertexShader->mOrigShader, mHackerContext->mSetVertexClassInstances.data(), mHackerContext->mNumClassInstancesVS);
+				}
+				VertexShaderAfterRenderTargets(&call_info->call_info_dm);
+			}
+			else if (mHackerContext->mSetVertexShader->replacement)
+			{
+				VertexShaderAfterRenderTargets(&call_info->call_info_dm);
+			}
+			else if (mHackerContext->mSetVertexShader->mVPosReg >= 0) {
+				if (!call_info->call_info_dm.transformShader) {
+					call_info->call_info_dm.transformShader = mHackerContext->mSetVertexShader;
+					mHackerContext->mSetVertexShader->DeferredSetTransformShader(mHackerContext);
+					mHackerContext->mSetVertexShader->BindBuffers(mHackerContext, &call_info->call_info_dm);
+				}
+				else
+					mHackerContext->mSetVertexShader->DeferredSetNonTransformShader(mHackerContext);
+			}
+			else
+				mHackerContext->mSetVertexShader->DeferredSetNonTransformShader(mHackerContext);
+		}
+		else
+			VertexShaderAfterRenderTargets(&call_info->call_info_dm);
+	}
 }
 void HackerContextDirectModeProxy::ShadersAfterRenderTargetsFixDisabled(DrawCallInfoDM* call_info)
 {
@@ -1724,14 +1827,14 @@ void HackerContextDirectModeProxy::SwitchShaderResources(DrawCallInfoDM * call_i
 	SwitchShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(&mHackerContext->switch_after_draw_ds, mHackerContext->NumBatchesDS);
 	SwitchShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(&mHackerContext->switch_after_draw_gs, mHackerContext->NumBatchesGS);
 }
-void HackerContextDirectModeProxy::BeforeDraw(DrawCallInfoDM &data)
+void HackerContextDirectModeProxy::BeforeDraw(DrawContextDM& data)
 {
 	Profiling::State profiling_state;
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
-	ShadersBeforeDraw(&data);
-	RenderTargetsBeforeDraw(&data);
-	mHackerContext->dmPerEyeBuffers(mHackerContext->draw_eye, &data);
+	ShadersBeforeDraw(&data.call_info_dm);
+	RenderTargetsBeforeDraw(&data.call_info_dm);
+	mHackerContext->dmPerEyeBuffers(mHackerContext->draw_eye, &data.call_info_dm);
 	ShadersAfterRenderTargets(&data);
 out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -3438,7 +3541,7 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	if (mHackerContext->mSetVertexShader && !mHackerContext->mSetVertexShader->mShaderFix && (mHackerContext->mSetVertexShader->mScissorRectShaderPermitted || mHackerContext->mSetVertexShader->mHudShader || mHackerContext->mSetVertexShader->mVPosReg >= 0))
+	if (mHackerContext->mSetVertexShader && ((G->dm_hud_detection == 2 && mHackerContext->mSetVertexShader->mHudShader) || (!mHackerContext->mSetVertexShader->mShaderFix && (mHackerContext->mSetVertexShader->mScissorRectShaderPermitted || mHackerContext->mSetVertexShader->mHudShader || mHackerContext->mSetVertexShader->mVPosReg >= 0))))
 		GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader, &mHackerContext->mSetVertexClassInstances, mHackerContext->mNumClassInstancesVS);
 	else
 		GetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSGetShader>(ppVertexShader, ppClassInstances, pNumClassInstances, mHackerContext->mSetVertexShader);
@@ -4210,7 +4313,12 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSSetShader(THIS_
 			&mHackerContext->mCurrentVertexShader);
 	if (mHackerContext->mSetVertexShader)
 	{
-		if (mHackerContext->mSetVertexShader->mShaderFix)
+		if ((mHackerContext->mSetVertexShader->mHudShader && (!mHackerContext->mSetVertexShader->mShaderFix || G->dm_hud_detection == 2)) || (!mHackerContext->mSetVertexShader->mShaderFix && (mHackerContext->mSetVertexShader->mAutoScissorShader || mHackerContext->mSetVertexShader->mVPosReg >= 0)))
+		{
+			mHackerContext->mNumClassInstancesVS = NumClassInstances;
+			for (UINT i = 0; i < NumClassInstances; i++)
+				mHackerContext->mSetVertexClassInstances[i] = ppClassInstances[i];
+		}else if (mHackerContext->mSetVertexShader->mShaderFix)
 		{
 			if (mHackerContext->defer_BindStereoVertex)
 			{
@@ -4219,12 +4327,6 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::VSSetShader(THIS_
 			}
 			mHackerContext->mSetRealShaderVS = pRealShader;
 			mOrigContext1->VSSetShader(pRealShader, ppClassInstances, NumClassInstances);
-		}
-		else if (mHackerContext->mSetVertexShader->mHudShader || mHackerContext->mSetVertexShader->mAutoScissorShader || mHackerContext->mSetVertexShader->mVPosReg >= 0)
-		{
-			mHackerContext->mNumClassInstancesVS = NumClassInstances;
-			for (UINT i = 0; i < NumClassInstances; i++)
-				mHackerContext->mSetVertexClassInstances[i] = ppClassInstances[i];
 		}
 		else {
 			mHackerContext->mSetRealShaderVS = pRealShader;
@@ -4360,13 +4462,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexed(THIS_
 	/* [annotation] */
 	__in  INT BaseVertexLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM( mHackerContext->draw_eye, nullptr );
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0, mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
 	}		
 }
@@ -4377,13 +4479,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Draw(THIS_
 	/* [annotation] */
 	__in  UINT StartVertexLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
+	DrawContextDM c = DrawContextDM(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0, mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->Draw(VertexCount, StartVertexLocation);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->Draw(VertexCount, StartVertexLocation);
 	}
 }
@@ -4411,14 +4513,14 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0, mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
 			BaseVertexLocation, StartInstanceLocation);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
 				BaseVertexLocation, StartInstanceLocation);
 	}
@@ -4434,13 +4536,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0, mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
 	}
 }
@@ -4958,13 +5060,13 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::OMSetRenderTargetsAndUnordered
 
 STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawAuto(THIS)
 {
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, nullptr);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0, mHackerContext->draw_eye, nullptr);
 	BeforeDraw(c);
 
 	mOrigContext1->DrawAuto();
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawAuto();
 	}
 }
@@ -4999,12 +5101,12 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, pHackerBuffer);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
 	BeforeDraw(c);
 	mOrigContext1->DrawIndexedInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawIndexedInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 	}
 }
@@ -5039,12 +5141,12 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
-	DrawCallInfoDM c = DrawCallInfoDM(mHackerContext->draw_eye, pHackerBuffer);
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
 	BeforeDraw(c);
 	mOrigContext1->DrawInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
-	if (c.duplicate)
+	if (c.call_info_dm.duplicate)
 	{
-		SwitchResources(&c);
+		SwitchResources(&c.call_info_dm);
 		mOrigContext1->DrawInstancedIndirect(pOtherBuffer, AlignedByteOffsetForArgs);
 	}
 }

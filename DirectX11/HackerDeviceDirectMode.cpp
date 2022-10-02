@@ -128,7 +128,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 	*detect_ran = true;
 	bool _changed = false;
 	EnterCriticalSectionPretty(&csDepthSources);
-	LogDebug("  DetectDepthSource - depth sources count = %zu \n", depth_sources.size());
+	LogInfo("  DetectDepthSource - depth sources count = %zu \n", depth_sources.size());
 	if (!depth_sources.empty())
 	{
 		HackerTexture2D *best_match = nullptr;
@@ -138,6 +138,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 		{
 			HackerTexture2D *depth_source = (*it);
 			depth_source_info *depth_info = &depth_source->depth_info;
+			LogInfo("  depth_source - %p, depth_info->stats.vertices_count - %i, depth_info->stats.drawcall_count - %i \n", depth_source, depth_info->stats.vertices_count, depth_info->stats.drawcall_count);
 			if (depth_info->stats.drawcall_count == 0)
 				continue;
 			if (!best_info || (depth_info->stats.vertices_count * (1.2f - float(depth_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)) >= (best_info->stats.vertices_count * (1.2f - float(best_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)))
@@ -157,7 +158,20 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 			if (depth_buffer != best_match)
 			{
 				_changed = true;
-				LogDebug("  DetectDepthSource - depth_buffer_changed - %p \n", best_match);
+				LogInfo("  DetectDepthSource - depth_buffer_changed - %p \n", best_match);
+				if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
+				{
+					D3D11_TEXTURE2D_DESC desc;
+					best_match->GetDesc(&desc);
+					if (desc.Width != G->mResolutionInfo.width || desc.Height != G->mResolutionInfo.height)
+					{
+						G->mResolutionInfo.width = desc.Width;
+						G->mResolutionInfo.height = desc.Height;
+						LogInfo("Got resolution from depth buffer: %ix%i\n",
+							G->mResolutionInfo.width, G->mResolutionInfo.height);
+						ProcessResources();
+					}
+				}
 				if (depth_buffer) 
 				{
 					depth_buffer->depth_buffer_preserved_this_frame = false;
@@ -169,7 +183,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 
 					depth_buffer->depth_info.multiple_depth_funcs.clear();
 					depth_buffer->multiple_depth_funcs_next_frame = false;
-					LogDebug("  DetectDepthSource - depth_buffer \n");
+					LogInfo("  DetectDepthSource - depth_buffer \n");
 				}
 				depth_buffer = best_match;
 				if (!depth_buffer->depth_buffer_shader_resource_view)
@@ -199,7 +213,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				depth_buffer->depth_info.multiple_depth_funcs.clear();
 				depth_buffer->multiple_depth_funcs_next_frame = false;
 			}
-			LogDebug("  DetectDepthSource - no best match \n");
+			LogInfo("  DetectDepthSource - no best match \n");
 			depth_buffer = nullptr;
 		}
 	}else
@@ -214,6 +228,7 @@ void HackerDeviceDirectMode::DepthBufferPostCommandList(bool detect_ran, bool ch
 	if (preserve_depth_buffers)
 	{
 		best_clear_count = 0;
+		prev_clear_count = clear_index;
 		clear_index = 0;
 		preserve_index = next_preserve_index;
 	}
@@ -261,10 +276,10 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 		//if (depthStencil->depth_buffer_multisampled)
 		if (depthBuffer->orig_desc.SampleDesc.Count > 1)
 		{
-			LogDebug("  DetectDepthSource - depth_buffer_multisampled \n");
+			LogInfo("  DetectDepthSource - depth_buffer_multisampled \n");
 			if (G->resolve_msaa_depth_buffers)
 			{
-				LogDebug("  DetectDepthSource - resolve_msaa_depth_buffers \n");
+				LogInfo("  DetectDepthSource - resolve_msaa_depth_buffers \n");
 				D3D11_SHADER_RESOURCE_VIEW_DESC to_resolve_shader_res_desc;
 				D3D11_UNORDERED_ACCESS_VIEW_DESC unordered_access_desc;
 				to_resolve_shader_res_desc.Format = non_dsv_fmt;
@@ -295,25 +310,25 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 				}
 				if (!this->preserve_depth_buffers && is_dsv_format(desc.Format) == 2 && (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE))
 				{
-					LogDebug("  DetectDepthSource - to resolve = orig resource \n");
+					LogInfo("  DetectDepthSource - to resolve = orig resource \n");
 					desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
 					hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(depthBuffer->mOrigTexture2D, &to_resolve_shader_res_desc, &depthBuffer->depth_buffer_to_resolve_shader_resource);
 					if (FAILED(hr))
 					{
-						LogDebug("Failed to create depth buffer to resolve shader resource from orig resource! HRESULT is=%d \n",
+						LogInfo("Failed to create depth buffer to resolve shader resource from orig resource! HRESULT is=%d \n",
 							hr);
 						goto failed;
 					}
 					migotoResourceCount++;
 				}
 				else {
-					LogDebug("  DetectDepthSource - to resolve = intermediate resource \n");
+					LogInfo("  DetectDepthSource - to resolve = intermediate resource \n");
 					desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 					desc.Format = MakeTypeless(desc.Format);
 					hr = GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, &depthBuffer->depth_buffer_to_resolve);
 					if (FAILED(hr))
 					{
-						LogDebug("Failed to create intermediate depth buffer resolve texture! HRESULT is=%d \n",
+						LogInfo("Failed to create intermediate depth buffer resolve texture! HRESULT is=%d \n",
 							hr);
 						goto failed;
 					}
@@ -321,7 +336,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 					hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(depthBuffer->depth_buffer_to_resolve, &to_resolve_shader_res_desc, &depthBuffer->depth_buffer_to_resolve_shader_resource);
 					if (FAILED(hr))
 					{
-						LogDebug("Failed to create depth buffer to resolve shader resource for new resource! HRESULT is=%d \n",
+						LogInfo("Failed to create depth buffer to resolve shader resource for new resource! HRESULT is=%d \n",
 							hr);
 						goto failed;
 					}
@@ -334,7 +349,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 				hr = GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, &depthBuffer->depth_buffer_resolved);
 				if (FAILED(hr))
 				{
-					LogDebug("Failed to create resolved depth buffer texture! HRESULT is=%d \n",
+					LogInfo("Failed to create resolved depth buffer texture! HRESULT is=%d \n",
 						hr);
 					goto failed;
 				}
@@ -342,7 +357,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 				hr = GetPassThroughOrigDevice1()->CreateUnorderedAccessView(depthBuffer->depth_buffer_resolved, &unordered_access_desc, &depthBuffer->depth_buffer_resolved_unordered_access_view);
 				if (FAILED(hr))
 				{
-					LogDebug("Failed to create depth buffer resolved unordered access view! HRESULT is=%d \n",
+					LogInfo("Failed to create depth buffer resolved unordered access view! HRESULT is=%d \n",
 						hr);
 					goto failed;
 				}
@@ -380,7 +395,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 			goto no_resolve;
 		}
 	no_resolve:
-	LogDebug("  DetectDepthSource - no_resolve \n");
+	LogInfo("  DetectDepthSource - no_resolve \n");
 		shader_res_desc.Format = non_dsv_fmt;
 		if (!this->preserve_depth_buffers && is_dsv_format(desc.Format) == 2 && (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE)) {
 			pShaderResource = depthBuffer->mOrigTexture2D;
@@ -391,7 +406,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 			hr = GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, &depthBuffer->depth_buffer_shader_resource);
 			if (FAILED(hr))
 			{
-				LogDebug("Failed to create depth buffer texture! HRESULT is=%x \n",	hr);
+				LogInfo("Failed to create depth buffer texture! HRESULT is=%x \n",	hr);
 				goto failed;
 			}
 			migotoResourceCount++;
@@ -401,7 +416,7 @@ bool HackerDeviceDirectMode::DepthBufferCopy(HackerTexture2D *depthBuffer)
 		hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(pShaderResource, &shader_res_desc, &depthBuffer->depth_buffer_shader_resource_view);
 		if (FAILED(hr))
 		{
-			LogDebug("Failed to create depth buffer shader resource! HRESULT is=%d \n",
+			LogInfo("Failed to create depth buffer shader resource! HRESULT is=%d \n",
 				hr);
 			goto failed;
 		}
@@ -420,6 +435,53 @@ void HackerDeviceDirectMode::ProcessResources()
 	ProcessPossiblyStereoResources();
 	if (G->auto_detect_depth_buffer)
 		ProcessDeferredPossibleDepthBuffers();
+	if (G->dm_hud_detection_depth_stencil_tex)
+	{
+		EnterCriticalSectionPretty(&mHudRTVDescsCS);
+		mHudRTVDescs.clear();
+		mHudMostUsedHudRTVDescCount = nullptr;
+		LeaveCriticalSection(&mHudRTVDescsCS);
+	}
+	/*if (G->dm_hud_detection_depth_stencil_tex)
+	{
+		if (mHudDepthStencilGameRes.rtv)
+		{
+			mHudDepthStencilGameRes.rtv->Release();
+			mHudDepthStencilGameRes.rtv = nullptr;
+			migotoResourceCount--;
+		}
+		if (mHudDepthStencilGameRes.srv)
+		{
+			mHudDepthStencilGameRes.srv->Release();
+			mHudDepthStencilGameRes.srv = nullptr;
+			migotoResourceCount--;
+		}
+		if (mHudDepthStencilGameRes.tex)
+		{
+			mHudDepthStencilGameRes.tex->Release();
+			mHudDepthStencilGameRes.tex = nullptr;
+			migotoResourceCount--;
+		}
+		for (auto it : mHudDepthStencilMSGameRes)
+		{
+			if (it.second.rtv)
+			{
+				it.second.rtv->Release();
+				migotoResourceCount--;
+			}
+			if (it.second.srv)
+			{
+				it.second.srv->Release();
+				migotoResourceCount--;
+			}
+			if (it.second.tex)
+			{
+				it.second.tex->Release();
+				migotoResourceCount--;
+			}
+		}
+		mHudDepthStencilMSGameRes.clear();
+	}*/
 }
 void HackerDeviceDirectMode::ProcessPossiblyStereoResources()
 {
@@ -448,10 +510,159 @@ void HackerDeviceDirectMode::ProcessDeferredPossibleDepthBuffers()
 }
 bool HackerDeviceDirectMode::IsPossibleDepthBuffer(HackerTexture2D* pHackerTex)
 {
+	if (G->auto_detect_depth_buffer_source_mode == 0)
+		return (float)pHackerTex->orig_desc.Width / (float)pHackerTex->orig_desc.Height == (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height;
 	return ((!(pHackerTex->orig_desc.SampleDesc.Count > 1) || !G->ignore_msaa_depth_buffers) && !((pHackerTex->orig_desc.Width < G->mResolutionInfo.width * 0.95 || pHackerTex->orig_desc.Width > G->mResolutionInfo.width * 1.05) ||
 		(pHackerTex->orig_desc.Height < G->mResolutionInfo.height * 0.95 || pHackerTex->orig_desc.Height > G->mResolutionInfo.height * 1.05)));
 }
-void HackerDeviceDirectMode::ResolveResource(ID3D11ComputeShader *pResolveShader, ID3D11ShaderResourceView * pMSAAResourceView, ID3D11UnorderedAccessView *pResolvedResourceView)
+//void HackerDeviceDirectMode::CreateResolveViews(D3D11_TEXTURE2D_DESC* pDesc, ID3D11Texture2D* src, ID3D11Texture2D* dst, ID3D11ShaderResourceView** pMSAAResourceView, ID3D11UnorderedAccessView** pResolvedResourceView)
+//{
+//	D3D11_SHADER_RESOURCE_VIEW_DESC to_resolve_shader_res_desc;
+//	D3D11_UNORDERED_ACCESS_VIEW_DESC unordered_access_desc;
+//	DXGI_FORMAT fmt = EnsureNotTypeless(MakeNonDSVFormat(pDesc->Format));
+//	to_resolve_shader_res_desc.Format = fmt;
+//	unordered_access_desc.Format = fmt;
+//	if (pDesc->ArraySize > 1) {
+//		to_resolve_shader_res_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
+//		to_resolve_shader_res_desc.Texture2DMSArray.ArraySize = pDesc->ArraySize;
+//		to_resolve_shader_res_desc.Texture2DMSArray.FirstArraySlice = 0;
+//		unordered_access_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+//		unordered_access_desc.Texture2DArray.ArraySize = pDesc->ArraySize;
+//		unordered_access_desc.Texture2DArray.MipSlice = 0;
+//		unordered_access_desc.Texture2DArray.FirstArraySlice = 0;
+//	}
+//	else {
+//		to_resolve_shader_res_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMS;
+//		unordered_access_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+//		unordered_access_desc.Texture2D.MipSlice = 0;
+//	}
+//	mOrigDevice1->CreateShaderResourceView(src, &to_resolve_shader_res_desc, pMSAAResourceView);
+//	mOrigDevice1->CreateUnorderedAccessView(dst, &unordered_access_desc, pResolvedResourceView);
+//}
+//void HackerDeviceDirectMode::ResolveTex2DMin(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView)
+//{
+//	ID3D11ComputeShader* pResolveShader = nullptr;
+//	int components = NumComponents(pDesc->Format);
+//	if (pDesc->ArraySize > 1)
+//	{
+//		switch (components)
+//		{
+//		case 3:
+//			pResolveShader = mResolveShaderArrayMin3;
+//			break;
+//		case 2:
+//			pResolveShader = mResolveShaderArrayMin2;
+//			break;
+//		case 1:
+//			pResolveShader = mResolveShaderArrayMin;
+//			break;
+//		default:
+//			pResolveShader = mResolveShaderArrayMin4;
+//			break;
+//		}
+//	}
+//	else {
+//		switch (components)
+//		{
+//		case 3:
+//			pResolveShader = mResolveShaderMin3;
+//			break;
+//		case 2:
+//			pResolveShader = mResolveShaderMin2;
+//			break;
+//		case 1:
+//			pResolveShader = mResolveShaderMin;
+//			break;
+//		default:
+//			pResolveShader = mResolveShaderMin4;
+//			break;
+//		}
+//	}
+//	ResolveTex2D(pResolveShader, pMSAAResourceView, pResolvedResourceView, pDesc->Width, pDesc->Height);
+//}
+//void HackerDeviceDirectMode::ResolveTex2DMax(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView)
+//{
+//	ID3D11ComputeShader* pResolveShader = nullptr;
+//	int components = NumComponents(pDesc->Format);
+//	if (pDesc->ArraySize > 1)
+//	{
+//		switch (components)
+//		{
+//		case 3:
+//			pResolveShader = mResolveShaderArrayMax3;
+//			break;
+//		case 2:
+//			pResolveShader = mResolveShaderArrayMax2;
+//			break;
+//		case 1:
+//			pResolveShader = mResolveShaderArrayMax;
+//			break;
+//		default:
+//			pResolveShader = mResolveShaderArrayMax4;
+//			break;
+//		}
+//	}
+//	else {
+//		switch (components)
+//		{
+//		case 3:
+//			pResolveShader = mResolveShaderMax3;
+//			break;
+//		case 2:
+//			pResolveShader = mResolveShaderMax2;
+//			break;
+//		case 1:
+//			pResolveShader = mResolveShaderMax;
+//			break;
+//		default:
+//			pResolveShader = mResolveShaderMax4;
+//			break;
+//		}
+//	}
+//	ResolveTex2D(pResolveShader, pMSAAResourceView, pResolvedResourceView, pDesc->Width, pDesc->Height);
+//}
+void HackerDeviceDirectMode::ResolveTex2DAvg(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView)
+{
+	ID3D11ComputeShader* pResolveShader = nullptr;
+	int components = NumComponents(pDesc->Format);
+	if (pDesc->ArraySize > 1)
+	{
+		switch (components)
+		{
+		case 3:
+			pResolveShader = mResolveShaderArrayAvg3;
+			break;
+		case 2:
+			pResolveShader = mResolveShaderArrayAvg2;
+			break;
+		case 1:
+			pResolveShader = mResolveShaderArrayAvg;
+			break;
+		default:
+			pResolveShader = mResolveShaderArrayAvg4;
+			break;
+		}
+	}
+	else {
+		switch (components)
+		{
+		case 3:
+			pResolveShader = mResolveShaderAvg3;
+			break;
+		case 2:
+			pResolveShader = mResolveShaderAvg2;
+			break;
+		case 1:
+			pResolveShader = mResolveShaderAvg;
+			break;
+		default:
+			pResolveShader = mResolveShaderAvg4;
+			break;
+		}
+	}
+	ResolveTex2D(pResolveShader, pMSAAResourceView, pResolvedResourceView, pDesc->Width, pDesc->Height);
+}
+void HackerDeviceDirectMode::ResolveTex2D(ID3D11ComputeShader *pResolveShader, ID3D11ShaderResourceView * pMSAAResourceView, ID3D11UnorderedAccessView *pResolvedResourceView, int width, int height)
 {
 	LogDebug("  resolve resource \n");
 	ID3D11ClassInstance* instances[256];
@@ -466,7 +677,7 @@ void HackerDeviceDirectMode::ResolveResource(ID3D11ComputeShader *pResolveShader
 	GetPassThroughOrigContext1()->CSSetShader(pResolveShader, nullptr, 0);
 	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &pMSAAResourceView);
 	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pResolvedResourceView, nullptr);
-	GetPassThroughOrigContext1()->Dispatch((UINT)ceil((float)depth_buffer->orig_desc.Width / 16.0f), (UINT)ceil((float)depth_buffer->orig_desc.Height / 16.0f), 1);
+	GetPassThroughOrigContext1()->Dispatch((UINT)ceil((float)width / 16.0f), (UINT)ceil((float)height / 16.0f), 1);
 	GetPassThroughOrigContext1()->CSSetShader(saved_cs, instances, num_instances);
 	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &saved_input);
 	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_output, (UINT*)mHackerContextDM->uav_initial_counts.data());
@@ -502,6 +713,14 @@ struct MATRIX_CONSTANT_BUFFER_INFO
 };
 void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP4, HackerContextDirectMode * pContext)
 {
+	//if (matrix_copied_constant_buffer) 
+	//{
+	//	matrix_copied_constant_buffer->Release();
+	//	matrix_copied_constant_buffer = nullptr;
+	//}
+	//pContext->GetActualPassThroughOrigContext1()->VSGetConstantBuffers(pBinding->mBufferBindPoint, 1, &matrix_copied_constant_buffer);
+	//if (!matrix_copied_constant_buffer)
+	//	return;
 	ID3D11Buffer* cBuffer = nullptr;
 	pContext->GetActualPassThroughOrigContext1()->VSGetConstantBuffers(pBinding->mBufferBindPoint, 1, &cBuffer);
 	if (!cBuffer)
@@ -514,7 +733,16 @@ void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP
 	src_box.left = pBinding->mMatrixOffset;
 	src_box.right = pBinding->mMatrixOffset + 64;
 	//EnterCriticalSectionPretty(&matrix_buffer_cs);
+	//pContext->GetActualPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0, 0, 0, 0, matrix_copied_constant_buffer, 0, &src_box);
+	////if (mHackerContextDM == pContext)
+	////{
+	////}
+	//
+	////pContext->GetPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0 , pInfo->mMatrixRowMajor ? 0 : 64, 0, 0, cBuffer, 0, &src_box);
+	////matrix_copied_constant_buffer->Release();
+	//matrix_copied = *pBinding;
 	pContext->GetActualPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0, 0, 0, 0, cBuffer, 0, &src_box);
+//	pContext->GetActualPassThroughOrigContext1()->CopyResource(matrix_copied_buffer_staging, matrix_copied_buffer);
 	//pContext->GetPassThroughOrigContext1()->CopySubresourceRegion(matrix_copied_buffer, 0 , pInfo->mMatrixRowMajor ? 0 : 64, 0, 0, cBuffer, 0, &src_box);
 	cBuffer->Release();
 	if (matrix_copied_buffer_dp4 != DP4)// || matrix_copied_buffer_pre_multiplication != pInfo->mMatrixPreMultiplied)
@@ -538,7 +766,9 @@ void HackerDeviceDirectMode::copy_matrix_buffer(MatrixBinding* pBinding, bool DP
 		//matrix_copied_buffer_pre_multiplication = pInfo->mMatrixPreMultiplied;
 	}
 	matrix_buffer_copied_this_frame = true;
+//	copied_matrix_vs = pContext->mSetVertexShader;
 	//LeaveCriticalSection(&matrix_buffer_cs);
+	copied_matrix_vs_hash = pContext->mSetVertexShader->mHash;
 	LogDebug("    Copy Matrix Buffer, BufferBindPoint - %i, MatrixOffset - %i , DP4 - %i \n", pBinding->mBufferBindPoint, pBinding->mMatrixOffset, DP4);// , pInfo->mMatrixPreMultiplied);
 }
 //case insensitive
@@ -555,11 +785,11 @@ static bool matrix_name_possibly_contains_projection(LPCSTR name)
 {
 	return string_contains(name, "p");
 }
-void HackerDeviceDirectMode::ShaderAnalyzer(const void *pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContains2DUAV, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex)
+void HackerDeviceDirectMode::ShaderAnalyzer(const void *pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>* pMatrixDefs, std::vector<uint32_t>* pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, int* pMatrixMulCount, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContains2DUAV, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
-	DMShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, G->StereoParamsReg, G->IniParamsReg, pBoundTextures, pUAVs, pContains2DUAV, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex);
-	LogDebug(" Shader Analyzer, matrix count = %i, vPosMatrixDP4 - %i, vPosMatrixStandardPattern - %i, vPosMatrixFound - %i, vPosMatrixInfo - %s \n", pMatrices->size(), *pPosMatrixDP4, *pPosMatrixStandardPattern, *pPosMatrixFound, pPosMatrixInfo->def.name.c_str());
-	if (*pPosMatrixFound)
+	DMShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pMatrixDefs, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pMatrixMulCount, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, G->StereoParamsReg, G->IniParamsReg, pBoundTextures, pUAVs, pContains2DUAV, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex, pInputMaxReg);
+	LogDebug(" Shader Analyzer, matrix count - %i, matrix def count - %i, possible matrix rel address count - %i, vPosMatrixDP4 - %i, vPosMatrixStandardPattern - %i, vPosMatrixFound - %i, vPosMatrixInfo - %s, output signature size - %i, vPosXYScaled - %i \n", pMatrices->size(), pMatrixDefs->size(), pCBsPossibleMatricesRelAddress ? pCBsPossibleMatricesRelAddress->size() : -1, *pPosMatrixDP4, *pPosMatrixStandardPattern, *pPosMatrixFound, pPosMatrixInfo->def.name.c_str(), pOutput_signature ? pOutput_signature->size() : -1, pVPosXYScaled ? *pVPosXYScaled : -1);
+	if (pPosMatrixFound && *pPosMatrixFound)
 	{
 		EnterCriticalSection(&matrices_cs);
 		std::unordered_map<std::string, UINT>::iterator i = m_matrices.find(pPosMatrixInfo->def.name);
@@ -615,13 +845,16 @@ bail_close_handle:
 }
 HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount) :
 	HackerDevice(pDevice1, pContext1, UAVSlotCount),
-	depth_buffer(nullptr),
 	nearest_w(G->dm_convergence),
 	matrix_copied_buffer(nullptr),
+	//last_working_matrix_copied_buffer(nullptr),
+	//last_working_matrix_copied_buffer_uav(nullptr),
+//	matrix_copied_buffer_staging(nullptr),
 	depth_sources(std::vector<HackerTexture2D*>()),
 	preserve_depth_buffers(false),
 	//migotoResourceCount(0),
 	depth_clear_index_override((std::numeric_limits<UINT>::max)()),
+	prev_clear_count(0),
 	best_clear_count(0),
 	clear_index(0),
 	next_preserve_index(0),
@@ -647,10 +880,31 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mResolveShaderMin(nullptr),
 	mResolveShaderArrayMax(nullptr),
 	mResolveShaderArrayMin(nullptr),
+	mResolveShaderAvg(nullptr),
+	mResolveShaderArrayAvg(nullptr),
+	/*mResolveShaderMax2(nullptr),
+	mResolveShaderMin2(nullptr),
+	mResolveShaderArrayMax2(nullptr),
+	mResolveShaderArrayMin2(nullptr),*/
+	mResolveShaderAvg2(nullptr),
+	mResolveShaderArrayAvg2(nullptr),
+	/*mResolveShaderMax3(nullptr),
+	mResolveShaderMin3(nullptr),
+	mResolveShaderArrayMax3(nullptr),
+	mResolveShaderArrayMin3(nullptr),*/
+	mResolveShaderAvg3(nullptr),
+	mResolveShaderArrayAvg3(nullptr),
+	//mResolveShaderMax4(nullptr),
+	//mResolveShaderMin4(nullptr),
+	//mResolveShaderArrayMax4(nullptr),
+	//mResolveShaderArrayMin4(nullptr),
+	mResolveShaderAvg4(nullptr),
+	mResolveShaderArrayAvg4(nullptr),
 	mSamplePS(nullptr),
 	mDMMappedConvergence(G->dm_convergence),
 	mDMMappedSeparation(G->dm_separation),
 	mDMMappedNearestW(G->dm_convergence),
+	mDMMappedHudOffset(0.0f),
 	mono_right(nullptr),
 	mono_left(nullptr),
 	right(nullptr),
@@ -672,6 +926,11 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	auto_convergence_uav_gpu_uav(nullptr),
 	auto_convergence_uav(nullptr),
 	buffers_staging(nullptr),
+
+	auto_convergence_uav_result_buf(nullptr),
+	auto_convergence_uav_result(nullptr),
+	auto_convergence_uav_result_staging_buf(nullptr),
+
 	prev_time(0.0f),
 	new_convergence(-1.0f),
 	scale(1.0f),
@@ -684,7 +943,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	sliEnabled(false),
 	afrSpecific(!G->dm_auto_convergence_afr_specific),
 	depth_input_buf(nullptr),
-	depth_input_uav(nullptr),
+	//depth_input_uav(nullptr),
 	mtnbscaledCS(nullptr),
 		msbsscaledCS(nullptr),
 	mtnbscaledCS3DV(nullptr),
@@ -734,6 +993,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mAutoConvergenceDownscale(nullptr),
 	mAutoConvergenceDownscaleHalfMax(nullptr),
 		mAutoConvergenceDownscaleHalfMaxUAV(nullptr),
+		mAutoConvergenceAutoHudUAV(nullptr),
 		mAutoConvergenceUAV(nullptr),
 	mUpdateSep(nullptr),
 		mUpdateConv(nullptr),
@@ -743,8 +1003,13 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		mAutoConvergenceUAVMaxCS_32_16(nullptr),
 		mAutoConvergenceUAVMaxCS_4_2(nullptr),
 	mNearestWPS(nullptr),
+		//mNearestWAutoHudPS(nullptr),
+		mNearestWUAVPS(nullptr),
+		mNearestWAutoHudUAVPS(nullptr),
 		auto_convergence_downscale128_cs(nullptr),
 		auto_convergence_cs_uav(nullptr),
+		auto_convergence_cs_4_2(nullptr),
+		auto_convergence_cs_4_2_uav(nullptr),
 		auto_convergence_cs_srv(nullptr),
 		auto_convergence_cs_rtv(nullptr),
 	auto_convergence_downscale128(nullptr),
@@ -786,7 +1051,27 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		mIniTextureStaging(nullptr), 
 		mIniTextureStagingUAV(nullptr),
 		mUpdateIniParamsDataBuf(nullptr),
-		mUpdateIniParamsDataBufSRV(nullptr)
+		mUpdateIniParamsDataBufSRV(nullptr), 
+		//mHudDepthBuffer(nullptr),
+		//mMaxHudDepthBufferCount(0),
+	//	matrix_copied_constant_buffer(nullptr), 
+		matrix_near_plane(-1.0f), 
+		mHudMostUsedHudRTVDescCount(nullptr),
+		mHudTex(nullptr),
+		mHudSRV(nullptr),
+		mHudRTV(nullptr),
+		mCreateHudTex(false), 
+		mHudBS(nullptr), 
+		//copied_matrix_vs(nullptr), 
+		//copied_matrix_result_vs(nullptr), 
+		copied_matrix_vs_hash(0), 
+		copied_matrix_result_vs_hash(0),
+		//skip_next_copied_matrix_vs_hash(0),
+		copied_matrix_strictness(2), 
+		avg_nearest_w_count(0.0f),
+		avg_nearest_w_sum(0.0f)
+		//hud_depth(G->dm_convergence), 
+		//new_auto_hud_depth(G->dm_convergence)
 {
 	//mRealOrigDevice1 = pDevice1;
 	//GetPassThroughOrigContext1() = pContext1;
@@ -810,7 +1095,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	}
 	if (G->matrix_analyzer)
 	{
-		//InitializeCriticalSection(&matrix_buffer_cs);
+		InitializeCriticalSection(&copied_matrix_cs);
 		InitializeCriticalSection(&matrices_cs);
 		D3D11_BUFFER_DESC desc;
 		desc.ByteWidth = 64;
@@ -832,6 +1117,21 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		else
 			migotoResourceCount++;
 
+		//hr = GetPassThroughOrigDevice1()->CreateBuffer(&desc, &data, &last_working_matrix_copied_buffer);
+		//if (FAILED(hr))
+		//	LogInfo("  Failed to create matrix buffer: %d\n", hr);
+		//else
+		//	migotoResourceCount++;
+
+		/*desc.BindFlags = 0;
+		desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		desc.Usage = D3D11_USAGE_STAGING;
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&desc, &data, &matrix_copied_buffer_staging);
+		if (FAILED(hr))
+			LogInfo("  Failed to create matrix_copied_buffer_staging: %d\n", hr);
+		else
+			migotoResourceCount++;*/
+
 		desc.ByteWidth = 16;
 		desc.Usage = D3D11_USAGE_DYNAMIC;
 		desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -845,6 +1145,37 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 			LogInfo("  Failed to create matrix buffer info: %d\n", hr);
 		else
 			migotoResourceCount++;
+
+		/*D3D11_BUFFER_DESC last_working_matrix_desc;
+		last_working_matrix_desc.ByteWidth = sizeof(DirectX::XMFLOAT4X4);
+		last_working_matrix_desc.Usage = D3D11_USAGE_DEFAULT;
+		last_working_matrix_desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+		last_working_matrix_desc.CPUAccessFlags = 0;
+		last_working_matrix_desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+		last_working_matrix_desc.StructureByteStride = sizeof(DirectX::XMFLOAT4X4);
+
+		data.pSysMem = &cb_data.mMatrix;
+
+		hr = GetPassThroughOrigDevice1()->CreateBuffer(&last_working_matrix_desc, &data,
+			&last_working_matrix_copied_buffer);
+		if (FAILED(hr))
+			LogInfo("    last_working_matrix_copied_buffer call failed with result = %x.\n", hr);
+		else
+			migotoResourceCount++;
+
+		D3D11_UNORDERED_ACCESS_VIEW_DESC uav_last_working_matrix_desc;
+		uav_last_working_matrix_desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+		uav_last_working_matrix_desc.Format = DXGI_FORMAT_UNKNOWN;
+		uav_last_working_matrix_desc.Buffer.FirstElement = 0;
+		uav_last_working_matrix_desc.Buffer.NumElements = 1;
+		uav_last_working_matrix_desc.Buffer.Flags = 0;
+
+		hr = GetPassThroughOrigDevice1()->CreateUnorderedAccessView(last_working_matrix_copied_buffer, &uav_last_working_matrix_desc,
+			&last_working_matrix_copied_buffer_uav);
+		if (FAILED(hr))
+			LogInfo("    last_working_matrix_copied_buffer_uav call failed with result = %x.\n", hr);
+		else
+			migotoResourceCount++;*/
 	}
 
 	HRSRC hResource;
@@ -858,6 +1189,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		InitializeCriticalSection(&mCSDeferredPossibleDepthBuffers);
 		if (G->preserve_depth_buffers)
 			InitializeCriticalSection(&preserve_clear_cs);
+		InitializeCriticalSection(&stats_cs);
 		if (G->resolve_msaa_depth_buffers)
 		{
 			hResource = FindResource(migoto_handle, MAKEINTRESOURCE(105), L"TEXT"); // substitute RESOURCE_ID and RESOURCE_TYPE.
@@ -987,6 +1319,622 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 				{
 					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMin shader\n");
 					LogDebug(" Failed to create direct mode ResolveShaderArrayMin shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveAvg", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveAvg shader\n");
+				LogDebug(" Error compiling ResolveAvg shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderAvg);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderAvg shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderAvg shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayAvg", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayAvg shader\n");
+				LogDebug(" Error compiling ResolveArrayAvg shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayAvg);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderArrayAvg shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderArrayAvg shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			//hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMax2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			//if (pErrorMsgs) {
+			//	LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			//	SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			//	LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			//	LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			//	LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			//	pErrorMsgs->Release();
+			//}
+
+			//if (FAILED(hr))
+			//{
+			//	LogOverlay(LOG_WARNING, "Error compiling ResolveMax2 shader\n");
+			//	LogDebug(" Error compiling ResolveMax2 shader\n");
+			//}
+			//else
+			//{
+			//	hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMax2);
+			//	if (FAILED(hr))
+			//	{
+			//		LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMax2 shader\n");
+			//		LogDebug(" Failed to create direct mode ResolveShaderMax2 shader\n");
+			//	}
+			//	else {
+			//		migotoResourceCount++;
+			//		ppBytecode->Release();
+			//	}
+			//	ppBytecode = NULL;
+			//}
+
+			//hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMin2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			//if (pErrorMsgs) {
+			//	LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			//	SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			//	LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			//	LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			//	LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			//	pErrorMsgs->Release();
+			//}
+
+			//if (FAILED(hr))
+			//{
+			//	LogOverlay(LOG_WARNING, "Error compiling ResolveMin2 shader\n");
+			//	LogDebug(" Error compiling ResolveMin2 shader\n");
+			//}
+			//else
+			//{
+			//	hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMin2);
+			//	if (FAILED(hr))
+			//	{
+			//		LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMin2 shader\n");
+			//		LogDebug(" Failed to create direct mode ResolveShaderMin2 shader\n");
+			//	}
+			//	else {
+			//		migotoResourceCount++;
+			//		ppBytecode->Release();
+			//	}
+			//	ppBytecode = NULL;
+			//}
+
+			/*hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMax2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMax2 shader\n");
+				LogDebug(" Error compiling ResolveArrayMax2 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMax2);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMax2 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMax2 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMin2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMin2 shader\n");
+				LogDebug(" Error compiling ResolveArrayMin2 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMin2);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMin2 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMin2 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}*/
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveAvg2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveAvg2 shader\n");
+				LogDebug(" Error compiling ResolveAvg2 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderAvg2);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderAvg2 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderAvg2 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayAvg2", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayAvg2 shader\n");
+				LogDebug(" Error compiling ResolveArrayAvg2 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayAvg2);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderArrayAvg2 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderArrayAvg2 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			/*hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMax3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveMax3 shader\n");
+				LogDebug(" Error compiling ResolveMax3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMax3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMax3 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderMax3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMin3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveMin3 shader\n");
+				LogDebug(" Error compiling ResolveMin3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMin3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMin3 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderMin3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}*/
+
+			/*hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMax3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMax3 shader\n");
+				LogDebug(" Error compiling ResolveArrayMax3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMax3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMax3 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMax3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMin3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMin3 shader\n");
+				LogDebug(" Error compiling ResolveArrayMin3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMin3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMin3 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMin3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}*/
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveAvg3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveAvg3 shader\n");
+				LogDebug(" Error compiling ResolveAvg3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderAvg3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderAvg3 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderAvg3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayAvg3", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayAvg3 shader\n");
+				LogDebug(" Error compiling ResolveArrayAvg3 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayAvg3);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderArrayAvg3 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderArrayAvg3 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			/*hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMax4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveMax4 shader\n");
+				LogDebug(" Error compiling ResolveMax4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMax4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMax4 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderMax4 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveMin4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveMin4 shader\n");
+				LogDebug(" Error compiling ResolveMin4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderMin4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderMin4 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderMin4 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}*/
+
+			/*hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMax4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMax4 shader\n");
+				LogDebug(" Error compiling ResolveArrayMax4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMax4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMax4 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMax4 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayMin4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayMin4 shader\n");
+				LogDebug(" Error compiling ResolveArrayMin4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayMin4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create ResolveShaderArrayMin4 shader\n");
+					LogDebug(" Failed to create direct mode ResolveShaderArrayMin4 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}*/
+
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveAvg4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveAvg4 shader\n");
+				LogDebug(" Error compiling ResolveAvg4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderAvg4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderAvg4 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderAvg4 shader\n");
+				}
+				else {
+					migotoResourceCount++;
+					ppBytecode->Release();
+				}
+				ppBytecode = NULL;
+			}
+			hr = D3DCompile(resolve_shaders.data(), resolve_shaders.size(), NULL, NULL, NULL, "ResolveArrayAvg4", "cs_5_0", 0, 0, &ppBytecode, &pErrorMsgs);
+
+			if (pErrorMsgs) {
+				LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+				SIZE_T errSize = pErrorMsgs->GetBufferSize();
+				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+				pErrorMsgs->Release();
+			}
+
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Error compiling ResolveArrayAvg4 shader\n");
+				LogDebug(" Error compiling ResolveArrayAvg4 shader\n");
+			}
+			else
+			{
+				hr = GetPassThroughOrigDevice1()->CreateComputeShader(ppBytecode->GetBufferPointer(), ppBytecode->GetBufferSize(), NULL, &mResolveShaderArrayAvg4);
+				if (FAILED(hr))
+				{
+					LogOverlay(LOG_WARNING, "Failed to create mResolveShaderArrayAvg4 shader\n");
+					LogDebug(" Failed to create direct mode mResolveShaderArrayAvg4 shader\n");
 				}
 				else {
 					migotoResourceCount++;
@@ -2392,6 +3340,60 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		}
 
 
+		//hResource = FindResource(migoto_handle, MAKEINTRESOURCE(125), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		//HGLOBAL hMemoryNearestwAutoHud = LoadResource(migoto_handle, hResource);
+		//DWORD dwSizeNearestwAutoHud = SizeofResource(migoto_handle, hResource);
+		//LPVOID lpAddressNearestwAutoHud = LockResource(hMemoryNearestwAutoHud);
+
+		//if (lpAddressNearestwAutoHud && dwSizeNearestwAutoHud)
+		//{
+		//	hr = GetPassThroughOrigDevice1()->CreatePixelShader(lpAddressNearestwAutoHud, dwSizeNearestwAutoHud, NULL, &mNearestWAutoHudPS);
+		//	if (FAILED(hr))
+		//	{
+		//		LogOverlay(LOG_WARNING, "Failed to create direct mode mNearestWAutoHudPS shader\n");
+		//		LogDebug(" Failed to create direct mode mNearestWAutoHudPS shader\n");
+		//	}
+		//	else {
+		//		migotoResourceCount++;
+		//	}
+		//}
+
+		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(128), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		HGLOBAL hMemoryNearestwUAV = LoadResource(migoto_handle, hResource);
+		DWORD dwSizeNearestwUAV = SizeofResource(migoto_handle, hResource);
+		LPVOID lpAddressNearestwUAV = LockResource(hMemoryNearestwUAV);
+
+		if (dwSizeNearestwUAV && lpAddressNearestwUAV)
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(lpAddressNearestwUAV, dwSizeNearestwUAV, NULL, &mNearestWUAVPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mNearestWUAVPS shader\n");
+				LogDebug(" Failed to create direct mode mNearestWUAVPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+			}
+		}
+
+		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(129), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		HGLOBAL hMemoryNearestwAutoHudUAV = LoadResource(migoto_handle, hResource);
+		DWORD dwSizeNearestwAutoHudUAV = SizeofResource(migoto_handle, hResource);
+		LPVOID lpAddressNearestwAutoHudUAV = LockResource(hMemoryNearestwAutoHudUAV);
+
+		if (dwSizeNearestwAutoHudUAV && lpAddressNearestwAutoHudUAV)
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(lpAddressNearestwAutoHudUAV, dwSizeNearestwAutoHudUAV, NULL, &mNearestWAutoHudUAVPS);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mNearestWAutoHudUAVPS shader\n");
+				LogDebug(" Failed to create direct mode mNearestWAutoHudUAVPS shader\n");
+			}
+			else {
+				migotoResourceCount++;
+			}
+		}
+
 		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(114), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
 		HGLOBAL hMemoryDownscaleCourseUAV = LoadResource(migoto_handle, hResource);
 		DWORD dwSizeDownscaleCourseUAV = SizeofResource(migoto_handle, hResource);
@@ -2410,6 +3412,23 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		}
 
 		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(115), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
+		HGLOBAL hMemoryAutoConvergenceAutoHudUAV = LoadResource(migoto_handle, hResource);
+		DWORD dwSizeAutoConvergenceAutoHudUAV = SizeofResource(migoto_handle, hResource);
+		LPVOID lpAddressAutoConvergenceAutoHudUAV = LockResource(hMemoryAutoConvergenceAutoHudUAV);
+		if (lpAddressAutoConvergenceAutoHudUAV && dwSizeAutoConvergenceAutoHudUAV)
+		{
+			hr = GetPassThroughOrigDevice1()->CreatePixelShader(lpAddressAutoConvergenceAutoHudUAV, dwSizeAutoConvergenceAutoHudUAV, NULL, &mAutoConvergenceAutoHudUAV);
+			if (FAILED(hr))
+			{
+				LogOverlay(LOG_WARNING, "Failed to create direct mode mAutoConvergenceAutoHudUAV shader\n");
+				LogDebug(" Failed to create direct mode mAutoConvergenceAutoHudUAV shader\n");
+			}
+			else {
+				migotoResourceCount++;
+			}
+		}
+
+		hResource = FindResource(migoto_handle, MAKEINTRESOURCE(124), L"CSO"); // substitute RESOURCE_ID and RESOURCE_TYPE.
 		HGLOBAL hMemoryAutoConvergenceUAV = LoadResource(migoto_handle, hResource);
 		DWORD dwSizeAutoConvergenceUAV = SizeofResource(migoto_handle, hResource);
 		LPVOID lpAddressAutoConvergenceUAV = LockResource(hMemoryAutoConvergenceUAV);
@@ -2560,7 +3579,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		desc.Height = 128;
 
 		D3D11_TEXTURE2D_DESC csDesc = desc;
-		csDesc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+		csDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_UNORDERED_ACCESS;
 
 		hr = GetPassThroughOrigDevice1()->CreateTexture2D(&csDesc, nullptr, &auto_convergence_downscale128_cs);
 		if (FAILED(hr))
@@ -2580,16 +3599,39 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 				else
 				{
 					migotoResourceCount++;
-					hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(auto_convergence_downscale128_cs, nullptr, &auto_convergence_cs_srv);
+					/*hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(auto_convergence_downscale128_cs, nullptr, &auto_convergence_cs_srv);
 					if (FAILED(hr))
 						LogDebug(" Failed to create auto_convergence_cs_srv\n");
 					else
-						migotoResourceCount++;
+						migotoResourceCount++;*/
 
 				}
 			}
 		}
 
+		csDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+		csDesc.Width = 8;
+		csDesc.Height = 4;
+		hr = GetPassThroughOrigDevice1()->CreateTexture2D(&csDesc, nullptr, &auto_convergence_cs_4_2);
+		if (FAILED(hr))
+			LogDebug(" Failed to create auto_convergence_cs_4_2\n");
+		else
+		{
+			migotoResourceCount++;
+			hr = GetPassThroughOrigDevice1()->CreateUnorderedAccessView(auto_convergence_cs_4_2, nullptr, &auto_convergence_cs_4_2_uav);
+			if (FAILED(hr))
+				LogDebug(" Failed to create auto_convergence_cs_4_2_uav\n");
+			else
+			{
+				migotoResourceCount++;
+				hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(auto_convergence_cs_4_2, nullptr, &auto_convergence_cs_srv);
+				if (FAILED(hr))
+					LogDebug(" Failed to create auto_convergence_cs_srv\n");
+				else
+					migotoResourceCount++;
+
+			}
+		}
 
 		hr = GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, &auto_convergence_downscale128);
 		if (FAILED(hr))
@@ -2779,6 +3821,50 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 
 			}
 		}
+
+		if (G->dm_hud_detection > 0) {
+			InitializeCriticalSection(&mHudRTVDescsCS);
+			if (G->dm_hud_detection_depth_stencil_tex)
+			{
+				D3D11_BLEND_DESC desc;
+				desc.RenderTarget[0].BlendEnable = true;
+				desc.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+				desc.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+				desc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+				desc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+				desc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+				desc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+				desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+				desc.AlphaToCoverageEnable = FALSE;
+				desc.IndependentBlendEnable = FALSE;
+				hr = mOrigDevice1->CreateBlendState(&desc, &mHudBS);
+				if (FAILED(hr))
+					LogDebug("failed to create mHudBS \n");
+				else
+					migotoResourceCount++;
+			}
+			
+		}
+		//	D3D11_BUFFER_DESC desc;
+		//	desc.ByteWidth = 64;
+		//	desc.MiscFlags = 0;
+		//	desc.BindFlags = 0;
+		//	desc.StructureByteStride = 0;
+		//	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		//	desc.Usage = D3D11_USAGE_STAGING;
+		//	D3DMATRIX matrix = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+		//	D3D11_SUBRESOURCE_DATA data;
+		//	data.pSysMem = &matrix;
+		//	data.SysMemPitch = 0;
+		//	data.SysMemSlicePitch = 0;
+		//	hr = mOrigDevice1->CreateBuffer(&desc, &data, &copied_matrix);
+		//	if (FAILED(hr)) {
+		//		LogInfo("  Failed to create matrix buffer: %d\n", hr);
+		//		copied_matrix = NULL;
+		//	}
+		//	else
+		//		migotoResourceCount++;
+		//}
 }
 
 HRESULT HackerDeviceDirectMode::CreateOriginalVertexShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppShader)
@@ -2794,7 +3880,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalVertexShader(UINT64 hash, const vo
 	bool containsRTArrayIndex = false;
 	bool containsUAV2D = false;
 
-	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
 	{
 		hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
@@ -2891,7 +3977,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalDomainShader(UINT64 hash, const vo
 	bool containsRTArrayIndex = false;
 	bool containsUAV2D = false;
 
-	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr,  nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
 	{
 		hr = mOrigDevice1->CreateDomainShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
@@ -2986,7 +4072,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalGeometryShader(UINT64 hash, const 
 	bool containsRTArrayIndex = false;
 	bool contains2DUAV = false;
 
-	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg))
 	{
 		hr = mOrigDevice1->CreateGeometryShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
@@ -3084,6 +4170,29 @@ void HackerDeviceDirectMode::UpdateCBParams()
 	src.right = sizeof(stereoParams) * 4;
 	mOrigContext1->CopySubresourceRegion(mono_right_cb, 0, 0, 0, 0, lastUpdatedBuf, 0, &src);
 }
+bool HackerDeviceDirectMode::PossibleGameResDepthStencilCreatedAspectRatio(UINT Height, UINT Width)
+{
+	bool ret = false;
+	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	if (!depth_buffer && Width / Height == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+	{
+		bool foundExisting = false;
+		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+			if (iter->first.y / iter->first.x == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+			{
+				foundExisting = true;
+				if (Height >= iter->first.x && Width >= iter->first.y)
+					ret = true;
+				break;
+			}
+		}
+		if (!foundExisting)
+			ret = true;
+	}
+	G->mResolutionInfo.depthStencilSizes[DirectX::SimpleMath::Vector2(Height, Width)]++;
+	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+	return ret;
+}
 //bool HackerDeviceDirectMode::PossibleGameResDepthStencilCreated(UINT Height, UINT Width)
 //{
 //	bool ret = false;
@@ -3115,39 +4224,75 @@ void HackerDeviceDirectMode::PossibleGameResDepthStencilDeleted(UINT Height, UIN
 	if ((*pCount) == 0)
 	{
 		G->mResolutionInfo.depthStencilSizes.erase(DirectX::SimpleMath::Vector2(Height, Width));
-		if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width && G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+		if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
 		{
-			bool found = false;
-			//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-			for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
-				if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
-				{
-					if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+			if (!depth_buffer && Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width)
+			{
+				bool found = false;
+				//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+				for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+					if (iter->first.y / iter->first.x == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 					{
-						G->mResolutionInfo.width = iter->first.y;
-						G->mResolutionInfo.height = iter->first.x;
-						LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+						if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+						{
+							G->mResolutionInfo.width = iter->first.y;
+							G->mResolutionInfo.height = iter->first.x;
+							LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+								G->mResolutionInfo.width, G->mResolutionInfo.height);
+							ProcessResources();
+						}
+
+						found = true;
+						break;
+					}
+				}
+				if (!found)
+				{
+					if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+						G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+						LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
 							G->mResolutionInfo.width, G->mResolutionInfo.height);
 						ProcessResources();
 					}
-					
-					found = true;
-					break;
-				}
-			}
-			if (!found)
-			{
-				if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
-				{
-					G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
-					G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
-					LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
-						G->mResolutionInfo.width, G->mResolutionInfo.height);
-					ProcessResources();
 				}
 			}
 		}
-		
+		else {
+			if (Height == G->mResolutionInfo.height && Width == G->mResolutionInfo.width && G->mResolutionInfo.lastSeenSwapChainHeight == G->SCREEN_HEIGHT && G->mResolutionInfo.lastSeenSwapChainWidth == G->SCREEN_WIDTH)
+			{
+				bool found = false;
+				//EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
+				for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
+					if (iter->first.x <= G->mResolutionInfo.lastSeenSwapChainHeight && iter->first.y <= G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						if (G->mResolutionInfo.height != iter->first.x && G->mResolutionInfo.width != iter->first.y)
+						{
+							G->mResolutionInfo.width = iter->first.y;
+							G->mResolutionInfo.height = iter->first.x;
+							LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+								G->mResolutionInfo.width, G->mResolutionInfo.height);
+							ProcessResources();
+						}
+
+						found = true;
+						break;
+					}
+				}
+				if (!found)
+				{
+					if (G->mResolutionInfo.height != G->mResolutionInfo.lastSeenSwapChainHeight || G->mResolutionInfo.width != G->mResolutionInfo.lastSeenSwapChainWidth)
+					{
+						G->mResolutionInfo.width = G->mResolutionInfo.lastSeenSwapChainWidth;
+						G->mResolutionInfo.height = G->mResolutionInfo.lastSeenSwapChainHeight;
+						LogInfo("  Got resolution from last seen swap chain: %ix%i\n",
+							G->mResolutionInfo.width, G->mResolutionInfo.height);
+						ProcessResources();
+					}
+				}
+			}
+		}		
 	}
 	LeaveCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
 }
@@ -3379,11 +4524,15 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			bufDesc.Usage = D3D11_USAGE_DEFAULT;
 			bufDesc.CPUAccessFlags = 0;
 
+		hud_offset = std::max(std::min((G->dm_final_separation * G->dm_static_hud_depth), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
+		new_auto_hud_offset = hud_offset;
+		mDMMappedHudOffset = hud_offset;
+
 		leftData.separation = -G->dm_final_separation;
 		leftData.convergence = G->dm_convergence;
 		leftData.eye = 0;
 		leftData.transform = 1.0f;
-		leftData.nearest_offset = 0.0f;
+		leftData.hud_offset = -hud_offset;
 		leftData.nearest_w = G->dm_convergence;
 		leftData.rawSeparation = -G->dm_separation * 0.01f;
 
@@ -3391,7 +4540,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		rightData.convergence = G->dm_convergence;
 		rightData.eye = 1;
 		rightData.transform = 1.0f;
-		rightData.nearest_offset = 0.0f;
+		rightData.hud_offset = hud_offset;
 		rightData.nearest_w = G->dm_convergence;
 		rightData.rawSeparation = G->dm_separation * 0.01f;
 
@@ -3399,7 +4548,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		leftMonoData.convergence = G->dm_convergence;
 		leftMonoData.eye = 0;
 		leftMonoData.transform = 0.0f;
-		leftMonoData.nearest_offset = 0.0f;
+		leftMonoData.hud_offset = -hud_offset;
 		leftMonoData.nearest_w = G->dm_convergence;
 		leftMonoData.rawSeparation = -G->dm_separation * 0.01f;
 
@@ -3407,7 +4556,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		rightMonoData.convergence = G->dm_convergence;
 		rightMonoData.eye = 1;
 		rightMonoData.transform = 0.0f;
-		rightMonoData.nearest_offset = 0.0f;
+		rightMonoData.hud_offset = hud_offset;
 		rightMonoData.nearest_w = G->dm_convergence;
 		rightMonoData.rawSeparation = G->dm_separation * 0.01f;
 		
@@ -3531,7 +4680,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 
 		update_conv_data conv_data;
 		conv_data.convergence = G->dm_convergence;
-		conv_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+		conv_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+		conv_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
 
 		D3D11_BUFFER_DESC update_buffer_desc;
 		update_buffer_desc.ByteWidth = 16;
@@ -3555,7 +4705,9 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		update_sep_data sep_data;
 		sep_data.final_separation = G->dm_final_separation;
 		sep_data.raw_separation = G->dm_separation * 0.01f;
-		sep_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+		sep_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+		sep_data.auto_hud_offset_max = G->dm_auto_hud_offset_min;
+		sep_data.auto_conv = G->dm_auto_convergence;
 		InitData.pSysMem = &sep_data;
 
 		hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_buffer_desc, &InitData,
@@ -3569,6 +4721,61 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 
 		if (G->config_reloadable || ((G->dm_auto_convergence || G->dm_nearest_w) && G->dm_auto_convergence_uav_buffer_updates))
 		{
+			D3D11_BUFFER_DESC auto_convergence_uav_result_desc;
+			auto_convergence_uav_result_desc.ByteWidth = sizeof(auto_conv_result);
+			auto_convergence_uav_result_desc.Usage = D3D11_USAGE_DEFAULT;
+			auto_convergence_uav_result_desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+			auto_convergence_uav_result_desc.CPUAccessFlags = 0;
+			auto_convergence_uav_result_desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+			auto_convergence_uav_result_desc.StructureByteStride = sizeof(auto_conv_result);
+
+			auto_conv_result resultData;
+			resultData.matrix_fail = 0;
+
+			InitData.pSysMem = &resultData;
+
+			hr = GetPassThroughOrigDevice1()->CreateBuffer(&auto_convergence_uav_result_desc, &InitData,
+				&auto_convergence_uav_result_buf);
+			if (FAILED(hr))
+			{
+				LogInfo("    auto_convergence_uav_result_buf call failed with result = %x.\n", hr);
+				return hr;
+			}
+			migotoResourceCount++;
+
+			D3D11_UNORDERED_ACCESS_VIEW_DESC uav_result_desc;
+			uav_result_desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+			uav_result_desc.Format = DXGI_FORMAT_UNKNOWN;
+			uav_result_desc.Buffer.FirstElement = 0;
+			uav_result_desc.Buffer.NumElements = 1;
+			uav_result_desc.Buffer.Flags = 0;
+
+			hr = GetPassThroughOrigDevice1()->CreateUnorderedAccessView(auto_convergence_uav_result_buf, &uav_result_desc,
+				&auto_convergence_uav_result);
+			if (FAILED(hr))
+			{
+				LogInfo("    auto_convergence_uav_result call failed with result = %x.\n", hr);
+				return hr;
+			}
+			migotoResourceCount++;
+
+			D3D11_BUFFER_DESC auto_convergence_uav_result_staging_desc = {};
+			auto_convergence_uav_result_staging_desc.BindFlags = 0;
+			auto_convergence_uav_result_staging_desc.ByteWidth = sizeof(auto_conv_result);
+			auto_convergence_uav_result_staging_desc.MiscFlags = 0;
+			auto_convergence_uav_result_staging_desc.StructureByteStride = 0;
+			auto_convergence_uav_result_staging_desc.Usage = D3D11_USAGE_STAGING;
+			auto_convergence_uav_result_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+			hr = GetPassThroughOrigDevice1()->CreateBuffer(&auto_convergence_uav_result_staging_desc, &InitData,
+				&auto_convergence_uav_result_staging_buf);
+			if (FAILED(hr))
+			{
+				LogInfo("    auto_convergence_uav_result_staging_buf call failed with result = %x.\n", hr);
+				return hr;
+			}
+			migotoResourceCount++;
+
 			D3D11_BUFFER_DESC auto_convergence_uav_params_desc;
 			auto_convergence_uav_params_desc.ByteWidth = sizeof(stereoParams) * 4;
 			auto_convergence_uav_params_desc.Usage = D3D11_USAGE_DEFAULT;
@@ -3669,13 +4876,40 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
 				auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
 				auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
-				auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+				//auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
 				auto_convergence_uav_gpu_data.user_convergence_delta = 0.0f;
 				auto_convergence_uav_gpu_data.user_popout_bias = 0.0f;
 				auto_convergence_uav_gpu_data.new_convergence = -1.0f;
 				auto_convergence_uav_gpu_data.last_calculated_convergence = DirectX::XMFLOAT4(-1.0f, -1.0f, -1.0f, -1.0f);
 				auto_convergence_uav_gpu_data.prev_time = 0.0f;
 				auto_convergence_uav_gpu_data.judder_time = 0.0f;
+
+				auto_convergence_uav_gpu_data.anti_judder_threshold_absolute_override = G->dm_anti_judder_threshold_absolute_override;
+				auto_convergence_uav_gpu_data.instant_convergence_threshold_absolute_override = G->dm_instant_convergence_threshold_absolute_override;
+				auto_convergence_uav_gpu_data.max_convergence_hard_absolute_override = G->dm_max_convergence_hard_absolute_override;
+				auto_convergence_uav_gpu_data.max_convergence_soft_absolute_override = G->dm_max_convergence_soft_absolute_override;
+				auto_convergence_uav_gpu_data.min_convergence_absolute_override = G->dm_min_convergence_absolute_override;
+				auto_convergence_uav_gpu_data.slow_convergence_rate_absolute_override = G->dm_slow_convergence_rate_absolute_override;
+				auto_convergence_uav_gpu_data.slow_convergence_threshold_far_absolute_override = G->dm_slow_convergence_threshold_far_absolute_override;
+				auto_convergence_uav_gpu_data.slow_convergence_threshold_near_absolute_override = G->dm_slow_convergence_threshold_near_absolute_override;
+
+				auto_convergence_uav_gpu_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+				auto_convergence_uav_gpu_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
+				auto_convergence_uav_gpu_data.auto_hud_offset_instant_threshold = G->dm_auto_hud_offset_instant_threshold;
+				auto_convergence_uav_gpu_data.auto_hud_offset_slow_rate = G->dm_auto_hud_offset_slow_rate;
+				auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_near = G->dm_auto_hud_offset_slow_threshold_near;
+				auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_far = G->dm_auto_hud_offset_slow_threshold_far;
+				auto_convergence_uav_gpu_data.current_hud_offset = hud_offset;
+				auto_convergence_uav_gpu_data.new_auto_hud_offset = new_auto_hud_offset;
+
+				auto_convergence_uav_gpu_data.avg_nearest_w = 0.0f;
+				auto_convergence_uav_gpu_data.avg_nearest_w_count = 0.0f;
+
+				auto_convergence_uav_gpu_data.last_working_matrix = { 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f };
+
+				//auto_convergence_uav_gpu_data.last_working_near = 0.0f;
+				//auto_convergence_uav_gpu_data.last_working_far = 0.0f;
+
 				InitData.pSysMem = &auto_convergence_uav_gpu_data;
 
 				D3D11_BUFFER_DESC auto_convergence_uav_gpu_params_desc;
@@ -3819,6 +5053,64 @@ void HackerDeviceDirectMode::Create3DMigotoResources()
 	optimise_command_lists(this);
 }
 
+void HackerDeviceDirectMode::UpdateAutoConvParams()
+{
+	//if (G->dm_min_convergence_absolute_override != -1.0f)
+	//	G->dm_min_convergence = G->dm_min_convergence_absolute_override;
+	//if (G->dm_max_convergence_soft_absolute_override != -1.0f)
+	//	G->dm_max_convergence_soft = G->dm_max_convergence_soft_absolute_override;
+	//if (G->dm_max_convergence_hard_absolute_override != -1.0f)
+	//	G->dm_max_convergence_hard = G->dm_max_convergence_hard_absolute_override;
+	//if (G->dm_slow_convergence_rate_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_rate = G->dm_slow_convergence_rate_absolute_override;
+	//if (G->dm_slow_convergence_threshold_near_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near_absolute_override;
+	//if (G->dm_slow_convergence_threshold_far_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far_absolute_override;
+	//if (G->dm_instant_convergence_threshold_absolute_override != -1.0f)
+	//	G->dm_instant_convergence_threshold = G->dm_instant_convergence_threshold_absolute_override;
+	//if (G->dm_anti_judder_threshold_absolute_override != -1.0f)
+	//	G->dm_anti_judder_threshold = G->dm_anti_judder_threshold_absolute_override;
+
+	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
+	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
+	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
+	auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
+	auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
+	auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
+	auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
+	auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
+	//	auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+
+	auto_convergence_uav_gpu_data.anti_judder_threshold_absolute_override = G->dm_anti_judder_threshold_absolute_override;
+	auto_convergence_uav_gpu_data.instant_convergence_threshold_absolute_override = G->dm_instant_convergence_threshold_absolute_override;
+	auto_convergence_uav_gpu_data.max_convergence_hard_absolute_override = G->dm_max_convergence_hard_absolute_override;
+	auto_convergence_uav_gpu_data.max_convergence_soft_absolute_override = G->dm_max_convergence_soft_absolute_override;
+	auto_convergence_uav_gpu_data.min_convergence_absolute_override = G->dm_min_convergence_absolute_override;
+	auto_convergence_uav_gpu_data.slow_convergence_rate_absolute_override = G->dm_slow_convergence_rate_absolute_override;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_far_absolute_override = G->dm_slow_convergence_threshold_far_absolute_override;
+	auto_convergence_uav_gpu_data.slow_convergence_threshold_near_absolute_override = G->dm_slow_convergence_threshold_near_absolute_override;
+
+	auto_convergence_uav_gpu_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+	auto_convergence_uav_gpu_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
+	auto_convergence_uav_gpu_data.auto_hud_offset_instant_threshold = G->dm_auto_hud_offset_instant_threshold;
+	auto_convergence_uav_gpu_data.auto_hud_offset_slow_rate = G->dm_auto_hud_offset_slow_rate;
+	auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_near = G->dm_auto_hud_offset_slow_threshold_near;
+	auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_far = G->dm_auto_hud_offset_slow_threshold_far;
+	auto_convergence_uav_gpu_data.current_hud_offset = hud_offset;
+	auto_convergence_uav_gpu_data.new_auto_hud_offset = new_auto_hud_offset;
+
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	mOrigContext1->Map(auto_convergence_uav_gpu_update_buf, 0, D3D11_MAP::D3D11_MAP_WRITE, 0, &mapped);
+	memcpy(mapped.pData, &auto_convergence_uav_gpu_data, sizeof(auto_convergence_uav_gpu_update));
+	mOrigContext1->Unmap(auto_convergence_uav_gpu_update_buf, 0);
+	mOrigContext1->CopySubresourceRegion(auto_convergence_uav_gpu_buf, 0, 0, 0, 0, auto_convergence_uav_gpu_update_buf, 0, nullptr);
+
+	G->dm_auto_conv_state_dirty = false;
+}
+
 // Save reference to corresponding HackerContext during CreateDevice, needed for GetImmediateContext.
 
 void HackerDeviceDirectMode::SetHackerContext(HackerContextDirectMode *pHackerContext)
@@ -3920,8 +5212,7 @@ HackerSwapChainDirectMode* HackerDeviceDirectMode::GetHackerSwapChain()
 // ideally be only HackerDeviceDirectMode and it's methods.  Because of our spaghetti Globals+Utils,
 // it gets too involved to move these out right now.
 
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound,
-	std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerVertexShader ** ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerVertexShader ** ppShaderWrapper)
 {
 	HRESULT hr;
 	ID3D11VertexShader *pRealShader = nullptr;
@@ -3932,20 +5223,87 @@ HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, 
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, pOutput_signature, nullptr, pOutput_signature_hash, pMatrices, pPosMatrix, pPosMatrixInfo, *pPosMatrixDP4, *pPosMatrixStandardPattern, *pPosMatrixFound, nullptr, nullptr, pBound2DTextures, pUAVs, contains2DUAV);
+	if (G->matrix_analyzer) {
+
+		PosMatrixRelAddress posMatrixRelAddress;
+		std::unordered_map<MatrixBinding, MatrixInfo> matrices;
+		std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrixDefs;
+		std::vector<uint32_t> cbPosRelAddressMatrices;
+		int matrixMulCount = 0;
+		int maxReg = -1;
+		bool containsRTArrayIndex = false;
+		bool contains2DUAV = false;
+		int vPosReg = -1;
+		MatrixBinding posMatrix;
+		MatrixInfo posMatrixInfo;
+		bool posMatrixDP4 = false;
+		bool posMatrixStandardPattern = false;
+		bool posMatrixFound = false;
+
+		int maxInputReg = -1;
+		//std::vector<output_param> output_signature;
+
+		bool vPosXYScaled = false;
+		ShaderByteCode bytecodeOutHud;
+		SIZE_T bytecodeSizeOutHud = 0;
+		ID3D11VertexShader* hud_vertex_shader = nullptr;
+		ID3DBlob* hudBytecode = nullptr;
+		std::vector<UINT> boundSRVsOrig;
+		std::vector<UINT>* pBoundSrvsOrig = pBound2DTextures;
+
+		ShaderAnalyzer(pOrigShaderBytecode, origBytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &posMatrix, &posMatrixInfo, &posMatrixDP4, &posMatrixStandardPattern, &posMatrixFound, &boundSRVsOrig, nullptr, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, &maxInputReg);
+		pBoundSrvsOrig = &boundSRVsOrig;
+		if (G->dm_hud_detection == 2 && matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
+		{
+			hr = GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOutHud.data(), bytecodeSizeOutHud, pClassLinkage, &hud_vertex_shader);
+			if (FAILED(hr)) {
+				LogDebug(" failed to create patched shader hud - %i \n", hr);
+				ID3DBlob* pBlobOrig;
+				D3DCreateBlob(BytecodeLength, &pBlobOrig);
+				std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+				wchar_t origFileName[MAX_PATH];
+				swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigHud.txt", hash, L"vs");
+				DMWritePatchFailure(pBlobOrig, origFileName);
+
+				ID3DBlob* pHudBlob;
+				D3DCreateBlob(bytecodeSizeOutHud, &pHudBlob);
+				std::memcpy(pHudBlob->GetBufferPointer(), bytecodeOutHud.data(), pHudBlob->GetBufferSize());
+				wchar_t fileName[MAX_PATH];
+				swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_Hud.txt", hash, L"vs");
+				DMWritePatchFailure(pHudBlob, fileName);
+			}
+			else {
+				migotoResourceCount++;
+				if (G->hunting)
+				{
+					D3DCreateBlob(bytecodeSizeOutHud, &hudBytecode);
+					std::memcpy(hudBytecode->GetBufferPointer(), bytecodeOutHud.data(), hudBytecode->GetBufferSize());
+				}
+			}
+		}
+		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, nullptr, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &posMatrix, &posMatrixInfo, posMatrixDP4, posMatrixStandardPattern, posMatrixFound, hud_vertex_shader, hudBytecode, pBound2DTextures, pBoundSrvsOrig, pUAVs, contains2DUAV);
+	}else
+		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, false, false, false, nullptr, nullptr, pBound2DTextures, pBound2DTextures, pUAVs, contains2DUAV);
 	return hr;
 }
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11PixelShader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerPixelShader ** ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11PixelShader * pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerPixelShader ** ppShaderWrapper)
 {
 	LogDebug(" create pixel shader \n");
 	ID3D11PixelShader *pRealShader = nullptr;
 	std::wstring infoText = L"";
+	std::vector<UINT> boundSRVsOrig;
+	std::vector<UINT>* pBoundSrvsOrig = pBound2DTextures;
 	HRESULT hr = GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
 	if (FAILED(hr)) {
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, pBound2DTextures, pUAVs, contains2DUAV);
+	if (G->dm_hud_detection == 2)
+	{
+		DMShaderReflection(pOrigShaderBytecode, origBytecodeLength, &boundSRVsOrig, nullptr, nullptr, G->StereoParamsReg, G->IniParamsReg);
+		pBoundSrvsOrig = &boundSRVsOrig;
+	}
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, pBound2DTextures, pBoundSrvsOrig, pUAVs, contains2DUAV, pOutputTargetRegs, outputDepthReg, uniformTarget, uniformDepth);
 	
 	return hr;
 }
@@ -3956,59 +5314,80 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 		__in_opt ID3D11ClassLinkage *pClassLinkage,
 		__out_opt ID3D11Shader **ppShader)
 >
-static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDeviceDirectMode *pHackerDeviceDirectMode, UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-	ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ShaderOverride *pShaderOverride, ID3D11Shader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper **ppShaderWrapper)
+static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDeviceDirectMode *pHackerDeviceDirectMode, UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
+	ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ShaderOverride *pShaderOverride, ID3D11Shader * pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, ID3D11ShaderWrapper **ppShaderWrapper)
 {
 	HRESULT hr;
 	ID3D11Shader *pRealShader = nullptr;
 	std::wstring infoText = L"";
+	std::vector<UINT> boundSRVsOrig;
+	std::vector<UINT>* pBoundSrvsOrig = pBound2DTextures;
 	//std::future<HRESULT> _patch_shader = std::async(std::launch::async, patch_shader<ID3D11Shader, OrigCreateShader>, this, replaceShader, replaceShaderSize, shaderType, &bytecodeOut, &bytecodeSizeOut, pClassLinkage, ppShader);
 	hr = (pHackerDeviceDirectMode->GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
 	if (FAILED(hr)) {
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDeviceDirectMode, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, pBound2DTextures, pUAVs, contains2DUAV);
+	if (G->dm_hud_detection == 2)
+	{
+		DMShaderReflection(pOrigShaderBytecode, origBytecodeLength, &boundSRVsOrig, nullptr, nullptr, G->StereoParamsReg, G->IniParamsReg);
+		pBoundSrvsOrig = &boundSRVsOrig;
+	}
+	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDeviceDirectMode, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, nullptr, pBound2DTextures, pBoundSrvsOrig, pUAVs, contains2DUAV);
 	return hr;
 
 }
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11DomainShader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerDomainShader ** ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesDomain(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11DomainShader * pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerDomainShader ** ppShaderWrapper)
 {
 	LogDebug(" create domain shader \n");
-	return ReplaceShaderFromShaderFixesTemplate<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"ds", pShaderOverride, pOrigShader, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, contains2DUAV, pOutput_signature, pOutput_signature_hash, pDM_geometry_shaders, vPosReg, ppShaderWrapper);
+	return ReplaceShaderFromShaderFixesTemplate<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, hash, pShaderBytecode, BytecodeLength, pOrigShaderBytecode, origBytecodeLength, pClassLinkage, L"ds", pShaderOverride, pOrigShader, pBound2DTextures, pUAVs, contains2DUAV, vPosReg, ppShaderWrapper);
 }
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-	ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerGeometryShader **ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
+	ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerGeometryShader **ppShaderWrapper)
 {
 	LogDebug(" create geometry shader \n");
 	HRESULT hr;
 	ID3D11GeometryShader *pRealShader = nullptr;
 	std::wstring infoText = L"";
+	std::vector<UINT> boundSRVsOrig;
+	std::vector<UINT>* pBoundSrvsOrig = pBound2DTextures;
 	hr = GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
 	if (FAILED(hr)) {
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, pBound2DTextures, pUAVs, contains2DUAV);
+	if (G->dm_hud_detection == 2)
+	{
+		DMShaderReflection(pOrigShaderBytecode, origBytecodeLength, &boundSRVsOrig, nullptr, nullptr, G->StereoParamsReg, G->IniParamsReg);
+		pBoundSrvsOrig = &boundSRVsOrig;
+	}
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, pBound2DTextures, pBoundSrvsOrig, pUAVs, contains2DUAV);
 	return hr;
 }
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11HullShader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerHullShader ** ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11HullShader * pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerHullShader ** ppShaderWrapper)
 {
 	LogDebug(" create hull shader \n");
 	ID3D11HullShader* pRealShader = nullptr;
 	std::wstring infoText = L"";
+	std::vector<UINT> boundSRVsOrig;
+	std::vector<UINT>* pBoundSrvsOrig = pBound2DTextures;
 	HRESULT hr = GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
 	if (FAILED(hr)) {
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, pBound2DTextures, pUAVs, contains2DUAV);
+	if (G->dm_hud_detection == 2)
+	{
+		DMShaderReflection(pOrigShaderBytecode, origBytecodeLength, &boundSRVsOrig, nullptr, nullptr, G->StereoParamsReg, G->IniParamsReg);
+		pBoundSrvsOrig = &boundSRVsOrig;
+	}
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, pBound2DTextures, pBoundSrvsOrig, pUAVs, contains2DUAV);
 
 	return hr;
 	//return ReplaceShaderFromShaderFixesTemplate<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"hs", pShaderOverride, pOrigShader, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, contains2DUAV, pOutput_signature, pOutput_signature_hash, pDM_geometry_shaders, vPosReg, ppShaderWrapper);
 }
 
-HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11ComputeShader * pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param> *pOutput_signature, std::size_t *pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9> *pDM_geometry_shaders, int vPosReg, HackerComputeShader ** ppShaderWrapper)
+HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11ComputeShader * pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerComputeShader ** ppShaderWrapper)
 {
 	LogDebug(" create compute shader \n");
 	ID3D11ComputeShader *pRealShader = nullptr;
@@ -4039,9 +5418,9 @@ ID3D11Shader* HackerDeviceDirectMode::KeepOriginalShader(UINT64 hash, ShaderOver
 	return originalShader;
 }
 template<void(HackerDeviceDirectMode::* Analysis)(
-	UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)>
+	UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)>
 	bool HackerDeviceDirectMode::convert_shader_fix_dm(UINT64 hash,
-		const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int CBNumber)
+		const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int CBNumber, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	//bool patched = false;
 	bool hlsl = false;
@@ -4054,7 +5433,7 @@ template<void(HackerDeviceDirectMode::* Analysis)(
 		//int vPosReg = -1;
 		int maxReg = -1;
 		bool containsRTArrayIndex = false;
-		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, pContains2DUAV, pOutputSignature, pOutputSignatureHash, pGeometryShaders, pVPosReg, &maxReg, &containsRTArrayIndex);
+		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pBound2DTextures, pUAVs, pContains2DUAV, pVPosReg, &maxReg, &containsRTArrayIndex, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
 		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, *pVPosReg >= 0, CBNumber, G->dm_max_transform, *pContains2DUAV, *pVPosReg))
 		{
 			delete replaceShader;
@@ -4123,7 +5502,9 @@ HRESULT HackerDeviceDirectMode::CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA 
 
 	depth_info_output depth_output;
 	depth_output.nearest_w = G->dm_convergence;
-	depth_output.scale = 1.0;
+	depth_output.scale = 1.0f;
+	depth_output.z = -1.0f;
+	depth_output.near_dist = std::numeric_limits<float>::quiet_NaN();
 
 	InitData.pSysMem = &depth_output;
 	HRESULT hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_desc, &InitData,
@@ -4135,9 +5516,26 @@ HRESULT HackerDeviceDirectMode::CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA 
 	}
 	migotoResourceCount++;
 
+	D3D11_BUFFER_DESC depth_info_staging_desc = {};
+	depth_info_staging_desc.BindFlags = 0;
+	depth_info_staging_desc.ByteWidth = sizeof(depth_info_output);
+	depth_info_staging_desc.MiscFlags = 0;
+	depth_info_staging_desc.StructureByteStride = sizeof(depth_info_output);
+	depth_info_staging_desc.Usage = D3D11_USAGE_STAGING;
+	depth_info_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+	hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_staging_desc, &InitData,
+		&auto_convergence_staging_buf);
+	if (FAILED(hr))
+	{
+		LogInfo("    auto_convergence_staging_buf call failed with result = %x.\n", hr);
+		return hr;
+	}
+	migotoResourceCount++;
+
 	D3D11_RENDER_TARGET_VIEW_DESC rtv_auto_conv_desc;
 	rtv_auto_conv_desc.ViewDimension = D3D11_RTV_DIMENSION_BUFFER;
-	rtv_auto_conv_desc.Format = DXGI_FORMAT_R32G32_FLOAT;
+	rtv_auto_conv_desc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
 	rtv_auto_conv_desc.Buffer.FirstElement = 0;
 	rtv_auto_conv_desc.Buffer.ElementOffset = 0;
 	rtv_auto_conv_desc.Buffer.NumElements = 1;
@@ -4172,24 +5570,6 @@ HRESULT HackerDeviceDirectMode::CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA 
 		return hr;
 	}
 	migotoResourceCount++;
-
-	D3D11_BUFFER_DESC depth_info_staging_desc = {};
-	depth_info_staging_desc.BindFlags = 0;
-	depth_info_staging_desc.ByteWidth = sizeof(depth_info_output);
-	depth_info_staging_desc.MiscFlags = 0;
-	depth_info_staging_desc.StructureByteStride = sizeof(depth_info_output);
-	depth_info_staging_desc.Usage = D3D11_USAGE_STAGING;
-	depth_info_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-
-	hr = GetPassThroughOrigDevice1()->CreateBuffer(&depth_info_staging_desc, &InitData,
-		&auto_convergence_staging_buf);
-	if (FAILED(hr))
-	{
-		LogInfo("    auto_convergence_staging_buf call failed with result = %x.\n", hr);
-		return hr;
-	}
-	migotoResourceCount++;
-
 
 	D3D11_BUFFER_DESC update_staging_desc = {};
 	update_staging_desc.BindFlags = 0;
@@ -4287,27 +5667,31 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		}
 	}
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
+void HackerDeviceDirectMode::dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 	//if (pUAVsReadWrite->size() > 0)
 		//ParseD3D11Shader(pShaderBytecode, BytecodeLength, shaderType, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
+void HackerDeviceDirectMode::dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
-	if (G->matrix_analyzer)
-		ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, pContains2DUAV, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
-	else
-		DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
+	//if (G->matrix_analyzer)
+	//	ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pMatrixDefs, pCBsPossibleMatricesRelAddress, nullptr, nullptr, pMatrixMulCount, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, pContains2DUAV, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
+	//else
+		DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
+void HackerDeviceDirectMode::dm_shader_replacement_analysis_pixel(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
-	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex)
+void HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+{
+	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
+}
+void HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	//	if (G->dm_patch_geometry_shaders)
-	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
+	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 	//else
 		//DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs);
 }
@@ -4318,10 +5702,10 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 		__in_opt ID3D11ClassLinkage* pClassLinkage,
 		__out_opt ID3D11Shader** ppShader),
 	void(HackerDeviceDirectMode::* Analysis)(
-		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex),
+		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 	HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
-		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param>* pOutput_signature, std::size_t* pOutput_signature_hash, std::array<ID3D11GeometryShader*, 9>* pDM_geometry_shaders, int vPosReg, ID3D11ShaderWrapper** ppShaderWrapper), 
+		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper),
 	HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 	HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixes(UINT64 hash,
 		const void* pShaderBytecode, SIZE_T BytecodeLength,
@@ -4347,12 +5731,15 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	const void* pReplacedShaderBytecode = nullptr;
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeOutSize = 0;
-	std::unordered_map<MatrixBinding, MatrixInfo> matrices;
-	MatrixBinding vPosMatrix;
-	MatrixInfo vPosMatrixInfo;
-	bool vPosMatrixFound = false;
-	bool vPosMatrixDP4 = false;
-	bool vPosMatrixStandardPattern = false;
+	//std::unordered_map<MatrixBinding, MatrixInfo> matrices;
+	//std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrixDefs;
+	//std::vector<uint32_t> cbPosRelAddressMatrices;
+	//int matrixMulCount = 0;
+	//MatrixBinding vPosMatrix;
+	//MatrixInfo vPosMatrixInfo;
+	//bool vPosMatrixFound = false;
+	//bool vPosMatrixDP4 = false;
+	//bool vPosMatrixStandardPattern = false;
 
 	int vPosReg = -1;
 
@@ -4362,8 +5749,13 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	//std::vector<UINT> uavsWrite;
 	//std::vector<UINT> uavsReadWrite;
 	std::vector<output_param> output_signature;
-	std::size_t output_signature_hash;
-	std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
+	//std::size_t output_signature_hash;
+	//std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
+
+	std::vector<UINT> targetRegs;
+	int depthReg = -1;
+	bool uniformTargets = false;
+	bool uniformDepth = false;
 
 	replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
 		pShaderBytecode, BytecodeLength, replaceShaderSize,
@@ -4371,13 +5763,13 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 
 	if (!replaceShader)
 	{
-		if (convert_shader_fix_dm<Analysis>(hash, pShaderBytecode, BytecodeLength, shaderType, shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, CBNumber)) {
+		if (convert_shader_fix_dm<Analysis>(hash, pShaderBytecode, BytecodeLength, shaderType, shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, CBNumber, &targetRegs, &depthReg, &uniformTargets, &uniformDepth)) {
 			pReplacedShaderBytecode = bytecodeOut.data();
 			replaceShaderSize = bytecodeOutSize;
 		}
 	}
 	else {
-		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, nullptr, nullptr);
+		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
 		if (contains2DUAV)
 		{
 			if (PatchD3D11ShaderDirectModeUAV(replaceShader, replaceShaderSize, &bytecodeOut, &bytecodeOutSize)) {
@@ -4413,7 +5805,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	ID3D11Shader* pOrigShader = KeepOriginalShader<ID3D11Shader, CreateOriginalShader>
 		(hash, pShaderOverride, shaderType, pShaderBytecode, BytecodeLength, pClassLinkage);
 
-	hr = (this->*ReplaceShader)(hash, pReplacedShaderBytecode, replaceShaderSize, pClassLinkage, pShaderOverride, pOrigShader, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, contains2DUAV, &output_signature, &output_signature_hash, &dm_geometry_shaders, vPosReg, ppShaderWrapper);
+	hr = (this->*ReplaceShader)(hash, pReplacedShaderBytecode, replaceShaderSize, pShaderBytecode, BytecodeLength, pClassLinkage, pShaderOverride, pOrigShader, &bound2DTextures, &uavs, contains2DUAV, vPosReg, &targetRegs, depthReg, uniformTargets, uniformDepth, ppShaderWrapper);
 
 
 	if (FAILED(hr))
@@ -5083,6 +6475,10 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 	ID3D11VertexShader* pNonTransformShader = nullptr;
 	LogDebug(" create vertex shader \n");
 	std::unordered_map<MatrixBinding, MatrixInfo> matrices;
+	std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrixDefs;
+	bool vPosXYScaled = false;
+	std::vector<uint32_t> cbPosRelAddressMatrices;
+	int matrixMulCount = 0;
 	MatrixBinding vPosMatrix;
 	MatrixInfo vPosMatrixInfo;
 	bool vPosMatrixFound = false;
@@ -5097,8 +6493,10 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 		int vPosReg = -1;
 		int vPosIndex = -1;
 		int maxReg = -1;
+		int maxInputReg = -1;
 		bool containsRTArrayIndex = false;
 		bool scissorRectShaderPermitted = G->dm_auto_scissor_rect;
+		PosMatrixRelAddress posMatrixRelAddress;
 		
 
 		std::vector<UINT> bound2DTextures;
@@ -5109,11 +6507,25 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 		std::string model;
 		
 
+		ShaderByteCode bytecodeOutHud;
+		SIZE_T bytecodeSizeOutHud = 0;
+
 		bool shaderFix = false;
 		bool all_dm = false;
 		std::vector<byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
 		bool deferred_replacement_async_posted = false;
+
+		//if (hash == 8005555848828978600)
+		//{
+		//	ID3DBlob* pBlobOrig;
+		//	D3DCreateBlob(BytecodeLength, &pBlobOrig);
+		//	std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+		//	wchar_t origFileName[MAX_PATH];
+		//	swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_orig.txt", hash, L"vs");
+		//	DMWritePatchFailure(pBlobOrig, origFileName);
+		//}
+
 		if (!shader_regex_groups.empty())
 		{
 			if ((G->shader_regex_patch_mode == 3 || G->shader_regex_patch_mode == 5) && ShaderReplacementRegExAsync(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &all_dm, &regexCacheRes, &vs_regex_in_process, &deferred_replacement_async_posted))
@@ -5123,23 +6535,23 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 					if (G->dm_auto_scissor_rect)
 					{
 						if (G->matrix_analyzer)
-							ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+							ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress , &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 						else
-							DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+							DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 					}
 					else {
 						if (G->matrix_analyzer)
-							ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+							ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 						else
-							DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+							DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 					}
 					ShaderReplacementRegExAsyncRasterizer(pShaderBytecode, BytecodeLength, hash, L"vs", &vs_regex_in_process, maxReg, vPosReg, containsRTArrayIndex, G->DX10VSCBNumber);
 				}
 				else {
 					if (G->matrix_analyzer)
-						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg);
+						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, nullptr, nullptr);
 					else
-						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, nullptr, nullptr);
 
 					if (contains2DUAV) {
 						if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
@@ -5187,7 +6599,40 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 					shaderFix = true;
 					scissorRectShaderPermitted = false;
 
-					*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound, hud_vertex_shader, hudBytecode, &bound2DTextures, &uavs, contains2DUAV);
+					//if (G->dm_hud_detection == 2) {
+
+					//	LogDebug(" hud \n");
+					//	if (matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+					//	{
+					//		hr = GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOutHud.data(), bytecodeSizeOutHud, pClassLinkage, &hud_vertex_shader);
+					//		if (FAILED(hr)) {
+					//			LogDebug(" failed to create patched shader hud - %i \n", hr);
+					//			ID3DBlob* pBlobOrig;
+					//			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+					//			std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+					//			wchar_t origFileName[MAX_PATH];
+					//			swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_OrigHud.txt", hash, L"vs");
+					//			DMWritePatchFailure(pBlobOrig, origFileName);
+
+					//			ID3DBlob* pHudBlob;
+					//			D3DCreateBlob(bytecodeSizeOutHud, &pHudBlob);
+					//			std::memcpy(pHudBlob->GetBufferPointer(), bytecodeOutHud.data(), pHudBlob->GetBufferSize());
+					//			wchar_t fileName[MAX_PATH];
+					//			swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_Hud.txt", hash, L"vs");
+					//			DMWritePatchFailure(pHudBlob, fileName);
+					//		}
+					//		else {
+					//			migotoResourceCount++;
+					//			if (G->hunting)
+					//			{
+					//				D3DCreateBlob(bytecodeSizeOutHud, &hudBytecode);
+					//				std::memcpy(hudBytecode->GetBufferPointer(), bytecodeOutHud.data(), hudBytecode->GetBufferSize());
+					//			}
+					//		}
+					//	}
+					//}
+
+					*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound, hud_vertex_shader, hudBytecode, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 					(*ppShaderWrapper)->deferred_replacement_processed = true;
 					(*ppShaderWrapper)->deferred_replacement_async_posted = deferred_replacement_async_posted;
 					return hr;
@@ -5198,9 +6643,9 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 				{
 					if (G->matrix_analyzer)
-						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 					else
-						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 
 					if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, L"vs", G->DX10VSCBNumber, contains2DUAV))
 						save_shader_regex_cache_bin(hash, L"vs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
@@ -5216,9 +6661,9 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 				else {
 					if (G->matrix_analyzer)
-						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg);
+						ShaderAnalyzer(patchedBytecode.data(), patchedBytecode.size(), &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, nullptr, nullptr);
 					else
-						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+						DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, nullptr, nullptr);
 
 					if (contains2DUAV) {
 						if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
@@ -5268,22 +6713,22 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				shaderFix = true;
 				scissorRectShaderPermitted = false;
 
-				*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound, hud_vertex_shader, hudBytecode, &bound2DTextures, &uavs, contains2DUAV);
+				*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound, hud_vertex_shader, hudBytecode, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 				return hr;
 			}
 			else {
 				if (G->dm_auto_scissor_rect)
 				{
 					if (G->matrix_analyzer)
-						ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+						ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 					else
-						DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+						DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 				}
 				else {
 					if (G->matrix_analyzer)
-						ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+						ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 					else
-						DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+						DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 				}
 			}
 		}
@@ -5291,20 +6736,20 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 			if (G->dm_auto_scissor_rect)
 			{
 				if (G->matrix_analyzer)
-					ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+					ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex, nullptr);
 			}
 			else {
 				if (G->matrix_analyzer)
-					ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					ShaderAnalyzer(pShaderBytecode, BytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &bound2DTextures, &uavs, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, nullptr);
 			}
 		}
 		if (vPosReg >= 0)
 		{
-			if (G->dm_hud_detection == 0 || matrices.size() > 0) {
+			if (G->dm_hud_detection == 0 || matrices.size() > 4) {
 				LogDebug(" non hud \n");
 				//hr = patch_shader<ID3D11Shader, OrigCreateShader>(pShaderBytecode, BytecodeLength, shaderType, &bytecodeOut, &bytecodeSizeOut, pClassLinkage, &pRealShader, &matrices);
 				//hr = (GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
@@ -5491,12 +6936,10 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 			}
 			else
 			{
-				ShaderByteCode bytecodeOutHud;
-				SIZE_T bytecodeSizeOutHud = 0;
 				LogDebug(" hud \n");
 				if (vPosIndex >= 0)
 				{
-					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
 					{
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 						if (FAILED(hr)) {
@@ -5623,7 +7066,8 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 
 				}
 				else {
-					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, nullptr, nullptr, containsRTArrayIndex ? -1: maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+				
+					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, nullptr, nullptr, containsRTArrayIndex ? -1: maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
 					{
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 						if (FAILED(hr)) {
@@ -5662,6 +7106,12 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 							DMWritePatchFailure(pHudBlob, fileName);
 						}
 						else {
+							//ID3DBlob* pHudBlob;
+							//D3DCreateBlob(bytecodeSizeOutHud, &pHudBlob);
+							//std::memcpy(pHudBlob->GetBufferPointer(), bytecodeOutHud.data(), pHudBlob->GetBufferSize());
+							//wchar_t fileName[MAX_PATH];
+							//swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_Hud.txt", hash, L"vs");
+							//DMWritePatchFailure(pHudBlob, fileName);
 							migotoResourceCount++;
 							if (G->hunting)
 							{
@@ -5774,7 +7224,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 			}
 		}
-	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex ,&output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures, &uavs, contains2DUAV);
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex ,&output_signature, &auto_scissor_output_signature_hash, nullptr, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &matrixMulCount, &vPosMatrix, &vPosMatrixInfo, vPosMatrixDP4, vPosMatrixStandardPattern, vPosMatrixFound , hud_vertex_shader, hudBytecode, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -5859,6 +7309,20 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 	std::vector<byte> patchedBytecode;
 	ShaderRegexCache regexRes;
 	bool deferred_replacement_async_posted = false;
+
+	std::vector<UINT> outputTargetRegs;
+	int outputDepthReg = -1;
+	bool uniformTargets = false;
+	bool uniformDepth = false;
+	//if (hash == 9622965019835083313)
+	//{
+	//	LogInfo("9622965019835083313 \n");
+	//}
+
+	bool targets = false;
+	if (G->dm_auto_convergence > 0 || G->dm_hud_detection > 0)
+		targets = true;
+
 	if (!shader_regex_groups.empty())
 	{
 		if ((G->shader_regex_patch_mode == 3 || G->shader_regex_patch_mode == 5) && ShaderReplacementRegExAsync(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &all_dm, &regexRes, &ps_regex_in_process, &deferred_replacement_async_posted))
@@ -5866,18 +7330,18 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 			if (regexRes == ShaderRegexCache::NO_CACHE)
 			{
 				if (G->dm_auto_scissor_rect)
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, &vPosReg);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr, &vPosReg);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr);
 
 				ShaderReplacementRegExAsync(pShaderBytecode, BytecodeLength, hash, L"ps", &ps_regex_in_process);
 			}
 			else {
 				LogDebug(" Process pixel shader, regex \n");
 				if (G->dm_auto_scissor_rect)
-					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, &vPosReg);
+					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr,  &vPosReg);
 				else
-					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr);
 
 				hr = patchedShaderRegex<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>(this, hash, pShaderBytecode, BytecodeLength, all_dm, pClassLinkage, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, L"ps", &pRealShader, regexRes, contains2DUAV);
 				if (FAILED(hr))
@@ -5889,7 +7353,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 				shaderFix = true;
 				scissorRectShaderPermitted = false;
 
-				*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &uavs, contains2DUAV);
+				*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV, &outputTargetRegs, outputDepthReg, uniformTargets, uniformDepth);
 				(*ppShaderWrapper)->deferred_replacement_processed = true;
 				(*ppShaderWrapper)->deferred_replacement_async_posted = deferred_replacement_async_posted;
 				return hr;
@@ -5898,9 +7362,9 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 		{
 			LogDebug(" Process pixel shader, regex \n");
 			if (G->dm_auto_scissor_rect)
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, &vPosReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr , &vPosReg);
 			else
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr);
 
 			if (contains2DUAV) {
 				if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
@@ -5951,21 +7415,21 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 			shaderFix = true;
 			scissorRectShaderPermitted = false;
 
-			*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &uavs, contains2DUAV);
+			*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV, &outputTargetRegs, outputDepthReg, uniformTargets, uniformDepth);
 			return hr;
 		}
 		else {
 			if (G->dm_auto_scissor_rect)
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, &vPosReg);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr , &vPosReg);
 			else
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr);
 		}
 	}
 	else {
 		if (G->dm_auto_scissor_rect)
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, &vPosReg);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr, &vPosReg);
 		else
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, targets ? &outputTargetRegs : nullptr, targets ? &outputDepthReg : nullptr, targets ? &uniformTargets : nullptr, targets ? &uniformDepth : nullptr);
 	}
 	//if (G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &all_dm, &regexRes))
 	//{
@@ -6079,7 +7543,16 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 			}
 		
 	//}
-	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &uavs, contains2DUAV);
+		/*if (outputTargetRegs.size() > 0 && uniformTargets)
+		{
+			ID3DBlob* pBlobOrig;
+			D3DCreateBlob(BytecodeLength, &pBlobOrig);
+			std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
+			wchar_t origFileName[MAX_PATH];
+			swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_UniformTargets.txt", hash, L"ps");
+			DMWritePatchFailure(pBlobOrig, origFileName);
+		}*/
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV, &outputTargetRegs, outputDepthReg, uniformTargets, uniformDepth);
 	return hr;
 }
 template<class ID3D11Shader, class HackerShader,
@@ -6126,13 +7599,13 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
 				if (G->dm_auto_scissor_rect)
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 				pDevice->ShaderReplacementRegExAsyncRasterizer(pShaderBytecode, BytecodeLength, hash, shaderType, pInProcess, maxReg, vPosReg, containsRTArrayIndex, CBNumber);
 			}
 			else {
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 				if (contains2DUAV) {
 					if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
 						save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
@@ -6182,7 +7655,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 
 				shaderFix = true;
 				scissorRectShaderPermitted = false;
-				*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+				*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 				(*ppShaderWrapper)->deferred_replacement_processed = true;
 				(*ppShaderWrapper)->deferred_replacement_async_posted = deferred_replacement_async_posted;
 				return hr;
@@ -6191,7 +7664,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 		{
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 				if (pDevice->PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, shaderType, CBNumber, contains2DUAV))
 					save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
 				else {
@@ -6202,7 +7675,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 				}
 			}
 			else {
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 				if (contains2DUAV) {
 					if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
 						save_shader_regex_cache_bin(hash, shaderType, pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
@@ -6253,22 +7726,22 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 
 			shaderFix = true;
 			scissorRectShaderPermitted = false;
-			*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+			*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 			return hr;
 		}
 		else {
 			if (G->dm_auto_scissor_rect)
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 			else
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 
 		}
 	}
 	else {
 		if (G->dm_auto_scissor_rect)
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 		else
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 
 	}
 	if (vPosReg >= 0)
@@ -6504,7 +7977,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 			}
 		}
 	}
-	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, pOrigShader, pNonTransformShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 	return hr;
 }
 
@@ -6544,14 +8017,14 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
 				if (G->dm_auto_scissor_rect)
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 
 				ShaderReplacementRegExAsyncRasterizer(pShaderBytecode, BytecodeLength, hash, L"gs", &gs_regex_in_process, maxReg, vPosReg, containsRTArrayIndex, -1);
 			}
 			else {
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 				if (contains2DUAV)
 				{
 					if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
@@ -6602,7 +8075,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 				shaderFix = true;
 				scissorRectShaderPermitted = false;
 
-				*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+				*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 				(*ppShaderWrapper)->deferred_replacement_processed = true;
 				(*ppShaderWrapper)->deferred_replacement_async_posted = deferred_replacement_async_posted;
 				return hr;
@@ -6612,7 +8085,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 		{
 			if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 			{
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 				if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, pBytecodeOut, pBytecodeSizeOut, maxReg, vPosReg, containsRTArrayIndex, L"gs", -1, contains2DUAV))
 					save_shader_regex_cache_bin(hash, L"gs", pBytecodeOut->data(), *pBytecodeSizeOut, G->SHADER_CACHE_PATH_DM);
 				else {
@@ -6623,7 +8096,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 				}
 			}
 			else {
-				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+				DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 				if (contains2DUAV)
 				{
 					if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), pBytecodeOut, pBytecodeSizeOut))
@@ -6675,21 +8148,21 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 			shaderFix = true;
 			scissorRectShaderPermitted = false;
 
-			*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+			*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 			return hr;
 		}
 		else {
 			if (G->dm_auto_scissor_rect)
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 			else
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 		}
 	}
 	else {
 		if (G->dm_auto_scissor_rect)
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 		else
-			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+			DMShaderReflection(pShaderBytecode, BytecodeLength, &bound2DTextures, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 	}
 	if (vPosReg >= 0)
 	{
@@ -6855,7 +8328,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 			}
 		}
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &uavs, contains2DUAV);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 	return hr;
 }
 
@@ -6933,7 +8406,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull(UINT64 ha
 					(hash, *ppShaderOverride, L"hs", pShaderBytecode, BytecodeLength, pClassLinkage);
 
 				shaderFix = true;
-				*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &uavs, contains2DUAV);
+				*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 				(*ppShaderWrapper)->deferred_replacement_processed = true;
 				(*ppShaderWrapper)->deferred_replacement_async_posted = deferred_replacement_async_posted;
 				return hr;
@@ -6951,7 +8424,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull(UINT64 ha
 				(hash, *ppShaderOverride, L"hs", pShaderBytecode, BytecodeLength, pClassLinkage);
 
 			shaderFix = true;
-			*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &uavs, contains2DUAV);
+			*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 			return hr;
 		}
 		else {
@@ -7001,7 +8474,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull(UINT64 ha
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &uavs, contains2DUAV);
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, &bound2DTextures, &bound2DTextures, &uavs, contains2DUAV);
 	return hr;
 }
 
@@ -7223,8 +8696,56 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			NvAPI_Stereo_Deactivate(mStereoHandle);
 
 		Delete();
+		if (G->dm_hud_detection > 0)
+			DeleteCriticalSection(&mHudRTVDescsCS);
 
-		//DeleteCriticalSection(&matrix_buffer_cs);
+		if (G->auto_detect_depth_buffer)
+		{
+			DeleteCriticalSection(&csDepthSources);
+			DeleteCriticalSection(&mCSDeferredPossibleDepthBuffers);
+			if (G->preserve_depth_buffers)
+				DeleteCriticalSection(&preserve_clear_cs);
+			DeleteCriticalSection(&stats_cs);
+		}
+		if (mHudTex)
+		{
+			long result = mHudTex->Release();
+			mHudTex = 0;
+			LogInfo("  releasing stereo parameters mHudTex, result = %d\n", result);
+		}
+		if (mHudSRV)
+		{
+			long result = mHudSRV->Release();
+			mHudSRV = 0;
+			LogInfo("  releasing stereo parameters mHudSRV, result = %d\n", result);
+		}
+		if (mHudRTV)
+		{
+			long result = mHudRTV->Release();
+			mHudRTV = 0;
+			LogInfo("  releasing stereo parameters mHudRTV, result = %d\n", result);
+		}
+		if (mHudBS)
+		{
+			long result = mHudBS->Release();
+			mHudBS = 0;
+			LogInfo("  releasing stereo parameters mHudBS, result = %d\n", result);
+		}
+		/*if (matrix_copied_constant_buffer)
+		{
+
+			long result = matrix_copied_constant_buffer->Release();
+			matrix_copied_constant_buffer = 0;
+			LogInfo("  releasing matrix_copied_constant_buffer, result = %d\n", result);
+		}*/
+		/*if (copied_matrix)
+		{
+
+			long result = copied_matrix->Release();
+			copied_matrix = 0;
+			LogInfo("  releasing copied_matrix, result = %d\n", result);
+		}*/
+		DeleteCriticalSection(&copied_matrix_cs);
 		/*if (left)
 		{
 
@@ -7331,6 +8852,126 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mResolveShaderArrayMin = 0;
 			LogInfo("  releasing stereo parameters mResolveShaderArrayMin, result = %d\n", result);
 		}
+		if (mResolveShaderAvg)
+		{
+			long result = mResolveShaderAvg->Release();
+			mResolveShaderAvg = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderAvg, result = %d\n", result);
+		}
+		if (mResolveShaderArrayAvg)
+		{
+			long result = mResolveShaderArrayAvg->Release();
+			mResolveShaderArrayAvg = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayAvg, result = %d\n", result);
+		}
+		/*if (mResolveShaderMax2)
+		{
+			long result = mResolveShaderMax2->Release();
+			mResolveShaderMax2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMax2, result = %d\n", result);
+		}
+		if (mResolveShaderMin2)
+		{
+			long result = mResolveShaderMin2->Release();
+			mResolveShaderMin2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMin2, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMax2)
+		{
+			long result = mResolveShaderArrayMax2->Release();
+			mResolveShaderArrayMax2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMax2, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMin2)
+		{
+			long result = mResolveShaderArrayMin2->Release();
+			mResolveShaderArrayMin2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMin2, result = %d\n", result);
+		}*/
+		if (mResolveShaderAvg2)
+		{
+			long result = mResolveShaderAvg2->Release();
+			mResolveShaderAvg2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderAvg2, result = %d\n", result);
+		}
+		if (mResolveShaderArrayAvg2)
+		{
+			long result = mResolveShaderArrayAvg2->Release();
+			mResolveShaderArrayAvg2 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayAvg2, result = %d\n", result);
+		}
+		/*if (mResolveShaderMax3)
+		{
+			long result = mResolveShaderMax3->Release();
+			mResolveShaderMax3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMax3, result = %d\n", result);
+		}
+		if (mResolveShaderMin3)
+		{
+			long result = mResolveShaderMin3->Release();
+			mResolveShaderMin3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMin3, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMax3)
+		{
+			long result = mResolveShaderArrayMax3->Release();
+			mResolveShaderArrayMax3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMax3, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMin3)
+		{
+			long result = mResolveShaderArrayMin3->Release();
+			mResolveShaderArrayMin3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMin3, result = %d\n", result);
+		}*/
+		if (mResolveShaderAvg3)
+		{
+			long result = mResolveShaderAvg3->Release();
+			mResolveShaderAvg3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderAvg3, result = %d\n", result);
+		}
+		if (mResolveShaderArrayAvg3)
+		{
+			long result = mResolveShaderArrayAvg3->Release();
+			mResolveShaderArrayAvg3 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayAvg3, result = %d\n", result);
+		}
+		/*if (mResolveShaderMax4)
+		{
+			long result = mResolveShaderMax4->Release();
+			mResolveShaderMax4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMax4, result = %d\n", result);
+		}
+		if (mResolveShaderMin4)
+		{
+			long result = mResolveShaderMin4->Release();
+			mResolveShaderMin4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderMin4, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMax4)
+		{
+			long result = mResolveShaderArrayMax4->Release();
+			mResolveShaderArrayMax4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMax4, result = %d\n", result);
+		}
+		if (mResolveShaderArrayMin4)
+		{
+			long result = mResolveShaderArrayMin4->Release();
+			mResolveShaderArrayMin4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayMin4, result = %d\n", result);
+		}*/
+		if (mResolveShaderAvg4)
+		{
+			long result = mResolveShaderAvg4->Release();
+			mResolveShaderAvg4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderAvg4, result = %d\n", result);
+		}
+		if (mResolveShaderArrayAvg4)
+		{
+			long result = mResolveShaderArrayAvg4->Release();
+			mResolveShaderArrayAvg4 = 0;
+			LogInfo("  releasing stereo parameters mResolveShaderArrayAvg4, result = %d\n", result);
+		}
 		if (auto_convergence_buf)
 		{
 			long result = auto_convergence_buf->Release();
@@ -7415,12 +9056,32 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			depth_input_buf = 0;
 			LogInfo("  releasing depth_input_buf, result = %d\n", result);
 		}
-		if (depth_input_uav)
+
+
+		if (auto_convergence_uav_result_buf)
+		{
+			long result = auto_convergence_uav_result_buf->Release();
+			auto_convergence_uav_result_buf = 0;
+			LogInfo("  releasing auto_convergence_uav_result_buf, result = %d\n", result);
+		}
+		if (auto_convergence_uav_result)
+		{
+			long result = auto_convergence_uav_result->Release();
+			auto_convergence_uav_result = 0;
+			LogInfo("  releasing auto_convergence_uav_result, result = %d\n", result);
+		}
+		if (auto_convergence_uav_result_staging_buf)
+		{
+			long result = auto_convergence_uav_result_staging_buf->Release();
+			auto_convergence_uav_result_staging_buf = 0;
+			LogInfo("  releasing auto_convergence_uav_result_staging_buf, result = %d\n", result);
+		}
+		/*if (depth_input_uav)
 		{
 			long result = depth_input_uav->Release();
 			depth_input_uav = 0;
 			LogInfo("  releasing depth_input_uav, result = %d\n", result);
-		}
+		}*/
 		if (auto_convergence_downscale128)
 		{
 			long result = auto_convergence_downscale128->Release();
@@ -7432,6 +9093,18 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = auto_convergence_downscale128_cs->Release();
 			auto_convergence_downscale128_cs = 0;
 			LogInfo("  releasing auto_convergence_downscale128_cs, result = %d\n", result);
+		}
+		if (auto_convergence_cs_4_2)
+		{
+			long result = auto_convergence_cs_4_2->Release();
+			auto_convergence_cs_4_2 = 0;
+			LogInfo("  releasing auto_convergence_cs_4_2, result = %d\n", result);
+		}
+		if (auto_convergence_cs_4_2_uav)
+		{
+			long result = auto_convergence_cs_4_2_uav->Release();
+			auto_convergence_cs_4_2_uav = 0;
+			LogInfo("  releasing auto_convergence_cs_4_2_uav, result = %d\n", result);
 		}
 		if (auto_convergence_cs_uav)
 		{
@@ -7849,6 +9522,12 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mAutoConvergenceDownscaleHalfMaxUAV = 0;
 			LogInfo("  releasing mAutoConvergenceDownscaleHalfMaxUAV, result = %d\n", result);
 		}
+		if (mAutoConvergenceAutoHudUAV)
+		{
+			long result = mAutoConvergenceAutoHudUAV->Release();
+			mAutoConvergenceAutoHudUAV = 0;
+			LogInfo("  releasing mAutoConvergenceAutoHudUAV, result = %d\n", result);
+		}
 		if (mAutoConvergenceUAV)
 		{
 			long result = mAutoConvergenceUAV->Release();
@@ -7902,6 +9581,24 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = mNearestWPS->Release();
 			mNearestWPS = 0;
 			LogInfo("  releasing mNearestWPS, result = %d\n", result);
+		}
+		/*if (mNearestWAutoHudPS)
+		{
+			long result = mNearestWAutoHudPS->Release();
+			mNearestWAutoHudPS = 0;
+			LogInfo("  releasing mNearestWAutoHudPS, result = %d\n", result);
+		}*/
+		if (mNearestWAutoHudUAVPS)
+		{
+			long result = mNearestWAutoHudUAVPS->Release();
+			mNearestWAutoHudUAVPS = 0;
+			LogInfo("  releasing mNearestWAutoHudUAVPS, result = %d\n", result);
+		}
+		if (mNearestWUAVPS)
+		{
+			long result = mNearestWUAVPS->Release();
+			mNearestWUAVPS = 0;
+			LogInfo("  releasing mNearestWUAVPS, result = %d\n", result);
 		}
 		if (mRealBackBufferRenderTargetView)
 		{
@@ -7970,6 +9667,15 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 		if (matrix_copied_buffer)
 			matrix_copied_buffer->Release();
 
+		/*if (last_working_matrix_copied_buffer)
+			last_working_matrix_copied_buffer->Release();
+
+		if (last_working_matrix_copied_buffer_uav)
+			last_working_matrix_copied_buffer_uav->Release();*/
+
+		/*if (matrix_copied_buffer_staging)
+			matrix_copied_buffer_staging->Release();*/
+
 		if (update_conv_buf)
 		{
 			long result = update_conv_buf->Release();
@@ -8013,6 +9719,80 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mUpdateIniParamsDataBufSRV = 0;
 			LogInfo("  releasing mUpdateIniParamsDataBufSRV, result = %d\n", result);
 		}
+
+		//if (mHudDepthStencilBackBuffer.rtv)
+		//{
+		//	long result = mHudDepthStencilBackBuffer.rtv->Release();
+		//	mHudDepthStencilBackBuffer.rtv = 0;
+		//	LogInfo("  releasing mHudDepthStencilBackBuffer.rtv, result = %d\n", result);
+		//	
+		//}
+		//if (mHudDepthStencilBackBuffer.srv)
+		//{
+		//	long result = mHudDepthStencilBackBuffer.srv->Release();
+		//	mHudDepthStencilBackBuffer.srv = nullptr;
+		//	LogInfo("  releasing mHudDepthStencilBackBuffer.srv, result = %d\n", result);
+		//}
+		//if (mHudDepthStencilBackBuffer.tex)
+		//{
+		//	long result = mHudDepthStencilBackBuffer.tex->Release();
+		//	mHudDepthStencilBackBuffer.tex = nullptr;
+		//	LogInfo("  releasing mHudDepthStencilBackBuffer.tex, result = %d\n", result);
+		//}
+		//for (auto it : mHudDepthStencilMSBackBuffer)
+		//{
+		//	if (it.second.rtv)
+		//	{
+		//		long result = it.second.rtv->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSBackBuffer rtv, result = %d\n", result);
+		//	}
+		//	if (it.second.srv)
+		//	{
+		//		long result = it.second.srv->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSBackBuffer srv, result = %d\n", result);
+		//	}
+		//	if (it.second.tex)
+		//	{
+		//		long result = it.second.tex->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSBackBuffer tex, result = %d\n", result);
+		//	}
+		//}
+		//if (mHudDepthStencilGameRes.rtv)
+		//{
+		//	long result = mHudDepthStencilGameRes.rtv->Release();
+		//	mHudDepthStencilGameRes.rtv = nullptr;
+		//	LogInfo("  releasing mHudDepthStencilGameRes.rtv, result = %d\n", result);
+		//}
+		//if (mHudDepthStencilGameRes.srv)
+		//{
+		//	long result = mHudDepthStencilGameRes.srv->Release();
+		//	mHudDepthStencilGameRes.srv = nullptr;
+		//	LogInfo("  releasing mHudDepthStencilGameRes.srv, result = %d\n", result);
+		//}
+		//if (mHudDepthStencilGameRes.tex)
+		//{
+		//	long result = mHudDepthStencilGameRes.tex->Release();
+		//	mHudDepthStencilGameRes.tex = nullptr;
+		//	LogInfo("  releasing mHudDepthStencilGameRes.tex, result = %d\n", result);
+		//}
+		//for (auto it : mHudDepthStencilMSGameRes)
+		//{
+		//	if (it.second.rtv)
+		//	{
+		//		long result = it.second.rtv->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSGameRes rtv, result = %d\n", result);
+		//	}
+		//	if (it.second.srv)
+		//	{
+		//		long result = it.second.srv->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSGameRes srv, result = %d\n", result);
+		//	}
+		//	if (it.second.tex)
+		//	{
+		//		long result = it.second.tex->Release();
+		//		LogInfo("  releasing mHudDepthStencilMSGameRes tex, result = %d\n", result);
+		//	}
+		//}
 		//#if _DEBUG_LAYER
 		//	ShowDebugInfo(mOrigDevice1);
 		//#endif
@@ -8758,7 +10538,22 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 		G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN &&// !G->mResolutionInfo.swap_chain_seen_non_native) &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 	{
-		if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
+		{
+			possibleGameResolution = true;
+			if (PossibleGameResDepthStencilCreatedAspectRatio(pDesc->Height, pDesc->Width))
+			{
+				if (pDesc->Width != G->mResolutionInfo.width || pDesc->Height != G->mResolutionInfo.height)
+				{
+					G->mResolutionInfo.width = pDesc->Width;
+					G->mResolutionInfo.height = pDesc->Height;
+					LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+						G->mResolutionInfo.width, G->mResolutionInfo.height);
+					ProcessResources();
+				}
+			}
+		}
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
 		{
 			possibleGameResolution = true;
 			bool bestGuessGameRes = PossibleGameResDepthStencilCreated(pDesc->Height, pDesc->Width);
@@ -8901,7 +10696,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateTexture2D(THIS_
 					pWrappedTexture->m_possibly_stereo = true;
 					LeaveCriticalSection(&mCSPossiblyStereoResources);	
 				}
-				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
+				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
 				{
 					if (G->mResolutionInfo.width > 0 && G->mResolutionInfo.height > 0)
 						PossibleDepthBuffer(pWrappedTexture);
@@ -9089,10 +10884,10 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
 		SIZE_T* pBytecodeSizeOut, bool* pDeferPatch, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), void(HackerDeviceDirectMode::* Analysis)(
-			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex),
+			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 	HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
-		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::vector<output_param>* pOutputSignature, std::size_t* pOutputSignatureHash, std::array<ID3D11GeometryShader*, 9>* pGeometryShaders, int vPosReg, ID3D11ShaderWrapper** ppShaderWrapper),
+		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper),
 	HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 	STDMETHODIMP HackerDeviceDirectMode::CreateShader(THIS_
 	__in  const void *pShaderBytecode,
@@ -9228,20 +11023,26 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 	const void* pReplacedShaderBytecode = nullptr;
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeOutSize = 0;
-	std::unordered_map<MatrixBinding, MatrixInfo> matrices;
-	MatrixBinding vPosMatrix;
-	MatrixInfo vPosMatrixInfo;
-	bool vPosMatrixFound = false;
-	bool vPosMatrixDP4 = false;
-	bool vPosMatrixStandardPattern = false;
+	//std::unordered_map<MatrixBinding, MatrixInfo> matrices;
+	//std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrixDefs;
+	//std::vector<uint32_t> cbPosRelAddressMatrices;
+	//int matrixMulCount;
+	//MatrixBinding vPosMatrix;
+	//MatrixInfo vPosMatrixInfo;
+	//bool vPosMatrixFound = false;
+	//bool vPosMatrixDP4 = false;
+	//bool vPosMatrixStandardPattern = false;
 
 	std::vector<UINT> boundResources;
 	std::vector<std::pair<UINT, UAVAccess>> uavs;
 	bool contains2DUAV = false;
 	std::vector<output_param> output_signature;
-	std::size_t output_signature_hash;
-	std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
-
+	//std::size_t output_signature_hash;
+	//std::array<ID3D11GeometryShader*, 9> dm_geometry_shaders;
+	//std::vector<UINT> outputTargets;
+	//int outputDepth = -1;
+	//bool uniformTargets = false;
+	//bool uniformDepth = false;
 
 	ID3D11GeometryShader* pOrigShader = nullptr;
 
@@ -9265,14 +11066,14 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 
 	if (!replaceShader)
 	{
-		if (convert_shader_fix_dm<&HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry>(hash, pShaderBytecode, BytecodeLength, L"gs", shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &boundResources, &uavs, &contains2DUAV, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, -1)) {
+		if (convert_shader_fix_dm<&HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry>(hash, pShaderBytecode, BytecodeLength, L"gs", shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &boundResources, &uavs, &contains2DUAV, &vPosReg, -1, nullptr, nullptr, nullptr, nullptr)) {
 			pReplacedShaderBytecode = bytecodeOut.data();
 			replaceShaderSize = bytecodeOutSize;
 		}
 	}
 	else {
 		pReplacedShaderBytecode = replaceShader;
-		dm_shader_replacement_analysis_geometry(hash, replaceShader, replaceShaderSize, L"gs", &matrices, &vPosMatrix, &vPosMatrixInfo, &vPosMatrixDP4, &vPosMatrixStandardPattern, &vPosMatrixFound, &boundResources, &uavs, &contains2DUAV, &output_signature, &output_signature_hash, &dm_geometry_shaders, &vPosReg, nullptr, nullptr);
+		dm_shader_replacement_analysis_geometry(hash, replaceShader, replaceShaderSize, L"gs", &boundResources, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 	}
 	HackerGeometryShader* pShaderWrapper = nullptr;
 	if (pReplacedShaderBytecode)
@@ -9294,7 +11095,14 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogInfo("    error replacing shader.\n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, &boundResources, &uavs, contains2DUAV);
+			std::vector<UINT> boundSRVsOrig;
+			std::vector<UINT>* pBoundSrvsOrig = &boundResources;
+			if (G->dm_hud_detection == 2)
+			{
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &boundSRVsOrig, nullptr, nullptr, G->StereoParamsReg, G->IniParamsReg);
+				pBoundSrvsOrig = &boundSRVsOrig;
+			}
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, vPosReg, -1, 0, false, nullptr, 0, &boundResources, pBoundSrvsOrig, &uavs, contains2DUAV);
 			LogInfo("    shader successfully replaced.\n");
 			if (G->hunting) {
 				// Hunting mode:  keep byteCode around for possible replacement or marking
@@ -9341,13 +11149,13 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 				if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 				{
 					if (G->dm_auto_scissor_rect)
-						DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+						DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 					else
-						DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+						DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 					ShaderReplacementRegExAsyncRasterizer(pShaderBytecode, BytecodeLength, hash, L"gs", &gs_regex_in_process, maxReg, vPosReg, containsRTArrayIndex, -1);
 				}
 				else {
-					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 					if (contains2DUAV) {
 						if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), &bytecodeOut, &bytecodeOutSize))
 							save_shader_regex_cache_bin(hash, L"gs", bytecodeOut.data(), patchedBytecode.size(), G->SHADER_CACHE_PATH_DM);
@@ -9407,7 +11215,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 			{
 				if (regexCacheRes == ShaderRegexCache::NO_CACHE)
 				{
-					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 					if (PostShaderRegexDMPatchingRasterizer(all_dm, &patchedBytecode, &bytecodeOut, &bytecodeOutSize, maxReg, vPosReg, containsRTArrayIndex, L"gs", -1, contains2DUAV))
 						save_shader_regex_cache_bin(hash, L"gs", bytecodeOut.data(), bytecodeOutSize, G->SHADER_CACHE_PATH_DM);
 					else {
@@ -9418,7 +11226,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 					}
 				}
 				else {
-					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
+					DMShaderReflection(patchedBytecode.data(), patchedBytecode.size(), &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg);
 					if (contains2DUAV) {
 						if (PatchD3D11ShaderDirectModeUAV(patchedBytecode.data(), patchedBytecode.size(), &bytecodeOut, &bytecodeOutSize))
 							save_shader_regex_cache_bin(hash, L"gs", bytecodeOut.data(), patchedBytecode.size(), G->SHADER_CACHE_PATH_DM);
@@ -9476,16 +11284,16 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 			}
 			else {
 				if (G->dm_auto_scissor_rect)
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 				else
-					DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+					DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 			}
 		}
 		else {
 			if (G->dm_auto_scissor_rect)
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, &output_signature, &vPosReg, &vPosIndex, &maxReg, &containsRTArrayIndex);
 			else
-				DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
+				DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
 		}
 		if (vPosReg >= 0)
 		{
@@ -9725,7 +11533,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogDebug("Failed to process shader \n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &boundResources, &uavs, contains2DUAV);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, shaderFix, pShaderOverride, &infoText, scissorRectShaderPermitted, auto_scissor_shader, autoScissorBytecode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, &output_signature, &auto_scissor_output_signature_hash, &boundResources, &boundResources, &uavs, contains2DUAV);
 			pShaderWrapper->deferred_replacement_processed = deferred_replacement_processed;
 			pShaderWrapper->deferred_replacement_async_posted = deferred_replacement_async_posted;
 			if (G->hunting || deferPatch || (!shader_regex_groups.empty() && (G->config_reloadable || !(G->shader_regex_patch_mode % 2)))) {

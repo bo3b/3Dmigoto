@@ -1,4 +1,5 @@
 #include "HackerShaderResourceView.h"
+#include "HackerTexture2D.h"
 void HackerShaderResourceView::Delete()
 {
 	//HackerView::Delete();
@@ -139,6 +140,10 @@ void HackerShaderResourceView::deferredStereoizeCreate()
 
 HackerShaderResourceView::HackerShaderResourceView(ID3D11ShaderResourceView *pShaderResourceView, HackerDeviceDirectMode* pHackerDevice, HackerResource *pHackerResource, ID3D11ShaderResourceView *pRightShaderResourceView, D3D11_SHADER_RESOURCE_VIEW_DESC *pRightDesc)//StereoTexture2D *pStereoTexture2D, const D3D11_SHADER_RESOURCE_VIEW_DESC *pDesc)
 	: HackerView(pHackerDevice, pHackerResource, pShaderResourceView, pRightShaderResourceView), mOrigShaderResourceView(pShaderResourceView), right_desc(pRightDesc ? *pRightDesc : D3D11_SHADER_RESOURCE_VIEW_DESC()), mRightShaderResourceView(pRightShaderResourceView)//,// mEyeLastBoundAsInput(BoundEye::Unbound)
+	//, hud_aspect_ratio(false)
+	//, hud_render_target(false)
+	//, hud_aspect_ratio_only(false)
+	//, hud_render_target_only(false)
 {
 	if (pHackerResource) {
 		pHackerResource->AddRefGeo11();
@@ -149,6 +154,47 @@ HackerShaderResourceView::HackerShaderResourceView(ID3D11ShaderResourceView *pSh
 			LeaveCriticalSection(&pHackerResource->mSRVsCS);
 		}
 	}
+	//if (G->dm_hud_detection > 0)
+	//{
+	//	ID3D11Resource* pRes = nullptr;
+	//	pShaderResourceView->GetResource(&pRes);
+	//	D3D11_RESOURCE_DIMENSION dim;
+	//	pRes->GetType(&dim);
+	//	D3D11_BUFFER_DESC bufDesc;
+	//	D3D11_TEXTURE1D_DESC tex1DDesc;
+	//	D3D11_TEXTURE2D_DESC tex2DDesc;
+	//	D3D11_TEXTURE3D_DESC tex3DDesc;
+	//	switch (dim)
+	//	{
+	//	//case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_BUFFER:
+	//	//	reinterpret_cast<ID3D11Buffer*>(pRes)->GetDesc(&bufDesc);
+	//	//	render_texture = ((bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//	//	break;
+	//	//case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+	//	//	reinterpret_cast<ID3D11Texture1D*>(pRes)->GetDesc(&tex1DDesc);
+	//	//	render_texture = ((tex1DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex1DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//	//	break;
+	//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+	//		reinterpret_cast<ID3D11Texture2D*>(pRes)->GetDesc(&tex2DDesc);
+	//		//if ((((float)tex2DDesc.Width / (float)tex2DDesc.Height) == (float)G->mResolutionInfo.width / (float)G->mResolutionInfo.height))
+	//		//	hud_aspect_ratio_only = true;
+	//		//if (hud_aspect_ratio_only || tex2DDesc.Height > 360 || tex2DDesc.Width > 640)
+	//		//	hud_aspect_ratio = true;
+	//		//hud_render_target = ((tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));// = ((tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//		//if (hud_aspect_ratio && hud_render_target)
+	//		//	hud_render_target = ((tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//		if ((((float)tex2DDesc.Width / (float)tex2DDesc.Height) == (float)G->mResolutionInfo.width / (float)G->mResolutionInfo.height) || tex2DDesc.Height > 360 || tex2DDesc.Width > 640)
+	//			hud_aspect_ratio = true;
+	//		if (hud_aspect_ratio)
+	//			hud_render_target = ((tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (tex2DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//		break;
+	//	/*case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+	//		reinterpret_cast<ID3D11Texture3D*>(pRes)->GetDesc(&tex3DDesc);
+	//		render_texture = ((tex3DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_DEPTH_STENCIL) || (tex3DDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET) || (bufDesc.BindFlags & D3D11_BIND_FLAG::D3D11_BIND_UNORDERED_ACCESS));
+	//		break;*/
+	//	}
+	//	pRes->Release();
+	//}
 	/*if (!pRightShaderResourceView && pHackerTexture2D && pHackerTexture2D->is_stereo())
 	{
 		HRESULT hr = pHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(pHackerTexture2D->mOrigTexture2D, pRightDesc, &mRightShaderResourceView);

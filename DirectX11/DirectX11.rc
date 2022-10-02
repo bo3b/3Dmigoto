@@ -139,7 +139,7 @@ IDR_CSO1                CSO                     "dm_depth_info_downscale_half_ma
 
 IDR_CSO3                CSO                     "dm_depth_info_downscale_half_max_uav.cso"
 
-IDR_CSO4                CSO                     "dm_auto_convergence_uav.cso"
+IDR_CSO4                CSO                     "dm_auto_convergence_auto_hud_uav.cso"
 
 IDR_CSO5                CSO                     "dm_auto_convergence_min_32_16.cso"
 
@@ -148,6 +148,12 @@ IDR_CSO6                CSO                     "dm_auto_convergence_max_32_16.c
 IDR_CSO7                CSO                     "dm_auto_convergence_max_4_2.cso"
 
 IDR_CSO8                CSO                     "dm_auto_convergence_min_4_2.cso"
+
+IDR_CSO13               CSO                     "dm_auto_convergence_uav.cso"
+
+IDR_CSO15               CSO                     "dm_depth_info_nearest_w_uav.cso"
+
+IDR_CSO16               CSO                     "dm_depth_info_nearest_w_auto_hud_uav.cso"
 
 
 /////////////////////////////////////////////////////////////////////////////

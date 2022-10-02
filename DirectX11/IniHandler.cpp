@@ -968,8 +968,7 @@ static bool GetIniStringAndLog(const wchar_t *section, const wchar_t *key,
 	return rc;
 }
 
-
-float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *found)
+float GetIniFloat(const wchar_t* section, const wchar_t* key, float def, bool* found)
 {
 	wchar_t val[32];
 	float ret = def;
@@ -982,7 +981,8 @@ float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *f
 		swscanf_s(val, L"%f%n", &ret, &len);
 		if (len != wcslen(val)) {
 			IniWarning("WARNING: Floating point parse error: %S=%S\n", key, val);
-		} else {
+		}
+		else {
 			if (found)
 				*found = true;
 			LogInfo("  %S=%f\n", key, ret);
@@ -991,7 +991,76 @@ float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *f
 
 	return ret;
 }
-
+void GetIniFloatGlobal(const wchar_t *section, const wchar_t *key, float def, bool *found, float *global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniFloat(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+static void GetIniFloatAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniFloat(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniFloatAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global, float* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniFloat(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoConvScaledVariable>(key, global, absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
+static void GetIniFloatAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniFloat(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniFloatAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global, float* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniFloat(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoHudScaledVariable>(key, global, absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
 int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn)
 {
 	wchar_t val[32];
@@ -1016,7 +1085,76 @@ int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, 
 
 	return ret;
 }
-
+void GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, bool warn = true)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniInt(section, key, def, pFound, warn);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniInt(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniIntAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniInt(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoConvScaledVariable>(key, (float*)global, (float*)absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
+static void GetIniIntAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniInt(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniIntAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniInt(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoHudScaledVariable>(key, (float*)global, (float*)absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
 bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *found, bool warn)
 {
 	wchar_t val[32];
@@ -1045,7 +1183,76 @@ bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *foun
 
 	return ret;
 }
-
+static void GetIniBoolGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool warn = true)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniBool(section, key, def, pFound, warn);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniBool(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniBoolAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniBool(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoConvScaledVariable>(key, (float*)global, (float*)absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
+static void GetIniBoolAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
+{
+	bool _found = false;
+	bool* pFound = found;
+	if (!pFound)
+		pFound = &_found;
+	*global = GetIniBool(section, key, def, pFound);
+	if (*pFound)
+	{
+		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		}
+	}
+}
+//static void GetIniBoolAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
+//{
+//	bool _found = false;
+//	bool* pFound = found;
+//	if (!pFound)
+//		pFound = &_found;
+//	*global = GetIniBool(section, key, def, pFound);
+//	if (*pFound)
+//	{
+//		if (!command_list_globals.emplace(key, std::make_unique<AutoHudScaledVariable>(key, (float*)global, (float*)absolute, VariableFlags::GLOBAL)).second) {
+//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+//		}
+//	}
+//}
 static UINT64 GetIniHash(const wchar_t *section, const wchar_t *key, UINT64 def, bool *found)
 {
 	std::string val;
@@ -1877,6 +2084,9 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 	if (ParseCommandListResourceCopyDirective(ini_section, lhs, rhs, command_list, ini_namespace))
 		return true;
 
+	//if (ParseCommandListSetIniVariableOverride(ini_section, lhs, rhs, command_list, ini_namespace))
+	//	return true;
+
 	if (raw_line && !explicit_command_list &&
 			ParseCommandListFlowControl(ini_section, raw_line, pre_command_list, post_command_list, ini_namespace))
 		return true;
@@ -2056,7 +2266,7 @@ static void ParseConstantsSection()
 	wstring *key, *val, name;
 	const wchar_t *name_pos;
 	const wstring *ini_namespace;
-	std::pair<CommandListVariables::iterator, bool> inserted;
+	std::pair<GlobalVariables::iterator, bool> inserted;
 	float fval;
 	int len;
 
@@ -2078,7 +2288,7 @@ static void ParseConstantsSection()
 	// 3dvision2sbs mode, but still ensures that setting the variable will
 	// throw an error if 3dvision2sbs.ini was not included.
 
-	command_list_globals.clear();
+	//command_list_globals.clear();
 	persistent_variables.clear();
 	GetIniSection(&section, L"Constants");
 	for (next = section->begin(), entry = next; entry < section->end(); entry = next) {
@@ -2128,14 +2338,14 @@ static void ParseConstantsSection()
 			}
 		}
 
-		inserted = command_list_globals.emplace(name, CommandListVariable{name, fval, flags});
+		inserted = command_list_globals.emplace(name, std::make_unique<CommandListVariable>(name, fval, flags));
 		if (!inserted.second) {
 			IniWarning("WARNING: Redeclaration of %S\n", name.c_str());
 			continue;
 		}
 
 		if (flags & VariableFlags::PERSIST)
-			persistent_variables.emplace_back(&inserted.first->second);
+			persistent_variables.emplace_back(inserted.first->second.get());
 
 		if (val->empty())
 			LogInfo("  global %S\n", name.c_str());
@@ -4180,7 +4390,7 @@ void ParseAspectRatios()
 	}
 	else
 	{
-	    G->excluded_stereo_aspect_ratios = {4.0f/1.0f, 1.0f/4.0f, 3.0f/2.0f, 2.0f/3.0f};
+	    G->excluded_stereo_aspect_ratios = {4.0f/1.0f, 1.0f/4.0f, 3.0f/2.0f, 2.0f/3.0f, 1.0f/3.0f, 3.0f/1.0f};
 	}
 	if (GetIniStringAndLog(L"Stereo", L"additional_excluded_game_res_aspect_ratios", nullptr, additional_excluded_game_res_aspect_ratios, MAX_PATH)) {
 		pwc = wcstok_s(additional_excluded_game_res_aspect_ratios, L" ", &buffer);
@@ -4380,9 +4590,10 @@ void LoadConfigFile()
 	// TODO: These don't really seem like Device params.  FPS monitor should be in Hunting for
     // other overlay params, and regex should be in Rendering with other regex params.  These are 
 	// not dxgi parameters.
-	G->auto_detect_depth_buffer = GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
-	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", false, NULL);
-	G->detect_depth_buffer_ignore_draws_scissor_enabled = GetIniBool(L"Device", L"detect_depth_buffer_ignore_draws_scissor_enabled", false, NULL);
+	G->auto_detect_depth_buffer = G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION || GetIniBool(L"Device", L"auto_detect_depth_buffer", false, NULL);
+	G->auto_detect_depth_buffer_source_mode = G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION ? 0 : GetIniInt(L"Device", L"auto_detect_depth_buffer_source_mode", 1, NULL);
+	G->repeat_command_list_depth_buffer_stats = GetIniBool(L"Device", L"repeat_command_list_depth_buffer_stats", true, NULL);
+	G->detect_depth_buffer_draw_state_filter = GetIniBool(L"Device", L"detect_depth_buffer_draw_state_filter", false, NULL);
 	G->preserve_depth_buffers = GetIniBool(L"Device", L"preserve_depth_buffers", false, NULL);
 	G->clear_index_override = GetIniInt(L"Device", L"clear_index_override", (std::numeric_limits<UINT>::max)(), NULL);
 	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
@@ -4415,19 +4626,34 @@ void LoadConfigFile()
 	ParseAspectRatios();
 	//G->gComputeShaderFixCreateParams = GetIniBool(L"Stereo", L"compute_shader_fix_create_params", true, NULL);
 
-	G->dm_stereo_enabled = GetIniBool(L"Stereo", L"dm_stereo_enabled", true, NULL);
-	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);
-	G->dm_separation = GetIniFloat(L"Stereo", L"dm_separation", 15.0f, NULL);
-//	G->dm_hud_depth_override = GetIniFloat(L"Stereo", L"dm_hud_depth_override", -1.0f, NULL);
-	G->dm_hud_detection = GetIniInt(L"Stereo", L"dm_hud_detection", 0, NULL);
-	G->dm_hud_detection_override_fix = GetIniBool(L"Stereo", L"dm_hud_detection_override_fix", false, NULL);
-	G->dm_auto_convergence = GetIniInt(L"Stereo", L"dm_auto_convergence", 0, NULL);
-	G->dm_nearest_w = GetIniInt(L"Stereo", L"dm_nearest_w", 0, NULL);
-	G->dm_hud_depth_max_offset_in = GetIniFloat(L"Stereo", L"dm_hud_depth_max_offset_in", 0.002f, NULL);
+	GetIniBoolGlobal(L"Stereo", L"dm_stereo_enabled", true, NULL, &G->dm_stereo_enabled);
+	GetIniFloatGlobal(L"Stereo", L"dm_convergence", 4.0f, NULL, &G->dm_convergence);
+	GetIniFloatGlobal(L"Stereo", L"dm_separation", 15.0f, NULL, &G->dm_separation);
+	GetIniIntGlobal(L"Stereo", L"dm_hud_detection", 0, NULL, (int*)&G->dm_hud_detection);
+	GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_disable_scissor", true, NULL, &G->dm_hud_detection_disable_scissor);
+	G->dm_hud_detection_depth_stencil_tex = G->dm_hud_detection > 0;
+	if (G->dm_hud_detection_depth_stencil_tex)
+		GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_depth_stencil_tex", true, NULL, &G->dm_hud_detection_depth_stencil_tex);
+	GetIniIntGlobal(L"Stereo", L"dm_auto_convergence", 0, NULL, (int*)&G->dm_auto_convergence);
 
+	GetIniFloatGlobal(L"Stereo", L"dm_static_hud_depth", 0.2f, NULL, &G->dm_static_hud_depth);
+	G->dm_auto_hud_depth = G->dm_hud_detection > 0;
+	if (G->dm_auto_hud_depth)
+		GetIniBoolGlobal (L"Stereo", L"dm_auto_hud_depth", true, NULL, &G->dm_auto_hud_depth);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_instant_threshold", 0.05f, NULL, &G->dm_auto_hud_offset_instant_threshold);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_max", 0.05f, NULL, &G->dm_auto_hud_offset_max);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_min", -0.03f, NULL, &G->dm_auto_hud_offset_min);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_slow_rate", 0.01f, NULL, &G->dm_auto_hud_offset_slow_rate);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_slow_threshold_far", 0.0f, NULL, &G->dm_auto_hud_offset_slow_threshold_far);
+	GetIniFloatAutoHud(L"Stereo", L"dm_auto_hud_offset_slow_threshold_near", 0.0f, NULL, &G->dm_auto_hud_offset_slow_threshold_near);
+
+	G->dm_nearest_w = G->dm_auto_hud_depth;
+	if (!G->dm_nearest_w)
+		GetIniIntGlobal(L"Stereo", L"dm_nearest_w", 0, NULL, (int*)&G->dm_nearest_w);
+	
 	G->dm_game_3dvision_fix = GetIniBool(L"Stereo", L"dm_game_3dvision_fix", false, NULL);
 //	G->dm_game_3dvision_fix_stereo_param_hash = GetIniHexString(L"Stereo", L"dm_game_3dvision_fix_stereo_param_hash", 0, NULL);
-	
+	              
 //	G->dm_patching_mode = GetIniInt(L"Stereo", L"dm_patching_mode", 0, NULL);
 //	G->dm_no_depth_buffer_disable_transform = GetIniBool(L"Stereo", L"dm_no_depth_buffer_disable_transform", false, NULL);
 	G->dm_auto_scissor_rect = GetIniBool(L"Stereo", L"dm_auto_scissor_rect", true, NULL);
@@ -4436,16 +4662,50 @@ void LoadConfigFile()
 	//G->dm_scale_single_frame = GetIniBool(L"Stereo", L"dm_scale_single_frame", true, NULL);
 	G->dm_max_transform = GetIniInt(L"Stereo", L"dm_max_transform", 100, NULL);
 	G->dm_texture3d_creation_heuristics = GetIniBool(L"Stereo", L"dm_texture3d_creation_heuristics", true, NULL);
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_min_convergence_absolute_override", -1.0f, NULL, &G->dm_min_convergence_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_max_convergence_soft_absolute_override", -1.0f, NULL, &G->dm_max_convergence_soft_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_max_convergence_hard_absolute_override", -1.0f, NULL, &G->dm_max_convergence_hard_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_threshold_near_absolute_override", -1.0f, NULL, &G->dm_slow_convergence_threshold_near_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_threshold_far_absolute_override", -1.0f, NULL, &G->dm_slow_convergence_threshold_far_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_rate_absolute_override", -1.0f, NULL, &G->dm_slow_convergence_rate_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_instant_convergence_threshold_absolute_override", -1.0f, NULL, &G->dm_instant_convergence_threshold_absolute_override);
+	GetIniFloatAutoConv(L"Stereo", L"dm_anti_judder_threshold_absolute_override", -1.0f, NULL, &G->dm_anti_judder_threshold_absolute_override);
 	
-	G->dm_min_convergence = GetIniFloat(L"Stereo", L"dm_min_convergence", 0.1f, NULL);
-	G->dm_max_convergence_soft = GetIniFloat(L"Stereo", L"dm_max_convergence_soft", 11.0f, NULL);
-	G->dm_max_convergence_hard = GetIniFloat(L"Stereo", L"dm_max_convergence_hard", 13.0f, NULL);
-	G->dm_popout_bias = GetIniFloat(L"Stereo", L"dm_popout_bias", 0.01f, NULL);
-	G->dm_slow_convergence_rate = GetIniFloat(L"Stereo", L"dm_slow_convergence_rate", 1.5f, NULL);
-	G->dm_slow_convergence_threshold_near = GetIniFloat(L"Stereo", L"dm_slow_convergence_threshold_near", 0.0f, NULL);
-	G->dm_slow_convergence_threshold_far = GetIniFloat(L"Stereo", L"dm_slow_convergence_threshold_far", 0.0f, NULL);
-	G->dm_instant_convergence_threshold = GetIniFloat(L"Stereo", L"dm_instant_convergence_threshold", 4.0f, NULL);
-	G->dm_anti_judder_threshold = GetIniFloat(L"Stereo", L"dm_anti_judder_threshold", 0.1f, NULL);
+	GetIniFloatAutoConv(L"Stereo", L"dm_min_convergence", 0.1f, NULL, &G->dm_min_convergence);// , & G->dm_min_convergence_absolute_override);
+	//if (G->dm_min_convergence_absolute_override != -1.0f)
+	//	G->dm_min_convergence = G->dm_min_convergence_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_max_convergence_soft", 6.0f, NULL, &G->dm_max_convergence_soft);// , & G->dm_max_convergence_soft_absolute_override);
+	//if (G->dm_max_convergence_soft_absolute_override != -1.0f)
+	//	G->dm_max_convergence_soft = G->dm_max_convergence_soft_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_max_convergence_hard", 8.0f, NULL, &G->dm_max_convergence_hard);// , & G->dm_max_convergence_hard_absolute_override);
+	//if (G->dm_max_convergence_hard_absolute_override != -1.0f)
+	//	G->dm_max_convergence_hard = G->dm_max_convergence_hard_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_popout_bias", 0.05f, NULL, &G->dm_popout_bias);
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_rate", 1.5f, NULL, &G->dm_slow_convergence_rate);// , & G->dm_slow_convergence_rate_absolute_override);
+	//if (G->dm_slow_convergence_rate_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_rate = G->dm_slow_convergence_rate_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_threshold_near", 0.005f, NULL, &G->dm_slow_convergence_threshold_near);// , & G->dm_slow_convergence_threshold_near_absolute_override);
+	//if (G->dm_slow_convergence_threshold_near_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_threshold_far", 0.005f, NULL, &G->dm_slow_convergence_threshold_far);// , & G->dm_slow_convergence_threshold_far_absolute_override);
+	//if (G->dm_slow_convergence_threshold_far_absolute_override != -1.0f)
+	//	G->dm_slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_instant_convergence_threshold", 4.0f, NULL, &G->dm_instant_convergence_threshold);// , & G->dm_instant_convergence_threshold_absolute_override);
+	//if (G->dm_instant_convergence_threshold_absolute_override != -1.0f)
+	//	G->dm_instant_convergence_threshold = G->dm_instant_convergence_threshold_absolute_override;
+
+	GetIniFloatAutoConv(L"Stereo", L"dm_anti_judder_threshold", 0.1f, NULL, &G->dm_anti_judder_threshold);// , & G->dm_anti_judder_threshold_absolute_override);
+	//if (G->dm_anti_judder_threshold_absolute_override != -1.0f)
+	//	G->dm_anti_judder_threshold = G->dm_anti_judder_threshold_absolute_override;
+
 	G->dm_auto_convergence_hud_enabled = GetIniBool(L"Stereo", L"dm_auto_convergence_hud_enabled", true, NULL);
 	G->dm_auto_convergence_hud_timeout = GetIniFloat(L"Stereo", L"dm_auto_convergence_hud_timeout", 2.0f, NULL);
 	G->dm_warn_no_z_buffer = GetIniBool(L"Stereo", L"dm_warn_no_z_buffer", true, NULL);
@@ -4901,7 +5161,7 @@ void SavePersistentSettings()
 	      "[Constants]\n", f);
 
 	for (auto global : persistent_variables)
-		fprintf_s(f, "%S = %.9g\n", global->name.c_str(), global->fval);
+		fprintf_s(f, "%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
 
 	fclose(f);
 }
@@ -4968,22 +5228,33 @@ static void UpdateResources(HackerDevice* device, HackerContext* context)
 static void UpdateResources(HackerDeviceDirectMode* device, HackerContextDirectMode* context)
 {
 	_UpdateResources(device, context);
-	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
-	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
-	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
-	auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
-	auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
-	auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
-	auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
-	auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
-	auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
-	auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
-	auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
-	D3D11_MAPPED_SUBRESOURCE mapped;
-	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Map(device->auto_convergence_uav_gpu_update_buf, 0, D3D11_MAP::D3D11_MAP_WRITE, 0, &mapped);
-	memcpy(mapped.pData, &auto_convergence_uav_gpu_data, sizeof(auto_convergence_uav_gpu_update));
-	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Unmap(device->auto_convergence_uav_gpu_update_buf, 0);
-	device->GetHackerContext()->GetActualPassThroughOrigContext1()->CopySubresourceRegion(device->auto_convergence_uav_gpu_buf, 0, 0, 0, 0, device->auto_convergence_uav_gpu_update_buf, 0, nullptr);
+	device->UpdateAutoConvParams();
+//	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
+//	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
+//	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
+//	auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
+//	auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
+//	auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
+//	auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
+//	auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
+//	auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
+//	auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
+////	auto_convergence_uav_gpu_data.hud_depth_max_offset_in = G->dm_hud_depth_max_offset_in;
+//
+//	auto_convergence_uav_gpu_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+//	auto_convergence_uav_gpu_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
+//	auto_convergence_uav_gpu_data.auto_hud_offset_instant_threshold = G->dm_auto_hud_offset_instant_threshold;
+//	auto_convergence_uav_gpu_data.auto_hud_offset_slow_rate = G->dm_auto_hud_offset_slow_rate;
+//	auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_near = G->dm_auto_hud_offset_slow_threshold_near;
+//	auto_convergence_uav_gpu_data.auto_hud_offset_slow_threshold_far = G->dm_auto_hud_offset_slow_threshold_far;
+//	auto_convergence_uav_gpu_data.current_hud_offset = device->hud_offset;
+//	auto_convergence_uav_gpu_data.new_auto_hud_offset = device->new_auto_hud_offset;
+//
+//	D3D11_MAPPED_SUBRESOURCE mapped;
+//	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Map(device->auto_convergence_uav_gpu_update_buf, 0, D3D11_MAP::D3D11_MAP_WRITE, 0, &mapped);
+//	memcpy(mapped.pData, &auto_convergence_uav_gpu_data, sizeof(auto_convergence_uav_gpu_update));
+//	device->GetHackerContext()->GetActualPassThroughOrigContext1()->Unmap(device->auto_convergence_uav_gpu_update_buf, 0);
+//	device->GetHackerContext()->GetActualPassThroughOrigContext1()->CopySubresourceRegion(device->auto_convergence_uav_gpu_buf, 0, 0, 0, 0, device->auto_convergence_uav_gpu_update_buf, 0, nullptr);
 }
 template <class HackerDevice>
 static void ReloadShaders(HackerDevice* device)
@@ -5062,6 +5333,7 @@ void _ReloadConfig(HackerDevice *device)
 	// Reset the counters on the global parameter save area:
 	OverrideSave.Reset(device);
 
+	command_list_globals.clear();
 	LoadConfigFile();
 	update_globals_from_profile_flags();
 

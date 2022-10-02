@@ -998,6 +998,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 			mHackerDeviceDM->DepthBufferPostCommandList(depth_buffer_detect_run, depth_buffer_changed);
 		if (G->matrix_analyzer)
 			mHackerDeviceDM->matrix_buffer_copied_this_frame = false;
+        HudDetectionTex();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}

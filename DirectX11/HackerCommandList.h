@@ -10,7 +10,8 @@ public:
 	float setConv;
 	bool cbParamUsed;
 	std::unordered_map<iniParam, float> iniParams;
-	HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>*pIniParams);
+	std::unordered_map<CopiedMatrix*, HackerVertexShader*> copiedMatrices;
+	HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>*pIniParams, std::unordered_map<CopiedMatrix*, HackerVertexShader*> *pCopiedMatrices);
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
 		/* [in] */ REFIID riid,
@@ -52,7 +53,7 @@ class HackerCommandListDepthStats : public HackerCommandList
 {
 public:
 	
-	HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUpdate, std::unordered_map<iniParam, float>* pIniParams, draw_stats* pStats, UINT start_clear_index, draw_stats* pStart_clear_stats, draw_stats* pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info>* pDepth_info);
+	HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUpdate, std::unordered_map<iniParam, float>* pIniParams, draw_stats* pStats, UINT start_clear_index, draw_stats* pStart_clear_stats, draw_stats* pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info>* pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices);
 	draw_stats stats;
 	UINT start_clear_index;
 	draw_stats start_clear_stats;

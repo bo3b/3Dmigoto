@@ -11,6 +11,7 @@
 #include "HackerDeviceDirectMode.h"
 #include "HackerContextDirectMode.h"
 #include "HackerDepthStencilView.h"
+#include "HackerShaderResourceView.h"
 #include "Override.h"
 #include "D3D11Wrapper.h"
 #include "IniHandler.h"
@@ -25,12 +26,14 @@
 CustomResources customResources;
 CustomShaders customShaders;
 ExplicitCommandListSections explicitCommandListSections;
-CommandListVariables command_list_globals;
-std::vector<CommandListVariable*> persistent_variables;
+GlobalVariables command_list_globals;
+std::vector<Variable*> persistent_variables;
 std::vector<CommandList*> registered_command_lists;
 std::unordered_set<CommandList*> command_lists_profiling;
 std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
+
+std::vector<std::wstring> ini_global_variable_names;
 
 //#define D3D_COMPILE_STANDARD_FILE_INCLUDE ((ID3DInclude*)(UINT_PTR)1)
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
@@ -4155,10 +4158,52 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		return G->dm_auto_convergence;
 	case ParamOverrideType::NEAREST_W_ENABLED:
 		return G->dm_nearest_w;
-	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
-		return G->dm_hud_depth_max_offset_in;
+	//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+	//	return G->dm_auto_hud_offset_max;
+	//case ParamOverrideType::HUD_DEPTH:
+		//return (device->nearest_w - G->dm_convergence) / device->nearest_w;
+	case ParamOverrideType::SHADER_MATRIX_DP4:
+		return device->matrix_copied_buffer_dp4;
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 	//	return G->dm_hud_depth_override;
+	/*case ParamOverrideType::DM_MIN_CONVERGENCE:
+		return G->dm_min_convergence;
+	case ParamOverrideType::DM_MAX_CONVERGENCE_SOFT:
+		return G->dm_max_convergence_soft;
+	case ParamOverrideType::DM_MAX_CONVERGENCE_HARD:
+		return G->dm_max_convergence_hard;
+	case ParamOverrideType::DM_POPOUT_BIAS:
+		return G->dm_popout_bias;
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_RATE:
+		return G->dm_slow_convergence_rate;
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_NEAR:
+		return G->dm_slow_convergence_threshold_near;
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_FAR:
+		return G->dm_slow_convergence_threshold_far;
+	case ParamOverrideType::DM_INSTANT_CONVERGENCE_THRESHOLD:
+		return G->dm_instant_convergence_threshold;
+	case ParamOverrideType::DM_ANTI_JUDDER_THRESHOLD:
+		return G->dm_anti_judder_threshold;
+	case ParamOverrideType::DM_AUTO_CONVERGENCE:
+		return G->dm_auto_convergence;
+
+
+	case ParamOverrideType::DM_STATIC_HUD_DEPTH:
+		return G->dm_static_hud_depth;
+	case ParamOverrideType::DM_AUTO_HUD_DEPTH:
+		return G->dm_auto_hud_depth;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_RATE:
+		return G->dm_auto_hud_offset_slow_rate;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_NEAR:
+		return G->dm_auto_hud_offset_slow_threshold_near;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_FAR:
+		return G->dm_auto_hud_offset_slow_threshold_far;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_MIN:
+		return G->dm_auto_hud_offset_min;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_MAX:
+		return G->dm_auto_hud_offset_max;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD:
+		return G->dm_auto_hud_offset_instant_threshold;*/
 		// XXX: If updating this list, be sure to also update
 	// XXX: operand_allowed_in_context()
 	}
@@ -4389,9 +4434,28 @@ bool CommandListOperand::static_evaluate(float *ret, HackerDeviceDirectMode *dev
 	case ParamOverrideType::CONVERGENCE:
 	case ParamOverrideType::EYE_SEPARATION:
 	case ParamOverrideType::NEAREST_W:
-	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
 	case ParamOverrideType::NEAREST_W_ENABLED:
-	case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+	/*case ParamOverrideType::DM_MIN_CONVERGENCE:
+	case ParamOverrideType::DM_MAX_CONVERGENCE_SOFT:
+	case ParamOverrideType::DM_MAX_CONVERGENCE_HARD:
+	case ParamOverrideType::DM_POPOUT_BIAS:
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_RATE:
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_NEAR:
+	case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_FAR:
+	case ParamOverrideType::DM_INSTANT_CONVERGENCE_THRESHOLD:
+	case ParamOverrideType::DM_ANTI_JUDDER_THRESHOLD:
+	case ParamOverrideType::DM_AUTO_CONVERGENCE:
+	case ParamOverrideType::DM_STATIC_HUD_DEPTH:
+	case ParamOverrideType::DM_AUTO_HUD_DEPTH:
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_RATE:
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_NEAR:
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_FAR:;
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_MIN:
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_MAX:
+	case ParamOverrideType::DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD:*/
+	//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+	//case ParamOverrideType::HUD_DEPTH:
 	case ParamOverrideType::STEREO_ACTIVE:
 		if (!G->dm_stereo_enabled) {
 			*ret = 0.0;
@@ -5214,16 +5278,16 @@ void ParamOverride::_RunParamOverride(CommandListState<HackerDeviceDirectMode, H
 template<class HackerDevice, class HackerContext>
 void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state)
 {
-	float orig = var->fval;
+	float orig = *(var->get_pval());
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	var->fval = expression.evaluate(state);
+	var->set_fval(expression.evaluate(state));
 
-	COMMAND_LIST_LOG(state, "  = %f\n", var->fval);
+	COMMAND_LIST_LOG(state, "  = %f\n", *(var->get_pval()));
 
 	if (var->flags & VariableFlags::PERSIST)
-		G->user_config_dirty |= (var->fval != orig);
+		G->user_config_dirty |= (*(var->get_pval()) != orig);
 }
 void VariableAssignment::run(CommandListState<HackerDevice, HackerContext> *state)
 {
@@ -5271,9 +5335,29 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 		case ParamOverrideType::HUNTING:
 		case ParamOverrideType::DEPTH_BUFFER_FUNC:
 		case ParamOverrideType::NEAREST_W:
-		case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
 		case ParamOverrideType::NEAREST_W_ENABLED:
-		case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+		case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+		/*case ParamOverrideType::DM_MIN_CONVERGENCE:
+		case ParamOverrideType::DM_MAX_CONVERGENCE_SOFT:
+		case ParamOverrideType::DM_MAX_CONVERGENCE_HARD:
+		case ParamOverrideType::DM_POPOUT_BIAS:
+		case ParamOverrideType::DM_SLOW_CONVERGENCE_RATE:
+		case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_NEAR:
+		case ParamOverrideType::DM_SLOW_CONVERGENCE_THRESHOLD_FAR:
+		case ParamOverrideType::DM_INSTANT_CONVERGENCE_THRESHOLD:
+		case ParamOverrideType::DM_ANTI_JUDDER_THRESHOLD:
+		case ParamOverrideType::DM_AUTO_CONVERGENCE:
+		case ParamOverrideType::DM_STATIC_HUD_DEPTH:
+		case ParamOverrideType::DM_AUTO_HUD_DEPTH:
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_RATE:
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_NEAR:
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_SLOW_THRESHOLD_FAR:;
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_MIN:
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_MAX:
+		case ParamOverrideType::DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD:*/
+		//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
+		//case ParamOverrideType::HUD_DEPTH:
+		case ParamOverrideType::SHADER_MATRIX_DP4:
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 			return true;
 	}
@@ -5297,11 +5381,11 @@ bool valid_variable_name(const wstring &name)
 	return (name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyz_0123456789", 2) == wstring::npos);
 }
 
-bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, CommandListVariable **target)
+bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, Variable **target)
 {
-	CommandListVariables::iterator var = command_list_globals.end();
+	GlobalVariables::iterator var = command_list_globals.end();
 
-	if (name.length() < 2 || name[0] != L'$')
+	if (std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), name) == ini_global_variable_names.end() && (name.length() < 2 || name[0] != L'$'))
 		return false;
 
 	// We need value in lower case so our keys will be consistent in the
@@ -5319,11 +5403,11 @@ bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespa
 	if (var == command_list_globals.end())
 		return false;
 
-	*target = &var->second;
+	*target = var->second.get();
 	return true;
 }
 
-int find_local_variable(const wstring &name, CommandListScope *scope, CommandListVariable **var)
+int find_local_variable(const wstring &name, CommandListScope *scope, Variable **var)
 {
 	CommandListScope::iterator it;
 
@@ -5347,7 +5431,7 @@ int find_local_variable(const wstring &name, CommandListScope *scope, CommandLis
 bool declare_local_variable(const wchar_t *section, wstring &name,
 		CommandList *pre_command_list, const wstring *ini_namespace)
 {
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 
 	if (!valid_variable_name(name)) {
 		LogOverlay(LOG_WARNING, "WARNING: Illegal local variable name: [%S] \"%S\"\n", section, name.c_str());
@@ -5371,7 +5455,7 @@ bool declare_local_variable(const wchar_t *section, wstring &name,
 		LogOverlay(LOG_NOTICE, "WARNING: [%S] local %S masks a global variable with the same name\n", section, name.c_str());
 	}
 
-	pre_command_list->static_vars.emplace_front(name, 0.0f, VariableFlags::NONE);
+	pre_command_list->static_vars.emplace_front(CommandListVariable(name, 0.0f, VariableFlags::NONE));
 	pre_command_list->scope->front()[name] = &pre_command_list->static_vars.front();
 
 	return true;
@@ -5379,7 +5463,7 @@ bool declare_local_variable(const wchar_t *section, wstring &name,
 
 bool CommandListOperand::parse(const wstring *operand, const wstring *ini_namespace, CommandListScope *scope)
 {
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 	int ret, len1;
 
 	// Try parsing value as a float
@@ -5401,7 +5485,8 @@ bool CommandListOperand::parse(const wstring *operand, const wstring *ini_namesp
 	if (find_local_variable(*operand, scope, &var) ||
 	    parse_command_list_var_name(*operand, ini_namespace, &var)) {
 		type = ParamOverrideType::VARIABLE;
-		var_ftarget = &var->fval;
+		var_ftarget = var->get_pval();
+		//var_ftarget = var->pVal;
 		return operand_allowed_in_context(type, scope);
 	}
 
@@ -5494,7 +5579,7 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wstring *ini_namespace)
 {
 	VariableAssignment *command = NULL;
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 	wstring name = key;
 
 	// Declaration without assignment?
@@ -6959,6 +7044,11 @@ bool ResourceCopyTarget::ParseTarget(const wchar_t *target,
 		return true;
 	}
 
+	if (is_source && !wcscmp(target, L"hud_tex")) {
+		type = ResourceCopyTargetType::HUD_TEX;
+		return true;
+	}
+
 	return false;
 
 check_shader_type:
@@ -7936,14 +8026,33 @@ ID3D11Resource* ResourceCopyTarget::GetResource(
 	case ResourceCopyTargetType::DEPTH_BUFFER:
 		if (state->mHackerDevice->depth_buffer)
 		{
-			state->mHackerDevice->depth_buffer->GetDepthBufferViewAndResource(&resource_view, &res);
-			*view = resource_view;
+			/*if (dst->type == ResourceCopyTargetType::SHADER_RESOURCE)
+			{*/
+				state->mHackerDevice->depth_buffer->GetDepthBufferResource(&res);
+				if (res)
+					res->AddRef();
+			//	if (resource_view)
+			//		resource_view->AddRef();
+			//	*view = resource_view;
+			//}
+			//else
+			//	res = state->mHackerDevice->depth_buffer;	
 		}
+		/*if (res)
+			res->AddRef();*/
 		return res;
 	case ResourceCopyTargetType::SHADER_MATRIX:
 		if (state->mHackerDevice->matrix_copied_buffer)
 			state->mHackerDevice->matrix_copied_buffer->AddRef();
 		return state->mHackerDevice->matrix_copied_buffer;
+	case ResourceCopyTargetType::HUD_TEX:
+		res = state->mHackerDevice->mHudTex;
+		if (state->mHackerDevice->mHudTex)
+			state->mHackerDevice->mHudTex->AddRef();
+		*view = state->mHackerDevice->mHudSRV;
+		if (state->mHackerDevice->mHudSRV)
+			state->mHackerDevice->mHudSRV->AddRef();
+		return res;
 	}
 
 	return NULL;
@@ -9155,6 +9264,75 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 		}
 	}
 }
+//static void ResolveMSAA(ID3D11Resource* dst_resource, ID3D11Resource* src_resource, CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+//{
+//	UINT item, level, index, support;
+//	D3D11_RESOURCE_DIMENSION dst_dimension;
+//	ID3D11Texture2D* src, * dst;
+//	D3D11_TEXTURE2D_DESC desc;
+//	DXGI_FORMAT fmt;
+//	HRESULT hr;
+//
+//	dst_resource->GetType(&dst_dimension);
+//	if (dst_dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+//		return;
+//
+//	src = (ID3D11Texture2D*)src_resource;
+//	dst = (ID3D11Texture2D*)dst_resource;
+//
+//	dst->GetDesc(&desc);
+//	fmt = EnsureNotTypeless(desc.Format);
+//
+//	hr = state->mOrigDevice1->CheckFormatSupport(fmt, &support);
+//	if (FAILED(hr) || !(support & D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE)) {
+//		// TODO: Implement a fallback using a SM5 shader to resolve it
+//		//LogInfo("Resource copy cannot resolve MSAA format %d\n", fmt);
+//		HackerResource* pHackerRes = nullptr;
+//		if (!FAILED(src->QueryInterface(IID_HackerResource, (void**)&pHackerRes)) && pHackerRes->wrappedTex2D)
+//		{
+//			//if (!pHackerRes->wrappedTex2D->to_resolve_shader_resource || !pHackerRes->wrappedTex2D->resolved_unordered_access_view)
+//			//{
+//			//	if (pHackerRes->wrappedTex2D->to_resolve_shader_resource) {
+//			//		pHackerRes->wrappedTex2D->to_resolve_shader_resource->Release();
+//			//		state->mHackerDevice->migotoResourceCount--;
+//			//	}
+//			//	if (pHackerRes->wrappedTex2D->resolved_unordered_access_view) {
+//			//		pHackerRes->wrappedTex2D->resolved_unordered_access_view->Release();
+//			//		state->mHackerDevice->migotoResourceCount--;
+//			//	}
+//
+//			//	state->mHackerDevice->CreateResolveViews(&desc, src, dst, &pHackerRes->wrappedTex2D->to_resolve_shader_resource, &pHackerRes->wrappedTex2D->resolved_unordered_access_view);
+//			//	
+//			//	if (pHackerRes->wrappedTex2D->to_resolve_shader_resource) 
+//			//		state->mHackerDevice->migotoResourceCount++;
+//			//	if (pHackerRes->wrappedTex2D->resolved_unordered_access_view)
+//			//		state->mHackerDevice->migotoResourceCount++;
+//			//}
+//			//if (pHackerRes->wrappedTex2D->to_resolve_shader_resource && pHackerRes->wrappedTex2D->resolved_unordered_access_view)
+//			//	state->mHackerDevice->ResolveTex2DAvg(&desc, pHackerRes->wrappedTex2D->to_resolve_shader_resource, pHackerRes->wrappedTex2D->resolved_unordered_access_view);
+//		}
+//		else
+//		{
+//			ID3D11ShaderResourceView* pSRV = nullptr;
+//			ID3D11UnorderedAccessView* pUAV = nullptr;
+//			state->mHackerDevice->CreateResolveViews(&desc, src, dst, &pSRV, &pUAV);
+//			if (pSRV && pUAV)
+//				state->mHackerDevice->ResolveTex2DAvg(&desc, pSRV, pUAV);
+//			if (pSRV)
+//				pSRV->Release();
+//			if (pUAV)
+//				pUAV->Release();
+//		}
+//		return;
+//	}
+//
+//	for (item = 0; item < desc.ArraySize; item++) {
+//		for (level = 0; level < desc.MipLevels; level++) {
+//			index = D3D11CalcSubresource(level, item, max(desc.MipLevels, 1));
+//			state->mOrigContext1->ResolveSubresource(dst, index, src, index, fmt);
+//		}
+//	}
+//}
 //template <class HackerDevice, class HackerContext>
 //static void ReverseStereoBlit(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState<HackerDevice, HackerContext> *state)
 //{
@@ -9731,7 +9909,7 @@ bool ParseStagedResourceAssignments(const wchar_t *section,
 	}
 	if (vals.size() == 0)
 		goto bail;
-	CommandListVariable *var = NULL;
+	Variable *var = NULL;
 	float DirectX::XMFLOAT4::*param_component;
 	int param_idx;
 	for (auto &_val : vals)
@@ -9890,4 +10068,17 @@ void ShowOverlayStereoParamsCommand::run(CommandListState<HackerDeviceDirectMode
 {
 	float val = expression.evaluate(state);
 	G->show_stereo_params = (bool)val;
+}
+void AutoConvVariable::set_fval(float fval)
+{
+	if (fval != *(get_pval()))
+		G->dm_auto_conv_state_dirty = true;
+	IniGlobal::set_fval(fval);
+}
+
+void AutoHudVariable::set_fval(float fval)
+{
+	if (fval != *(get_pval()))
+		G->dm_auto_conv_state_dirty = true;
+	IniGlobal::set_fval(fval);
 }

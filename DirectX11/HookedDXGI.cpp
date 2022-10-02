@@ -665,7 +665,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 			LogInfo("  Got resolution from swap chain: %ix%i\n",
 				G->mResolutionInfo.width, G->mResolutionInfo.height);
 		}
-		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE || G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
 		{
 			G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
 			G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;
@@ -750,7 +750,7 @@ static void override_factory2_swap_chain(
 			LogInfo("  Got resolution from swap chain: %ix%i\n",
 				G->mResolutionInfo.width, G->mResolutionInfo.height);
 		}
-		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE || G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
 		{
 			G->mResolutionInfo.lastSeenSwapChainWidth = actualWidth;
 			G->mResolutionInfo.lastSeenSwapChainHeight = actualHeight;

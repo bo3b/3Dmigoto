@@ -7,6 +7,7 @@ protected:
 	HackerDevice *mHackerDevice;
 	ID3D11RasterizerState *mRealOrigRasterizerState;
 public:
+	ID3D11RasterizerState* mOrigRasterizerStateScissorDisabled;
 	std::unordered_map<CustomShader*, ID3D11RasterizerState*> mMergedRasterStates;
 	bool mOrigScissorEnabled;
 	ID3D11RasterizerState *mOrigRasterizerState;

@@ -239,7 +239,22 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateTexture2D(const D3D11_TEXTURE
 		G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN &&// !G->mResolutionInfo.swap_chain_seen_non_native) &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 	{
-		if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
+		if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
+		{
+			possibleGameResolution = true;
+			if (PossibleGameResDepthStencilCreatedAspectRatio(pDesc->Height, pDesc->Width))
+			{
+				if (pDesc->Width != G->mResolutionInfo.width || pDesc->Height != G->mResolutionInfo.height)
+				{
+					G->mResolutionInfo.width = pDesc->Width;
+					G->mResolutionInfo.height = pDesc->Height;
+					LogInfo("Got resolution from large 2d depth/stencil buffer: %ix%i\n",
+						G->mResolutionInfo.width, G->mResolutionInfo.height);
+					ProcessResources();
+				}
+			}
+		}
+		else if (G->mResolutionInfo.from == GetResolutionFrom::LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE)
 		{
 			possibleGameResolution = true;
 			bool bestGuessGameRes = PossibleGameResDepthStencilCreated(pDesc->Height, pDesc->Width);
@@ -359,7 +374,7 @@ HRESULT __stdcall HackerDeviceDirectMode3DV::CreateTexture2D(const D3D11_TEXTURE
 					pWrappedTexture->m_possibly_stereo = true;
 					LeaveCriticalSection(&mCSPossiblyStereoResources);
 				}
-				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && G->mResolutionInfo.from != GetResolutionFrom::SWAP_CHAIN && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
+				if (G->auto_detect_depth_buffer && (pNewDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) && heuristic_could_be_possible_resolution(pNewDesc->Width, pNewDesc->Height))
 				{
 					if (G->mResolutionInfo.width > 0 && G->mResolutionInfo.height > 0)
 						PossibleDepthBuffer(pWrappedTexture);
