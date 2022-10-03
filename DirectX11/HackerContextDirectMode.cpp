@@ -6567,7 +6567,7 @@ int HackerContextDirectMode::ShouldSetVSHudShader(DrawContextDM* pData)
 			mActualOrigContext1->RSSetState(mHackerRasterizerState->mOrigRasterizerStateScissorDisabled);
 		}
 
-		if (G->dm_hud_detection_depth_stencil_tex && mHackerDeviceDM->mHudMostUsedHudRTVDescCount)
+		if (G->dm_hud_detection_stencil_tex && mHackerDeviceDM->mHudMostUsedHudRTVDescCount)
 		{
 			D3D11_TEXTURE2D_DESC desc2D;
 			if (mHackerDeviceDM->mHudTex)

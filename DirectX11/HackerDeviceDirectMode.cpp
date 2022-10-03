@@ -435,7 +435,7 @@ void HackerDeviceDirectMode::ProcessResources()
 	ProcessPossiblyStereoResources();
 	if (G->auto_detect_depth_buffer)
 		ProcessDeferredPossibleDepthBuffers();
-	if (G->dm_hud_detection_depth_stencil_tex)
+	if (G->dm_hud_detection_stencil_tex)
 	{
 		EnterCriticalSectionPretty(&mHudRTVDescsCS);
 		mHudRTVDescs.clear();
@@ -3824,7 +3824,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 
 		if (G->dm_hud_detection > 0) {
 			InitializeCriticalSection(&mHudRTVDescsCS);
-			if (G->dm_hud_detection_depth_stencil_tex)
+			if (G->dm_hud_detection_stencil_tex)
 			{
 				D3D11_BLEND_DESC desc;
 				desc.RenderTarget[0].BlendEnable = true;

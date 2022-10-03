@@ -3325,7 +3325,7 @@ void HackerSwapChainDirectMode::Delete()
 
 void HackerSwapChainDirectMode::HudDetectionTex()
 {
-	if (G->dm_hud_detection_depth_stencil_tex)
+	if (G->dm_hud_detection_stencil_tex)
 	{
 		if (mHackerDeviceDM->mCreateHudTex)
 		{
@@ -4197,7 +4197,7 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
 		mHackerBackBuffers[i]->ReleaseBackBuffer();
 
-	if (G->dm_hud_detection_depth_stencil_tex)
+	if (G->dm_hud_detection_stencil_tex)
 	{
 		EnterCriticalSectionPretty(&mHackerDeviceDM->mHudRTVDescsCS);
 		mHackerDeviceDM->mHudRTVDescs.clear();

@@ -702,7 +702,7 @@ struct Globals
 	//float dm_hud_depth_override;
 	unsigned int dm_hud_detection;
 	bool dm_hud_detection_disable_scissor;
-	bool dm_hud_detection_depth_stencil_tex;
+	bool dm_hud_detection_stencil_tex;
 	unsigned int dm_auto_convergence;
 	bool dm_auto_convergence_compute;
 	bool dm_auto_convergence_post_present;
@@ -986,7 +986,7 @@ struct Globals
 		//dm_hud_depth_override(-1.0f),
 		dm_hud_detection(0),
 		dm_hud_detection_disable_scissor(true),
-		dm_hud_detection_depth_stencil_tex(true),
+		dm_hud_detection_stencil_tex(true),
 		dm_auto_convergence(0),
 			dm_auto_convergence_compute(true),
 			dm_auto_convergence_post_present(false),

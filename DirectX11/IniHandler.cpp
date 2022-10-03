@@ -4631,9 +4631,9 @@ void LoadConfigFile()
 	GetIniFloatGlobal(L"Stereo", L"dm_separation", 15.0f, NULL, &G->dm_separation);
 	GetIniIntGlobal(L"Stereo", L"dm_hud_detection", 0, NULL, (int*)&G->dm_hud_detection);
 	GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_disable_scissor", true, NULL, &G->dm_hud_detection_disable_scissor);
-	G->dm_hud_detection_depth_stencil_tex = G->dm_hud_detection > 0;
-	if (G->dm_hud_detection_depth_stencil_tex)
-		GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_depth_stencil_tex", true, NULL, &G->dm_hud_detection_depth_stencil_tex);
+	G->dm_hud_detection_stencil_tex = G->dm_hud_detection > 0;
+	if (G->dm_hud_detection_stencil_tex)
+		GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_stencil_tex", true, NULL, &G->dm_hud_detection_stencil_tex);
 	GetIniIntGlobal(L"Stereo", L"dm_auto_convergence", 0, NULL, (int*)&G->dm_auto_convergence);
 
 	GetIniFloatGlobal(L"Stereo", L"dm_static_hud_depth", 0.2f, NULL, &G->dm_static_hud_depth);
