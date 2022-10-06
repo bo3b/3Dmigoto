@@ -134,48 +134,74 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 		HackerTexture2D *best_match = nullptr;
 		depth_source_info *best_info = nullptr;
 		
-		for (auto it = depth_sources.begin(); it != depth_sources.end(); ++it)
+		if (depth_sources.size() == 1)
 		{
-			HackerTexture2D *depth_source = (*it);
-			depth_source_info *depth_info = &depth_source->depth_info;
-			LogInfo("  depth_source - %p, depth_info->stats.vertices_count - %i, depth_info->stats.drawcall_count - %i \n", depth_source, depth_info->stats.vertices_count, depth_info->stats.drawcall_count);
-			if (depth_info->stats.drawcall_count == 0)
-				continue;
-			if (!best_info || (depth_info->stats.vertices_count * (1.2f - float(depth_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)) >= (best_info->stats.vertices_count * (1.2f - float(best_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)))
+			best_match = depth_sources[0];
+			best_info = &depth_sources[0]->depth_info;
+		}
+		else
+		{
+			for (auto it = depth_sources.begin(); it != depth_sources.end(); ++it)
 			{
-				if (best_info)
-					best_info->stats.drawcall_count = best_info->stats.vertices_count = 0;
-				best_match = depth_source;
-				best_info = depth_info;
+				HackerTexture2D* depth_source = (*it);
+				depth_source_info* depth_info = &depth_source->depth_info;
+				LogInfo("  depth_source - %p, depth_info->stats.vertices_count - %i, depth_info->stats.drawcall_count - %i \n", depth_source, depth_info->stats.vertices_count, depth_info->stats.drawcall_count);
+				if (depth_info->stats.drawcall_count == 0)
+					continue;
+				if (!best_info || (depth_info->stats.vertices_count * (1.2f - float(depth_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)) >= (best_info->stats.vertices_count * (1.2f - float(best_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)))
+				{
+					if (best_info) {
+						best_info->stats.drawcall_count = best_info->stats.vertices_count = 0;
+						best_info->viewports.clear();
+					}
+					best_match = depth_source;
+					best_info = depth_info;
+				}
+				else {
+					depth_info->stats.drawcall_count = depth_info->stats.vertices_count = 0;
+					depth_info->viewports.clear();
+				}
 			}
-			else
-				depth_info->stats.drawcall_count = depth_info->stats.vertices_count = 0;
 		}
 		LeaveCriticalSection(&csDepthSources);
 		preserve_depth_buffers = G->preserve_depth_buffers;
 		if (best_match != nullptr)
 		{
+			if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
+			{
+				//FLOAT width = 0;
+				//FLOAT height = 0;
+				//UINT most_used_viewport = 0;
+				LogInfo(" viewports size - %i \n", best_info->viewports.size());
+				//for (auto v : best_info->viewports)
+				//{
+				//	LogInfo(" vieport width - %f, height - %f, count - %i \n", v.first.first, v.first.second, v.second);
+				//	if (v.second > most_used_viewport)
+				//	{
+				//		LogInfo("most_used_viewport - %i \n", most_used_viewport);
+				//		most_used_viewport = v.second;
+				//		width = v.first.first;
+				//		height = v.first.second;
+				//	}
+				//}
+				if (best_info->viewports.size() && (best_info->viewports.rbegin()->first != G->mResolutionInfo.width || best_info->viewports.rbegin()->second != G->mResolutionInfo.height))
+				{
+					G->mResolutionInfo.width = best_info->viewports.rbegin()->first;
+					G->mResolutionInfo.height = best_info->viewports.rbegin()->second;
+					LogInfo("Got resolution from depth buffer: %ix%i\n",
+						G->mResolutionInfo.width, G->mResolutionInfo.height);
+					ProcessResources();
+				}
+			}
 			if (depth_buffer != best_match)
 			{
 				_changed = true;
 				LogInfo("  DetectDepthSource - depth_buffer_changed - %p \n", best_match);
-				if (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION)
-				{
-					D3D11_TEXTURE2D_DESC desc;
-					best_match->GetDesc(&desc);
-					if (desc.Width != G->mResolutionInfo.width || desc.Height != G->mResolutionInfo.height)
-					{
-						G->mResolutionInfo.width = desc.Width;
-						G->mResolutionInfo.height = desc.Height;
-						LogInfo("Got resolution from depth buffer: %ix%i\n",
-							G->mResolutionInfo.width, G->mResolutionInfo.height);
-						ProcessResources();
-					}
-				}
 				if (depth_buffer) 
 				{
 					depth_buffer->depth_buffer_preserved_this_frame = false;
 					depth_buffer->depth_buffer_copied_this_frame = false;
+					depth_buffer->depth_buffer_copied_this_frame_gameres = false;
 					if (depth_buffer->depth_buffer_copied_by_game)
 						depth_buffer->depth_buffer_copied_by_game->Release();
 					depth_buffer->depth_buffer_copied_by_game = nullptr;
@@ -198,6 +224,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				}
 			}
 			best_info->stats.drawcall_count = best_info->stats.vertices_count = 0;
+			best_info->viewports.clear();
 		}
 		else {
 			//_changed = false;
@@ -205,6 +232,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 			{
 				depth_buffer->depth_buffer_preserved_this_frame = false;
 				depth_buffer->depth_buffer_copied_this_frame = false;
+				depth_buffer->depth_buffer_copied_this_frame_gameres = false;
 				if (depth_buffer->depth_buffer_copied_by_game)
 					depth_buffer->depth_buffer_copied_by_game->Release();
 				depth_buffer->depth_buffer_copied_by_game = nullptr;
@@ -241,6 +269,7 @@ void HackerDeviceDirectMode::DepthBufferPostCommandList(bool detect_ran, bool ch
 	{
 		depth_buffer->depth_buffer_preserved_this_frame = false;
 		depth_buffer->depth_buffer_copied_this_frame = false;
+		depth_buffer->depth_buffer_copied_this_frame_gameres = false;
 		if (depth_buffer->depth_buffer_copied_by_game)
 			depth_buffer->depth_buffer_copied_by_game->Release();
 		depth_buffer->depth_buffer_copied_by_game = nullptr;
@@ -510,10 +539,20 @@ void HackerDeviceDirectMode::ProcessDeferredPossibleDepthBuffers()
 }
 bool HackerDeviceDirectMode::IsPossibleDepthBuffer(HackerTexture2D* pHackerTex)
 {
-	if (G->auto_detect_depth_buffer_source_mode == 0)
+	switch (G->auto_detect_depth_buffer_source_mode)
+	{
+	case 0:
+		return true;// (float)pHackerTex->orig_desc.Width / (float)pHackerTex->orig_desc.Height == (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height;
+	case 1:
+		return ((!(pHackerTex->orig_desc.SampleDesc.Count > 1) || !G->ignore_msaa_depth_buffers) && !((pHackerTex->orig_desc.Width < G->mResolutionInfo.width * 0.95 || pHackerTex->orig_desc.Width > G->mResolutionInfo.width * 1.05) ||
+			(pHackerTex->orig_desc.Height < G->mResolutionInfo.height * 0.95 || pHackerTex->orig_desc.Height > G->mResolutionInfo.height * 1.05)));
+	/*case 2:
+		return pHackerTex->orig_desc.Width >= G->mResolutionInfo.width && pHackerTex->orig_desc.Height >= G->mResolutionInfo.height;*/
+	}
+	/*if (G->auto_detect_depth_buffer_source_mode == 0)
 		return (float)pHackerTex->orig_desc.Width / (float)pHackerTex->orig_desc.Height == (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (float)GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height;
 	return ((!(pHackerTex->orig_desc.SampleDesc.Count > 1) || !G->ignore_msaa_depth_buffers) && !((pHackerTex->orig_desc.Width < G->mResolutionInfo.width * 0.95 || pHackerTex->orig_desc.Width > G->mResolutionInfo.width * 1.05) ||
-		(pHackerTex->orig_desc.Height < G->mResolutionInfo.height * 0.95 || pHackerTex->orig_desc.Height > G->mResolutionInfo.height * 1.05)));
+		(pHackerTex->orig_desc.Height < G->mResolutionInfo.height * 0.95 || pHackerTex->orig_desc.Height > G->mResolutionInfo.height * 1.05)));*/
 }
 //void HackerDeviceDirectMode::CreateResolveViews(D3D11_TEXTURE2D_DESC* pDesc, ID3D11Texture2D* src, ID3D11Texture2D* dst, ID3D11ShaderResourceView** pMSAAResourceView, ID3D11UnorderedAccessView** pResolvedResourceView)
 //{
@@ -4174,11 +4213,11 @@ bool HackerDeviceDirectMode::PossibleGameResDepthStencilCreatedAspectRatio(UINT 
 {
 	bool ret = false;
 	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	if (!depth_buffer && Width / Height == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+	if (!depth_buffer && (float)Width / (float)Height == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 	{
 		bool foundExisting = false;
 		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
-			if (iter->first.y / iter->first.x == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+			if (iter->first.y / iter->first.x == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 			{
 				foundExisting = true;
 				if (Height >= iter->first.x && Width >= iter->first.y)

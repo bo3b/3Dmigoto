@@ -163,6 +163,7 @@ public:
 	//bool depth_buffer_resolved_by_game_this_frame;
 	bool depth_buffer_copied_by_game_this_frame;
 	bool depth_buffer_copied_this_frame;
+	bool depth_buffer_copied_this_frame_gameres;
 	bool depth_buffer_preserved_this_frame;
 	//bool depth_buffer_preserved;
 	//D3D11_TEXTURE2D_DESC tex_desc;
@@ -174,6 +175,9 @@ public:
 	//ID3D11ShaderResourceView *depth_buffer_resolved_shader_resource;
 	ID3D11Texture2D *depth_buffer_shader_resource;
 	ID3D11ShaderResourceView *depth_buffer_shader_resource_view;
+
+	ID3D11Texture2D* depth_buffer_shader_resource_gameres;
+	ID3D11ShaderResourceView* depth_buffer_shader_resource_view_gameres;
 
 	ID3D11ShaderResourceView *depth_buffer_to_resolve_shader_resource;
 	ID3D11Texture2D *depth_buffer_to_resolve;

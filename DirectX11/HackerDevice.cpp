@@ -3833,11 +3833,11 @@ bool HackerDevice::PossibleGameResDepthStencilCreatedAspectRatio(UINT Height, UI
 {
 	bool ret = false;
 	EnterCriticalSection(&G->mResolutionInfo.depthStencilSizesCS);
-	if (Width / Height == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+	if ((float)Width / (float)Height == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 	{
 		bool foundExisting = false;
 		for (auto iter = G->mResolutionInfo.depthStencilSizes.rbegin(); iter != G->mResolutionInfo.depthStencilSizes.rend(); ++iter) {
-			if (iter->first.y / iter->first.x == G->mResolutionInfo.lastSeenSwapChainWidth / G->mResolutionInfo.lastSeenSwapChainHeight)
+			if (iter->first.y / iter->first.x == (float)G->mResolutionInfo.lastSeenSwapChainWidth / (float)G->mResolutionInfo.lastSeenSwapChainHeight)
 			{
 				foundExisting = true;
 				if (Height >= iter->first.x && Width >= iter->first.y)

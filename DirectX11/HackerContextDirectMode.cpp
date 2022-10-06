@@ -787,7 +787,7 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 		}
 		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->possibleDepthBuffer)
 		{
-			if (!G->detect_depth_buffer_draw_state_filter || (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL && mHackerDeviceDM->depthFunc(depth_func) && game_res_viewport && (!mScissorEnabled || !partial_scissor) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_BACK)))
+			if (!G->detect_depth_buffer_draw_state_filter || (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL && mHackerDeviceDM->depthFunc(depth_func) && (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION || (game_res_viewport && (!mScissorEnabled || !partial_scissor))) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_BACK)))
 			{
 				depth_source_info* info;
 				//if (mHackerDeviceDM->GetHackerContext() == this || !G->repeat_command_list_depth_buffer_stats)
@@ -818,6 +818,7 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 				}
 				info->stats.drawcall_count += 1;
 				info->stats.vertices_count += _vertices;
+				info->viewports.emplace(std::make_pair(mViewport.Width, mViewport.Height));
 				if (mHackerDeviceDM->depth_buffer == mSetDepthStencilView->mHackerTexture2D)
 				{
 					if (info->last_depth_func != depth_func)
@@ -849,9 +850,9 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 			else if (mHackerDeviceDM->depth_buffer == mSetDepthStencilView->mHackerTexture2D)
 				this->mHackerDeviceDM->depth_buffer->depth_buffer_copied_by_game_this_frame = false;
 		}
-		if ((_vertices == 4 || _vertices == 6) && mHackerDeviceDM->preserve_depth_buffers && mSetDepthStencilView && mSetDepthStencilView->mHackerResource && mHackerDeviceDM->depth_buffer == mSetDepthStencilView->mHackerResource && mSetVertexShader && !mSetVertexShader->mVPosXYScaled && mSetPixelShader && ((mSetPixelShader->mDepthReg >= 0 && mSetPixelShader->mUniformDepth) || (mSetPixelShader->mDepthReg == -1 && mSetPixelShader->mUniformTargets && depth_enabled && depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL)))
+		if (game_res_viewport && (_vertices == 4 || _vertices == 6) && mHackerDeviceDM->preserve_depth_buffers && mSetDepthStencilView && mSetDepthStencilView->mHackerResource && mHackerDeviceDM->depth_buffer == mSetDepthStencilView->mHackerResource && mSetVertexShader && !mSetVertexShader->mVPosXYScaled && mSetPixelShader && ((mSetPixelShader->mDepthReg >= 0 && mSetPixelShader->mUniformDepth) || (mSetPixelShader->mDepthReg == -1 && mSetPixelShader->mUniformTargets && depth_enabled && depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL)))
 		{
-			LogInfo("db cleared in shared - %016I64x \n", mSetPixelShader->mHash);
+			LogInfo("db cleared in shader - %016I64x \n", mSetPixelShader->mHash);
 			PreserveDepthBuffer();
 		}
 	}
@@ -4567,6 +4568,8 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 					info = &depth_info[it->first];
 				info->stats.drawcall_count += it->second.stats.drawcall_count;
 				info->stats.vertices_count += it->second.stats.vertices_count;
+				for (auto v : it->second.viewports)
+					info->viewports.emplace(v);
 
 				if (mHackerDeviceDM->depth_buffer == it->first)
 				{
