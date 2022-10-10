@@ -660,77 +660,7 @@ bool HackerDeviceDirectMode::IsPossibleDepthBuffer(HackerTexture2D* pHackerTex)
 //	}
 //	ResolveTex2D(pResolveShader, pMSAAResourceView, pResolvedResourceView, pDesc->Width, pDesc->Height);
 //}
-void HackerDeviceDirectMode::ResolveTex2DAvg(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView)
-{
-	ID3D11ComputeShader* pResolveShader = nullptr;
-	int components = NumComponents(pDesc->Format);
-	if (pDesc->ArraySize > 1)
-	{
-		switch (components)
-		{
-		case 3:
-			pResolveShader = mResolveShaderArrayAvg3;
-			break;
-		case 2:
-			pResolveShader = mResolveShaderArrayAvg2;
-			break;
-		case 1:
-			pResolveShader = mResolveShaderArrayAvg;
-			break;
-		default:
-			pResolveShader = mResolveShaderArrayAvg4;
-			break;
-		}
-	}
-	else {
-		switch (components)
-		{
-		case 3:
-			pResolveShader = mResolveShaderAvg3;
-			break;
-		case 2:
-			pResolveShader = mResolveShaderAvg2;
-			break;
-		case 1:
-			pResolveShader = mResolveShaderAvg;
-			break;
-		default:
-			pResolveShader = mResolveShaderAvg4;
-			break;
-		}
-	}
-	ResolveTex2D(pResolveShader, pMSAAResourceView, pResolvedResourceView, pDesc->Width, pDesc->Height);
-}
-void HackerDeviceDirectMode::ResolveTex2D(ID3D11ComputeShader *pResolveShader, ID3D11ShaderResourceView * pMSAAResourceView, ID3D11UnorderedAccessView *pResolvedResourceView, int width, int height)
-{
-	LogDebug("  resolve resource \n");
-	ID3D11ClassInstance* instances[256];
-	UINT num_instances = 0;
-	ID3D11ComputeShader *saved_cs = nullptr;
-	ID3D11ShaderResourceView *saved_input = nullptr;
-	ID3D11UnorderedAccessView *saved_output = nullptr;
-	//UINT UAVInitialCounts = -1;
-	GetPassThroughOrigContext1()->CSGetShader(&saved_cs, instances, &num_instances);
-	GetPassThroughOrigContext1()->CSGetShaderResources(127, 1, &saved_input);
-	GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_output);
-	GetPassThroughOrigContext1()->CSSetShader(pResolveShader, nullptr, 0);
-	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &pMSAAResourceView);
-	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pResolvedResourceView, nullptr);
-	GetPassThroughOrigContext1()->Dispatch((UINT)ceil((float)width / 16.0f), (UINT)ceil((float)height / 16.0f), 1);
-	GetPassThroughOrigContext1()->CSSetShader(saved_cs, instances, num_instances);
-	GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &saved_input);
-	GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_output, (UINT*)mHackerContextDM->uav_initial_counts.data());
-	if (saved_input)
-		saved_input->Release();
-	if (saved_output)
-		saved_output->Release();
-	if (saved_cs)
-		saved_cs->Release();
-	for (UINT i = 0; i < num_instances; i++) {
-		if (instances[i])
-			instances[i]->Release();
-	}
-}
+
 static bool shader_variable_is_matrix(D3D_SHADER_VARIABLE_CLASS shader_variable_class)
 {
 	switch (shader_variable_class)

@@ -199,241 +199,8 @@ void HackerTexture2D::depthBufferCleanUp()
 }
 void HackerTexture2D::GetDepthBufferResource(ID3D11Resource** ppResource)
 {
-	ID3D11Resource* pResource;
-	HRESULT hr;
-	if (!depth_buffer_shader_resource_view)
+	if (!depth_buffer_shader_resource_view || orig_desc.Width < G->mResolutionInfo.width || orig_desc.Height < G->mResolutionInfo.height)
 		return;
-	/*if (depth_buffer_copied_by_game_this_frame)
-	{
-		LogDebug("  depth_buffer_copied_by_game_this_frame\n");
-		if (depth_buffer_copied_by_game_shader_resource)
-		{
-			LogDebug("  depth_buffer_copied_by_game_shader_resource\n");
-			*ppResourceView = depth_buffer_copied_by_game_shader_resource;
-		}
-		else if (last_depth_buffer_copied_by_game_shader_resource)
-		{
-			LogDebug("  last_depth_buffer_copied_by_game_shader_resource\n");
-			last_depth_buffer_copied_by_game_shader_resource->GetResource(&pResource);
-			if (pResource == depth_buffer_copied_by_game) {
-				depth_buffer_copied_by_game_shader_resource = last_depth_buffer_copied_by_game_shader_resource;
-				if (!hacker_depth_buffer_copied_by_game_shader_resource)
-					hacker_depth_buffer_copied_by_game_shader_resource = new HackerShaderResourceView(depth_buffer_copied_by_game_shader_resource, mHackerDevice, nullptr, nullptr, nullptr);
-				*ppResource = depth_buffer_copied_by_game;
-				*ppResourceView = hacker_depth_buffer_copied_by_game_shader_resource;
-			}
-			else {
-				hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_copied_by_game, &shader_res_desc, &depth_buffer_copied_by_game_shader_resource);
-				if (FAILED(hr))
-					LogDebug("  CreateShaderResourceView failed - %i\n", hr);
-				if (hacker_depth_buffer_copied_by_game_shader_resource)
-					hacker_depth_buffer_copied_by_game_shader_resource->Release();
-				else
-					last_depth_buffer_copied_by_game_shader_resource->Release();
-				last_depth_buffer_copied_by_game_shader_resource = depth_buffer_copied_by_game_shader_resource;
-				if (!hacker_depth_buffer_copied_by_game_shader_resource)
-					hacker_depth_buffer_copied_by_game_shader_resource = new HackerShaderResourceView(depth_buffer_copied_by_game_shader_resource, mHackerDevice, nullptr, nullptr, nullptr);
-				*ppResource = depth_buffer_copied_by_game;
-				*ppResourceView = hacker_depth_buffer_copied_by_game_shader_resource;
-			}
-			pResource->Release();
-		}
-		else
-		{
-			hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_copied_by_game, &shader_res_desc, &depth_buffer_copied_by_game_shader_resource);
-			if (FAILED(hr))
-				LogDebug("  CreateShaderResourceView failed - %i\n", hr);
-			else
-				mHackerDevice->migotoResourceCount++;
-			last_depth_buffer_copied_by_game_shader_resource = depth_buffer_copied_by_game_shader_resource;
-			if (!hacker_depth_buffer_copied_by_game_shader_resource)
-				hacker_depth_buffer_copied_by_game_shader_resource = new HackerShaderResourceView(depth_buffer_copied_by_game_shader_resource, mHackerDevice, nullptr, nullptr, nullptr);
-			*ppResource = depth_buffer_copied_by_game;
-			*ppResourceView = hacker_depth_buffer_copied_by_game_shader_resource;
-		}
-		return;
-	}*/
-	if (depth_buffer_copied_this_frame)
-	{
-		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
-		{
-			if (!depth_buffer_copied_this_frame_gameres)
-			{
-				if (depth_buffer_shader_resource_gameres)
-				{
-					D3D11_TEXTURE2D_DESC tex2DDesc;
-					depth_buffer_shader_resource_gameres->GetDesc(&tex2DDesc);
-					if (tex2DDesc.Width != G->mResolutionInfo.width || tex2DDesc.Height != G->mResolutionInfo.height)
-					{
-						depth_buffer_shader_resource_gameres->Release();
-						depth_buffer_shader_resource_gameres = nullptr;
-						mHackerDevice->migotoResourceCount--;
-						if (depth_buffer_shader_resource_view_gameres)
-						{
-							depth_buffer_shader_resource_view_gameres->Release();
-							depth_buffer_shader_resource_view_gameres = nullptr;
-							mHackerDevice->migotoResourceCount--;
-						}
-					}
-				}
-				if (!depth_buffer_shader_resource_gameres)
-				{
-					D3D11_TEXTURE2D_DESC tex2DDesc;
-					depth_buffer_shader_resource->GetDesc(&tex2DDesc);
-					tex2DDesc.Width = G->mResolutionInfo.width;
-					tex2DDesc.Height = G->mResolutionInfo.height;
-					HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&tex2DDesc, nullptr, &depth_buffer_shader_resource_gameres);
-					if (!FAILED(hr))
-						mHackerDevice->migotoResourceCount++;
-					else
-						LogDebug("Failed to create depth_buffer_shader_resource_gameres - %i \n", hr);
-				}
-				if (depth_buffer_shader_resource_gameres && !depth_buffer_shader_resource_view_gameres)
-				{
-					D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
-					depth_buffer_shader_resource_view->GetDesc(&srvDesc);
-					HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_shader_resource_gameres, &srvDesc, &depth_buffer_shader_resource_view_gameres);
-					if (!FAILED(hr))
-						mHackerDevice->migotoResourceCount++;
-					else
-						LogDebug("Failed to create depth_buffer_shader_resource_view_gameres - %i \n", hr);
-				}
-				if (depth_buffer_shader_resource_gameres && depth_buffer_shader_resource_view_gameres)
-				{
-					D3D11_BOX src;
-					src.left = 0;
-					src.right = G->mResolutionInfo.width;
-					src.top = 0;
-					src.bottom = G->mResolutionInfo.height;
-					src.front = 0;
-					src.back = 1;
-					ID3D11Resource* pDstResource;
-					depth_buffer_shader_resource_view->GetResource(&pDstResource);
-					mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 0, 0, 0, 0, pDstResource, 0, &src);
-					mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 1, 0, 0, 0, pDstResource, 1, &src);
-					*ppResource = depth_buffer_shader_resource_gameres;
-					pDstResource->Release();
-					depth_buffer_copied_this_frame_gameres = true;
-					return;
-				}
-			}
-			else 
-			{
-				*ppResource = depth_buffer_shader_resource_gameres;
-				return;
-			}
-		}
-
-		ID3D11Resource* pDstResource;
-		depth_buffer_shader_resource_view->GetResource(&pDstResource);
-		*ppResource = pDstResource;
-		/*if (!hacker_depth_buffer_shader_resource_view)
-			hacker_depth_buffer_shader_resource_view = new HackerShaderResourceView(depth_buffer_shader_resource_view, mHackerDevice, nullptr, nullptr, nullptr);
-		*ppResourceView = hacker_depth_buffer_shader_resource_view;*/
-		pDstResource->Release();
-		return;
-	}
-	if (orig_desc.SampleDesc.Count > 1 && depth_buffer_to_resolve)
-	{
-		LogInfo("  depth_buffer_multisampled\n");
-		LogInfo("  depth_buffer resolve\n");
-		if (!depth_buffer_preserved_this_frame)
-		{
-			mHackerDevice->GetPassThroughOrigContext1()->CopyResource(depth_buffer_to_resolve, mOrigTexture2D);
-		}
-		D3D11_COMPARISON_FUNC func = mHackerDevice->_depthFunc;
-		D3D11_TEXTURE2D_DESC desc;
-		mOrigTexture2D->GetDesc(&desc);
-		//if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-		//	mHackerDevice->ResolveTex2DMax(&desc, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view);
-		//else
-		//	mHackerDevice->ResolveTex2DMin(&desc, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view);
-		if (desc.ArraySize > 1)
-		{
-			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
-			else
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
-		}
-		else {
-			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
-			else
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
-		}
-		depth_buffer_copied_this_frame = true;
-		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
-		{
-			if (depth_buffer_shader_resource_gameres)
-			{
-				D3D11_TEXTURE2D_DESC tex2DDesc;
-				depth_buffer_shader_resource_gameres->GetDesc(&tex2DDesc);
-				if (tex2DDesc.Width != G->mResolutionInfo.width || tex2DDesc.Height != G->mResolutionInfo.height)
-				{
-					depth_buffer_shader_resource_gameres->Release();
-					depth_buffer_shader_resource_gameres = nullptr;
-					mHackerDevice->migotoResourceCount--;
-					if (depth_buffer_shader_resource_view_gameres)
-					{
-						depth_buffer_shader_resource_view_gameres->Release();
-						depth_buffer_shader_resource_view_gameres = nullptr;
-						mHackerDevice->migotoResourceCount--;
-					}
-				}
-			}
-			if (!depth_buffer_shader_resource_gameres)
-			{
-				D3D11_TEXTURE2D_DESC tex2DDesc;
-				depth_buffer_shader_resource->GetDesc(&tex2DDesc);
-				tex2DDesc.Width = G->mResolutionInfo.width;
-				tex2DDesc.Height = G->mResolutionInfo.height;
-				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&tex2DDesc, nullptr, &depth_buffer_shader_resource_gameres);
-				if (!FAILED(hr))
-					mHackerDevice->migotoResourceCount++;
-				else
-					LogDebug("Failed to create depth_buffer_shader_resource_gameres - %i \n", hr);
-			}
-			if (depth_buffer_shader_resource_gameres && !depth_buffer_shader_resource_view_gameres)
-			{
-				D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
-				depth_buffer_shader_resource_view->GetDesc(&srvDesc);
-				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_shader_resource_gameres, &srvDesc, &depth_buffer_shader_resource_view_gameres);
-				if (!FAILED(hr))
-					mHackerDevice->migotoResourceCount++;
-				else
-					LogDebug("Failed to create depth_buffer_shader_resource_view_gameres - %i \n", hr);
-			}
-			if (depth_buffer_shader_resource_gameres && depth_buffer_shader_resource_view_gameres)
-			{
-				D3D11_BOX src;
-				src.left = 0;
-				src.right = G->mResolutionInfo.width;
-				src.top = 0;
-				src.bottom = G->mResolutionInfo.height;
-				src.front = 0;
-				src.back = 1;
-				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 0, 0, 0, 0, depth_buffer_shader_resource, 0, &src);
-				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 1, 0, 0, 0, depth_buffer_shader_resource, 1, &src);
-				*ppResource = depth_buffer_shader_resource_gameres;
-				depth_buffer_copied_this_frame_gameres = true;
-			}
-			else
-				*ppResource = depth_buffer_resolved;
-		}
-		else
-			*ppResource = depth_buffer_resolved;
-		
-		//if (!hacker_depth_buffer_shader_resource_view)
-		//	hacker_depth_buffer_shader_resource_view = new HackerShaderResourceView(depth_buffer_shader_resource_view, mHackerDevice, nullptr, nullptr, nullptr);
-		//*ppResourceView = hacker_depth_buffer_shader_resource_view;
-		return;
-	}
-	LogInfo("  depth_buffer copy\n");
-	ID3D11Resource* pDstResource;
-	depth_buffer_shader_resource_view->GetResource(&pDstResource);
-	mHackerDevice->GetPassThroughOrigContext1()->CopyResource(pDstResource, mOrigTexture2D);
-	depth_buffer_copied_this_frame = true;
-
 	if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
 	{
 		if (depth_buffer_shader_resource_gameres)
@@ -451,6 +218,10 @@ void HackerTexture2D::GetDepthBufferResource(ID3D11Resource** ppResource)
 					depth_buffer_shader_resource_view_gameres = nullptr;
 					mHackerDevice->migotoResourceCount--;
 				}
+			}
+			else {
+				*ppResource = depth_buffer_shader_resource_gameres;
+				return;
 			}
 		}
 		if (!depth_buffer_shader_resource_gameres)
@@ -484,26 +255,25 @@ void HackerTexture2D::GetDepthBufferResource(ID3D11Resource** ppResource)
 			src.bottom = G->mResolutionInfo.height;
 			src.front = 0;
 			src.back = 1;
+			ID3D11Resource* pDstResource;
+			depth_buffer_shader_resource_view->GetResource(&pDstResource);
 			mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 0, 0, 0, 0, pDstResource, 0, &src);
 			mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 1, 0, 0, 0, pDstResource, 1, &src);
 			*ppResource = depth_buffer_shader_resource_gameres;
 			pDstResource->Release();
-			depth_buffer_copied_this_frame_gameres = true;
 			return;
 		}
 	}
-
-	*ppResource = pDstResource;
-	/*if (!hacker_depth_buffer_shader_resource_view)
-		hacker_depth_buffer_shader_resource_view = new HackerShaderResourceView(depth_buffer_shader_resource_view, mHackerDevice, nullptr, nullptr, nullptr);
-	*ppResourceView = hacker_depth_buffer_shader_resource_view;*/
-	pDstResource->Release();
+	ID3D11Resource* pResource = nullptr;
+	depth_buffer_shader_resource_view->GetResource(&pResource);
+	*ppResource = pResource;
+	pResource->Release();
 }
 void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceView)
 {
 	ID3D11Resource *pResource;
 	HRESULT hr;
-	if (!depth_buffer_shader_resource_view)
+	if (!depth_buffer_shader_resource_view || orig_desc.Width < G->mResolutionInfo.width || orig_desc.Height < G->mResolutionInfo.height)
 		return;
 	if (depth_buffer_copied_by_game_this_frame)
 	{
@@ -616,39 +386,29 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 		*ppResourceView = depth_buffer_shader_resource_view;
 		return;
 	}
-	//ID3D11Resource *pSrcResource;
 	if (orig_desc.SampleDesc.Count > 1 && depth_buffer_to_resolve)
 	{
 		LogInfo("  depth_buffer_multisampled\n");
 		LogInfo("  depth_buffer resolve\n");
 		if (!depth_buffer_preserved_this_frame)
 		{
-			//GetResource(&pSrcResource);
 			mHackerDevice->GetPassThroughOrigContext1()->CopyResource(depth_buffer_to_resolve, mOrigTexture2D);
-			//pSrcResource->Release();
 		}
-		D3D11_COMPARISON_FUNC func = mHackerDevice->_depthFunc;// depth_func();
-		//D3D11_DEPTH_STENCIL_VIEW_DESC desc;
-		//mOrigDepthStencilView->GetDesc(&desc);
+		D3D11_COMPARISON_FUNC func = mHackerDevice->_depthFunc;
 		D3D11_TEXTURE2D_DESC desc;
 		mOrigTexture2D->GetDesc(&desc);
-		//if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-		//	mHackerDevice->ResolveTex2DMax(&desc, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view);
-		//else
-		//	mHackerDevice->ResolveTex2DMin(&desc, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view);
-
 		if (desc.ArraySize > 1)
 		{
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 		else {
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				mHackerDevice->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 		depth_buffer_copied_this_frame = true;
 		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
@@ -714,12 +474,9 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 	LogInfo("  depth_buffer copy\n");
 	depth_buffer_copied_this_frame = true;
 	ID3D11Resource* pDstResource;
-	//mOrigDepthStencilView->GetResource(&pSrcResource);
 	depth_buffer_shader_resource_view->GetResource(&pDstResource);
-	//LogDebug("blah1 -%p, %p, %p \n", mHackerDevice->GetPassThroughOrigContext1(), pDstResource, mOrigTexture2D);
 	mHackerDevice->GetPassThroughOrigContext1()->CopyResource(pDstResource, mOrigTexture2D);
-	//LogDebug("blah2 \n");
-
+	
 	if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
 	{
 		if (depth_buffer_shader_resource_gameres)
@@ -780,7 +537,6 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 		}
 	}
 	*ppResourceView = depth_buffer_shader_resource_view;
-	//pSrcResource->Release();
 	pDstResource->Release();
 }
 //void HackerTexture2D::GetDepthBufferSRV(HackerShaderResourceView** ppResourceView)
@@ -1039,65 +795,159 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 //	//(*ppResourceView)->AddRef();
 //	////pSrcResource->Release();
 //}
-void HackerTexture2D::PreserveDepthBuffer(HackerContext *pContext)
+void HackerTexture2D::PreserveDepthBuffer(HackerContextDirectMode *pContext)
 {
 	if (!mHackerDevice->afrSpecific)
 		return;
+	if (!depth_buffer_shader_resource_view || orig_desc.Width < G->mResolutionInfo.width || orig_desc.Height < G->mResolutionInfo.height)
+		return;
 	LogDebug("  PreserveDepthBuffer\n");
 	depth_buffer_preserved_this_frame = true;
-	ID3D11Resource *pDstResource;
-	//ID3D11Resource *pSrcResource;
-	//mOrigDepthStencilView->GetResource(&pSrcResource);
+	depth_buffer_copied_this_frame = true;
 	if (orig_desc.SampleDesc.Count > 1)
-		pDstResource = depth_buffer_to_resolve;
+	{
+		LogInfo("  depth_buffer_multisampled\n");
+		LogInfo("  depth_buffer resolve\n");
+		pContext->GetActualPassThroughOrigContext1()->CopyResource(depth_buffer_to_resolve, mOrigTexture2D);
+		D3D11_COMPARISON_FUNC func = mHackerDevice->_depthFunc;
+		D3D11_TEXTURE2D_DESC desc;
+		mOrigTexture2D->GetDesc(&desc);
+		if (desc.ArraySize > 1)
+		{
+			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
+				pContext->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+			else
+				pContext->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+		}
+		else {
+			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
+				pContext->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+			else
+				pContext->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+		}
+
+		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
+		{
+			if (depth_buffer_shader_resource_gameres)
+			{
+				D3D11_TEXTURE2D_DESC tex2DDesc;
+				depth_buffer_shader_resource_gameres->GetDesc(&tex2DDesc);
+				if (tex2DDesc.Width != G->mResolutionInfo.width || tex2DDesc.Height != G->mResolutionInfo.height)
+				{
+					depth_buffer_shader_resource_gameres->Release();
+					depth_buffer_shader_resource_gameres = nullptr;
+					mHackerDevice->migotoResourceCount--;
+					if (depth_buffer_shader_resource_view_gameres)
+					{
+						depth_buffer_shader_resource_view_gameres->Release();
+						depth_buffer_shader_resource_view_gameres = nullptr;
+						mHackerDevice->migotoResourceCount--;
+					}
+				}
+			}
+			if (!depth_buffer_shader_resource_gameres)
+			{
+				D3D11_TEXTURE2D_DESC tex2DDesc;
+				depth_buffer_shader_resource->GetDesc(&tex2DDesc);
+				tex2DDesc.Width = G->mResolutionInfo.width;
+				tex2DDesc.Height = G->mResolutionInfo.height;
+				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&tex2DDesc, nullptr, &depth_buffer_shader_resource_gameres);
+				if (!FAILED(hr))
+					mHackerDevice->migotoResourceCount++;
+				else
+					LogDebug("Failed to create depth_buffer_shader_resource_gameres - %i \n", hr);
+			}
+			if (depth_buffer_shader_resource_gameres && !depth_buffer_shader_resource_view_gameres)
+			{
+				D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
+				depth_buffer_shader_resource_view->GetDesc(&srvDesc);
+				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_shader_resource_gameres, &srvDesc, &depth_buffer_shader_resource_view_gameres);
+				if (!FAILED(hr))
+					mHackerDevice->migotoResourceCount++;
+				else
+					LogDebug("Failed to create depth_buffer_shader_resource_view_gameres - %i \n", hr);
+			}
+			if (depth_buffer_shader_resource_gameres && depth_buffer_shader_resource_view_gameres)
+			{
+				D3D11_BOX src;
+				src.left = 0;
+				src.right = G->mResolutionInfo.width;
+				src.top = 0;
+				src.bottom = G->mResolutionInfo.height;
+				src.front = 0;
+				src.back = 1;
+				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 0, 0, 0, 0, depth_buffer_shader_resource, 0, &src);
+				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 1, 0, 0, 0, depth_buffer_shader_resource, 1, &src);
+				depth_buffer_copied_this_frame_gameres = true;
+			}
+		}
+	}
 	else
 	{
+		ID3D11Resource* pDstResource = nullptr;
 		depth_buffer_shader_resource_view->GetResource(&pDstResource);
-		depth_buffer_copied_this_frame = true;
 		pDstResource->Release();
-	}
-	/*OMState state;
-	save_om_state(pContext->GetPassThroughOrigContext1(), &state);
-	ID3D11RenderTargetView * renderTargetViewArrayTQ[1] = { nullptr };
-	pContext->GetPassThroughOrigContext1()->OMSetRenderTargets(1, renderTargetViewArrayTQ, nullptr);*/
+		pContext->GetActualPassThroughOrigContext1()->CopyResource(pDstResource, mOrigTexture2D);
 
-	pContext->GetActualPassThroughOrigContext1()->CopyResource(pDstResource, mOrigTexture2D);
-	//	restore_om_state(pContext->GetPassThroughOrigContext1(), &state);
-		//pSrcResource->Release();
-		//ID3D11Resource *pSrcResource;
-		//depth_buffer_shader_resource->GetResource(&pDstResource);
-		//ID3D11Resource *pDstResource;
-		//ID3D11Resource *pSrcResource;
-		//depth_buffer_shader_resource->GetResource(&pDstResource);
-		//if (depth_buffer_multisampled)
-		//{
-		//	if (depth_buffer_resolved_by_game_this_frame)
-		//	{
-		//		mHackerDevice->GetPassThroughOrigContext1()->CopyResource(pDstResource, depth_buffer_resolved_by_game);
-		//		depth_buffer_copied_this_frame = true;
-		//	}
-		//	else {
-		//		//mOrigDepthStencilView->GetResource(&pSrcResource);
-		//		//D3D11_TEXTURE2D_DESC desc;
-		//		//reinterpret_cast<ID3D11Texture2D*>(depth_buffer_resolved)->GetDesc(&desc);
-		//		//mHackerDevice->GetPassThroughOrigContext1()->ResolveSubresource(depth_buffer_resolved, 0, pSrcResource, 0, desc.Format);
-		//		//mHackerDevice->GetPassThroughOrigContext1()->CopyResource(pDstResource, depth_buffer_resolved);
-		//		//depth_buffer_copied_this_frame = true;
-		//		//pSrcResource->Release();
-		//		if (last_depth_func == D3D11_COMPARISON_GREATER || last_depth_func == D3D11_COMPARISON_GREATER_EQUAL)
-		//			mHackerDevice->ResolveResource(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, &depth_buffer_resolved_unordered_access_view);
-		//		else
-		//			mHackerDevice->ResolveResource(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, &depth_buffer_resolved_unordered_access_view);
-		//		depth_buffer_copied_this_frame = true;
-		//	}
-		//}
-		//else {
-		//	mOrigDepthStencilView->GetResource(&pSrcResource);
-		//	mHackerDevice->GetPassThroughOrigContext1()->CopyResource(pDstResource, pSrcResource);
-		//	depth_buffer_copied_this_frame = true;
-		//	pSrcResource->Release();
-		//}
-		//pDstResource->Release();
+		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
+		{
+			if (depth_buffer_shader_resource_gameres)
+			{
+				D3D11_TEXTURE2D_DESC tex2DDesc;
+				depth_buffer_shader_resource_gameres->GetDesc(&tex2DDesc);
+				if (tex2DDesc.Width != G->mResolutionInfo.width || tex2DDesc.Height != G->mResolutionInfo.height)
+				{
+					depth_buffer_shader_resource_gameres->Release();
+					depth_buffer_shader_resource_gameres = nullptr;
+					mHackerDevice->migotoResourceCount--;
+					if (depth_buffer_shader_resource_view_gameres)
+					{
+						depth_buffer_shader_resource_view_gameres->Release();
+						depth_buffer_shader_resource_view_gameres = nullptr;
+						mHackerDevice->migotoResourceCount--;
+					}
+				}
+			}
+
+			if (!depth_buffer_shader_resource_gameres)
+			{
+				D3D11_TEXTURE2D_DESC tex2DDesc;
+				depth_buffer_shader_resource->GetDesc(&tex2DDesc);
+				tex2DDesc.Width = G->mResolutionInfo.width;
+				tex2DDesc.Height = G->mResolutionInfo.height;
+				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&tex2DDesc, nullptr, &depth_buffer_shader_resource_gameres);
+				if (!FAILED(hr))
+					mHackerDevice->migotoResourceCount++;
+				else
+					LogDebug("Failed to create depth_buffer_shader_resource_gameres - %i \n", hr);
+			}
+			if (depth_buffer_shader_resource_gameres && !depth_buffer_shader_resource_view_gameres)
+			{
+				D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
+				depth_buffer_shader_resource_view->GetDesc(&srvDesc);
+				HRESULT hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateShaderResourceView(depth_buffer_shader_resource_gameres, &srvDesc, &depth_buffer_shader_resource_view_gameres);
+				if (!FAILED(hr))
+					mHackerDevice->migotoResourceCount++;
+				else
+					LogDebug("Failed to create depth_buffer_shader_resource_view_gameres - %i \n", hr);
+			}
+			if (depth_buffer_shader_resource_gameres && depth_buffer_shader_resource_view_gameres)
+			{
+				D3D11_BOX src;
+				src.left = 0;
+				src.right = G->mResolutionInfo.width;
+				src.top = 0;
+				src.bottom = G->mResolutionInfo.height;
+				src.front = 0;
+				src.back = 1;
+				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 0, 0, 0, 0, pDstResource, 0, &src);
+				mHackerDevice->GetPassThroughOrigContext1()->CopySubresourceRegion(depth_buffer_shader_resource_gameres, 1, 0, 0, 0, pDstResource, 1, &src);
+				pDstResource->Release();
+				depth_buffer_copied_this_frame_gameres = true;
+				return;
+			}
+		}
+	}
 }
 //void HackerTexture2D::Bound()
 //{

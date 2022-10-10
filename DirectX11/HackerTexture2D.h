@@ -204,7 +204,7 @@ public:
 	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView **ppResourceView, ID3D11Texture2D **ppTexture);
 	//void GetDepthBufferViewAndResourceWrapper(HackerShaderResourceView** ppResourceView, HackerTexture2D** ppTexture);
 	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView** ppResourceView, ID3D11Resource** ppTexture);
-	void PreserveDepthBuffer(HackerContext *pContext);
+	void PreserveDepthBuffer(HackerContextDirectMode *pContext);
 
 };
 

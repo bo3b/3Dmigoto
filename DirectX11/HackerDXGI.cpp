@@ -1455,6 +1455,8 @@ void HackerSwapChainDirectMode::FrameActions()
 
 		if (!G->dm_auto_convergence_post_present)
 			Autoconvergence();
+		else if (mHackerDeviceDM->depth_buffer && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame)
+			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext());
 		//if (G->dm_hud_detection > 0 && mHackerDeviceDM->matrix_buffer_copied_this_frame)
 		//{
 		//	D3D11_MAPPED_SUBRESOURCE mapped;
@@ -2144,6 +2146,8 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		    }
 		    restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 		}
+		else if (mHackerDeviceDM->depth_buffer && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame)
+			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext());
 		UpdateStereoParams();
 
 		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;

@@ -785,8 +785,6 @@ public:
 	//void CreateResolveViews(D3D11_TEXTURE2D_DESC* pDesc, ID3D11Texture2D* src, ID3D11Texture2D* dst, ID3D11ShaderResourceView** pMSAAResourceView, ID3D11UnorderedAccessView** pResolvedResourceView);
 	//void ResolveTex2DMin(D3D11_TEXTURE2D_DESC *pDesc,  ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView);
 	//void ResolveTex2DMax(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView);
-	void ResolveTex2DAvg(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView);
-	void ResolveTex2D(ID3D11ComputeShader *pResolveShader, ID3D11ShaderResourceView * pMSAAResourceView, ID3D11UnorderedAccessView *pResolvedResourceView, int width, int height);
 
 	ID3D11Buffer *matrix_copied_buffer_info;
 	bool matrix_copied_buffer_dp4;
