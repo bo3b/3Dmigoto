@@ -67,7 +67,8 @@ struct depth_source_info
 	draw_stats stats;
 	D3D11_COMPARISON_FUNC last_depth_func = D3D11_COMPARISON_LESS;
 	std::unordered_map<D3D11_COMPARISON_FUNC, draw_stats> multiple_depth_funcs;
-	std::set<std::pair<FLOAT, FLOAT>> viewports;
+	D3DRECT dirty_viewport;
+	//std::set<std::pair<FLOAT, FLOAT>> viewports;
 	//std::vector<draw_stats> clears;
 };
 struct CommandListStats

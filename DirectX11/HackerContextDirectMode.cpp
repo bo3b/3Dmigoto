@@ -785,9 +785,9 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 			pStats->vertices_count += _vertices;
 			LeaveCriticalSection(&mHackerDeviceDM->stats_cs);
 		}
-		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->possibleDepthBuffer)
+		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->possibleDepthBuffer && mViewport.Width / mViewport.Height == (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height)
 		{
-			if (!G->detect_depth_buffer_draw_state_filter || (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL && mHackerDeviceDM->depthFunc(depth_func) && (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION || (game_res_viewport && (!mScissorEnabled || !partial_scissor))) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_BACK)))
+			if (!G->detect_depth_buffer_draw_state_filter || (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL && mHackerDeviceDM->depthFunc(depth_func) && (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION || game_res_viewport) && (!mScissorEnabled || !partial_scissor) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_BACK)))
 			{
 				depth_source_info* info;
 				//if (mHackerDeviceDM->GetHackerContext() == this || !G->repeat_command_list_depth_buffer_stats)
@@ -818,7 +818,15 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 				}
 				info->stats.drawcall_count += 1;
 				info->stats.vertices_count += _vertices;
-				info->viewports.emplace(std::make_pair(mViewport.Width, mViewport.Height));
+				if (info->dirty_viewport.x1 > mViewport.TopLeftX)
+					info->dirty_viewport.x1 = mViewport.TopLeftX;
+				if (info->dirty_viewport.x2 < mViewport.TopLeftX + mViewport.Width)
+					info->dirty_viewport.x2 = mViewport.TopLeftX + mViewport.Width;
+				if (info->dirty_viewport.y1 > mViewport.TopLeftY)
+					info->dirty_viewport.y1 = mViewport.TopLeftY;
+				if (info->dirty_viewport.y2 < mViewport.TopLeftY + mViewport.Height)
+					info->dirty_viewport.y2 = mViewport.TopLeftY + mViewport.Height;
+				//info->viewports.emplace(std::make_pair(mViewport.Width, mViewport.Height));
 				if (mHackerDeviceDM->depth_buffer == mSetDepthStencilView->mHackerTexture2D)
 				{
 					if (info->last_depth_func != depth_func)
@@ -4568,8 +4576,16 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 					info = &depth_info[it->first];
 				info->stats.drawcall_count += it->second.stats.drawcall_count;
 				info->stats.vertices_count += it->second.stats.vertices_count;
-				for (auto v : it->second.viewports)
-					info->viewports.emplace(v);
+				//for (auto v : it->second.viewports)
+					//info->viewports.emplace(v);
+				if (info->dirty_viewport.x1 > it->second.dirty_viewport.x1)
+					info->dirty_viewport.x1 = it->second.dirty_viewport.x1;
+				if (info->dirty_viewport.x2 < it->second.dirty_viewport.x2)
+					info->dirty_viewport.x2 = it->second.dirty_viewport.x2;
+				if (info->dirty_viewport.y1 > it->second.dirty_viewport.y1)
+					info->dirty_viewport.y1 = it->second.dirty_viewport.y1;
+				if (info->dirty_viewport.y2 < it->second.dirty_viewport.y2)
+					info->dirty_viewport.y2 = it->second.dirty_viewport.y2;
 
 				if (mHackerDeviceDM->depth_buffer == it->first)
 				{
@@ -6288,7 +6304,7 @@ void HackerContextDirectMode::ResolveTex2DAvg(D3D11_TEXTURE2D_DESC* pDesc, ID3D1
 }
 void HackerContextDirectMode::ResolveTex2D(ID3D11ComputeShader* pResolveShader, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView, int width, int height)
 {
-	LogDebug("  resolve resource \n");
+	LogDebug("  resolve resource width - %i, height - %i \n", width, height);
 	ID3D11ClassInstance* instances[256];
 	UINT num_instances = 0;
 	ID3D11ComputeShader* saved_cs = nullptr;

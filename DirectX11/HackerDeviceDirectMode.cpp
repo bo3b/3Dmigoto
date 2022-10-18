@@ -134,7 +134,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 		HackerTexture2D *best_match = nullptr;
 		depth_source_info *best_info = nullptr;
 		
-		if (depth_sources.size() == 1)
+		if (depth_sources.size() == 1 && depth_sources[0]->depth_info.stats.vertices_count > 2000)
 		{
 			best_match = depth_sources[0];
 			best_info = &depth_sources[0]->depth_info;
@@ -146,20 +146,20 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				HackerTexture2D* depth_source = (*it);
 				depth_source_info* depth_info = &depth_source->depth_info;
 				LogInfo("  depth_source - %p, depth_info->stats.vertices_count - %i, depth_info->stats.drawcall_count - %i \n", depth_source, depth_info->stats.vertices_count, depth_info->stats.drawcall_count);
-				if (depth_info->stats.drawcall_count == 0)
+				if (depth_info->stats.drawcall_count == 0 || depth_info->stats.vertices_count <= 2000)
 					continue;
 				if (!best_info || (depth_info->stats.vertices_count * (1.2f - float(depth_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)) >= (best_info->stats.vertices_count * (1.2f - float(best_info->stats.drawcall_count) / mHackerContextDM->stats.drawcall_count)))
 				{
 					if (best_info) {
 						best_info->stats.drawcall_count = best_info->stats.vertices_count = 0;
-						best_info->viewports.clear();
+						best_info->dirty_viewport = D3DRECT{ 0, 0, 0, 0 };
 					}
 					best_match = depth_source;
 					best_info = depth_info;
 				}
 				else {
 					depth_info->stats.drawcall_count = depth_info->stats.vertices_count = 0;
-					depth_info->viewports.clear();
+					depth_info->dirty_viewport = D3DRECT{ 0, 0, 0, 0 };
 				}
 			}
 		}
@@ -172,7 +172,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				//FLOAT width = 0;
 				//FLOAT height = 0;
 				//UINT most_used_viewport = 0;
-				LogInfo(" viewports size - %i \n", best_info->viewports.size());
+				//LogInfo(" viewports size - %i \n", best_info->viewports.size());
 				//for (auto v : best_info->viewports)
 				//{
 				//	LogInfo(" vieport width - %f, height - %f, count - %i \n", v.first.first, v.first.second, v.second);
@@ -184,10 +184,13 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				//		height = v.first.second;
 				//	}
 				//}
-				if (best_info->viewports.size() && (best_info->viewports.rbegin()->first != G->mResolutionInfo.width || best_info->viewports.rbegin()->second != G->mResolutionInfo.height))
+				//if (best_info->viewports.size() && (best_info->viewports.rbegin()->first != G->mResolutionInfo.width || best_info->viewports.rbegin()->second != G->mResolutionInfo.height))
+				//{
+				LogInfo("depth buffer width - %i, height - %i \n", best_match->orig_desc.Width, best_match->orig_desc.Height);
+				if ((best_info->dirty_viewport.x2 - best_info->dirty_viewport.x1) != G->mResolutionInfo.width || (best_info->dirty_viewport.y2 - best_info->dirty_viewport.y1) != G->mResolutionInfo.height)
 				{
-					G->mResolutionInfo.width = best_info->viewports.rbegin()->first;
-					G->mResolutionInfo.height = best_info->viewports.rbegin()->second;
+					G->mResolutionInfo.width = (best_info->dirty_viewport.x2 - best_info->dirty_viewport.x1);
+					G->mResolutionInfo.height = (best_info->dirty_viewport.y2 - best_info->dirty_viewport.y1);
 					LogInfo("Got resolution from depth buffer: %ix%i\n",
 						G->mResolutionInfo.width, G->mResolutionInfo.height);
 					ProcessResources();
@@ -224,7 +227,7 @@ void HackerDeviceDirectMode::DetectDepthBuffer(bool *detect_ran, bool *changed)
 				}
 			}
 			best_info->stats.drawcall_count = best_info->stats.vertices_count = 0;
-			best_info->viewports.clear();
+			best_info->dirty_viewport = D3DRECT{ 0, 0, 0, 0 };
 		}
 		else {
 			//_changed = false;
