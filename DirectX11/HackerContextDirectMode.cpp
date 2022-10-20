@@ -868,6 +868,8 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 
 void HackerContextDirectMode::MatrixAnalyzer(bool game_res_viewport, bool partial_scissor)
 {
+	if (!G->matrix_analyzer)
+		return;
 	if (mHackerDeviceDM->preserve_depth_buffers && mHackerDeviceDM->prev_clear_count != 0)
 	{
 		bool ret = false;
@@ -896,7 +898,7 @@ void HackerContextDirectMode::MatrixAnalyzer(bool game_res_viewport, bool partia
 			return;
 	}
 	EnterCriticalSectionPretty(&mHackerDeviceDM->copied_matrix_cs);
-	if (G->matrix_analyzer && mSetVertexShader && mHackerDeviceDM->afrSpecific && mSetVertexShader->mPosMatrixFound && mSetVertexShader->mPosMatrixStandardPattern && (mHackerDeviceDM->m_most_used_matrix == "" || mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name) && game_res_viewport && mHackerDeviceDM->skip_next_copied_matrix_vs_hashes.count(mSetVertexShader->mHash) == 0)
+	if (mSetVertexShader && mHackerDeviceDM->afrSpecific && mSetVertexShader->mPosMatrixFound && mSetVertexShader->mPosMatrixStandardPattern && (mHackerDeviceDM->m_most_used_matrix == "" || mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name) && game_res_viewport && mHackerDeviceDM->skip_next_copied_matrix_vs_hashes.count(mSetVertexShader->mHash) == 0)
 	{
 		if (!mHackerDeviceDM->matrix_buffer_copied_this_frame)
 		{
