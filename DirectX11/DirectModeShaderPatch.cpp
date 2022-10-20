@@ -2064,23 +2064,23 @@ void _PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uin
 	std::set<std::set<uint32_t>, parsedMatricesSort>* pOffsets = &(*pMatrices)[bindPoint];
 	pOffsets->emplace(pAnalysis->offsets);
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, int* pMatrixMulCount)
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
 	if (pAnalysis->offsets.size() >= 3) {
 		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
-		if (pAnalysis->offsets.size() == 3)
-			(*pMatrixMulCount)++;
+		//if (pAnalysis->offsets.size() == 3)
+		//	(*pMatrixMulCount)++;
 	}
 }
-void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	//if (pAnalysis->components.size() >= 2 && pAnalysis->offsets.size() >= 3)
 	if (pAnalysis->offsets.size() >= 3)
 	{
 		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
-		if (pAnalysis->offsets.size() == 3)
-			(*pMatrixMulCount)++;
+		//if (pAnalysis->offsets.size() == 3)
+		//	(*pMatrixMulCount)++;
 		*pPosMatrixBinding = MatrixBinding(*(pAnalysis->offsets.begin()) * 16, bindPoint);
 		*pPosMatrixOffsets = pAnalysis->offsets;
 		*pPosMatrixStandardPattern = (pAnalysis->standardPattern && pAnalysis->components.size() == 4 && pAnalysis->offsets.size() == 4);
@@ -2089,40 +2089,40 @@ void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint
 	}
 
 }
-static void _VPos(uint32_t* pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+static void _VPos(uint32_t* pMostComponents, uint32_t* pMostOffsets, uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	if (*pMostComponents < pAnalysis->components.size())
 	{
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		*pMostComponents = pAnalysis->components.size();
 		if (*pMostOffsets < pAnalysis->offsets.size())
 			*pMostOffsets = pAnalysis->offsets.size();
 	}
 	else if (*pMostOffsets < pAnalysis->offsets.size()) {
-		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		PossibleMatrix(bindPoint, pAnalysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		*pMostOffsets = pAnalysis->offsets.size();
 		if (*pMostComponents < pAnalysis->components.size())
 			*pMostComponents = pAnalysis->components.size();
 	}
-	else PossibleMatrix(bindPoint, pAnalysis, pMatrices, pMatrixMulCount);
+	else PossibleMatrix(bindPoint, pAnalysis, pMatrices);
 }
-static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+static void VPos(uint32_t bindPoint, std::unordered_set<MatrixAnalysis>* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pAnalysis))
 	{
 		//if (analysis.components.size() >= 2)
-		_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+		_VPos(&mostComponents, &mostOffsets, bindPoint, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 	}
 }
-static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pMapAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices, MatrixBinding* pPosMatrixBinding, std::set<uint32_t>* pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	uint32_t mostComponents = 0;
 	uint32_t mostOffsets = 0;
 	for (auto analysis : (*pMapAnalysis)) {
 		for (auto anal : analysis.second)
-			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 	}
 }
 static void defaultRelAddress(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<uint32_t>* pParsedMatrices)
@@ -2244,7 +2244,7 @@ static void eraseExisting(vector<Operand1>* pInsOperands, std::vector<uint32_t>*
 		}
 	}
 }
-static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	//if (pInsOperands->size() > 0)
 	//{
@@ -2367,20 +2367,20 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 		std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
 		RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
 		if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-			VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else
 		{
 			for (auto analysis : mapAnalysis) {
 				for (auto anal : analysis.second) {
 					//if (anal.components.size() >= 2)
-					PossibleMatrix(analysis.first, &anal, pParsedMatrices, pMatrixMulCount);
+					PossibleMatrix(analysis.first, &anal, pParsedMatrices);
 				}
 			}
 		}
 	}
 	//	}
 }
-void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, std::unordered_set<uint32_t>*pMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount, ShaderByteCode *pByteCode)
+void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, std::unordered_set<uint32_t>*pMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, ShaderByteCode *pByteCode)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2402,7 +2402,7 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		}
 		else {
 			//uint32_t swizzlePos;
@@ -2454,7 +2454,7 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				}
 				else
 					defaultRelAddress(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatricesRelAddress, pMatricesRelAddress);
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 				//std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0]));
 				//if (it != pPossibleMatrices->end())
@@ -2468,12 +2468,12 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 					std::unordered_set<MatrixAnalysis> analysis;
 					RegWrittenByPossibleMatrixDP4((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis);
 					if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-						VPos((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						VPos((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 					else {
 						for (auto anal : analysis)
 							//{
 								//if (anal.components.size() >= 2)
-							PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
+							PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
 						//}
 					}
 				}
@@ -2487,7 +2487,7 @@ bool singleComponentSwizzle(uint32_t swizzle)
 		return true;
 	return false;
 }
-void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2504,7 +2504,7 @@ void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 		std::vector<matrixIns> matrixIns;
 		if (!mulMatrixIns(pInsOperands, &dstMaskComponents, &matrixIns))
 		{
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		}
 		else {
 			eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
@@ -2529,7 +2529,7 @@ bool shouldInsertOffset(uint32_t cbOffset, std::set<uint32_t> *pOffsets)
 		return false;
 	return (cbOffset < *(pOffsets->begin()) ? (int32_t)cbOffset >((int32_t) * (pOffsets->rbegin()) - 4) : *(pOffsets->begin()) + 4 > cbOffset);
 }
-void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2568,7 +2568,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		}
 		else {
 			for (uint32_t m = 0; m < matrixIns.size(); m++)
@@ -2611,7 +2611,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 					//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
 					if (anal.offsets.size() >= 3) {
 						if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
-							_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 						/*if (mostComponents < anal.components.size())
 						{
 							PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
@@ -2625,7 +2625,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 
 						//}
 						else
-							PossibleMatrix((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
+							PossibleMatrix((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices);
 					}
 
 					//}
@@ -2640,7 +2640,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				}
 				if (!inserted)
 				{
-					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 					/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 					{
 						std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
@@ -2654,7 +2654,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 	}
 }
 
-void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int* pMatrixMulCount)
+void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2692,7 +2692,7 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		}
 		else {
 
@@ -2838,10 +2838,10 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 									mostOffsets = anal.offsets.size();
 								}
 								else PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices);*/
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 							//	}
 							else
-								PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pMatrixMulCount);
+								PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
 						}
 						//}
 					}
@@ -2856,7 +2856,7 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 					if (it != pPossibleMatrices->end())
 						pPossibleMatrices->erase(it);
 				}*/
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 			}
 		}
 		//}
@@ -13175,7 +13175,7 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 	//return nullptr;
 }
 
-static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int* pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pOutputMaxReg = nullptr, int* pOutputVPosReg = nullptr, std::unordered_map<MatrixBinding, std::set<uint32_t>>*pMatrices = nullptr, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress = nullptr, PosMatrixRelAddress* pPosMatrixRelAddress = nullptr, bool* pVPosXYScaled = nullptr, int* pMatrixMulCount = nullptr, MatrixBinding * pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool* pPosMatrixFound = nullptr)
+static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int* pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pOutputMaxReg = nullptr, int* pOutputVPosReg = nullptr, std::unordered_map<MatrixBinding, std::set<uint32_t>>*pMatrices = nullptr, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress = nullptr, PosMatrixRelAddress* pPosMatrixRelAddress = nullptr, bool* pVPosXYScaled = nullptr, MatrixBinding * pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool* pPosMatrixFound = nullptr)
 {
 	//bool vPosMatrixFound = false;
 	bool targetPossiblyNonUniform = false;
@@ -13377,7 +13377,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									}
 								}
 							}
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13445,7 +13445,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									}
 								}
 							}
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13492,7 +13492,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13520,7 +13520,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13567,7 +13567,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13596,7 +13596,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -13619,7 +13619,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesMul(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						ParseMatricesMul(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13655,7 +13655,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesMad(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						ParseMatricesMad(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13691,7 +13691,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesAdd(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+						ParseMatricesAdd(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13728,7 +13728,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesDP4(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, &parsedPossibleMatricesRelAddress, pPosMatrixRelAddress, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount, pShaderBytecodeOut);
+						ParseMatricesDP4(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, &parsedPossibleMatricesRelAddress, pPosMatrixRelAddress, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pShaderBytecodeOut);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13874,7 +13874,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									if (updated) {
 										std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
 										RegWrittenByPossibleMatrix(OPERAND_TYPE_OUTPUT, positionReg, &possibleMatrices, &mapAnalysis);
-										VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+										VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 									}
 								}
 								else {
@@ -13903,7 +13903,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 											for (auto anal : analysis.second)
 												//{
 													//if (anal.components.size() >= 2)
-												PossibleMatrix(analysis.first, &anal, &parsedMatrices, pMatrixMulCount);
+												PossibleMatrix(analysis.first, &anal, &parsedMatrices);
 											//}
 
 										}
@@ -13923,7 +13923,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 										dstMaskComponents.push_back(2);
 									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 										dstMaskComponents.push_back(3);
-									default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+									default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 								}
 							}
@@ -13955,7 +13955,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pMatrixMulCount);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 
 						}
 						insOperands.clear();
@@ -14434,7 +14434,7 @@ void ParseInputSignature(ShaderByteCode * pShaderBytecode, uint32_t pui32i, int 
 		pui32 += num_tokens_per_element;
 	}
 }
-void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>*pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>*pMatrixDefs, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, int* pMatrixMulCount, MatrixBinding * pPosMatrix, MatrixInfo * pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
+void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>*pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>*pMatrixDefs, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, MatrixBinding * pPosMatrix, MatrixInfo * pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
 	ShaderByteCode shaderBytecode;
 	if (!InitByteCode(pShaderBytecode, BytecodeLength, &shaderBytecode))
@@ -14667,11 +14667,11 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	if (pBoundTextures || pUAVs || pMatrices || pPosMatrix)
 	{
 		if (pPosMatrix && pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pMatrixMulCount, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pPosMatrix)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, nullptr, nullptr, nullptr, pPosMatrixRelAddress, nullptr, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, nullptr, nullptr, nullptr, pPosMatrixRelAddress, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else if (pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, nullptr, pVPosXYScaled, pMatrixMulCount);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, nullptr, pVPosXYScaled);
 		else
 			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg);
 	}

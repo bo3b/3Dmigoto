@@ -972,7 +972,7 @@ void HackerVertexShader::ReleaseResources()
 
 }
 
-HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, ID3D11VertexShader* pNonTransformShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11VertexShader *pAutoScissorShader, ID3DBlob *pAutoScissorByteCode, int vPosReg, int vPosIndex, UINT maxReg, bool containsRTArrayIndex, std::vector<output_param> *pOutputSignature, std::size_t *pAutoScissorOutput_signature_hash, std::size_t *pOutput_signature_hash, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>* pMatrixDefs, std::vector<uint32_t>* pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, int* pMatrixMulCount, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool posMatrixDP4, bool posMatrixStandardPattern, bool posMatrixFound, ID3D11VertexShader *pHudShader, ID3DBlob *pHudByteCode, std::vector<UINT>* pBoundTextures, std::vector<UINT>* pBoundTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
+HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11VertexShader * pVertexShader, ID3D11VertexShader *pNonFixedShader, ID3D11VertexShader* pNonTransformShader, UINT64 hash, bool shaderFix, ShaderOverride *pShaderOverride, std::wstring *pinfoText, bool scissorRectShaderPermitted, ID3D11VertexShader *pAutoScissorShader, ID3DBlob *pAutoScissorByteCode, int vPosReg, int vPosIndex, UINT maxReg, bool containsRTArrayIndex, std::vector<output_param> *pOutputSignature, std::size_t *pAutoScissorOutput_signature_hash, std::size_t *pOutput_signature_hash, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>* pMatrixDefs, std::vector<uint32_t>* pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool posMatrixDP4, bool posMatrixStandardPattern, bool posMatrixFound, ID3D11VertexShader *pHudShader, ID3DBlob *pHudByteCode, std::vector<UINT>* pBoundTextures, std::vector<UINT>* pBoundTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders)//, ID3D11VertexShader *p_VS_DMPatched)
 	: HackerRasterizerShader(pHackerDevice, pVertexShader, pNonFixedShader, hash, L"vs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorByteCode, vPosReg, vPosIndex, maxReg, containsRTArrayIndex, pOutputSignature, pAutoScissorOutput_signature_hash, pBoundTextures, pBoundTexturesOrig, pUAVs, contains2DUAV), mOrigShader(pVertexShader), mNonFixedShader(pNonFixedShader), mNonTransformShader(pNonTransformShader), m_matrices(pMatrices != nullptr ? *pMatrices : std::unordered_map<MatrixBinding, MatrixInfo>()), m_matrix_defs(pMatrixDefs != nullptr ? *pMatrixDefs : std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>()),// mVPosReg(vPosReg), //matrix_blacklisted(std::string()), 
 	//m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()),
 	 m_output_signature_hash(pOutput_signature_hash ? *pOutput_signature_hash : 0),//m_VS_DMPatched(p_VS_DMPatched),
@@ -983,7 +983,7 @@ HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11Verte
 	, mPosMatrix(pPosMatrix ? *pPosMatrix : MatrixBinding()), mPosMatrixFound(posMatrixFound), mPosMatrixInfo(pPosMatrixInfo ? *pPosMatrixInfo : MatrixInfo()), mPosMatrixDP4(posMatrixDP4), mPosMatrixStandardPattern(posMatrixStandardPattern)
 	, mCBPosRelAddressMatrices(pCBsPossibleMatricesRelAddress ? *pCBsPossibleMatricesRelAddress : std::vector<uint32_t>())
 	, mVPosXYScaled(pVPosXYScaled ? *pVPosXYScaled : false)
-	, mMatrixMulCount(pMatrixMulCount ? *pMatrixMulCount : 0)
+	//, mMatrixMulCount(pMatrixMulCount ? *pMatrixMulCount : 0)
 	, mIsHudShader(-2)
 	//, mHudPass(0)
 	//, mHudFail(0)
@@ -1079,7 +1079,7 @@ HackerVertexShader::HackerVertexShader(HackerDevice *pHackerDevice, ID3D11Vertex
 	, mHudShader(nullptr), mAutoScissorShader(pAutoScissorShader), mHudBytecode(nullptr)
 	, mPosMatrixFound(false), mPosMatrixDP4(false), mPosMatrixStandardPattern(false)
 	, mVPosXYScaled(false)
-	, mMatrixMulCount(0)
+	//, mMatrixMulCount(0)
 	, mIsHudShader(-2)
 	//, mHudPass(0)
 	//, mHudFail(0)
