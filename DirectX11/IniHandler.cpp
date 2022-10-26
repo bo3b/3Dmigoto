@@ -4599,6 +4599,7 @@ void LoadConfigFile()
 	G->resolve_msaa_depth_buffers = GetIniBool(L"Device", L"resolve_msaa_depth_buffers", false, NULL);
 	G->ignore_msaa_depth_buffers = GetIniBool(L"Device", L"ignore_msaa_depth_buffers", false, NULL);
 	G->matrix_analyzer = GetIniBool(L"Device", L"matrix_analyzer", false, NULL);
+	G->all_matrices_from_bytecode = GetIniBool(L"Device", L"all_matrices_from_bytecode", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
 	G->show_stereo_params = GetIniBool(L"Device", L"show_stereo_params", false, NULL);

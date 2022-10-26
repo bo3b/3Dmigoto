@@ -569,6 +569,7 @@ struct Globals
 	bool resolve_msaa_depth_buffers;
 	bool ignore_msaa_depth_buffers;
 	bool matrix_analyzer;
+	bool all_matrices_from_bytecode;
 	INT64 fps_monitor_interval;
 	bool show_fps_monitor;
 	bool show_stereo_params;
@@ -960,6 +961,7 @@ struct Globals
 		ignore_msaa_depth_buffers(false),
 		resolve_msaa_depth_buffers(false),
 		matrix_analyzer(false),
+		all_matrices_from_bytecode(false),
 		fps_monitor_interval(1),
 		show_fps_monitor(false),
 		show_stereo_params(false),

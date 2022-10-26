@@ -19,28 +19,34 @@ struct PossibleMatrixDst
 {
 	OPERAND_TYPE dstType;
 	uint32_t dstReg;
-	uint32_t componentIndex;
-	PossibleMatrixDst(OPERAND_TYPE type, uint32_t reg, uint32_t componentIndex) : dstType(type), dstReg(reg), componentIndex(componentIndex)//, compononentCount(1)
-	{};
+	std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>> components;
+	//uint32_t componentIndex;
+	PossibleMatrixDst(OPERAND_TYPE type, uint32_t reg) : dstType(type), dstReg(reg)//, componentIndex(componentIndex)//, compononentCount(1)
+	{
+	
+	};
 	bool operator==(const PossibleMatrixDst& p) const
 	{
-		return (dstType == p.dstType && dstReg == p.dstReg && componentIndex == p.componentIndex);
+		return (dstType == p.dstType && dstReg == p.dstReg);//&& componentIndex == p.componentIndex);
 	}
 };
 namespace std {
 
-	template <>
-	struct hash<PossibleMatrixDst>
-	{
-		std::size_t operator()(const PossibleMatrixDst& param) const
-		{
-			std::size_t res = 0;
-			hash_combine(res, param.dstReg);
-			hash_combine(res, param.dstType);
-			hash_combine(res, param.componentIndex);
-			return res;
-		}
-	};
+	//template <>
+	//struct hash<PossibleMatrixDst>
+	//{
+	//	std::size_t operator()(const PossibleMatrixDst& param) const
+	//	{
+	//		std::size_t res = 0;
+	//		hash_combine(res, param.dstReg);
+	//		hash_combine(res, param.dstType);
+	//		//for (auto it : param.componenets) {
+	//		//	hash_combine(res, it.first);
+	//		//}
+	//		//hash_combine(res, param.componentIndex);
+	//		return res;
+	//	}
+	//};
 	template <>
 	struct hash<PossibleMatrixSrc>
 	{
@@ -1711,20 +1717,20 @@ struct matrixIns
 };
 bool addMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, std::vector<matrixIns> *pMatrixIns)
 {
-	if (pInsOperands->size() == 3)
+	if (pInsOperands->size() == 3 && pDstComponents->size() >= 2)
 	{
 		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER)
 			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), 0, 2 });
 		if ((*pInsOperands)[2].type == OPERAND_TYPE_CONSTANT_BUFFER)
 			pMatrixIns->emplace_back(matrixIns{ 2, (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), 0, 1 });
-		if (pMatrixIns->size() > 0)
+		if (pMatrixIns->size() == 1)
 			return true;
 	}
 	return false;
 }
 bool mulMatrixIns(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstComponents, std::vector<matrixIns> *pMatrixIns)
 {
-	if (pInsOperands->size() == 3)
+	if (pInsOperands->size() == 3 && pDstComponents->size() >= 2)
 	{
 		if ((*pInsOperands)[1].type == OPERAND_TYPE_CONSTANT_BUFFER)
 			pMatrixIns->emplace_back(matrixIns{ 1, (DecodeOperand4CompSwizzle(*(*pInsOperands)[1].operand)), (DecodeOperand4CompSwizzle(*(*pInsOperands)[2].operand)), 0, 0});
@@ -1898,20 +1904,20 @@ struct analysisSort {
 		return false;
 	}
 };
-void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bindPoint, uint32_t cbOffset, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<MatrixAnalysis>* pAnalysis)//std::unordered_set<uint32_t> *pComponentsWritten, std::set<uint32_t> *pOffsets, bool* pStandardVPos)// MatrixBinding** ppMatrix, bool* pStandardVPos, std::set<uint32_t>* pCBOffsets)//, std::vector<uint32_t> *pDstComponents)
+void RegWrittenByPossibleMatrixDP4(uint32_t bindPoint,PossibleMatrixDst* pPossibleMatrixDst, std::unordered_set<MatrixAnalysis>* pAnalysis)//std::unordered_set<uint32_t> *pComponentsWritten, std::set<uint32_t> *pOffsets, bool* pStandardVPos)// MatrixBinding** ppMatrix, bool* pStandardVPos, std::set<uint32_t>* pCBOffsets)//, std::vector<uint32_t> *pDstComponents)
 {
 	std::map <uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>> orderedSources;
-	for (uint32_t i = 0; i < 4; i++)
+	for (auto it : pPossibleMatrixDst->components)
 	{
-		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
-		if (it != pPossibleMatrices->end())
-		{
-			for (auto source : it->second)
+		//std::vector<PossibleMatrixDst>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
+		//if (it != pPossibleMatrices->end())
+		//{
+			for (auto source : it.second)
 			{
 				if (source.cbBindPoint == bindPoint && source.DP4 == true)
-					orderedSources[source.cbOffset].emplace(std::make_pair(i, source.standardPattern));
+					orderedSources[source.cbOffset].emplace(std::make_pair(it.first, source.standardPattern));
 			}
-		}
+		//}
 	}
 	std::vector<std::unordered_map<uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>>> possibleMatrices;
 	uint32_t index = 0;
@@ -1937,9 +1943,8 @@ void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 		MatrixAnalysis analysis;
 		analysis.DP4 = true;
 		for (auto _it : it)
-			analysis.offsets.emplace(_it.first);
-		for (auto _it : it)
 		{
+			analysis.offsets.emplace(_it.first);
 			for (auto __it : _it.second)
 			{
 				analysis.components.emplace(__it.first);
@@ -1951,20 +1956,22 @@ void RegWrittenByPossibleMatrixDP4(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 	}
 }
 
-void RegWrittenByPossibleMatrix(OPERAND_TYPE type, uint32_t reg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pAnalysis)//MatrixBinding **ppMatrix, bool *pStandardVPos, uint32_t *pInstructionCount, std::set<uint32_t> *pCBOffets)//, std::vector<uint32_t> *pDstComponents)
+void RegWrittenByPossibleMatrix(PossibleMatrixDst *pPossibleMatrixDst, std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>>* pAnalysis)//MatrixBinding **ppMatrix, bool *pStandardVPos, uint32_t *pInstructionCount, std::set<uint32_t> *pCBOffets)//, std::vector<uint32_t> *pDstComponents)
 {
 	std::unordered_map < std::pair<uint32_t, bool>, std::map <uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>>, pair_hash> orderedSourcesBinding;
-	for (uint32_t i = 0; i < 4; i++)
+	//for (uint32_t i = 0; i < 4; i++)
+	//{
+	for (auto it : pPossibleMatrixDst->components)
 	{
-		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
-		if (it != pPossibleMatrices->end())
-		{
-			for (auto source : it->second)
+		//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
+		//if (it != pPossibleMatrices->end())
+		//{
+			for (auto source : it.second)
 			{
 				std::map <uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>>* pMap = &orderedSourcesBinding[std::make_pair(source.cbBindPoint, source.DP4)];
-				(*pMap)[source.cbOffset].emplace(std::make_pair(i, source.standardPattern));
+				(*pMap)[source.cbOffset].emplace(std::make_pair(it.first, source.standardPattern));
 			}
-		}
+		//}
 	}
 
 	for (auto binding : orderedSourcesBinding)
@@ -1992,10 +1999,8 @@ void RegWrittenByPossibleMatrix(OPERAND_TYPE type, uint32_t reg, std::unordered_
 			MatrixAnalysis analysis;
 			analysis.DP4 = binding.first.second;
 			for (auto _it : it)
-				analysis.offsets.emplace(_it.first);
-
-			for (auto _it : it)
 			{
+				analysis.offsets.emplace(_it.first);
 				for (auto __it : _it.second)
 				{
 					analysis.components.emplace(__it.first);
@@ -2007,22 +2012,24 @@ void RegWrittenByPossibleMatrix(OPERAND_TYPE type, uint32_t reg, std::unordered_
 		}
 	}
 }
-void RegWrittenByPossibleMatrixMad(OPERAND_TYPE type, uint32_t reg, uint32_t bindPoint, uint32_t cbOffset, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::set<MatrixAnalysis, analysisSort>* pAnalysis, std::unordered_set<PossibleMatrixSrc>* pSources, uint32_t offsetNumRequired)//std::unordered_set<uint32_t>* pComponentsWritten, std::set<uint32_t>* pOffsets, bool* pStandardVPos, std::unordered_set<PossibleMatrixSrc> *pSources)
+void RegWrittenByPossibleMatrixMad(uint32_t bindPoint, PossibleMatrixDst* pPossibleMatrixDst, std::set<MatrixAnalysis, analysisSort>* pAnalysis, std::unordered_set<PossibleMatrixSrc>* pSources, uint32_t offsetNumRequired)//std::unordered_set<uint32_t>* pComponentsWritten, std::set<uint32_t>* pOffsets, bool* pStandardVPos, std::unordered_set<PossibleMatrixSrc> *pSources)
 {
 	std::map<uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>> orderedSources;
-	for (uint32_t i = 0; i < 4; i++)
+	//for (uint32_t i = 0; i < 4; i++)
+	//{
+	for (auto it : pPossibleMatrixDst->components)
 	{
-		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
-		if (it != pPossibleMatrices->end())
-		{
-			for (auto source : it->second)
+		//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ type, reg, i });
+		//if (it != pPossibleMatrices->end())
+		//{
+			for (auto source : it.second)
 			{
 				if (source.cbBindPoint == bindPoint && source.DP4 == false) {
-					orderedSources[source.cbOffset].emplace(std::make_pair(i, source.standardPattern));
+					orderedSources[source.cbOffset].emplace(std::make_pair(it.first, source.standardPattern));
 					pSources->emplace(source);
 				}
 			}
-		}
+		//}
 	}
 	std::vector<std::unordered_map<uint32_t, std::unordered_set<std::pair<uint32_t, bool>, pair_hash>>> possibleMatrices;
 	uint32_t index = 0;
@@ -2048,9 +2055,9 @@ void RegWrittenByPossibleMatrixMad(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 		analysis.DP4 = false;
 		for (auto _it : it)
 		{
+			analysis.offsets.emplace(_it.first);
 			for (auto __it : _it.second)
 			{
-				analysis.offsets.emplace(_it.first);
 				analysis.components.emplace(__it.first);
 				if (!__it.second)
 					analysis.standardPattern = false;
@@ -2061,6 +2068,9 @@ void RegWrittenByPossibleMatrixMad(OPERAND_TYPE type, uint32_t reg, uint32_t bin
 }
 void _PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>* pMatrices)
 {
+	LogDebug("bindPoint - %i \n", bindPoint);
+	for (auto it : pAnalysis->offsets)
+		LogDebug("offset - %i \n", it);
 	std::set<std::set<uint32_t>, parsedMatricesSort>* pOffsets = &(*pMatrices)[bindPoint];
 	pOffsets->emplace(pAnalysis->offsets);
 }
@@ -2081,6 +2091,7 @@ void PossibleMatrix(uint32_t bindPoint, MatrixAnalysis* pAnalysis, std::map<uint
 		_PossibleMatrix(bindPoint, pAnalysis, pMatrices);
 		//if (pAnalysis->offsets.size() == 3)
 		//	(*pMatrixMulCount)++;
+		LogDebug(" vpos matrix \n");
 		*pPosMatrixBinding = MatrixBinding(*(pAnalysis->offsets.begin()) * 16, bindPoint);
 		*pPosMatrixOffsets = pAnalysis->offsets;
 		*pPosMatrixStandardPattern = (pAnalysis->standardPattern && pAnalysis->components.size() == 4 && pAnalysis->offsets.size() == 4);
@@ -2125,126 +2136,226 @@ static void VPos(std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>
 			_VPos(&mostComponents, &mostOffsets, analysis.first, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 	}
 }
-static void defaultRelAddress(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices, std::unordered_set<uint32_t>* pParsedMatrices)
-{
-	bool updated = false;
-	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
-	{
-		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
-		if (it != pPossibleMatrices->end())
-			pPossibleMatrices->erase(it);
-	}
-	for (uint32_t i = 1; i < pInsOperands->size(); i++)
-	{
-		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
-		{
-			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
-			std::vector<uint32_t> srcMaskComponents;
-			switch (selMode)
-			{
-			case OPERAND_4_COMPONENT_MASK_MODE:
-				if ((*pInsOperands)[i].write_mask == 0)
-					srcMaskComponents = { 0, 1, 2, 3 };
-				else
-				{
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
-						srcMaskComponents.push_back(0);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-						srcMaskComponents.push_back(1);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-						srcMaskComponents.push_back(2);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
-						srcMaskComponents.push_back(3);
-				}
-
-				break;
-			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-				for (uint32_t x = 0; x < 4; x++)
-					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
-				break;
-			case OPERAND_4_COMPONENT_SELECT_1_MODE:
-				srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
-				break;
-			}
-			for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
-			{
-				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
-				{
-					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
-					if (it != pPossibleMatrices->end()) {
-						std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
-						for (auto it : it->second)
-							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
-						updated = true;
-					}
-				}
-			}
-		}
-	}
-	if (updated) {
-
-	}
-}
-static void eraseExisting(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices)
-{
-	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
-	{
-		bool erase = true;
-		if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
-		{
-			for (uint32_t i = 1; i < pInsOperands->size(); i++)
-			{
-				if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP && (*pInsOperands)[0].operand_reg == (*pInsOperands)[i].operand_reg)
-				{
-					OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
-					std::vector<uint32_t> srcMaskComponents;
-					switch (selMode)
-					{
-					case OPERAND_4_COMPONENT_MASK_MODE:
-						if ((*pInsOperands)[i].write_mask == 0)
-							srcMaskComponents = { 0, 1, 2, 3 };
-						else
-						{
-							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
-								srcMaskComponents.push_back(0);
-							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-								srcMaskComponents.push_back(1);
-							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-								srcMaskComponents.push_back(2);
-							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
-								srcMaskComponents.push_back(3);
-						}
-
-						break;
-					case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-						for (uint32_t x = 0; x < 4; x++)
-							srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
-						break;
-					case OPERAND_4_COMPONENT_SELECT_1_MODE:
-						srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
-						break;
-					}
-					for (uint32_t c = 0; c < srcMaskComponents.size(); c++)
-					{
-						if ((*pDstMaskComponents)[x] == srcMaskComponents[c]) {
-							erase = false;
-							break;
-						}
-					}
-				}
-				if (!erase)
-					break;
-			}
-		}
-		if (erase)
-		{
-			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
-			if (it != pPossibleMatrices->end())
-				pPossibleMatrices->erase(it);
-		}
-	}
-}
-static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+//static void defaultRelAddress(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, uint32_t positionReg, std::vector<PossibleMatrixDst>* pPossibleMatrices, std::unordered_set<uint32_t>* pParsedMatrices)
+//{
+//	/*bool updated = false;
+//	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//	{
+//		std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
+//		if (it != pPossibleMatrices->end())
+//			pPossibleMatrices->erase(it);
+//	}
+//	for (uint32_t i = 1; i < pInsOperands->size(); i++)
+//	{
+//		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
+//		{
+//			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+//			std::vector<uint32_t> srcMaskComponents;
+//			switch (selMode)
+//			{
+//			case OPERAND_4_COMPONENT_MASK_MODE:
+//				if ((*pInsOperands)[i].write_mask == 0)
+//					srcMaskComponents = { 0, 1, 2, 3 };
+//				else
+//				{
+//					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+//						srcMaskComponents.push_back(0);
+//					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+//						srcMaskComponents.push_back(1);
+//					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+//						srcMaskComponents.push_back(2);
+//					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+//						srcMaskComponents.push_back(3);
+//				}
+//
+//				break;
+//			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+//				for (uint32_t x = 0; x < 4; x++)
+//					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+//				break;
+//			case OPERAND_4_COMPONENT_SELECT_1_MODE:
+//				srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+//				break;
+//			}
+//			for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//			{
+//				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
+//				{
+//					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
+//					if (it != pPossibleMatrices->end()) {
+//						std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
+//						for (auto it : it->second)
+//							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
+//						updated = true;
+//					}
+//				}
+//			}
+//		}
+//	}
+//	if (updated) {
+//
+//	}*/
+//	bool updated = false;
+//	std::unordered_set<PossibleMatrixSrc> to_insert;
+//	for (uint32_t i = 1; i < pInsOperands->size(); i++)
+//	{
+//		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
+//		{
+//			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+//			std::vector<uint32_t> srcMaskComponents;
+//			switch (selMode)
+//			{
+//			case OPERAND_4_COMPONENT_MASK_MODE:
+//				if ((*pInsOperands)[i].write_mask == 0)
+//				{
+//					for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//					{
+//						srcMaskComponents.emplace_back(x);
+//					}
+//				}
+//				else
+//				{
+//					for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//					{
+//						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+//						{
+//							srcMaskComponents.push_back(0);
+//						}
+//						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+//						{
+//							srcMaskComponents.push_back(1);
+//						}
+//						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+//						{
+//							srcMaskComponents.push_back(2);
+//						}
+//						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+//						{
+//							srcMaskComponents.push_back(3);
+//						}
+//					}
+//				}
+//
+//				break;
+//			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+//				for (uint32_t x = 0; x < pDstMaskComponents->size(); x++) {
+//					uint32_t s = DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x);
+//					srcMaskComponents.push_back(s);
+//				}
+//				break;
+//			case OPERAND_4_COMPONENT_SELECT_1_MODE:
+//				uint32_t s = DecodeOperand4CompSel1(*((*pInsOperands)[i].operand));
+//				srcMaskComponents.push_back(s);
+//				break;
+//			}
+//			for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
+//			{
+//				std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg});
+//				if (it != pPossibleMatrices->end())
+//				{
+//					std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(srcMaskComponents[a]);
+//					if (_it != (*it).components.end())
+//					{
+//						for (auto __it : _it->second)
+//							to_insert.emplace(__it);
+//						updated = true;
+//					}
+//				}
+//			}
+//		}
+//	}
+//	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//	{
+//		std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+//		if (it != pPossibleMatrices->end()) 
+//		{
+//			std::vector<PossibleMatrixSrc> *pSources = &(*it).components[(*pDstMaskComponents)[x]];
+//			pSources->clear();
+//			pSources->insert(pSources->begin(), to_insert.begin(), to_insert.end());
+//			if (pSources->size() == 0)
+//				pPossibleMatrices->erase(it);
+//		}
+//		else if (to_insert.size() > 0) {
+//			pPossibleMatrices->emplace_back(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+//			std::vector<PossibleMatrixSrc>* pSources = &((*pPossibleMatrices)[pPossibleMatrices->size() - 1]).components[(*pDstMaskComponents)[x]];
+//			pSources->insert(pSources->begin(), to_insert.begin(), to_insert.end());
+//		}
+//	}
+//	if (updated) {
+//		/*std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+//		RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
+//		if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+//			VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+//		else
+//		{
+//			for (auto analysis : mapAnalysis) {
+//				for (auto anal : analysis.second) {
+//					PossibleMatrix(analysis.first, &anal, pParsedMatrices);
+//				}
+//			}
+//		}*/
+//	}
+//}
+//static void eraseExisting(vector<Operand1>* pInsOperands, std::vector<uint32_t>* pDstMaskComponents, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>* pPossibleMatrices)
+//{
+//	for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+//	{
+//		bool erase = true;
+//		if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
+//		{
+//			for (uint32_t i = 1; i < pInsOperands->size(); i++)
+//			{
+//				if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP && (*pInsOperands)[0].operand_reg == (*pInsOperands)[i].operand_reg)
+//				{
+//					OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
+//					std::vector<uint32_t> srcMaskComponents;
+//					switch (selMode)
+//					{
+//					case OPERAND_4_COMPONENT_MASK_MODE:
+//						if ((*pInsOperands)[i].write_mask == 0)
+//							srcMaskComponents = { 0, 1, 2, 3 };
+//						else
+//						{
+//							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+//								srcMaskComponents.push_back(0);
+//							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+//								srcMaskComponents.push_back(1);
+//							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+//								srcMaskComponents.push_back(2);
+//							if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+//								srcMaskComponents.push_back(3);
+//						}
+//
+//						break;
+//					case OPERAND_4_COMPONENT_SWIZZLE_MODE:
+//						for (uint32_t x = 0; x < 4; x++)
+//							srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+//						break;
+//					case OPERAND_4_COMPONENT_SELECT_1_MODE:
+//						srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+//						break;
+//					}
+//					for (uint32_t c = 0; c < srcMaskComponents.size(); c++)
+//					{
+//						if ((*pDstMaskComponents)[x] == srcMaskComponents[c]) {
+//							erase = false;
+//							break;
+//						}
+//					}
+//				}
+//				if (!erase)
+//					break;
+//			}
+//		}
+//		if (erase)
+//		{
+//			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  (*pDstMaskComponents)[x] });
+//			if (it != pPossibleMatrices->end())
+//				pPossibleMatrices->erase(it);
+//		}
+//	}
+//}
+static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstMaskComponents, uint32_t positionReg, std::vector<PossibleMatrixDst> *pPossibleMatrices, std::map < uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> *pParsedMatrices, MatrixBinding * pPosMatrix, std::set<uint32_t> *pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_set<uint32_t> *pSetPosComponents)
 {
 	//if (pInsOperands->size() > 0)
 	//{
@@ -2314,58 +2425,141 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 				pPossibleMatrices->erase(it);
 		}
 	}*/
-	eraseExisting(pInsOperands, pDstMaskComponents, pPossibleMatrices);
+	//eraseExisting(pInsOperands, pDstMaskComponents, pPossibleMatrices);
+	//std::unordered_map<uint32_t, std::vector<uint32_t>> processed;
+	std::unordered_set<PossibleMatrixSrc> to_insert;
+	//if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
+	//{
+	//	std::vector<uint32_t> *pDst = &processed[(*pInsOperands)[0].operand_reg];
+	//	pDst->insert(pDst->begin(), pDstMaskComponents->begin(), pDstMaskComponents->end());
+	//}
+
 	for (uint32_t i = 1; i < pInsOperands->size(); i++)
 	{
 		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
 		{
 			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
 			std::vector<uint32_t> srcMaskComponents;
+			//std::vector<uint32_t>* pSrc = &processed[(*pInsOperands)[i].operand_reg];
 			switch (selMode)
 			{
 			case OPERAND_4_COMPONENT_MASK_MODE:
 				if ((*pInsOperands)[i].write_mask == 0)
-					srcMaskComponents = { 0, 1, 2, 3 };
+				{
+					for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+					{
+						//if (std::find(pSrc->begin(), pSrc->end(), x) == pSrc->end()) {
+							srcMaskComponents.emplace_back(x);
+							//pSrc->emplace_back(x);
+						//}
+					}
+				}
 				else
 				{
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
-						srcMaskComponents.push_back(0);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
-						srcMaskComponents.push_back(1);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
-						srcMaskComponents.push_back(2);
-					if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
-						srcMaskComponents.push_back(3);
+					for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+					{
+						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
+						{
+							//if (std::find(pSrc->begin(), pSrc->end(), 0) == pSrc->end()) {
+								srcMaskComponents.push_back(0);
+							//	pSrc->emplace_back(0);
+							//}
+						}
+						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
+						{
+							//if (std::find(pSrc->begin(), pSrc->end(), 1) == pSrc->end()) {
+								srcMaskComponents.push_back(1);
+							//	pSrc->emplace_back(1);
+						//	}
+						}
+						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
+						{
+							//if (std::find(pSrc->begin(), pSrc->end(), 2) == pSrc->end()) {
+								srcMaskComponents.push_back(2);
+							//	pSrc->emplace_back(2);
+							//}
+						}
+						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
+						{
+							//if (std::find(pSrc->begin(), pSrc->end(), 3) == pSrc->end()) {
+								srcMaskComponents.push_back(3);
+							//	pSrc->emplace_back(3);
+							//}
+						}
+					}
 				}
 
 				break;
 			case OPERAND_4_COMPONENT_SWIZZLE_MODE:
-				for (uint32_t x = 0; x < 4; x++)
-					srcMaskComponents.push_back(DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x));
+				for (uint32_t x = 0; x < pDstMaskComponents->size(); x++) {
+					uint32_t s = DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x);
+					//if (std::find(pSrc->begin(), pSrc->end(), s) == pSrc->end()) {
+						srcMaskComponents.push_back(s);
+					//	pSrc->emplace_back(s);
+					//}
+				}
 				break;
 			case OPERAND_4_COMPONENT_SELECT_1_MODE:
-				srcMaskComponents.push_back(DecodeOperand4CompSel1(*((*pInsOperands)[i].operand)));
+				uint32_t s = DecodeOperand4CompSel1(*((*pInsOperands)[i].operand));
+				//if (std::find(pSrc->begin(), pSrc->end(), s) == pSrc->end()) {
+					srcMaskComponents.push_back(s);
+				//	pSrc->emplace_back(s);
+				//}
 				break;
 			}
-			for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+			//for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+			//{
+				//for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
+				//{
+				//	std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
+				//	if (it != pPossibleMatrices->end()) {
+				//		//to_insert.insert(to_insert.begin(), it->second.begin(), it->second.end());
+				//		for (auto _it : it->second)
+				//			to_insert.emplace(_it);
+				//		//std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
+				//		//for (auto it : it->second)
+				//			//pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
+				//		updated = true;
+				//	}
+				//}
+			//}
+			for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
 			{
-				for (uint32_t a = 0; a < srcMaskComponents.size(); a++)
+				std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg });
+				if (it != pPossibleMatrices->end())
 				{
-					std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[i].type, (*pInsOperands)[i].operand_reg, srcMaskComponents[a] });
-					if (it != pPossibleMatrices->end()) {
-						std::unordered_set<PossibleMatrixSrc>* pSources = &(*pPossibleMatrices)[PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pDstMaskComponents)[x] }];
-						for (auto it : it->second)
-							pSources->emplace(PossibleMatrixSrc{ it.cbBindPoint, it.cbOffset, it.relOffset, it.DP4, false });
+					std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(srcMaskComponents[a]);
+					if (_it != (*it).components.end())
+					{
+						for (auto __it : _it->second)
+							to_insert.emplace(__it);
 						updated = true;
 					}
 				}
 			}
 		}
 	}
-	if (updated) {
-
+	std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+	if (it == pPossibleMatrices->end() && to_insert.size() > 0) {
+		pPossibleMatrices->emplace_back(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+		it = (pPossibleMatrices->end() - 1);
+	}
+	if (it != pPossibleMatrices->end())
+	{
+		for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
+		{
+			std::vector<PossibleMatrixSrc>* pSources = &(*it).components[(*pDstMaskComponents)[x]];
+			pSources->clear();
+			pSources->insert(pSources->begin(), to_insert.begin(), to_insert.end());
+			if (pSources->size() == 0) {
+				pPossibleMatrices->erase(it);
+				break;
+			}
+		}
+	}
+	if (updated && it->components.size() >= 2) {
 		std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-		RegWrittenByPossibleMatrix((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, pPossibleMatrices, &mapAnalysis);
+		RegWrittenByPossibleMatrix(&(*it), &mapAnalysis);
 		if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
 			VPos(&mapAnalysis, pParsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
 		else
@@ -2378,9 +2572,13 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 			}
 		}
 	}
+	if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+	{
+		pSetPosComponents->insert(pDstMaskComponents->begin(), pDstMaskComponents->end());
+	}
 	//	}
 }
-void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> *pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, std::unordered_set<uint32_t>*pMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, ShaderByteCode *pByteCode)
+void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::vector<PossibleMatrixDst>*pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, std::unordered_set<uint32_t>*pMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, ShaderByteCode *pByteCode, std::unordered_set<uint32_t>* pSetPosComponents)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2402,9 +2600,13 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 		}
 		else {
+			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+			{
+				pSetPosComponents->insert(dstMaskComponents.begin(), dstMaskComponents.end());
+			}
 			//uint32_t swizzlePos;
 			//uint32_t swizzleCB;
 			//uint32_t cbOperandIndex = 0;
@@ -2413,6 +2615,43 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 			{
 				if (dp4MatrixInsRelAddress(pInsOperands, &matrixIns))
 				{
+					std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+					PossibleMatrixDst* pDst = nullptr;
+					if (it == pPossibleMatrices->end())
+					{
+						pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+						pDst = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1];
+						//pSources = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1].components[dstMaskComponents[0]];
+					}
+					else {
+						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+						{
+							std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(dstMaskComponents[i]);
+							if (_it != (*it).components.end())
+							{
+								(*it).components.erase(_it);
+							}
+						}
+						pDst = &(*it);
+						//pSources = &(*it).components[dstMaskComponents[0]];
+					}
+					/*if (it != pPossibleMatrices->end())
+					{
+						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+						{
+							std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(dstMaskComponents[i]);
+							if (_it != (*it).components.end())
+							{
+								(*it).components.erase(_it);
+							}
+						}
+					}*/
+					/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+					{
+						std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  dstMaskComponents[i] });
+						if (it != pPossibleMatrices->end())
+							pPossibleMatrices->erase(it);
+					}*/
 					for (uint32_t m = 0; m < matrixIns.size(); m++)
 					{
 						std::vector<std::vector<uint32_t>> relOffset;
@@ -2423,23 +2662,28 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 								relOffset[y].emplace_back((*pInsOperands)[matrixIns[m].cbOperandIndex].relAddress[y][z]);
 
 						}
-						(*pPossibleMatricesRelAddress)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0])] = { PossibleMatrixSrc{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, 0, relOffset,  true, false } };
+						std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[0]];
+						
+						pSources->emplace_back(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, 0, relOffset,  true, false });
 						std::vector<std::vector<std::vector<uint32_t>>> relOffsets;
 						uint32_t component_count = 0;
-						for (uint32_t i = 0; i < 4; i++)
+						//for (uint32_t i = 0; i < 4; i++)
+						//{
+							//std::unordered_map<PossibleMatrixDst::iterator it = pPossibleMatricesRelAddress->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, i });
+							//if (it != pPossibleMatricesRelAddress->end())
+							//{
+						for (uint32_t c = 0; c < pDst->components.size(); c++)
 						{
-							std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatricesRelAddress->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, i });
-							if (it != pPossibleMatricesRelAddress->end())
+							for (uint32_t s = 0; s < pDst->components[c].size(); s++)
 							{
-								for (auto source : it->second)
-								{
-									if (source.cbBindPoint == (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg && source.DP4 == true) {
-										relOffsets.emplace_back(source.relOffset);
-										component_count++;
-									}
+								if (pDst->components[c][s].cbBindPoint == (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg && pDst->components[c][s].DP4 == true) {
+									relOffsets.emplace_back(pDst->components[c][s].relOffset);
+									component_count++;
 								}
 							}
 						}
+							//}
+						//}
 						if (component_count >= 3)
 							pMatricesRelAddress->emplace((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg);
 						if (component_count == 4)
@@ -2453,28 +2697,69 @@ void ParseMatricesDP4(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 					}
 				}
 				else
-					defaultRelAddress(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatricesRelAddress, pMatricesRelAddress);
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+					//defaultRelAddress(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatricesRelAddress);
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 
 				//std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0]));
 				//if (it != pPossibleMatrices->end())
 					//pPossibleMatrices->erase(it);
 			}
 			else {
+				/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+				{
+					std::vecto<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  dstMaskComponents[i] });
+					if (it != pPossibleMatrices->end())
+						pPossibleMatrices->erase(it);
+				}*/
+				std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+				
+				PossibleMatrixDst* pDst = nullptr;
+				if (it == pPossibleMatrices->end())
+				{
+					pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+					pDst = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1];
+					//pSources = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1].components[dstMaskComponents[0]];
+				}
+				else {
+					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+					{
+						std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(dstMaskComponents[i]);
+						if (_it != (*it).components.end())
+						{
+							(*it).components.erase(_it);
+						}
+					}
+					pDst = &(*it);
+					//pSources = &(*it).components[dstMaskComponents[0]];
+				}
+			/*	if (it != pPossibleMatrices->end())
+				{
+					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+					{
+						std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = (*it).components.find(dstMaskComponents[i]);
+						if (_it != (*it).components.end())
+						{
+							(*it).components.erase(_it);
+						}
+					}
+				}*/
 				for (uint32_t y = 0; y < matrixIns.size(); y++)
 				{
-					eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
-					(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[0])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), true, matrixIns.size() == 1 ? matrixIns[y].swizzlePos == NO_SWIZZLE && matrixIns[y].swizzleCB == NO_SWIZZLE : false} );
-					std::unordered_set<MatrixAnalysis> analysis;
-					RegWrittenByPossibleMatrixDP4((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis);
-					if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
-						VPos((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-					else {
-						for (auto anal : analysis)
-							//{
-								//if (anal.components.size() >= 2)
-							PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
-						//}
+					//eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+					pDst->components[dstMaskComponents[0]].emplace_back(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), true, matrixIns.size() == 1 ? matrixIns[y].swizzlePos == NO_SWIZZLE && matrixIns[y].swizzleCB == NO_SWIZZLE : false });					
+					if (pDst->components.size() >= 3)
+					{
+						std::unordered_set<MatrixAnalysis> analysis;
+						RegWrittenByPossibleMatrixDP4((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, pDst, &analysis);
+						if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+							VPos((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &analysis, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+						else {
+							for (auto anal : analysis)
+								//{
+									//if (anal.components.size() >= 2)
+								PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
+							//}
+						}
 					}
 				}
 			}
@@ -2487,7 +2772,7 @@ bool singleComponentSwizzle(uint32_t swizzle)
 		return true;
 	return false;
 }
-void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesMul(vector<Operand1>*pInsOperands, std::vector<PossibleMatrixDst>*pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_set<uint32_t>* pSetPosComponents)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2504,18 +2789,37 @@ void ParseMatricesMul(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 		std::vector<matrixIns> matrixIns;
 		if (!mulMatrixIns(pInsOperands, &dstMaskComponents, &matrixIns))
 		{
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 		}
 		else {
-			eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+			{
+				pSetPosComponents->insert(dstMaskComponents.begin(), dstMaskComponents.end());
+			}
+			std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+			//eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+			PossibleMatrixDst* pDst = nullptr;
+			if (it != pPossibleMatrices->end())
+				pDst = &(*it);
+			else
+			{
+				pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+				pDst = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1];
+			}
 			for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
+				//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  dstMaskComponents[i] });
+				//if (it != pPossibleMatrices->end())
+					//pPossibleMatrices->erase(it);
+				std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[i]];
+				pSources->clear();
+				
 				if (matrixIns.size() == 1)
-					(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[0].swizzlePos) && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4} );
+					pSources->emplace_back( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[0].swizzlePos) && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4} );
 				else
 				{
 					for (uint32_t y = 0; y < matrixIns.size(); y++)
-						(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, false} );
+						pSources->emplace_back( PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, false} );
 				}
 			}
 		}
@@ -2529,7 +2833,7 @@ bool shouldInsertOffset(uint32_t cbOffset, std::set<uint32_t> *pOffsets)
 		return false;
 	return (cbOffset < *(pOffsets->begin()) ? (int32_t)cbOffset >((int32_t) * (pOffsets->rbegin()) - 4) : *(pOffsets->begin()) + 4 > cbOffset);
 }
-void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::vector<PossibleMatrixDst>* pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_set<uint32_t>* pSetPosComponents)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2568,79 +2872,107 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 		}
 		else {
-			for (uint32_t m = 0; m < matrixIns.size(); m++)
+			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
 			{
-				//check state of operand 1, given this cb offset
-				std::set<MatrixAnalysis, analysisSort> analysis;
-				std::unordered_set<PossibleMatrixSrc> sources;
-				RegWrittenByPossibleMatrixMad((*pInsOperands)[matrixIns[m].posOperandIndex].type, (*pInsOperands)[matrixIns[m].posOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 2);
+				pSetPosComponents->insert(dstMaskComponents.begin(), dstMaskComponents.end());
+			}
+			std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+			PossibleMatrixDst* pDst = nullptr;
+			if (it != pPossibleMatrices->end())
+				pDst = &(*it);
+			else
+			{
+				pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+				pDst = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1];
+			}
+			//for (uint32_t m = 0; m < matrixIns.size(); m++)
+			//{
+				it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[matrixIns[0].posOperandIndex].type,	(*pInsOperands)[matrixIns[0].posOperandIndex].operand_reg });
+				PossibleMatrixDst* pSrc = nullptr;
+				if (it != pPossibleMatrices->end())
+					pSrc = &(*it);
 				uint32_t mostComponents = 0;
 				uint32_t mostOffsets = 0;
 				bool inserted = false;
-				for (auto anal : analysis)
+				if (pSrc && pSrc->components.size() >= 2)
 				{
-					//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
-					//if (anal.components.size() >= 2)// && anal.offsets.size() >= 3)
-					//{
-					if (shouldInsertOffset((*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], &anal.offsets))// && !inserted)
+					//check state of operand 1, given this cb offset
+					std::set<MatrixAnalysis, analysisSort> analysis;
+					std::unordered_set<PossibleMatrixSrc> sources;
+					RegWrittenByPossibleMatrixMad((*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, pSrc, &analysis, &sources, 2);
+					for (auto anal : analysis)
 					{
-						anal.offsets.emplace((*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0]);
-						if (!inserted)
+						//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
+						//if (anal.components.size() >= 2)// && anal.offsets.size() >= 3)
+						//{
+						if (shouldInsertOffset((*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], &anal.offsets))// && !inserted)
 						{
-							bool standardPattern = matrixIns.size() == 1 && matrixIns[m].swizzlePos == NO_SWIZZLE && matrixIns[m].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4;
-							eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
-							for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+							anal.offsets.emplace((*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0]);
+							if (!inserted)
 							{
-								//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
-								for (auto source : sources)
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
+								bool standardPattern = matrixIns.size() == 1 && matrixIns[0].swizzlePos == NO_SWIZZLE && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4;
+								//eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+								for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+								{
+									std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[i]];
+									pSources->clear();
+									/*}
+									else
+									{
+										pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+										pSources = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1].components[dstMaskComponents[i]];
+									}*/
+									//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
+									for (auto source : sources)
+										pSources->emplace_back(source);
 
-								(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[m].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
-								//anal.components.emplace(i);
+									pSources->emplace_back(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
+									//anal.components.emplace(i);
+								}
+								anal.standardPattern = anal.standardPattern && standardPattern;
+								inserted = true;
 							}
-							anal.standardPattern = anal.standardPattern && standardPattern;
-							inserted = true;
-						}
 
-					}//else if (shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets))
-						//anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
-					//if we now have enough cb offsets
-					//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
-					if (anal.offsets.size() >= 3) {
-						if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
-							_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-						/*if (mostComponents < anal.components.size())
-						{
-							PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-							mostComponents = anal.components.size();
+						}//else if (shouldInsertOffset((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], &anal.offsets))
+							//anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
+						//if we now have enough cb offsets
+						//if (anal.components.size() >= 2 && anal.offsets.size() >= 4) {
+						if (anal.offsets.size() >= 3) {
+							if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg) //{
+								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							/*if (mostComponents < anal.components.size())
+							{
+								PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								mostComponents = anal.components.size();
+							}
+							else if (mostOffsets < anal.offsets.size()) {
+								PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								mostOffsets = anal.offsets.size();
+							}
+							else PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices);*/
+
+							//}
+							else
+								PossibleMatrix((*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, &anal, pMatrices);
 						}
-						else if (mostOffsets < anal.offsets.size()) {
-							PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-							mostOffsets = anal.offsets.size();
-						}
-						else PossibleMatrix((*pInsOperands)[2].operand_reg, &anal, pMatrices);*/
 
 						//}
-						else
-							PossibleMatrix((*pInsOperands)[matrixIns[m].cbOperandIndex].operand_reg, &anal, pMatrices);
+						/*else {
+							for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+							{
+								std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+								if (it != pPossibleMatrices->end())
+									pPossibleMatrices->erase(it);
+							}
+						}*/
 					}
-
-					//}
-					/*else {
-						for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-						{
-							std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-							if (it != pPossibleMatrices->end())
-								pPossibleMatrices->erase(it);
-						}
-					}*/
-				}
+				//}
 				if (!inserted)
 				{
-					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+					default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 					/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 					{
 						std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
@@ -2654,7 +2986,7 @@ void ParseMatricesAdd(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 	}
 }
 
-void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatrices, std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>*pPossibleMatricesRelAddress, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound)
+void ParseMatricesMad(vector<Operand1>*pInsOperands, std::vector<PossibleMatrixDst>*pPossibleMatrices, std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>>*pMatrices, int32_t positionReg, MatrixBinding * pPosMatrixBinding, std::set<uint32_t>*pPosMatrixOffsets, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::unordered_set<uint32_t>* pSetPosComponents)
 {
 	if (pInsOperands->size() > 0)
 	{
@@ -2684,7 +3016,7 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 	//	uint32_t operandSwizzle;
 	//	uint32_t cbOperandIndex = 0;
 		std::vector<matrixIns> matrixIns;
-		if (!madMatrixIns(pInsOperands, &matrixIns))
+		if (!madMatrixIns(pInsOperands, &matrixIns) || dstMaskComponents.size() < 3)
 		{
 			/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
@@ -2692,160 +3024,195 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 				if (it != pPossibleMatrices->end())
 					pPossibleMatrices->erase(it);
 			}*/
-			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 		}
 		else {
-
+			if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)
+			{
+				pSetPosComponents->insert(dstMaskComponents.begin(), dstMaskComponents.end());
+			}
+			std::vector<PossibleMatrixDst>::iterator it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg });
+			PossibleMatrixDst* pDst = nullptr;
+			if (it != pPossibleMatrices->end())
+				pDst = &(*it);
+			else
+			{
+				pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+				pDst = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1];
+			}
 			bool inserted = false;
 			if ((*pInsOperands)[3].type == OPERAND_TYPE_CONSTANT_BUFFER)
 			{
 				if ((matrixIns.size() == 2 && matrixIns[1].cbOperandIndex == 3 && matrixIns[0].cbOperandIndex != matrixIns[1].cbOperandIndex && abs((int)matrixIns[0].cbOperandIndex - (int)matrixIns[1].cbOperandIndex) <= 3))
 				{
 					inserted = true;
-					eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+					//eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
 					for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 					{
+						//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  dstMaskComponents[i] });
+						//if (it != pPossibleMatrices->end())
+							//pPossibleMatrices->erase(it);
 						//if (matrixIns.size() == 1)
 						//	(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[0].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[0].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, matrixIns[0].swizzlePos == YYYY_SWIZZLE && matrixIns[0].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4 });
 						//else
 						//{
+						std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[i]];
+						pSources->clear();
+					/*	}
+						else
+						{
+							pPossibleMatrices->emplace_back(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg));
+							pSources = &(*pPossibleMatrices)[pPossibleMatrices->size() - 1].components[dstMaskComponents[i]];
+						}*/
 						for (uint32_t y = 0; y < matrixIns.size(); y++)
-							(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4 });
+							pSources->emplace_back(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && dstMaskComponents.size() == 4 });
 						//}
 					}
 				}
 				
 			}
 			else {
+				it = std::find(pPossibleMatrices->begin(), pPossibleMatrices->end(), PossibleMatrixDst{ (*pInsOperands)[3].type, (*pInsOperands)[3].operand_reg });
+				PossibleMatrixDst* pSrc = nullptr;
+				if (it != pPossibleMatrices->end())
+					pSrc = &(*it);
 				for (uint32_t y = 0; y < matrixIns.size(); y++)
 				{
-					//check state of operand 3, given the new cb offset
-					std::set<MatrixAnalysis, analysisSort> analysis;
-					//analysis.standardVPos = true;
-					std::unordered_set<PossibleMatrixSrc> sources;
-					RegWrittenByPossibleMatrixMad((*pInsOperands)[3].type, (*pInsOperands)[3].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], pPossibleMatrices, &analysis, &sources, 1);
 					uint32_t mostComponents = 0;
 					uint32_t mostOffsets = 0;
-					for (auto anal : analysis)
+					if (pSrc && pSrc->components.size() >= 2)
 					{
-						//if (anal.components.size() >= 2)//< 2)// || anal.offsets.size() < 1)
-						//{
-							/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-							{
-								std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
-								if (it != pPossibleMatrices->end())
-									pPossibleMatrices->erase(it);
-							}
-						}
-						else {*/
-						if ((shouldInsertOffset((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], &anal.offsets)))
+						//check state of operand 3, given the new cb offset
+						std::set<MatrixAnalysis, analysisSort> analysis;
+						//analysis.standardVPos = true;
+						std::unordered_set<PossibleMatrixSrc> sources;
+						RegWrittenByPossibleMatrixMad((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, pSrc, &analysis, &sources, 1);
+						for (auto anal : analysis)
 						{
-							anal.offsets.emplace((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0]);
-							if (!inserted)
-							{
-
-								//if (!inserted)
-								//{
-								//bool standardPattern = (matrixIns.size() == 1 || (matrixIns.size() == 2 && matrixIns[1].cbOperandIndex == 3 && ((anal.offsets.size() - y) == 1))) && dstMaskComponents.size() == 4 && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
-								bool standardPattern = matrixIns.size() == 1 && dstMaskComponents.size() == 4 && singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
-
-								/*switch (anal.offsets.size())
+							//if (anal.components.size() >= 2)//< 2)// || anal.offsets.size() < 1)
+							//{
+								/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 								{
-								case 2:
-									if (matrixIns[y].swizzlePos != XXXX_SWIZZLE)
-										standardPattern = false;
-									break;
-								case 3:
-									if (matrixIns[y].swizzlePos != ZZZZ_SWIZZLE)
-										standardPattern = false;
-									break;
-								case 4:
-									if (matrixIns[y].swizzlePos != WWWW_SWIZZLE)
-										standardPattern = false;
-									break;
-								default:
-									break;
-								}*/
-								eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
-								for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-								{
-									//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
-									for (auto source : sources)
-										(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
-
-									(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
-									//anal.components.emplace(i);
+									std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i]));
+									if (it != pPossibleMatrices->end())
+										pPossibleMatrices->erase(it);
 								}
-								anal.standardPattern = anal.standardPattern && standardPattern;
-								inserted = true;
 							}
-						}
-						//if (*(anal.offsets.begin()) + 4 > (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0] && !inserted)
-						//{
-						//	anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
-						//	//if (!inserted)
-						//	//{
-						//		bool standardPattern = dstMaskComponents.size() == 4 && cbSwizzle == NO_SWIZZLE && operandSwizzle == NO_SWIZZLE;
-						//		switch (anal.offsets.size())
-						//		{
-						//		case 2:
-						//			if (posSwizzle != XXXX_SWIZZLE)
-						//				standardPattern = false;
-						//			break;
-						//		case 3:
-						//			if (posSwizzle != ZZZZ_SWIZZLE)
-						//				standardPattern = false;
-						//			break;
-						//		case 4:
-						//			if (posSwizzle != WWWW_SWIZZLE)
-						//				standardPattern = false;
-						//			break;
-						//		default:
-						//			break;
-						//		}
-						//		for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
-						//		{
-						//			(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
-						//			for (auto source : sources)
-						//				(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
-
-						//			(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], false, standardPattern });
-						//			//anal.components.emplace(i);
-						//		}
-						//		anal.standardPattern = anal.standardPattern && standardPattern;
-						//		inserted = true;
-						//	//}
-						//}else if ((*(anal.offsets.begin()) + 4 > (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]))
-						//	anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
-						//else {
-						//	for (uint32_t i = 0; i < dstMaskComponents.size(); i++) 
-						//		anal.components.emplace(i);
-						//}
-
-						//if we now have enough offsets
-						//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
-						if (anal.offsets.size() >= 3)
-						{
-							//anal.standardPattern = anal.standardPattern && standardPattern;
-							if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)// {
-								/*if (mostComponents < anal.components.size())
+							else {*/
+							if ((shouldInsertOffset((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], &anal.offsets)))
+							{
+								anal.offsets.emplace((*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0]);
+								if (!inserted)
 								{
-									PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-									mostComponents = anal.components.size();
+
+									//if (!inserted)
+									//{
+									//bool standardPattern = (matrixIns.size() == 1 || (matrixIns.size() == 2 && matrixIns[1].cbOperandIndex == 3 && ((anal.offsets.size() - y) == 1))) && dstMaskComponents.size() == 4 && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
+									bool standardPattern = matrixIns.size() == 1 && dstMaskComponents.size() == 4 && singleComponentSwizzle(matrixIns[y].swizzlePos) && matrixIns[y].swizzleCB == NO_SWIZZLE && matrixIns[y].operandSwizzle == NO_SWIZZLE;
+
+									/*switch (anal.offsets.size())
+									{
+									case 2:
+										if (matrixIns[y].swizzlePos != XXXX_SWIZZLE)
+											standardPattern = false;
+										break;
+									case 3:
+										if (matrixIns[y].swizzlePos != ZZZZ_SWIZZLE)
+											standardPattern = false;
+										break;
+									case 4:
+										if (matrixIns[y].swizzlePos != WWWW_SWIZZLE)
+											standardPattern = false;
+										break;
+									default:
+										break;
+									}*/
+									//eraseExisting(pInsOperands, &dstMaskComponents, pPossibleMatrices);
+									for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+									{
+										//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>>::iterator it = pPossibleMatrices->find(PossibleMatrixDst{ (*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg,  dstMaskComponents[i] });
+										//if (it != pPossibleMatrices->end())
+										//	pPossibleMatrices->erase(it);
+										//(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
+										std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[i]];
+
+										for (auto source : sources)
+											pSources->emplace_back(source);
+
+										pSources->emplace_back(PossibleMatrixSrc{ (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, (*pInsOperands)[matrixIns[y].cbOperandIndex].indexDimsImmediate[0], std::vector<std::vector<uint32_t>>(), false, standardPattern });
+										//anal.components.emplace(i);
+									}
+									anal.standardPattern = anal.standardPattern && standardPattern;
+									inserted = true;
 								}
-								else if (mostOffsets < anal.offsets.size()) {
-									PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-									mostOffsets = anal.offsets.size();
-								}
-								else PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices);*/
-								_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
-							//	}
-							else
-								PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
+							}
+							//if (*(anal.offsets.begin()) + 4 > (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0] && !inserted)
+							//{
+							//	anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
+							//	//if (!inserted)
+							//	//{
+							//		bool standardPattern = dstMaskComponents.size() == 4 && cbSwizzle == NO_SWIZZLE && operandSwizzle == NO_SWIZZLE;
+							//		switch (anal.offsets.size())
+							//		{
+							//		case 2:
+							//			if (posSwizzle != XXXX_SWIZZLE)
+							//				standardPattern = false;
+							//			break;
+							//		case 3:
+							//			if (posSwizzle != ZZZZ_SWIZZLE)
+							//				standardPattern = false;
+							//			break;
+							//		case 4:
+							//			if (posSwizzle != WWWW_SWIZZLE)
+							//				standardPattern = false;
+							//			break;
+							//		default:
+							//			break;
+							//		}
+							//		for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
+							//		{
+							//			(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].clear();
+							//			for (auto source : sources)
+							//				(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(source);
+
+							//			(*pPossibleMatrices)[PossibleMatrixDst((*pInsOperands)[0].type, (*pInsOperands)[0].operand_reg, dstMaskComponents[i])].emplace(PossibleMatrixSrc{ (*pInsOperands)[cbOperandIndex].operand_reg, (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0], false, standardPattern });
+							//			//anal.components.emplace(i);
+							//		}
+							//		anal.standardPattern = anal.standardPattern && standardPattern;
+							//		inserted = true;
+							//	//}
+							//}else if ((*(anal.offsets.begin()) + 4 > (*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]))
+							//	anal.offsets.emplace((*pInsOperands)[cbOperandIndex].indexDimsImmediate[0]);
+							//else {
+							//	for (uint32_t i = 0; i < dstMaskComponents.size(); i++) 
+							//		anal.components.emplace(i);
+							//}
+
+							//if we now have enough offsets
+							//if (anal.components.size() >= 3 && anal.offsets.size() >= 3)
+							if (anal.offsets.size() >= 3)
+							{
+								//anal.standardPattern = anal.standardPattern && standardPattern;
+								if ((*pInsOperands)[0].type == OPERAND_TYPE_OUTPUT && (*pInsOperands)[0].operand_reg == positionReg)// {
+									/*if (mostComponents < anal.components.size())
+									{
+										PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+										mostComponents = anal.components.size();
+									}
+									else if (mostOffsets < anal.offsets.size()) {
+										PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+										mostOffsets = anal.offsets.size();
+									}
+									else PossibleMatrix((*pInsOperands)[1].operand_reg, &anal, pMatrices);*/
+									_VPos(&mostComponents, &mostOffsets, (*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+								//	}
+								else
+									PossibleMatrix((*pInsOperands)[matrixIns[y].cbOperandIndex].operand_reg, &anal, pMatrices);
+							}
+							//}
 						}
-						//}
+
 					}
-
 				}
 			}
 			if (!inserted)
@@ -2856,7 +3223,7 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::unordered_map<Possible
 					if (it != pPossibleMatrices->end())
 						pPossibleMatrices->erase(it);
 				}*/
-				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+				default(pInsOperands, &dstMaskComponents, positionReg, pPossibleMatrices, pMatrices, pPosMatrixBinding, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pSetPosComponents);
 			}
 		}
 		//}
@@ -13175,8 +13542,9 @@ static const std::set<uint32_t>* filterSet(std::map<uint32_t, std::set<const std
 	//return nullptr;
 }
 
-static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int* pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pOutputMaxReg = nullptr, int* pOutputVPosReg = nullptr, std::unordered_map<MatrixBinding, std::set<uint32_t>>*pMatrices = nullptr, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress = nullptr, PosMatrixRelAddress* pPosMatrixRelAddress = nullptr, bool* pVPosXYScaled = nullptr, MatrixBinding * pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool* pPosMatrixFound = nullptr)
+static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t ShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, int stereo_reg, int ini_reg, std::vector<UINT>* pOutputTargetRegs = nullptr, int* pOutputDepthReg = nullptr, bool* pUniformTarget = nullptr, bool* pUniformDepth = nullptr, int* pOutputMaxReg = nullptr, int* pOutputVPosReg = nullptr, std::unordered_map<MatrixBinding, std::set<uint32_t>>*pMatrices = nullptr, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress = nullptr, PosMatrixRelAddress* pPosMatrixRelAddress = nullptr, bool* pVPosXYScaled = nullptr, MatrixBinding * pPosMatrix = nullptr, std::set<uint32_t> *pPosMatrixOffsets = nullptr, bool* pPosMatrixDP4 = nullptr, bool* pPosMatrixStandardPattern = nullptr, bool* pPosMatrixFound = nullptr, bool all_matrices_from_bytecode = false)
 {
+	std::unordered_set<uint32_t> setPosComponents;
 	//bool vPosMatrixFound = false;
 	bool targetPossiblyNonUniform = false;
 	std::vector<UINT> outputTargetRegs;
@@ -13185,9 +13553,9 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 	std::set<UINT> _boundTextures;
 	std::map<UINT, UAVAccess> _uavs;
 	vector<Operand1> insOperands;
-	std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> possibleMatrices;
+	std::vector<PossibleMatrixDst> possibleMatrices;
 	std::map<uint32_t, std::set<std::set<uint32_t>, parsedMatricesSort>> parsedMatrices;
-	std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>> possibleMatricesRelAddress;
+	//std::unordered_map<PossibleMatrixDst, std::vector<PossibleMatrixSrc>> possibleMatricesRelAddress;
 	std::unordered_set<uint32_t> parsedPossibleMatricesRelAddress;
 	bool declarations = false;
 	bool initOutputTargetRegs = false;
@@ -13377,11 +13745,11 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									}
 								}
 							}
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
-					}else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					}else if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if (insOperands.size() > 0)
@@ -13445,7 +13813,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									}
 								}
 							}
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
@@ -13492,11 +13860,11 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
-					}else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					}else if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if (insOperands.size() > 0)
@@ -13520,7 +13888,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
@@ -13567,12 +13935,12 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
 					}
-					else if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					else if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if (insOperands.size() > 0)
@@ -13596,7 +13964,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
@@ -13604,7 +13972,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 					break;
 				case OPCODE_MUL:
 					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+					if ((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) {
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if ((pUniformDepth || pUniformTarget))
 						{
@@ -13619,7 +13987,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesMul(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+						ParseMatricesMul(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13640,7 +14008,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 					break;
 				case OPCODE_MAD:
 					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+					if ((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) {
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if ((pUniformDepth || pUniformTarget))
 						{
@@ -13655,7 +14023,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesMad(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+						ParseMatricesMad(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13676,7 +14044,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 					break;
 				case OPCODE_ADD:
 					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+					if ((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) {
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if ((pUniformDepth || pUniformTarget))
 						{
@@ -13691,7 +14059,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesAdd(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+						ParseMatricesAdd(&insOperands, &possibleMatrices, &parsedMatrices, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13713,7 +14081,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 				case OPCODE_DP3:
 				case OPCODE_DP4:
 					//possible matrix
-					if (pMatrices || (pPosMatrix && !(*pPosMatrixFound))) {
+					if ((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) {
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if ((pUniformDepth || pUniformTarget))
 						{
@@ -13728,7 +14096,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									uniform_reg.erase(insOperands[0].operand_reg);
 							}
 						}
-						ParseMatricesDP4(&insOperands, &possibleMatrices, &possibleMatricesRelAddress, &parsedMatrices, &parsedPossibleMatricesRelAddress, pPosMatrixRelAddress, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pShaderBytecodeOut);
+						ParseMatricesDP4(&insOperands, &possibleMatrices, &parsedMatrices, &parsedPossibleMatricesRelAddress, pPosMatrixRelAddress, positionReg, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pShaderBytecodeOut, &setPosComponents);
 						insOperands.clear();
 					}
 					else if ((pUniformDepth || pUniformTarget))
@@ -13763,7 +14131,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 						//	}
 						//	break;
 				case OPCODE_MOV:
-					if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if ((pUniformDepth || pUniformTarget))
@@ -13804,10 +14172,8 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									LogInfo("dstMaskComponents.size() - %i, insOperands[1].type - %i, insOperands[1].relAddress.size() - %i, pUniformTarget - %p\n", dstMaskComponents.size(), insOperands[1].type, insOperands[1].relAddress.size(), pUniformTarget);
 									if (uniform)
 									{
-										LogInfo("blah \n");
 										if (pUniformTarget)
 										{
-											LogInfo("blah1 \n");
 											outputTargetRegs.erase(target);
 											LogInfo("outputTargetRegs.size() - %i \n", outputTargetRegs.size());
 										}
@@ -13839,7 +14205,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								}
 							}
 						}
-						if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))))
+						if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)))
 						{
 							if (insOperands.size() == 2)
 							{
@@ -13852,60 +14218,100 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 									dstMaskComponents.push_back(2);
 								if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 									dstMaskComponents.push_back(3);
-								if (insOperands[0].type == OPERAND_TYPE_OUTPUT && insOperands[0].operand_reg == positionReg && insOperands[1].type == OPERAND_TYPE_TEMP)
+								bool vpos = false;
+								if (insOperands[0].type == OPERAND_TYPE_OUTPUT && insOperands[0].operand_reg == positionReg)
+								{
+									vpos = true;
+									setPosComponents.insert(dstMaskComponents.begin(), dstMaskComponents.end());
+								}
+								if (vpos && insOperands[1].type == OPERAND_TYPE_TEMP)
 								{
 									bool updated = false;
 									std::vector<uint32_t> sourceComponents = componentsOfSource(&insOperands[1]);
-									//	bool standard_pattern = dstMaskComponents.size() == 4 && sourceComponents.size() == 4;
-									for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+									std::vector<PossibleMatrixDst>::iterator itSrc = std::find(possibleMatrices.begin(), possibleMatrices.end(), PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg });
+									if (itSrc != possibleMatrices.end())
 									{
-										std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1],dstMaskComponents[x]) });
-										if (it != possibleMatrices.end()) {
-											//if (standard_pattern)
-											possibleMatrices[PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
-											//else
-										//	{
-											//	for (auto s : it->second)
-											//		possibleMatrices[PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg, dstMaskComponents[x] }].emplace(PossibleMatrixSrc{s.cbBindPoint, s.cbOffset, s.relOffset, s.DP4, false});
-											//}
-											updated = true;
+										std::vector<PossibleMatrixDst>::iterator itDst = std::find(possibleMatrices.begin(), possibleMatrices.end(), PossibleMatrixDst(OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg));
+										PossibleMatrixDst* pDst = nullptr;
+										if (itDst != possibleMatrices.end()) {
+											pDst = &(*itDst);
+											for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+											{
+												std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator it = (*itSrc).components.find(componentOfSource(&insOperands[1], dstMaskComponents[x]));
+												if (it != (*itSrc).components.end()) {
+													std::vector<PossibleMatrixSrc>* pSources = &pDst->components[dstMaskComponents[x]];
+													(*pSources) = it->second;
+													updated = true;
+												}
+											}
 										}
-									}
-									if (updated) {
-										std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-										RegWrittenByPossibleMatrix(OPERAND_TYPE_OUTPUT, positionReg, &possibleMatrices, &mapAnalysis);
-										VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+										else
+										{
+											PossibleMatrixDst dst = PossibleMatrixDst(OPERAND_TYPE_OUTPUT, insOperands[0].operand_reg);
+											for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+											{
+												std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator it = (*itSrc).components.find(componentOfSource(&insOperands[1], dstMaskComponents[x]));
+												if (it != (*itSrc).components.end()) {
+													std::vector<PossibleMatrixSrc>* pSources = &dst.components[dstMaskComponents[x]];
+													(*pSources) = it->second;
+													updated = true;
+												}
+											}
+											possibleMatrices.emplace_back(dst);
+											pDst = &possibleMatrices[possibleMatrices.size() - 1];
+										}
+										if (updated && pDst->components.size() >= 2) {
+											std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+											RegWrittenByPossibleMatrix(pDst, &mapAnalysis);
+											VPos(&mapAnalysis, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+										}
 									}
 								}
 								else {
 									bool updated = false;
-									for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+									if (insOperands[1].type == OPERAND_TYPE_TEMP)
 									{
-										std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg,  dstMaskComponents[x] });
-										if (it != possibleMatrices.end())
-											possibleMatrices.erase(it);
-										if (insOperands[1].type == OPERAND_TYPE_TEMP)
+										std::vector<PossibleMatrixDst>::iterator itSrc = std::find(possibleMatrices.begin(), possibleMatrices.end(), PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg });
+										if (itSrc != possibleMatrices.end())
 										{
-											it = possibleMatrices.find(PossibleMatrixDst{ insOperands[1].type, insOperands[1].operand_reg, componentOfSource(&insOperands[1], dstMaskComponents[x]) });
-											if (it != possibleMatrices.end()) {
-												possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }] = it->second;
-												//for (auto s : it->second)
-													//possibleMatrices[PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg, dstMaskComponents[x] }].emplace(PossibleMatrixSrc{ s.cbBindPoint, s.cbOffset, s.relOffset, s.DP4, false });
-												updated = true;
+											std::vector<PossibleMatrixDst>::iterator itDst = std::find(possibleMatrices.begin(), possibleMatrices.end(), PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg });
+											PossibleMatrixDst* pDst = nullptr;
+											if (itDst != possibleMatrices.end())
+											{
+												pDst = &(*itDst);
+												for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+												{
+													std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _itSrc = (*itSrc).components.find(componentOfSource(&insOperands[1], dstMaskComponents[x]));
+													if (_itSrc != (*itSrc).components.end())
+													{
+														pDst->components[dstMaskComponents[x]] = _itSrc->second;
+														updated = true;
+													}
+												}
 											}
-										}
-									}
-									if (updated) {
+											else {
+												PossibleMatrixDst dst = PossibleMatrixDst{ insOperands[0].type, insOperands[0].operand_reg };
+												for (uint32_t x = 0; x < dstMaskComponents.size(); x++)
+												{
+													std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _itSrc = (*itSrc).components.find(componentOfSource(&insOperands[1], dstMaskComponents[x]));
+													if (_itSrc != (*itSrc).components.end())
+													{
+														dst.components[dstMaskComponents[x]] = _itSrc->second;
+														updated = true;
+													}
+												}
+												possibleMatrices.emplace_back(dst);
+												pDst = &possibleMatrices[possibleMatrices.size() - 1];
+											}
+											if (updated && pDst->components.size() >= 2) {
 
-										std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
-										RegWrittenByPossibleMatrix(insOperands[0].type, insOperands[0].operand_reg, &possibleMatrices, &mapAnalysis);
-										for (auto analysis : mapAnalysis) {
-											for (auto anal : analysis.second)
-												//{
-													//if (anal.components.size() >= 2)
-												PossibleMatrix(analysis.first, &anal, &parsedMatrices);
-											//}
-
+												std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
+												RegWrittenByPossibleMatrix(pDst, &mapAnalysis);
+												for (auto analysis : mapAnalysis) {
+													for (auto anal : analysis.second)
+														PossibleMatrix(analysis.first, &anal, &parsedMatrices);
+												}
+											}
 										}
 									}
 								}
@@ -13923,7 +14329,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 										dstMaskComponents.push_back(2);
 									if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 										dstMaskComponents.push_back(3);
-									default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+									default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 								}
 							}
@@ -13932,7 +14338,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 					}
 					break;
 				default:
-					if ((pMatrices || (pPosMatrix && !(*pPosMatrixFound))) || (pUniformDepth || pUniformTarget))
+					if (((pMatrices && all_matrices_from_bytecode) || (pPosMatrix && setPosComponents.size() < 4)) || (pUniformDepth || pUniformTarget))
 					{
 						ParseInstructionOperands1(eOpcode, pui32CurrentToken, ui32TokenLength, &insOperands);
 						if (insOperands.size() > 0)
@@ -13955,7 +14361,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 								dstMaskComponents.push_back(2);
 							if (insOperands[0].write_mask & OPERAND_4_COMPONENT_MASK_W)
 								dstMaskComponents.push_back(3);
-							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+							default(&insOperands, &dstMaskComponents, positionReg, &possibleMatrices, &parsedMatrices, pPosMatrix, pPosMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, &setPosComponents);
 
 						}
 						insOperands.clear();
@@ -13980,73 +14386,81 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 	{
 		for (uint32_t i = 0; i < 2; i++)
 		{
-			std::unordered_map<PossibleMatrixDst, std::unordered_set<PossibleMatrixSrc>>::iterator it = possibleMatrices.find(PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg, i });
+			std::vector<PossibleMatrixDst>::iterator it = std::find(possibleMatrices.begin(), possibleMatrices.end(), PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg});
 			if (it != possibleMatrices.end())
 			{
-				*pVPosXYScaled = true;
-				break;
+				std::unordered_map<uint32_t, std::vector<PossibleMatrixSrc>>::iterator _it = it->components.find(i);
+					//std::find(it->components.begin(), it->components.end(), i);
+				if (_it != it->components.end())
+				{
+					*pVPosXYScaled = true;
+					break;
+				}
 			}
-			it = possibleMatricesRelAddress.find(PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg, i });
-			if (it != possibleMatricesRelAddress.end())
-			{
-				*pVPosXYScaled = true;
-				break;
-			}
+			//it = possibleMatricesRelAddress.find(PossibleMatrixDst{ OPERAND_TYPE_OUTPUT, (uint32_t)*pOutputVPosReg, i });
+			//if (it != possibleMatricesRelAddress.end())
+			//{
+			//	*pVPosXYScaled = true;
+			//	break;
+			//}
 		}
 	}
 	//if (pUAVsWrite)
 		//pUAVsWrite->insert(pUAVsWrite->begin(), _uavsWrite.begin(), _uavsWrite.end());
-	for (auto matrix : parsedMatrices)
+	if (pMatrices)
 	{
-		while (matrix.second.size() > 0)
+		for (auto matrix : parsedMatrices)
 		{
-			std::map<uint32_t, std::set<const std::set<uint32_t>*, referencesSort>> references;
-			for (auto it = matrix.second.begin(); it != matrix.second.end(); it++) {
-				for (auto _it = (*it).begin(); _it != (*it).end(); _it++) {
-					std::set<const std::set<uint32_t>*, referencesSort>* pSet = &references[(*_it)];
-					pSet->emplace(&(*it));
-				}
-			}
-			std::vector<std::set<uint32_t>> toErase;
-			int32_t lowestRefCount = -1;
-			for (auto it = references.begin(); it != references.end(); it++) {
-				if (lowestRefCount == -1)
-					lowestRefCount = it->second.size();
-				else if (it->second.size() < lowestRefCount)
-					lowestRefCount = it->second.size();
-			}
-			//int32_t lowestAnalysisCount =-1;
-			const std::set<uint32_t>* pSelectSet = nullptr;
-			std::set<const std::set<uint32_t>*, referencesSort> currentSets;
-			for (auto it = references.begin(); it != references.end(); it++) {
-				if (it->second.size() == lowestRefCount)
-				{
-					for (auto _it : it->second)
-						currentSets.emplace((_it));
-				}
-			}
-			if (currentSets.size() == 1 || lowestRefCount == 1 || currentSets.size() == matrix.second.size())
-				pSelectSet = (*currentSets.begin());
-			else
+			while (matrix.second.size() > 0)
 			{
-				std::vector<std::pair<const std::set<uint32_t>*, std::set<const std::set<uint32_t>*, referencesSort>>> currentSetsVec;
-				for (auto currentSet : currentSets)
-				{
-					std::set<const std::set<uint32_t>*, referencesSort> set = { currentSet };
-					currentSetsVec.emplace_back(std::make_pair(currentSet, set));
+				std::map<uint32_t, std::set<const std::set<uint32_t>*, referencesSort>> references;
+				for (auto it = matrix.second.begin(); it != matrix.second.end(); it++) {
+					for (auto _it = (*it).begin(); _it != (*it).end(); _it++) {
+						std::set<const std::set<uint32_t>*, referencesSort>* pSet = &references[(*_it)];
+						pSet->emplace(&(*it));
+					}
 				}
+				std::vector<std::set<uint32_t>> toErase;
+				int32_t lowestRefCount = -1;
+				for (auto it = references.begin(); it != references.end(); it++) {
+					if (lowestRefCount == -1)
+						lowestRefCount = it->second.size();
+					else if (it->second.size() < lowestRefCount)
+						lowestRefCount = it->second.size();
+				}
+				//int32_t lowestAnalysisCount =-1;
+				const std::set<uint32_t>* pSelectSet = nullptr;
+				std::set<const std::set<uint32_t>*, referencesSort> currentSets;
+				for (auto it = references.begin(); it != references.end(); it++) {
+					if (it->second.size() == lowestRefCount)
+					{
+						for (auto _it : it->second)
+							currentSets.emplace((_it));
+					}
+				}
+				if (currentSets.size() == 1 || lowestRefCount == 1 || currentSets.size() == matrix.second.size())
+					pSelectSet = (*currentSets.begin());
+				else
+				{
+					std::vector<std::pair<const std::set<uint32_t>*, std::set<const std::set<uint32_t>*, referencesSort>>> currentSetsVec;
+					for (auto currentSet : currentSets)
+					{
+						std::set<const std::set<uint32_t>*, referencesSort> set = { currentSet };
+						currentSetsVec.emplace_back(std::make_pair(currentSet, set));
+					}
 
-				pSelectSet = filterSet(&references, &currentSetsVec);
+					pSelectSet = filterSet(&references, &currentSetsVec);
+				}
+				(*pMatrices)[MatrixBinding((*(pSelectSet->begin())) * 16, matrix.first)] = *pSelectSet;// std::make_pair(matrix.first.second, *(pSelectSet));
+				for (auto _it = pSelectSet->begin(); _it != pSelectSet->end(); _it++) {
+					std::set<const std::set<uint32_t>*, referencesSort> set = references[(*_it)];
+					//for (uint32_t i = 0; i < pVec->size(); i++)
+					for (auto __it : set)
+						toErase.emplace_back((*__it));
+				}
+				for (uint32_t i = 0; i < toErase.size(); i++)
+					matrix.second.erase(toErase[i]);
 			}
-			(*pMatrices)[MatrixBinding((*(pSelectSet->begin())) * 16, matrix.first)] = *pSelectSet;// std::make_pair(matrix.first.second, *(pSelectSet));
-			for (auto _it = pSelectSet->begin(); _it != pSelectSet->end(); _it++) {
-				std::set<const std::set<uint32_t>*, referencesSort> set = references[(*_it)];
-				//for (uint32_t i = 0; i < pVec->size(); i++)
-				for (auto __it : set)
-					toErase.emplace_back((*__it));
-			}
-			for (uint32_t i = 0; i < toErase.size(); i++)
-				matrix.second.erase(toErase[i]);
 		}
 	}
 }
@@ -14434,7 +14848,7 @@ void ParseInputSignature(ShaderByteCode * pShaderBytecode, uint32_t pui32i, int 
 		pui32 += num_tokens_per_element;
 	}
 }
-void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>*pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>*pMatrixDefs, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, MatrixBinding * pPosMatrix, MatrixInfo * pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, int stereo_reg, int ini_reg, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
+void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>*pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>*pMatrixDefs, std::vector<uint32_t>*pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, MatrixBinding * pPosMatrix, MatrixInfo * pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, bool all_matrices_from_bytecode, int stereo_reg, int ini_reg, std::vector<UINT>*pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>*pUAVs, bool* pContainsTexture2DUAVs, std::vector<output_param>*pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
 	ShaderByteCode shaderBytecode;
 	if (!InitByteCode(pShaderBytecode, BytecodeLength, &shaderBytecode))
@@ -14667,11 +15081,11 @@ void DMShaderAnalyzer(const void* pShaderBytecode, SIZE_T BytecodeLength, std::u
 	if (pBoundTextures || pUAVs || pMatrices || pPosMatrix)
 	{
 		if (pPosMatrix && pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, all_matrices_from_bytecode);
 		else if (pPosMatrix)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, nullptr, nullptr, nullptr, pPosMatrixRelAddress, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, nullptr, nullptr, nullptr, pPosMatrixRelAddress, nullptr, pPosMatrix, &posMatrixOffsets, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, all_matrices_from_bytecode);
 		else if (pMatrices)
-			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, nullptr, pVPosXYScaled);
+			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg, pOutputVPosReg, &matrixAnalysis, pCBsPossibleMatricesRelAddress, nullptr, pVPosXYScaled, nullptr, nullptr, nullptr, nullptr, nullptr, all_matrices_from_bytecode);
 		else
 			_ShaderReflection(&shaderBytecode, prevShaderLength, FirstTokeni, CurrentTokeni, pBoundTextures, pUAVs, pContainsTexture2DUAVs, stereo_reg, ini_reg, nullptr, nullptr, nullptr, nullptr, pOutputMaxReg);
 	}

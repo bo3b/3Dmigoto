@@ -759,8 +759,10 @@ static bool matrix_name_possibly_contains_projection(LPCSTR name)
 }
 void HackerDeviceDirectMode::ShaderAnalyzer(const void *pShaderBytecode, SIZE_T BytecodeLength, std::unordered_map<MatrixBinding, MatrixInfo>* pMatrices, std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash>* pMatrixDefs, std::vector<uint32_t>* pCBsPossibleMatricesRelAddress, PosMatrixRelAddress* pPosMatrixRelAddress, bool* pVPosXYScaled, MatrixBinding* pPosMatrix, MatrixInfo* pPosMatrixInfo, bool* pPosMatrixDP4, bool* pPosMatrixStandardPattern, bool* pPosMatrixFound, std::vector<UINT>* pBoundTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool *pContains2DUAV, std::vector<output_param>* pOutput_signature, int* pOutputVPosReg, int* pOutputVPosIndex, int* pOutputMaxReg, bool* pContainsRTArrayIndex, int* pInputMaxReg)
 {
-	DMShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pMatrixDefs, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, G->StereoParamsReg, G->IniParamsReg, pBoundTextures, pUAVs, pContains2DUAV, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex, pInputMaxReg);
+	DMShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pMatrixDefs, pCBsPossibleMatricesRelAddress, pPosMatrixRelAddress, pVPosXYScaled, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, G->all_matrices_from_bytecode, G->StereoParamsReg, G->IniParamsReg, pBoundTextures, pUAVs, pContains2DUAV, pOutput_signature, pOutputVPosReg, pOutputVPosIndex, pOutputMaxReg, pContainsRTArrayIndex, pInputMaxReg);
 	LogDebug(" Shader Analyzer, matrix count - %i, matrix def count - %i, possible matrix rel address count - %i, vPosMatrixDP4 - %i, vPosMatrixStandardPattern - %i, vPosMatrixFound - %i, vPosMatrixInfo - %s, output signature size - %i, vPosXYScaled - %i \n", pMatrices->size(), pMatrixDefs->size(), pCBsPossibleMatricesRelAddress ? pCBsPossibleMatricesRelAddress->size() : -1, *pPosMatrixDP4, *pPosMatrixStandardPattern, *pPosMatrixFound, pPosMatrixInfo->def.name.c_str(), pOutput_signature ? pOutput_signature->size() : -1, pVPosXYScaled ? *pVPosXYScaled : -1);
+	if (gLogDebug && pPosMatrixFound && *pPosMatrixFound && pPosMatrix)
+		LogDebug("mBufferBindPoint - %i, mMatrixOffset - %i \n", pPosMatrix->mBufferBindPoint, pPosMatrix->mMatrixOffset);
 	if (pPosMatrixFound && *pPosMatrixFound)
 	{
 		EnterCriticalSection(&matrices_cs);
@@ -5225,6 +5227,7 @@ HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, 
 
 		ShaderAnalyzer(pOrigShaderBytecode, origBytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &posMatrix, &posMatrixInfo, &posMatrixDP4, &posMatrixStandardPattern, &posMatrixFound, &boundSRVsOrig, nullptr, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, &maxInputReg);
 		pBoundSrvsOrig = &boundSRVsOrig;
+		//if (G->dm_hud_detection == 2 && matrices.size() < 5 && matrixDefs.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
 		if (G->dm_hud_detection == 2 && matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
 		{
 			hr = GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOutHud.data(), bytecodeSizeOutHud, pClassLinkage, &hud_vertex_shader);
@@ -6487,15 +6490,17 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 		ShaderRegexCache regexCacheRes;
 		bool deferred_replacement_async_posted = false;
 
-		//if (hash == 8005555848828978600)
+		//if (hash == 4947343075608404028)
 		//{
+		//	LogDebug("blah \n");
+		//}
 		//	ID3DBlob* pBlobOrig;
 		//	D3DCreateBlob(BytecodeLength, &pBlobOrig);
 		//	std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
 		//	wchar_t origFileName[MAX_PATH];
 		//	swprintf_s(origFileName, MAX_PATH, L"%016llx-%ls_orig.txt", hash, L"vs");
 		//	DMWritePatchFailure(pBlobOrig, origFileName);
-		//}
+		////}
 
 		if (!shader_regex_groups.empty())
 		{
@@ -6720,7 +6725,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 		}
 		if (vPosReg >= 0)
 		{
-			if (G->dm_hud_detection == 0 || matrices.size() > 4) {
+			if (G->dm_hud_detection == 0 || matrices.size() > 4){// || matrixDefs.size() > 4) {
 				LogDebug(" non hud \n");
 				//hr = patch_shader<ID3D11Shader, OrigCreateShader>(pShaderBytecode, BytecodeLength, shaderType, &bytecodeOut, &bytecodeSizeOut, pClassLinkage, &pRealShader, &matrices);
 				//hr = (GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &pRealShader);
