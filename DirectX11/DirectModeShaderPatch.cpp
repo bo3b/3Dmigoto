@@ -2439,7 +2439,7 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 		if ((*pInsOperands)[i].type == OPERAND_TYPE_TEMP)
 		{
 			OPERAND_4_COMPONENT_SELECTION_MODE selMode = DecodeOperand4CompSelMode(*((*pInsOperands)[i].operand));
-			std::vector<uint32_t> srcMaskComponents;
+			std::unordered_set<uint32_t> srcMaskComponents;
 			//std::vector<uint32_t>* pSrc = &processed[(*pInsOperands)[i].operand_reg];
 			switch (selMode)
 			{
@@ -2449,7 +2449,7 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 					for (uint32_t x = 0; x < pDstMaskComponents->size(); x++)
 					{
 						//if (std::find(pSrc->begin(), pSrc->end(), x) == pSrc->end()) {
-							srcMaskComponents.emplace_back(x);
+							srcMaskComponents.emplace(x);
 							//pSrc->emplace_back(x);
 						//}
 					}
@@ -2461,28 +2461,28 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_X)
 						{
 							//if (std::find(pSrc->begin(), pSrc->end(), 0) == pSrc->end()) {
-								srcMaskComponents.emplace_back(0);
+								srcMaskComponents.emplace(0);
 							//	pSrc->emplace_back(0);
 							//}
 						}
 						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Y)
 						{
 							//if (std::find(pSrc->begin(), pSrc->end(), 1) == pSrc->end()) {
-								srcMaskComponents.emplace_back(1);
+								srcMaskComponents.emplace(1);
 							//	pSrc->emplace_back(1);
 						//	}
 						}
 						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_Z)
 						{
 							//if (std::find(pSrc->begin(), pSrc->end(), 2) == pSrc->end()) {
-								srcMaskComponents.emplace_back(2);
+								srcMaskComponents.emplace(2);
 							//	pSrc->emplace_back(2);
 							//}
 						}
 						if ((*pInsOperands)[i].write_mask & OPERAND_4_COMPONENT_MASK_W)
 						{
 							//if (std::find(pSrc->begin(), pSrc->end(), 3) == pSrc->end()) {
-								srcMaskComponents.emplace_back(3);
+								srcMaskComponents.emplace(3);
 							//	pSrc->emplace_back(3);
 							//}
 						}
@@ -2494,7 +2494,7 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 				for (uint32_t x = 0; x < pDstMaskComponents->size(); x++) {
 					uint32_t s = DecodeOperand4CompSwizzleSource(*((*pInsOperands)[i].operand), x);
 					//if (std::find(pSrc->begin(), pSrc->end(), s) == pSrc->end()) {
-						srcMaskComponents.emplace_back(s);
+						srcMaskComponents.emplace(s);
 					//	pSrc->emplace_back(s);
 					//}
 				}
@@ -2502,7 +2502,7 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 			case OPERAND_4_COMPONENT_SELECT_1_MODE:
 				uint32_t s = DecodeOperand4CompSel1(*((*pInsOperands)[i].operand));
 				//if (std::find(pSrc->begin(), pSrc->end(), s) == pSrc->end()) {
-					srcMaskComponents.emplace_back(s);
+					srcMaskComponents.emplace(s);
 				//	pSrc->emplace_back(s);
 				//}
 				break;

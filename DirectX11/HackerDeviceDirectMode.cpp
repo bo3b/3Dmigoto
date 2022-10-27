@@ -6490,10 +6490,10 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 		ShaderRegexCache regexCacheRes;
 		bool deferred_replacement_async_posted = false;
 
-		if (hash == 8915332942858693113)
-		{
-			LogDebug("blah \n");
-		}
+		//if (hash == 8915332942858693113)
+		//{
+		//	LogDebug("blah \n");
+		//}
 		//	ID3DBlob* pBlobOrig;
 		//	D3DCreateBlob(BytecodeLength, &pBlobOrig);
 		//	std::memcpy(pBlobOrig->GetBufferPointer(), pShaderBytecode, pBlobOrig->GetBufferSize());
