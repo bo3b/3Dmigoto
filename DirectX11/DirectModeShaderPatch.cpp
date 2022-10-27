@@ -3016,7 +3016,7 @@ void ParseMatricesMad(vector<Operand1>*pInsOperands, std::vector<PossibleMatrixD
 	//	uint32_t operandSwizzle;
 	//	uint32_t cbOperandIndex = 0;
 		std::vector<matrixIns> matrixIns;
-		if (!madMatrixIns(pInsOperands, &matrixIns) || dstMaskComponents.size() < 3)
+		if (!madMatrixIns(pInsOperands, &matrixIns) || dstMaskComponents.size() < 2)
 		{
 			/*for (uint32_t i = 0; i < dstMaskComponents.size(); i++)
 			{
