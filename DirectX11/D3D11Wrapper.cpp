@@ -1109,7 +1109,7 @@ HRESULT WINAPI D3D11CreateDevice(
 #endif
 	//retDevice->AddRef();
 //	test = retDevice->Release();
-	if (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && (*ppDevice)->GetFeatureLevel() < 0xc000)
+	if (G->gForceStereo == 2 && ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0)// && (*ppDevice)->GetFeatureLevel() < 0xc000)
 		wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 	else
 		wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
@@ -1209,7 +1209,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	Flags = EnableDebugFlags(Flags);
 #endif
 
-	bool dm = (G->gForceStereo == 2 && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0 && pFeatureLevels[0] < 0xc000)));
+	bool dm = (G->gForceStereo == 2 && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0)));//&& pFeatureLevels[0] < 0xc000)));
 
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
 
@@ -1263,55 +1263,58 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
     else
         device_wrap = wrap_d3d11_device_and_context(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 
-	if (dm && retSwapChain)
+	if (ppSwapChain)
 	{
-        if (G->gDirectMode == Nvidia_DX9)
-        {
-            swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
-            if (swapchain_wrap == nullptr)
-            {
-                LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");
-                return E_FAIL;
-            }
-        }
-        else if (G->gDirectMode == DirectMode::Katanga_VR)
-        {
-            swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
-            if (swapchain_wrap == nullptr)
-            {
-                LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainKatanga failed\n");
-                return E_FAIL;
-            }
-        }
-        else
-        {
-            swapchain_wrap = wrap_swap_chain(device_wrap_dm, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+		if (dm && retSwapChain)
+		{
+			if (G->gDirectMode == Nvidia_DX9)
+			{
+				swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+				if (swapchain_wrap == nullptr)
+				{
+					LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");
+					return E_FAIL;
+				}
+			}
+			else if (G->gDirectMode == DirectMode::Katanga_VR)
+			{
+				swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+				if (swapchain_wrap == nullptr)
+				{
+					LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainKatanga failed\n");
+					return E_FAIL;
+				}
+			}
+			else
+			{
+				swapchain_wrap = wrap_swap_chain(device_wrap_dm, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
+				if (swapchain_wrap == nullptr)
+				{
+					LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainDirectMode failed\n");
+					return E_FAIL;
+				}
+			}
+		}
+		else  // non-DM, normal 3Dmigoto
+		{
+			swapchain_wrap = wrap_swap_chain(device_wrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
 			if (swapchain_wrap == nullptr)
-            {
-                LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainDirectMode failed\n");
-                return E_FAIL;
-            }
-        }
-	}
-    else  // non-DM, normal 3Dmigoto
-    {
-        swapchain_wrap = wrap_swap_chain(device_wrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain);
-        if (swapchain_wrap == nullptr)
-        {
-            LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
-            return E_FAIL;
-        }
-    }
-	
-	if (pSwapChainDesc != nullptr)
-	    *pSwapChainDesc = origSwapChainDesc;
+			{
+				LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
+				return E_FAIL;
+			}
+		}
 
-    // Successfully created a HackerSwapChain wrap.  Return this to the game.
-    if (retSwapChain != nullptr)
-    {
-        *ppSwapChain = swapchain_wrap;
-	    LogInfo("   %s@%p wrapper of ppSwapChain = %p)\n", type_name(swapchain_wrap), swapchain_wrap, retSwapChain);
-    }
+		if (pSwapChainDesc != nullptr)
+			*pSwapChainDesc = origSwapChainDesc;
+
+		// Successfully created a HackerSwapChain wrap.  Return this to the game.
+		if (retSwapChain != nullptr)
+		{
+			*ppSwapChain = swapchain_wrap;
+			LogInfo("   %s@%p wrapper of ppSwapChain = %p)\n", type_name(swapchain_wrap), swapchain_wrap, retSwapChain);
+		}
+	}
 
     LogInfo("->D3D11CreateDeviceAndSwapChain result = %x\n\n", hr);
 

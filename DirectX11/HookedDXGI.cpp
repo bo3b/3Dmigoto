@@ -1144,7 +1144,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
 	ID3D11Device* pDev = nullptr;
-	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 
@@ -1330,7 +1330,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
 	ID3D11Device* pDev = nullptr;
-	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 
@@ -1430,7 +1430,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice);
 
 	ID3D11Device* pDev = nullptr;
-	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
 	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
@@ -1630,7 +1630,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	//pDevice->AddRef();
 	//test = pDevice->Release();
 	ID3D11Device* pDev = nullptr;
-	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0 && pDev->GetFeatureLevel() < 0xc000);
+	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
 	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), dm);
 
