@@ -3927,10 +3927,11 @@ static void defaultRasterizerOpCode(Operand1 * pDst, int32_t positionIndex, uint
 	}
 }
 template<void(ToInsertRetc)(vector<uint32_t>* p_to_insert, vector<uint32_t>* p_to_insert_auto_scissor, int tempIndex, int positionIndex, int stereo_reg, int RTArrayReg, int per_context_reg, int cReg, int cComp)>
-void PatchRS(std::vector<patch> &to_patch, ShaderByteCode * pShaderBytecodeOut, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, int vPosReg, int32_t tempIndex, std::vector<uint32_t> &transform)
+void PatchRS(std::vector<patch> &to_patch, ShaderByteCode * pShaderBytecodeOut, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, int vPosReg, int32_t tempIndex, std::vector<uint32_t> &transform, uint32_t ret, bool raster_transform_every_ret)
 {
 	int32_t diff = 0;
 	std::vector<uint32_t> toInsert;
+	uint32_t _ret = 0;
 	for (uint32_t i = 0; i < to_patch.size(); i++)
 	{
 		patch* p = &to_patch[i];
@@ -3998,13 +3999,35 @@ void PatchRS(std::vector<patch> &to_patch, ShaderByteCode * pShaderBytecodeOut, 
 			(*p_extra_tokens) += diff;
 			break;
 		case Ret:
-			if (vPosReg >= 0)
-				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &transform);
+			_ret++;
+			if (vPosReg >= 0) {
+				if (raster_transform_every_ret || _ret == ret)
+					InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &transform);
+				else
+				{
+					toInsert.clear();
+					toInsert.push_back(OPCODE_MOV + (5 << 24));
+					toInsert.push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					toInsert.push_back(vPosReg);
+					toInsert.push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+					toInsert.push_back(tempIndex);
+					InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &toInsert);
+				}
+			}
 			break;
 		case Retc:
 			if (vPosReg >= 0) {
 				toInsert.clear();
-				(*ToInsertRetc)(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, p->operand.operand_reg, p->operand.componet_sel);
+				if (raster_transform_every_ret)
+					(*ToInsertRetc)(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, p->operand.operand_reg, p->operand.componet_sel);
+				else
+				{
+					toInsert.push_back(OPCODE_MOV + (5 << 24));
+					toInsert.push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					toInsert.push_back(vPosReg);
+					toInsert.push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+					toInsert.push_back(tempIndex);
+				}
 				InsertBytes(pShaderBytecodeOut, p_extra_tokens, p->ins_index, &toInsert);
 			}
 			break;
@@ -4494,7 +4517,7 @@ void ToInsertHud(vector<uint32_t>*p_to_insert, int tempIndex, int positionIndex,
 
 	//p_to_insert->push_back(OPCODE_ENDIF + (1 << 24));
 }
-bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int32_t * p_extra_tokens_hud, int32_t * p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int32_t * p_extra_tokens_hud, int32_t * p_extra_tokens_auto_scissor, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand1> operands;
@@ -4515,6 +4538,7 @@ bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode 
 	std::vector<patch> to_patch;
 	std::vector<uint32_t> uavRegs;
 	uint32_t insExtended = 0;
+	uint32_t ret = 0;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -4599,6 +4623,7 @@ bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode 
 					operands.clear();
 					break;
 				case OPCODE_RET:
+					ret++;
 					to_patch.push_back(patch{ PatchType::Ret, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, std::vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
 					break;
 				case OPCODE_LD_UAV_TYPED:
@@ -4928,14 +4953,14 @@ bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode 
 	//toInsert.clear();
 	//int32_t diff = 0;
 	//std::vector<uint32_t> toInsert;
-	PatchRS<&ToInsertTransformRetc>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transform);
+	PatchRS<&ToInsertTransformRetc>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transform, ret, raster_transform_every_ret);
 	if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size())
-		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOutHud, stereo_reg, p_extra_tokens_hud, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud);
+		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOutHud, stereo_reg, p_extra_tokens_hud, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud, ret, raster_transform_every_ret);
 
 	return true;
 
 }
-bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool contains2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	uint32_t* pTempDecl = nullptr;
 	vector<Operand1> operands;
@@ -4951,6 +4976,7 @@ bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shad
 	std::vector<patch> to_patch;
 	std::vector<uint32_t> uavRegs;
 	uint32_t insExtended = 0;
+	uint32_t ret = 0;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -5013,6 +5039,7 @@ bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shad
 					operands.clear();
 					break;
 				case OPCODE_RET:
+					ret++;
 					to_patch.push_back(patch{ PatchType::Ret, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, std::vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1() });
 					break;
 				case OPCODE_LD_UAV_TYPED:
@@ -5182,7 +5209,7 @@ bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shad
 
 		ToInsertHud(&transformHud, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, pPosMatrixRelAddress);
 
-		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud);
+		PatchRS<&ToInsertTransformRetcHud>(to_patch, pShaderBytecodeOut, stereo_reg, p_extra_tokens, RTArrayReg, per_context_reg, vPosReg, tempIndex, transformHud, ret, raster_transform_every_ret);
 	}
 	return true;
 
@@ -7569,7 +7596,7 @@ static void defaultRasterizerReplacementOpCode(bool _stereoTransform, const OPCO
 		}
 	}
 }
-bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
+bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int32_t * p_extra_tokens, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg, bool raster_transform_every_ret)
 {
 	uint32_t* pTempDecl = nullptr;
 	bool stereo_param_decl = false;
@@ -7595,6 +7622,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 	uint32_t* pui32CurrentToken = pShaderBytecodeOut->data() + CurrentTokeni;// +2;
 	uint32_t* pui32FirstToken = pShaderBytecodeOut->data() + FirstTokeni;
 	std::vector<uint32_t> uavRegs;
+	uint32_t ret = 0;
 	while (pui32CurrentToken < (pui32FirstToken + prevShaderLength))
 	{
 		const OPCODE_TYPE eOpcode = DecodeOpcodeType(*pui32CurrentToken);
@@ -7777,6 +7805,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 					operands.clear();
 					break;
 				case OPCODE_RET:
+					ret++;
 					to_patch.push_back(patch{ PatchType::Ret, (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), ui32TokenLength, insExtended, std::vector<Operand1>(), (uint32_t)(pui32CurrentToken - (*pShaderBytecodeOut).data()), Operand1(), std::unordered_map<uint32_t, uint32_t>() });
 					break;
 				case OPCODE_LD_UAV_TYPED:
@@ -7997,6 +8026,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 	std::vector<uint32_t> transform;
 	ToInsertTransformRet(&transform, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg);
 	int32_t diff = 0;
+	uint32_t _ret = 0;
 	for (std::vector<patch>::iterator it = to_patch.begin(); it != to_patch.end(); ++it) {
 		switch (it->type)
 		{
@@ -8067,13 +8097,34 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 			(*p_extra_tokens) += diff;
 			break;
 		case PatchType::Ret:
-			if (_stereoTransform && vPosReg >= 0)
-				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &transform);
+			_ret++;
+			if (_stereoTransform && vPosReg >= 0) {
+				if (raster_transform_every_ret || _ret == ret)
+					InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &transform);
+				else
+				{
+					toInsert.clear();
+					toInsert.push_back(OPCODE_MOV + (5 << 24));
+					toInsert.push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					toInsert.push_back(vPosReg);
+					toInsert.push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+					toInsert.push_back(tempIndex);
+					InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &toInsert);
+				}
+			}
 			break;
 		case PatchType::Retc:
 			if (_stereoTransform && vPosReg >= 0)
 			{
-				ToInsertTransformRetc(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, it->operand.operand_reg, it->operand.componet_sel);
+				if (raster_transform_every_ret)
+					ToInsertTransformRetc(&toInsert, nullptr, tempIndex, vPosReg, stereo_reg, RTArrayReg, per_context_reg, it->operand.operand_reg, it->operand.componet_sel);
+				else {
+					toInsert.push_back(OPCODE_MOV + (5 << 24));
+					toInsert.push_back(((OPERAND_TYPE_OUTPUT << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | (((OPERAND_4_COMPONENT_MASK_X | OPERAND_4_COMPONENT_MASK_Y | OPERAND_4_COMPONENT_MASK_Z | OPERAND_4_COMPONENT_MASK_W) << 4) & 0x000000f0));
+					toInsert.push_back(vPosReg);
+					toInsert.push_back(((OPERAND_TYPE_TEMP << 12) & 0x000ff000) | ((1 << 20) & 0x00300000) | (2 & 0x00000003) | ((1 << 2) & 0x0000000c) | (((((OPERAND_4_COMPONENT_X) | (OPERAND_4_COMPONENT_Y << 2) | (OPERAND_4_COMPONENT_Z << 4) | (OPERAND_4_COMPONENT_W << 6)) << 4) & 0x00000ff0)));
+					toInsert.push_back(tempIndex);
+				}
 				InsertBytes(pShaderBytecodeOut, p_extra_tokens, it->ins_index, &toInsert);
 				toInsert.clear();
 			}
@@ -9935,10 +9986,10 @@ void InsertBytes(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderS
 	InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, &extra_tokens, origPos, p_to_insert);
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 }
-bool PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg)
+bool PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int RTArrayReg, int stereo_reg, int per_context_reg, bool stereoTransform, int CBNumber, bool containsTexture2DUAV, int vPosReg, bool raster_transform_every_ret)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber, containsTexture2DUAV, vPosReg))
+	if (!_PatchRasterizerShaderReplacement(pShaderBytecodeOut, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, stereoTransform, CBNumber, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 		return false;
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
 
@@ -10000,12 +10051,12 @@ bool PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64
 //
 //	return true;
 //}
-bool PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShaderBytecodeOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	int32_t extra_tokens = 0;
 	int32_t extra_tokens_hud = 0;
 	int32_t extra_tokens_auto_scissor = 0;
-	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_hud, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+	if (!_PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, &extra_tokens_hud, &extra_tokens_auto_scissor, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 		return false;
 	//if (pShaderBytecodeOutHud)
 		//InsertBytes(pShaderBytecodeOutHud, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert_hud);
@@ -10041,10 +10092,10 @@ bool PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode *
 
 	return true;
 }
-bool PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t>*pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, int RTArrayReg, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	int32_t extra_tokens = 0;
-	if (!_PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+	if (!_PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, &extra_tokens, RTArrayReg, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 		return false;
 
 	*(pShaderBytecodeOut->begin() + ui32ShaderLengthi) += extra_tokens;
@@ -10137,7 +10188,7 @@ bool PatchGeometryShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t
 	}
 	return true;
 }
-bool PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, const wchar_t* shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderChunkHeaderSizei, vector<int64_t> *pChunk_offsets, int64_t ui32ShaderLengthi, uint32_t prevShaderLength, uint32_t FirstTokeni, uint32_t CurrentTokeni, int stereo_reg, const wchar_t* shaderType, int RTArrayReg, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg, bool raster_transform_every_ret)
 {
 	int32_t extra_tokens = 0;
 	vector<uint32_t> to_insert;
@@ -10151,7 +10202,7 @@ bool PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, int64_t shaderC
 				return false;
 		}
 		else {
-			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, CBNumber, containsTexture2DUAV, vPosReg))
+			if (!PatchRasterizerShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, RTArrayReg, stereo_reg, per_context_reg, stereoTransform, CBNumber, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 				return false;
 			//if (extra_tokens > 0)
 				//InsertBytes(pShaderBytecodeOut, shaderChunkHeaderSizei, pChunk_offsets, ui32ShaderLengthi, extra_tokens, retPos, &to_insert);
@@ -11746,7 +11797,7 @@ bool AutoScissorPassthroughD3D11(const void* pShaderBytecodeIn, SIZE_T BytecodeL
 	return true;
 }
 
-bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg)
+bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg, bool raster_transform_every_ret)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -11795,7 +11846,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T 
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr, raster_transform_every_ret))
 						return false;
 					break;
 				default:
@@ -11820,7 +11871,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T 
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				default:
@@ -11845,7 +11896,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T 
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				default:
@@ -11869,7 +11920,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T 
 			{
 			case FOURCC_SHDR:
 			case FOURCC_SHEX:
-				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, -1, nullptr, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 					return false;
 				break;
 			default:
@@ -11908,7 +11959,7 @@ bool PatchD3D11ShaderDirectModeRasterizer(const void* pShaderBytecodeIn, SIZE_T 
 
 	return true;
 }
-bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDIndex, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, ShaderByteCode * pShaderBytecodeOutHud, SIZE_T * BytecodeLengthOutHud, ShaderByteCode * pShaderBytecodeOutAutoScissor, SIZE_T * BytecodeLengthOutAutoScissor, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAV, int vPosReg, int VertexIDIndex, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -11976,13 +12027,13 @@ bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
 					if (pShaderBytecodeOutHud && pShaderBytecodeOutHud->size() > 0) {
-						if (!PatchRasterizerShader(pShaderBytecodeOut, nullptr, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+						if (!PatchRasterizerShader(pShaderBytecodeOut, nullptr, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))
 							return false;
-						if (!PatchRasterizerShaderHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+						if (!PatchRasterizerShaderHud(pShaderBytecodeOutHud, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))
 							return false;
 					}
 					else {
-						if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))
+						if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))
 							return false;
 					}
 					break;
@@ -12029,7 +12080,7 @@ bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				case FOURCC_OSG1:
@@ -12075,7 +12126,7 @@ bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+					if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 						return false;
 					break;
 				case FOURCC_OSG1:
@@ -12120,7 +12171,7 @@ bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE
 			{
 			case FOURCC_SHDR:
 			case FOURCC_SHEX:
-				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
+				if (!PatchRasterizerShader(pShaderBytecodeOut, pShaderBytecodeOutHud, pShaderBytecodeOutAutoScissor, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAV, vPosReg, VertexIDIndex, pPosMatrixRelAddress, raster_transform_every_ret))//, pUAVsRead, pUAVsWrite, pUAVsReadWrite))//!passthrough_eye ? -1 : major_ver >= 5 ? 31 : 15, shaderType))
 					return false;
 				break;
 			case FOURCC_OSG1:
@@ -12176,7 +12227,7 @@ bool PatchD3D11ShaderDirectModeRasterizerHud(const void* pShaderBytecodeIn, SIZE
 
 	return true;
 }
-bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress)
+bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, int RTArrayIndex, int per_context_reg, bool containsTexture2DUAVs, int vPosReg, int VertexIDReg, PosMatrixRelAddress* pPosMatrixRelAddress, bool raster_transform_every_ret)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -12244,7 +12295,7 @@ bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T Bytecod
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 						return false;
 					break;
 				case FOURCC_OSG1:
@@ -12282,7 +12333,7 @@ bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T Bytecod
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 						return false;
 					break;
 				case FOURCC_OSG1:
@@ -12320,7 +12371,7 @@ bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T Bytecod
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+					if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, RTArrayIndex, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 						return false;
 					break;
 				case FOURCC_OSG1:
@@ -12357,7 +12408,7 @@ bool PatchD3D11ShaderDirectModeHud(const void* pShaderBytecodeIn, SIZE_T Bytecod
 			{
 			case FOURCC_SHDR:
 			case FOURCC_SHEX:
-				if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress))
+				if (!PatchRasterizerShaderHud(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, -1, per_context_reg, containsTexture2DUAVs, vPosReg, VertexIDReg, pPosMatrixRelAddress, raster_transform_every_ret))
 					return false;
 				break;
 			case FOURCC_ISG1:
@@ -12878,7 +12929,7 @@ bool PatchD3D11ShaderDirectModeUAV(const void* pShaderBytecodeIn, SIZE_T Bytecod
 
 	return true;
 }
-bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t* shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg)
+bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T BytecodeLengthIn, int stereo_reg, ShaderByteCode * pShaderBytecodeOut, SIZE_T * BytecodeLengthOut, const wchar_t* shaderType, int RTArrayIndex, int per_context_reg, bool stereoTransform, int CBNumber, int maxTransform, bool containsTexture2DUAV, int vPosReg, bool raster_transform_every_ret)
 {
 	if (!InitByteCode(pShaderBytecodeIn, BytecodeLengthIn, pShaderBytecodeOut))
 		return false;
@@ -12924,7 +12975,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg))
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 						return false;
 					break;
 				default:
@@ -12943,7 +12994,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg))
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 						return false;
 					break;
 				default:
@@ -12962,7 +13013,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T
 				{
 				case FOURCC_SHDR:
 				case FOURCC_SHEX:
-					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg))
+					if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, RTArrayIndex, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 						return false;
 					break;
 				default:
@@ -12975,7 +13026,7 @@ bool PatchD3D11ShaderReplacementDirectMode(const void* pShaderBytecodeIn, SIZE_T
 	}
 	else
 	{
-		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, -1, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg))
+		if (!PatchShaderReplacement(pShaderBytecodeOut, shaderChunkHeaderSizeiShader, &chunk_offsets_after_shader, ui32ShaderLengthi, prevShaderLength, FirstTokeni, CurrentTokeni, stereo_reg, shaderType, -1, per_context_reg, stereoTransform, CBNumber, maxTransform, containsTexture2DUAV, vPosReg, raster_transform_every_ret))
 			return false;
 	}
 

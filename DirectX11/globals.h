@@ -767,6 +767,7 @@ struct Globals
 	CRITICAL_SECTION shader_regex_compile_cs;
 	int shader_regex_thread_pool_num;
 	int fake_back_buffer_mode;
+	bool raster_transform_every_ret;
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
@@ -1041,6 +1042,7 @@ struct Globals
 			, shader_regex_compile_async(0)
 			, shader_regex_thread_pool_num(0)
 			, fake_back_buffer_mode(1)
+			, raster_transform_every_ret(true)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

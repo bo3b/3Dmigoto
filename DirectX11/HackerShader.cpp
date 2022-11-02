@@ -528,7 +528,7 @@ void HackerShader::ReleaseResources()
 bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
 {
 	if (!all_dm)
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
 	else if (mContains2DUAV)
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 
@@ -647,15 +647,15 @@ bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, v
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, -1, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, -1, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (mContains2DUAV)
 			return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 		return false;
 	}
 	else if (!all_dm) 
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
 	else if (mContains2DUAV)
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 	return false;
@@ -681,16 +681,16 @@ bool HackerVertexShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vecto
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (mContains2DUAV)
 			return (PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize));
 		return false;
 
 	}
 	else if (!all_dm) 
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10VSCBNumber, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
 	else if (mContains2DUAV)
 		return (PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize));
 	return false;
@@ -2048,15 +2048,15 @@ bool HackerDomainShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vecto
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContainsRTArrayIndex ? -1 : mMaxReg, G->DMPerContextReg, true, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (!mContainsRTArrayIndex)
-			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg));
+			return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mMaxReg, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, mVPosReg, G->raster_transform_every_ret));
 		else if (mContains2DUAV)
 			return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 		return false;
 	}
 	else if (!all_dm) 
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->DX10DSCBNumber, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
 	else if (mContains2DUAV)
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 	return false;
@@ -2513,7 +2513,7 @@ bool HackerComputeShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* p
 bool HackerComputeShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	if (!all_dm)
-		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, mContains2DUAV, -1));
+		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
 	else if (mContains2DUAV)
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 

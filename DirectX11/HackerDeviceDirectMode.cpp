@@ -3855,7 +3855,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalVertexShader(UINT64 hash, const vo
 	bool containsUAV2D = false;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg, G->raster_transform_every_ret))
 	{
 		hr = mOrigDevice1->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
 		if (FAILED(hr))
@@ -3952,7 +3952,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalDomainShader(UINT64 hash, const vo
 	bool containsUAV2D = false;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &containsUAV2D, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr,  nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, containsUAV2D, vPosReg, G->raster_transform_every_ret))
 	{
 		hr = mOrigDevice1->CreateDomainShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
 		if (FAILED(hr))
@@ -4047,7 +4047,7 @@ HRESULT HackerDeviceDirectMode::CreateOriginalGeometryShader(UINT64 hash, const 
 	bool contains2DUAV = false;
 
 	DMShaderReflection(pShaderBytecode, BytecodeLength, &boundResources, &uavs, &contains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex);
-	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg))
+	if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode, BytecodeLength, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 	{
 		hr = mOrigDevice1->CreateGeometryShader(bytecodeOut.data(), bytecodeSizeOut, pClassLinkage, ppShader);
 		if (FAILED(hr))
@@ -5228,7 +5228,7 @@ HRESULT HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex(UINT64 hash, 
 		ShaderAnalyzer(pOrigShaderBytecode, origBytecodeLength, &matrices, &matrixDefs, &cbPosRelAddressMatrices, &posMatrixRelAddress, &vPosXYScaled, &posMatrix, &posMatrixInfo, &posMatrixDP4, &posMatrixStandardPattern, &posMatrixFound, &boundSRVsOrig, nullptr, &contains2DUAV, nullptr, &vPosReg, nullptr, &maxReg, &containsRTArrayIndex, &maxInputReg);
 		pBoundSrvsOrig = &boundSRVsOrig;
 		//if (G->dm_hud_detection == 2 && matrices.size() < 5 && matrixDefs.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
-		if (G->dm_hud_detection == 2 && matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
+		if (G->dm_hud_detection == 2 && matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress, G->raster_transform_every_ret))
 		{
 			hr = GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOutHud.data(), bytecodeSizeOutHud, pClassLinkage, &hud_vertex_shader);
 			if (FAILED(hr)) {
@@ -5409,7 +5409,7 @@ template<void(HackerDeviceDirectMode::* Analysis)(
 		int maxReg = -1;
 		bool containsRTArrayIndex = false;
 		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pBound2DTextures, pUAVs, pContains2DUAV, pVPosReg, &maxReg, &containsRTArrayIndex, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
-		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, *pVPosReg >= 0, CBNumber, G->dm_max_transform, *pContains2DUAV, *pVPosReg))
+		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, *pVPosReg >= 0, CBNumber, G->dm_max_transform, *pContains2DUAV, *pVPosReg, G->raster_transform_every_ret))
 		{
 			delete replaceShader;
 			writeToShaderFixes(hash, &bytecodeOut, bytecodeSizeOut, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite);
@@ -6732,7 +6732,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				if (vPosIndex >= 0)
 				{
 					//also scissor
-					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
 						//hr = (GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
@@ -6835,7 +6835,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 				else {
 					//just patch
-					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, nullptr, nullptr, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+					if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, nullptr, nullptr, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
 						//hr = (GetPassThroughOrigDevice1()->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
@@ -6915,7 +6915,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				LogDebug(" hud \n");
 				if (vPosIndex >= 0)
 				{
-					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
+					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress, G->raster_transform_every_ret))
 					{
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 						if (FAILED(hr)) {
@@ -7043,7 +7043,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 				}
 				else {
 				
-					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, nullptr, nullptr, containsRTArrayIndex ? -1: maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress))
+					if (PatchD3D11ShaderDirectModeRasterizerHud(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, &bytecodeOutHud, &bytecodeSizeOutHud, nullptr, nullptr, containsRTArrayIndex ? -1: maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress, G->raster_transform_every_ret))
 					{
 						hr = GetPassThroughOrigDevice1()->CreateVertexShader(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 						if (FAILED(hr)) {
@@ -7725,7 +7725,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 		if (vPosIndex >= 0)
 		{
 			//also scissor
-			if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+			if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, &bytecodeOutAutoScissor, &bytecodeSizeOutAutoScissor, containsRTArrayIndex ? -1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 			{
 				hr = (pDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 				if (FAILED(hr))
@@ -7829,7 +7829,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 		}
 		else {
 			//just patch
-			if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, nullptr, nullptr, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg))
+			if (PatchD3D11ShaderDirectModeRasterizer(pShaderBytecode, BytecodeLength, G->StereoParamsReg, pBytecodeOut, pBytecodeSizeOut, nullptr, nullptr, nullptr, nullptr, containsRTArrayIndex ? - 1 : maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 			{
 				hr = (pDevice->GetPassThroughOrigDevice1()->*OrigCreateShader)(pBytecodeOut->data(), *pBytecodeSizeOut, pClassLinkage, &pRealShader);
 				if (FAILED(hr))

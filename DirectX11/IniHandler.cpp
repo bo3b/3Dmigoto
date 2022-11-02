@@ -4663,6 +4663,7 @@ void LoadConfigFile()
 	//G->dm_scale_single_frame = GetIniBool(L"Stereo", L"dm_scale_single_frame", true, NULL);
 	G->dm_max_transform = GetIniInt(L"Stereo", L"dm_max_transform", 100, NULL);
 	G->dm_texture3d_creation_heuristics = GetIniBool(L"Stereo", L"dm_texture3d_creation_heuristics", true, NULL);
+	G->raster_transform_every_ret = GetIniBool(L"Stereo", L"raster_transform_every_ret", true, NULL);
 
 	GetIniFloatAutoConv(L"Stereo", L"dm_min_convergence_absolute_override", -1.0f, NULL, &G->dm_min_convergence_absolute_override);
 	GetIniFloatAutoConv(L"Stereo", L"dm_max_convergence_soft_absolute_override", -1.0f, NULL, &G->dm_max_convergence_soft_absolute_override);
