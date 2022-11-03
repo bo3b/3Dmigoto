@@ -1421,8 +1421,10 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 	for (UINT i = 0; i < pShader->mUAVs.size(); i++)
 	{
 		std::pair<UINT, UAVAccess>* pUAV = &pShader->mUAVs[i];
-		UINT relativeOffset = pUAV->first - mHackerContext->uav_start_slot;
-		HackerUnorderedAccessView* pHackerUAV = mHackerContext->unordered_access_views[relativeOffset];
+		//UINT relativeOffset = pUAV->first - mHackerContext->uav_start_slot;
+		HackerUnorderedAccessView* pHackerUAV = mHackerContext->unordered_access_views[pUAV->first];
+		if (!pHackerUAV)
+			continue;
 		if (pHackerUAV->is_stereo())
 		{
 			if (pUAV->second & UAVAccess::Write)
@@ -1436,17 +1438,17 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 				call_info->mono_read_write_uavs = true;
 				if (!pHackerUAV->mHackerResource || !pHackerUAV->mHackerResource->stereoAllowed)
 					call_info->forced_mono_read_write_uavs = true;
-				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
+				mHackerContext->unordered_access_views_right[pUAV->first] = mHackerContext->unordered_access_views_left[pUAV->first];
 				call_info->mono_uav_outputs++;
-				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (UAVAccess::Read | UAVAccess::Write);
+				mHackerContext->mMonoUAVWriteAccess[pUAV->first] = (UAVAccess::Read | UAVAccess::Write);
 			}else if (pUAV->second & UAVAccess::Read)
 			{
 				//mono uav read
-				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
+				mHackerContext->unordered_access_views_right[pUAV->first] = mHackerContext->unordered_access_views_left[pUAV->first];
 			}else if (pUAV->second & UAVAccess::Write)
 			{
 				call_info->mono_uav_outputs++;
-				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (int)UAVAccess::Write;
+				mHackerContext->mMonoUAVWriteAccess[pUAV->first] = (int)UAVAccess::Write;
 			}
 			
 		}

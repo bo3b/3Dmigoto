@@ -560,6 +560,8 @@ struct Globals
 	int deferred_stereo_enable;
 	//bool gComputeShaderFixCreateParams;
 	
+	bool direct_mode_wrap_devices_with_video_support;
+
 	bool auto_detect_depth_buffer;
 	int auto_detect_depth_buffer_source_mode;
 	bool repeat_command_list_depth_buffer_stats;
@@ -952,7 +954,7 @@ struct Globals
 //		gComputeShaderFixCreateParams(true),
 		StereoParamsCBReg(-1),
 
-
+		direct_mode_wrap_devices_with_video_support(false),
 		auto_detect_depth_buffer(false),
 		auto_detect_depth_buffer_source_mode(0),
 		repeat_command_list_depth_buffer_stats(true),

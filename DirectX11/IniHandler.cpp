@@ -4587,6 +4587,7 @@ void LoadConfigFile()
 	G->disable_cursor_pos_hooking_if_hidden_and_fullscreen = GetIniBool(L"Device", L"disable_cursor_pos_hooking_if_hidden_and_fullscreen", true, NULL);
 	G->upscale_software_cursor = GetIniBool(L"Device", L"upscale_software_cursor", false, NULL);
 
+	G->direct_mode_wrap_devices_with_video_support = GetIniBool(L"Device", L"direct_mode_wrap_devices_with_video_support", false, NULL);
 	// TODO: These don't really seem like Device params.  FPS monitor should be in Hunting for
     // other overlay params, and regex should be in Rendering with other regex params.  These are 
 	// not dxgi parameters.
