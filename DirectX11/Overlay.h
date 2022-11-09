@@ -76,7 +76,7 @@ public:
 };
 
 void ClearNotices();
-void LogOverlayW(LogLevel level, wchar_t *fmt, ...);
+void LogOverlayW(LogLevel level, const wchar_t *fmt, ...);
 void LogOverlay(LogLevel level, char *fmt, ...);
 
 class Overlay : public BaseOverlay

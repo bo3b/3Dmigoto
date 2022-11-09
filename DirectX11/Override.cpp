@@ -46,7 +46,17 @@ void Override::ParseIniSection(LPCWSTR section)
 	get_section_namespace(section, &ini_namespace);
 
 	mOverrideSeparation = false;
-	if (GetIniStringAndLog(section, L"separation", 0, separation, MAX_PATH)) {
+	mPersistSeparation = false;
+	if (GetIniStringAndLog(section, L"persist separation", 0, separation, MAX_PATH)) {
+		wstring sseparation(separation);
+		// Expressions are case insensitive:
+		std::transform(sseparation.begin(), sseparation.end(), sseparation.begin(), ::towlower);
+		if (mSeparation.parse(&sseparation, &ini_namespace, NULL)) {
+			mOverrideSeparation = true;
+			mPersistSeparation = true;
+			G->dm_separation_persist = true;
+		}
+	}else if (GetIniStringAndLog(section, L"separation", 0, separation, MAX_PATH)) {
 		wstring sseparation(separation);
 		// Expressions are case insensitive:
 		std::transform(sseparation.begin(), sseparation.end(), sseparation.begin(), ::towlower);
@@ -54,7 +64,17 @@ void Override::ParseIniSection(LPCWSTR section)
 			mOverrideSeparation = true;
 	}
 	mOverrideConvergence = false;
-	if (GetIniStringAndLog(section, L"convergence", 0, convergence, MAX_PATH)) {
+	mPersistConvergence = false;
+	if (GetIniStringAndLog(section, L"persist convergence", 0, convergence, MAX_PATH)) {
+		wstring sconvergence(convergence);
+		// Expressions are case insensitive:
+		std::transform(sconvergence.begin(), sconvergence.end(), sconvergence.begin(), ::towlower);
+		if (mConvergence.parse(&sconvergence, &ini_namespace, NULL)) {
+			mOverrideConvergence = true;
+			mPersistConvergence = true;
+			G->dm_convergence_persist = true;
+		}
+	}else if (GetIniStringAndLog(section, L"convergence", 0, convergence, MAX_PATH)) {
 		wstring sconvergence(convergence);
 		// Expressions are case insensitive:
 		std::transform(sconvergence.begin(), sconvergence.end(), sconvergence.begin(), ::towlower);
@@ -74,12 +94,18 @@ void Override::ParseIniSection(LPCWSTR section)
 
 				mOverrideParams[OverrideParam(param_idx, param_component)] = expression;
 			}
-		} else if (entry->first.c_str()[0] == L'$' || std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), entry->first) != ini_global_variable_names.end()) {
+		} else if (entry->first.c_str()[0] == L'$') {
 			if (!parse_command_list_var_name(entry->first.c_str(), &entry->ini_namespace, &var)) {
 				LogOverlay(LOG_WARNING, "WARNING: Undeclared variable %S\n", entry->first.c_str());
 				continue;
 			}
 
+			if (expression.parse(&entry->second, &entry->ini_namespace, nullptr)) {
+				mOverrideVars[var] = expression;
+			}
+		}
+		else if (parse_command_list_ini_global_name(entry->first.c_str(), &entry->ini_namespace, &var) || parse_command_list_persistent_ini_global_name(entry->first.c_str(), &entry->ini_namespace, &var))
+		{
 			if (expression.parse(&entry->second, &entry->ini_namespace, nullptr)) {
 				mOverrideVars[var] = expression;
 			}
@@ -301,7 +327,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 			G->iniParamsReserved = max(G->iniParamsReserved, param_idx + 1);
 
 			GetIniString(section, entry->first.c_str(), 0, &param_bufs[OverrideParam(param_idx, param_component)].buf);
-		} else if (entry->first.c_str()[0] == L'$' || std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), entry->first) != ini_global_variable_names.end()) {
+		} else if (entry->first.c_str()[0] == L'$') {
 			if (!parse_command_list_var_name(entry->first.c_str(), &entry->ini_namespace, &var)) {
 				LogOverlay(LOG_WARNING, "WARNING: Undeclared variable %S\n", entry->first.c_str());
 				continue;
@@ -309,10 +335,25 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 
 			GetIniString(section, entry->first.c_str(), 0, &var_bufs[var].buf);
 		}
+		else if (parse_command_list_ini_global_name(entry->first.c_str(), &entry->ini_namespace, &var) || parse_command_list_persistent_ini_global_name(entry->first.c_str(), &entry->ini_namespace, &var))
+		{
+			GetIniString(section, entry->first.c_str(), 0, &var_bufs[var].buf);
+		}
 	}
-
-	GetIniString(section, L"separation", 0, &separation.buf);
-	GetIniString(section, L"convergence", 0, &convergence.buf);
+	bool persistSeparation = false;
+	bool persistConvergence = false;
+	if (GetIniString(section, L"persist separation", 0, &separation.buf)) {
+		persistSeparation = true;
+		G->dm_separation_persist = true;
+	}
+	else
+		GetIniString(section, L"separation", 0, &separation.buf);
+	if (GetIniString(section, L"persist convergence", 0, &convergence.buf)) {
+		persistConvergence = true;
+		G->dm_convergence_persist = true;
+	}
+	else
+		GetIniString(section, L"convergence", 0, &convergence.buf);
 	GetIniString(section, L"transition", 0, &transition.buf);
 	GetIniString(section, L"release_transition", 0, &release_transition.buf);
 	GetIniString(section, L"transition_type", 0, &transition_type.buf);
@@ -380,7 +421,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 			overrideSeparation = true;
 		if (convergence.as_expression(section, &_convergence))
 			overrideConvergence = true;
-		presets.push_back(KeyOverride(KeyOverrideType::CYCLE, &params, &vars, overrideSeparation, overrideConvergence,
+		presets.push_back(KeyOverride(KeyOverrideType::CYCLE, &params, &vars, overrideSeparation, overrideConvergence, persistSeparation, persistConvergence,
 			_separation, _convergence,
 			transition.as_int(0), release_transition.as_int(0),
 			transition_type.as_enum<const char *, TransitionType>(TransitionTypeNames, TransitionType::LINEAR),
@@ -688,6 +729,14 @@ void Override::Activating(HackerDevice* device, bool override_has_deactivate_con
 		sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
 		if (sep < 0)
 			sep = 0;
+		else if (mPersistSeparation)
+		{
+			if (G->dm_separation_persisted != sep)
+			{
+				G->dm_separation_persisted = sep;
+				G->user_config_dirty |= 1;
+			}
+		}
 	}
 
 	float conv = FLT_MAX;
@@ -696,6 +745,14 @@ void Override::Activating(HackerDevice* device, bool override_has_deactivate_con
 		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
 		if (conv < 0)
 			conv = 0;
+		else if (mPersistConvergence)
+		{
+			if (G->dm_convergence_persisted != conv)
+			{
+				G->dm_convergence_persisted = conv;
+				G->user_config_dirty |= 1;
+			}
+		}
 	}
 
 	CurrentTransition.ScheduleTransition(device,
@@ -764,6 +821,14 @@ void Override::Update(HackerDevice* device)
 		sep = mSeparation.evaluate<HackerDevice, HackerContext>(nullptr, device);
 		if (sep < 0)
 			sep = 0;
+		else if (mPersistSeparation)
+		{
+			if (G->dm_separation_persisted != sep)
+			{
+				G->dm_separation_persisted = sep;
+				G->user_config_dirty |= 1;
+			}
+		}
 	}
 
 	float conv = FLT_MAX;
@@ -772,6 +837,14 @@ void Override::Update(HackerDevice* device)
 		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
 		if (conv < 0)
 			conv = 0;
+		else if (mPersistConvergence)
+		{
+			if (G->dm_convergence_persisted != conv)
+			{
+				G->dm_convergence_persisted = conv;
+				G->user_config_dirty |= 1;
+			}
+		}
 	}
 
 	CurrentTransition.ScheduleTransition(device,

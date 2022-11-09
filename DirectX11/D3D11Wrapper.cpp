@@ -202,10 +202,10 @@ static bool InitializeDLL()
 
 void DestroyDLL()
 {
+	SavePersistentSettings();
 	if (LogFile)
 	{
 		LogInfo("Destroying DLL...\n");
-		SavePersistentSettings();
 		fclose(LogFile);
 	}
 }

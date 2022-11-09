@@ -90,6 +90,8 @@ protected:
 public:
 	OverrideParams mOverrideParams;
 	OverrideVars mOverrideVars;
+	bool mPersistSeparation;
+	bool mPersistConvergence;
 	bool mOverrideSeparation;
 	bool mOverrideConvergence;
 	CommandListExpression mSeparation;
@@ -101,7 +103,7 @@ public:
 	float mUserConvergence;
 
 	Override();
-	Override(OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence, CommandListExpression separation,
+	Override(OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence, bool persistSeparation, bool persistConvergence, CommandListExpression separation,
 		 CommandListExpression convergence, int transition, int release_transition,
 		 TransitionType transition_type,
 		 TransitionType release_transition_type,
@@ -109,6 +111,8 @@ public:
 		 CommandList activate_command_list, CommandList deactivate_command_list) :
 		mOverrideSeparation(overrideSeparation),
 		mOverrideConvergence(overrideConvergence),
+		mPersistSeparation(persistSeparation),
+		mPersistConvergence(persistConvergence),
 		mSeparation(separation),
 		mConvergence(convergence),
 		transition(transition),
@@ -155,14 +159,14 @@ public:
 		Override(),
 		type(type)
 	{}
-	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence,
+	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars, bool overrideSeparation, bool overrideConvergence, bool persistSeparation, bool persistConvergence,
 			CommandListExpression separation, CommandListExpression convergence,
 			int transition, int release_transition,
 			TransitionType transition_type,
 			TransitionType release_transition_type,
 			bool is_conditional, CommandListExpression condition,
 			CommandList activate_command_list, CommandList deactivate_command_list) :
-		Override(params, vars, overrideSeparation, overrideConvergence, separation, convergence,
+		Override(params, vars, overrideSeparation, overrideConvergence, persistSeparation, persistConvergence, separation, convergence,
 				transition, release_transition,
 				transition_type, release_transition_type,
 				is_conditional, condition,

@@ -29,8 +29,6 @@ class HackerRasterizerState;
 enum class FrameAnalysisOptions;
 class ResourceCopyTarget;
 
-extern std::vector<std::wstring> ini_global_variable_names;
-
 template <class HackerDevice, class HackerContext>
 class CommandListState {
 public:
@@ -133,7 +131,6 @@ public:
 	void set_fval(float fval) override { *_pVal = fval;  };
 	IniGlobal(wstring name, float* pVal, VariableFlags flags) : Variable(name, flags), _pVal(pVal)
 	{
-		ini_global_variable_names.emplace_back(name);
 	};
 };
 class CommandListVariable : public Variable {
@@ -144,6 +141,54 @@ public:
 	void set_fval(float fval) override { _fval = fval; };
 	CommandListVariable(wstring name, float fval, VariableFlags flags) : Variable(name, flags), _fval(fval)
 	{};
+};
+class PersistentIniGlobal : public Variable {
+protected:
+	float _fval;
+public:
+	IniGlobal* pVar;
+	float* get_pval() override { return &_fval; };
+	void set_fval(float fval) override;
+	PersistentIniGlobal(IniGlobal* pVar) : Variable(pVar->name, pVar->flags), _fval(*(pVar->get_pval())), pVar(pVar)
+	{};
+};
+class PersistIniGlobal : public CommandListCommand {
+public:
+	PersistentIniGlobal* global;
+
+	PersistIniGlobal() :
+		global(NULL)
+	{}
+
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunPersistIniGlobal(CommandListState<HackerDevice, HackerContext>* state);
+};
+class PersistSeparation : public CommandListCommand {
+public:
+	
+	PersistSeparation()
+	{};
+
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunPersistSeparation(CommandListState<HackerDevice, HackerContext>* state);
+};
+class PersistConvergence : public CommandListCommand {
+public:
+
+	PersistConvergence()
+	{};
+
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunPersistConvergence(CommandListState<HackerDevice, HackerContext>* state);
 };
 class AutoConvVariable : public IniGlobal {
 public:
@@ -169,7 +214,9 @@ public:
 };
 typedef std::unordered_map<std::wstring, std::unique_ptr<Variable>> GlobalVariables;
 extern GlobalVariables command_list_globals;
+extern std::unordered_map<std::wstring, std::unique_ptr<IniGlobal>> command_list_ini_globals;
 extern std::vector<Variable*> persistent_variables;
+extern std::vector<PersistentIniGlobal> persistent_ini_global_variables;
 
 // The scope object is used to declare local variables in a command list. The
 // multiple levels are to isolate variables declared inside if blocks from
@@ -1466,8 +1513,9 @@ public:
 	bool did_set_value_on_pre;
 	bool staging_type;
 	ResourceStagingOperation staging_op;
+	bool persist;
 
-	PerDrawStereoOverrideCommand(bool restore_on_post);
+	PerDrawStereoOverrideCommand(bool restore_on_post, bool persist);
 
 	void run(CommandListState<HackerDevice, HackerContext>*) override;
 	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
@@ -1489,8 +1537,8 @@ public:
 class PerDrawSeparationOverrideCommand : public PerDrawStereoOverrideCommand
 {
 public:
-	PerDrawSeparationOverrideCommand(bool restore_on_post) :
-		PerDrawStereoOverrideCommand(restore_on_post)
+	PerDrawSeparationOverrideCommand(bool restore_on_post, bool persist) :
+		PerDrawStereoOverrideCommand(restore_on_post, persist)
 	{}
 
 	const char* stereo_param_name() override { return "separation"; }
@@ -1502,8 +1550,8 @@ public:
 class PerDrawConvergenceOverrideCommand : public PerDrawStereoOverrideCommand
 {
 public:
-	PerDrawConvergenceOverrideCommand(bool restore_on_post) :
-		PerDrawStereoOverrideCommand(restore_on_post)
+	PerDrawConvergenceOverrideCommand(bool restore_on_post, bool persist) :
+		PerDrawStereoOverrideCommand(restore_on_post, persist)
 	{}
 
 	const char* stereo_param_name() override { return "convergence"; }
@@ -1597,6 +1645,16 @@ public:
 	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 };
 
+class OverlayNoticeCommand : public CommandListCommand {
+public:
+	std::wstring notice;
+	OverlayNoticeCommand() :
+		notice(L"")
+	{}
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+};
+
 void RunCommandList(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list, DrawCallInfo *call_info,
@@ -1631,7 +1689,7 @@ bool ParseRunExplicitCommandList(const wchar_t *section,
 		const wstring *ini_namespace);
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
-		const wchar_t *key, wstring *val,
+		const wchar_t *key, wstring *val, wstring* raw_line,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
@@ -1642,6 +1700,10 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
+bool ParseCommandListPersistIniGlobal(const wchar_t* section,
+	const wchar_t* key, wstring* val, const wstring* raw_line,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace);
 bool ParseStagedResourceAssignments(const wchar_t *section,
 	const wchar_t *key, wstring *val, const wstring *raw_line,
 	CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
@@ -1657,4 +1719,6 @@ std::shared_ptr<RunLinkedCommandList>
 void optimise_command_lists(HackerDevice *device);
 void optimise_command_lists(HackerDeviceDirectMode* device);
 bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, Variable **target);
+bool parse_command_list_ini_global_name(const wstring& name, const wstring* ini_namespace, Variable** target);
+bool parse_command_list_persistent_ini_global_name(const wstring& name, const wstring* ini_namespace, Variable **target);
 bool valid_variable_name(const wstring &name);

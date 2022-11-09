@@ -697,6 +697,11 @@ struct Globals
 	TextureOverrideMap mTextureOverrideMap;
 	FuzzyTextureOverrides mFuzzyTextureOverrides;
 
+	float dm_separation_persisted;
+	float dm_convergence_persisted;
+	bool dm_separation_persist;
+	bool dm_convergence_persist;
+
 	bool dm_stereo_enabled;
 	float dm_convergence;
 	float dm_separation;
@@ -1045,6 +1050,11 @@ struct Globals
 			, shader_regex_thread_pool_num(0)
 			, fake_back_buffer_mode(1)
 			, raster_transform_every_ret(true)
+			, dm_separation_persisted(0.0f)
+			, dm_convergence_persisted(0.0f)
+			, dm_separation_persist(false)
+			, dm_convergence_persist(false)
+
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

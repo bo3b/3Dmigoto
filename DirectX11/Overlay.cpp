@@ -1069,7 +1069,7 @@ void ClearNotices()
 	LeaveCriticalSection(&notices.lock);
 }
 
-void LogOverlayW(LogLevel level, wchar_t *fmt, ...)
+void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 {
 	wchar_t msg[maxstring];
 	va_list ap;

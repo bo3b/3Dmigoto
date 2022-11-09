@@ -1000,7 +1000,7 @@ void GetIniFloatGlobal(const wchar_t *section, const wchar_t *key, float def, bo
 	*global = GetIniFloat(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1014,7 +1014,7 @@ static void GetIniFloatAutoConv(const wchar_t* section, const wchar_t* key, floa
 	*global = GetIniFloat(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1042,7 +1042,7 @@ static void GetIniFloatAutoHud(const wchar_t* section, const wchar_t* key, float
 	*global = GetIniFloat(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1094,7 +1094,7 @@ void GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool
 	*global = GetIniInt(section, key, def, pFound, warn);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1108,7 +1108,7 @@ static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float 
 	*global = GetIniInt(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1136,7 +1136,7 @@ static void GetIniIntAutoHud(const wchar_t* section, const wchar_t* key, float d
 	*global = GetIniInt(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1192,7 +1192,7 @@ static void GetIniBoolGlobal(const wchar_t* section, const wchar_t* key, float d
 	*global = GetIniBool(section, key, def, pFound, warn);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1206,7 +1206,7 @@ static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float
 	*global = GetIniBool(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -1234,7 +1234,7 @@ static void GetIniBoolAutoHud(const wchar_t* section, const wchar_t* key, float 
 	*global = GetIniBool(section, key, def, pFound);
 	if (*pFound)
 	{
-		if (!command_list_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
+		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
 	}
@@ -2069,7 +2069,7 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		CommandList *post_command_list,
 		const wstring *ini_namespace)
 {
-	if (ParseCommandListGeneralCommands(ini_section, lhs, rhs, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
+	if (ParseCommandListGeneralCommands(ini_section, lhs, rhs, raw_line, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
 	//TO DO - this conflicts with ParseCommandListIniParamOverride. Make it useful by requiring a [x] to index by float
 	//if (ParseStagedResourceAssignments(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
@@ -2079,6 +2079,9 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		return true;
 
 	if (ParseCommandListVariableAssignment(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
+		return true;
+
+	if (ParseCommandListPersistIniGlobal(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
 
 	if (ParseCommandListResourceCopyDirective(ini_section, lhs, rhs, command_list, ini_namespace))
@@ -2290,6 +2293,7 @@ static void ParseConstantsSection()
 
 	//command_list_globals.clear();
 	persistent_variables.clear();
+	persistent_ini_global_variables.clear();
 	GetIniSection(&section, L"Constants");
 	for (next = section->begin(), entry = next; entry < section->end(); entry = next) {
 		next++;
@@ -4631,6 +4635,8 @@ void LoadConfigFile()
 	GetIniBoolGlobal(L"Stereo", L"dm_stereo_enabled", true, NULL, &G->dm_stereo_enabled);
 	GetIniFloatGlobal(L"Stereo", L"dm_convergence", 4.0f, NULL, &G->dm_convergence);
 	GetIniFloatGlobal(L"Stereo", L"dm_separation", 15.0f, NULL, &G->dm_separation);
+	G->dm_convergence_persisted = G->dm_convergence;
+	G->dm_separation_persisted = G->dm_separation;
 	GetIniIntGlobal(L"Stereo", L"dm_hud_detection", 0, NULL, (int*)&G->dm_hud_detection);
 	GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_disable_scissor", true, NULL, &G->dm_hud_detection_disable_scissor);
 	G->dm_hud_detection_stencil_tex = G->dm_hud_detection > 0;
@@ -5163,6 +5169,15 @@ void SavePersistentSettings()
 	      ";\n"
 	      "[Constants]\n", f);
 
+	if (G->dm_separation_persist)
+		fprintf_s(f, "pre separation = %.9g\n", G->dm_separation_persisted);
+
+	if (G->dm_convergence_persist)
+		fprintf_s(f, "pre convergence = %.9g\n", G->dm_convergence_persisted);
+
+	for (auto global : persistent_ini_global_variables)
+		fprintf_s(f, "pre %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
+
 	for (auto global : persistent_variables)
 		fprintf_s(f, "%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
 
@@ -5337,6 +5352,7 @@ void _ReloadConfig(HackerDevice *device)
 	OverrideSave.Reset(device);
 
 	command_list_globals.clear();
+	command_list_ini_globals.clear();
 	LoadConfigFile();
 	update_globals_from_profile_flags();
 

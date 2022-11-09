@@ -27,13 +27,14 @@ CustomResources customResources;
 CustomShaders customShaders;
 ExplicitCommandListSections explicitCommandListSections;
 GlobalVariables command_list_globals;
+std::unordered_map<std::wstring, std::unique_ptr<IniGlobal>> command_list_ini_globals;
 std::vector<Variable*> persistent_variables;
 std::vector<CommandList*> registered_command_lists;
 std::unordered_set<CommandList*> command_lists_profiling;
 std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
-std::vector<std::wstring> ini_global_variable_names;
+std::vector<PersistentIniGlobal> persistent_ini_global_variables;
 
 //#define D3D_COMPILE_STANDARD_FILE_INCLUDE ((ID3DInclude*)(UINT_PTR)1)
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
@@ -966,22 +967,45 @@ bail:
 	delete operation;
 	return false;
 }
+static bool ParseOverlayNoticeCommand(const wchar_t* section,
+	const wchar_t* key, wstring* val,
+	CommandList* explicit_command_list,
+	CommandList* pre_command_list,
+	CommandList* post_command_list,
+	const wstring* ini_namespace)
+{
+	OverlayNoticeCommand* operation = new OverlayNoticeCommand();
+	if (!val->empty()) {
+		operation->notice = *val;
+		return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	}
 
+	delete operation;
+	return false;
+}
 static bool ParsePerDrawStereoOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list,
 		CommandList *post_command_list,
 		bool is_separation,
+		bool persist,
 		const wstring *ini_namespace)
 {
 	bool restore_on_post = !explicit_command_list && pre_command_list && post_command_list;
 	PerDrawStereoOverrideCommand *operation = NULL;
 
 	if (is_separation)
-		operation = new PerDrawSeparationOverrideCommand(restore_on_post);
-	else
-		operation = new PerDrawConvergenceOverrideCommand(restore_on_post);
+	{
+		operation = new PerDrawSeparationOverrideCommand(restore_on_post, persist);
+		if (persist)
+			G->dm_separation_persist = true;
+	}
+	else {
+		operation = new PerDrawConvergenceOverrideCommand(restore_on_post, persist);
+		if (persist)
+			G->dm_convergence_persist = true;
+	}
 
 	// Try parsing value as a resource target for staging auto-convergence
 	// Do this first, because the operand parsing would treat these as for
@@ -1074,9 +1098,30 @@ bail:
 	delete operation;
 	return false;
 }
-
+bool ParseCommandListPersistConvergence(const wchar_t* section,
+	const wchar_t* key, wstring* val,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace)
+{
+	PersistConvergence* command = new PersistConvergence();
+	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	pre_command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+	G->dm_convergence_persist = true;
+	return true;
+}
+bool ParseCommandListPersistSeparation(const wchar_t* section,
+	const wchar_t* key, wstring* val,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace)
+{
+	PersistSeparation* command = new PersistSeparation();
+	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	pre_command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+	G->dm_separation_persist = true;
+	return true;
+}
 bool ParseCommandListGeneralCommands(const wchar_t *section,
-		const wchar_t *key, wstring *val,
+		const wchar_t *key, wstring *val, wstring* raw_line,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace)
@@ -1115,11 +1160,25 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 	if (!wcscmp(key, L"clear"))
 		return ParseClearView(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
+	if (!wcscmp(key, L"persist"))
+	{
+		if (!wcscmp(key, L"separation"))
+			return ParseCommandListPersistSeparation(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+		else if (!wcscmp(key, L"convergence"))
+			return ParseCommandListPersistConvergence(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+	}
+
+	if (!wcsncmp(key, L"persist ", 8) && wcslen(key) > 8 && !wcscmp(&key[8], L"separation"))
+		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, true, true, ini_namespace);
+
+	if (!wcsncmp(key, L"persist ", 8) && wcslen(key) > 8 && !wcscmp(&key[8], L"convergence"))
+		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, false, true, ini_namespace);
+
 	if (!wcscmp(key, L"separation"))
-		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, true, ini_namespace);
+		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, true, false, ini_namespace);
 
 	if (!wcscmp(key, L"convergence"))
-		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, false, ini_namespace);
+		return ParsePerDrawStereoOverride(section, key, val, explicit_command_list, pre_command_list, post_command_list, false, false, ini_namespace);
 
 	if (!wcscmp(key, L"direct_mode_eye"))
 		return ParseDirectModeSetActiveEyeCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list);
@@ -1135,6 +1194,9 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 
 	if (!wcscmp(key, L"show_stereo_params"))
 		return ParseShowOverlayStereoParamsCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+
+	if (!wcscmp(key, L"overlay_notice"))
+		return ParseOverlayNoticeCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"special")) {
 		if (!wcscmp(val->c_str(), L"upscaling_switch_bb"))
@@ -1598,12 +1660,13 @@ void AbortCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDir
 {
 	RunAbortCommand(state);
 }
-PerDrawStereoOverrideCommand::PerDrawStereoOverrideCommand(bool restore_on_post) :
+PerDrawStereoOverrideCommand::PerDrawStereoOverrideCommand(bool restore_on_post, bool persist) :
 		staging_type(false),
 		val(FLT_MAX),
 		saved(FLT_MAX),
 		restore_on_post(restore_on_post),
-		did_set_value_on_pre(false)
+		did_set_value_on_pre(false), 
+		persist(persist)
 {}
 template <class HackerDevice, class HackerContext>
 bool PerDrawStereoOverrideCommand::update_val(CommandListState<HackerDevice, HackerContext> *state)
@@ -1789,6 +1852,11 @@ void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerD
 {
 	//G->dm_separation = val;
 	state->mHackerContext->SetSeparation(val);
+	if (persist && G->dm_separation_persisted != val)
+	{
+		G->user_config_dirty |= 1;
+		G->dm_separation_persisted = val;
+	}
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>* state, float val)
 {
@@ -1812,6 +1880,11 @@ void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<Hacker
 	//if (G->dm_auto_convergence < 2)
 		//G->dm_convergence = val;
 	state->mHackerContext->SetConvergence(val);
+	if (persist && G->dm_convergence_persisted != val)
+	{
+		G->user_config_dirty |= 1;
+		G->dm_convergence_persisted = val;
+	}
 }
 void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>*state, float val)
 {
@@ -5289,7 +5362,7 @@ void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, Ha
 	if (var->flags & VariableFlags::PERSIST)
 		G->user_config_dirty |= (*(var->get_pval()) != orig);
 }
-void VariableAssignment::run(CommandListState<HackerDevice, HackerContext> *state)
+void VariableAssignment::run(CommandListState<HackerDevice, HackerContext>* state)
 {
 	RunVariableAssignment(state);
 }
@@ -5298,7 +5371,7 @@ void VariableAssignment::run(CommandListState<HackerDeviceDirectMode, HackerCont
 	RunVariableAssignment(state);
 }
 
-bool AssignmentCommand::optimise(HackerDevice *device)
+bool AssignmentCommand::optimise(HackerDevice* device)
 {
 	return expression.optimise(device);
 }
@@ -5308,7 +5381,7 @@ bool AssignmentCommand::optimise(HackerDeviceDirectMode* device)
 	return expression.optimise(device);
 }
 
-static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope *scope)
+static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope* scope)
 {
 	if (scope)
 		return true;
@@ -5316,27 +5389,27 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 	// List of operand types allowed outside of a command list, e.g. in a
 	// [Key] / [Preset] section
 	switch (type) {
-		case ParamOverrideType::VALUE:
-		case ParamOverrideType::INI_PARAM:
-		case ParamOverrideType::VARIABLE:
-		case ParamOverrideType::RT_WIDTH:
-		case ParamOverrideType::RT_HEIGHT:
-		case ParamOverrideType::RES_WIDTH:
-		case ParamOverrideType::RES_HEIGHT:
-		case ParamOverrideType::WINDOW_WIDTH:
-		case ParamOverrideType::WINDOW_HEIGHT:
-		case ParamOverrideType::TIME:
-		case ParamOverrideType::RAW_SEPARATION:
-		case ParamOverrideType::CONVERGENCE:
-		case ParamOverrideType::EYE_SEPARATION:
-		case ParamOverrideType::STEREO_ACTIVE:
-		case ParamOverrideType::STEREO_AVAILABLE:
-		case ParamOverrideType::SLI:
-		case ParamOverrideType::HUNTING:
-		case ParamOverrideType::DEPTH_BUFFER_FUNC:
-		case ParamOverrideType::NEAREST_W:
-		case ParamOverrideType::NEAREST_W_ENABLED:
-		case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
+	case ParamOverrideType::VALUE:
+	case ParamOverrideType::INI_PARAM:
+	case ParamOverrideType::VARIABLE:
+	case ParamOverrideType::RT_WIDTH:
+	case ParamOverrideType::RT_HEIGHT:
+	case ParamOverrideType::RES_WIDTH:
+	case ParamOverrideType::RES_HEIGHT:
+	case ParamOverrideType::WINDOW_WIDTH:
+	case ParamOverrideType::WINDOW_HEIGHT:
+	case ParamOverrideType::TIME:
+	case ParamOverrideType::RAW_SEPARATION:
+	case ParamOverrideType::CONVERGENCE:
+	case ParamOverrideType::EYE_SEPARATION:
+	case ParamOverrideType::STEREO_ACTIVE:
+	case ParamOverrideType::STEREO_AVAILABLE:
+	case ParamOverrideType::SLI:
+	case ParamOverrideType::HUNTING:
+	case ParamOverrideType::DEPTH_BUFFER_FUNC:
+	case ParamOverrideType::NEAREST_W:
+	case ParamOverrideType::NEAREST_W_ENABLED:
+	case ParamOverrideType::AUTOCONVERGENCE_ENABLED:
 		/*case ParamOverrideType::DM_MIN_CONVERGENCE:
 		case ParamOverrideType::DM_MAX_CONVERGENCE_SOFT:
 		case ParamOverrideType::DM_MAX_CONVERGENCE_HARD:
@@ -5357,14 +5430,14 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope 
 		case ParamOverrideType::DM_AUTO_HUD_OFFSET_INSTANT_THRESHOLD:*/
 		//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
 		//case ParamOverrideType::HUD_DEPTH:
-		case ParamOverrideType::SHADER_MATRIX_DP4:
+	case ParamOverrideType::SHADER_MATRIX_DP4:
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
-			return true;
+		return true;
 	}
 	return false;
 }
 
-bool valid_variable_name(const wstring &name)
+bool valid_variable_name(const wstring& name)
 {
 	if (name.length() < 2)
 		return false;
@@ -5381,11 +5454,10 @@ bool valid_variable_name(const wstring &name)
 	return (name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyz_0123456789", 2) == wstring::npos);
 }
 
-bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, Variable **target)
+bool parse_command_list_var_name(const wstring& name, const wstring* ini_namespace, Variable** target)
 {
 	GlobalVariables::iterator var = command_list_globals.end();
-
-	if (std::find(ini_global_variable_names.begin(), ini_global_variable_names.end(), name) == ini_global_variable_names.end() && (name.length() < 2 || name[0] != L'$'))
+	if (name.length() < 2 || name[0] != L'$')
 		return false;
 
 	// We need value in lower case so our keys will be consistent in the
@@ -5406,7 +5478,57 @@ bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespa
 	*target = var->second.get();
 	return true;
 }
+bool parse_command_list_ini_global_name(const wstring& name, const wstring* ini_namespace, Variable** target)
+{
+	std::unordered_map<std::wstring, std::unique_ptr<IniGlobal>>::iterator iVar = command_list_ini_globals.end();
+	wstring low_name(name);
+	std::transform(low_name.begin(), low_name.end(), low_name.begin(), ::towlower);
 
+	iVar = command_list_ini_globals.end();
+	if (!ini_namespace->empty())
+		iVar = command_list_ini_globals.find(get_namespaced_var_name_lower(low_name, ini_namespace));
+	if (iVar == command_list_ini_globals.end())
+		iVar = command_list_ini_globals.find(low_name);
+	if (iVar == command_list_ini_globals.end())
+		return false;
+
+	*target = iVar->second.get();
+	return true;
+}
+bool parse_command_list_persistent_ini_global_name(const wstring& name, const wstring* ini_namespace, Variable **target)
+{
+	std::unordered_map<std::wstring, std::unique_ptr<IniGlobal>>::iterator iVar = command_list_ini_globals.end();
+	PersistentIniGlobal* var = nullptr;
+	if (name.rfind(L"persist ", 0) == 0 && name.size() > 8)
+	{
+		for (uint32_t i = 0; i < persistent_ini_global_variables.size(); i++)
+		{
+			if (persistent_ini_global_variables[i].name == name.substr(8, name.size() - 8))
+			{
+				var = &persistent_ini_global_variables[i];
+				break;
+			}
+		}
+		if (!var)
+		{
+			wstring low_name(name.substr(8, name.size() - 8));
+			std::transform(low_name.begin(), low_name.end(), low_name.begin(), ::towlower);
+
+			iVar = command_list_ini_globals.end();
+			if (!ini_namespace->empty())
+				iVar = command_list_ini_globals.find(get_namespaced_var_name_lower(low_name, ini_namespace));
+			if (iVar == command_list_ini_globals.end())
+				iVar = command_list_ini_globals.find(low_name);
+			if (iVar == command_list_ini_globals.end())
+				return false;
+			persistent_ini_global_variables.emplace_back(PersistentIniGlobal(iVar->second.get()));
+			var = &persistent_ini_global_variables[persistent_ini_global_variables.size() - 1];
+		}
+		*target = var;
+		return true;
+	}
+	return false;
+}
 int find_local_variable(const wstring &name, CommandListScope *scope, Variable **var)
 {
 	CommandListScope::iterator it;
@@ -5455,6 +5577,13 @@ bool declare_local_variable(const wchar_t *section, wstring &name,
 		LogOverlay(LOG_NOTICE, "WARNING: [%S] local %S masks a global variable with the same name\n", section, name.c_str());
 	}
 
+	if (parse_command_list_ini_global_name(name, ini_namespace, &var)) {
+		// Not making this fatal since this could clash between say a
+		// global in the d3dx.ini and a local variable in another ini.
+		// Just issue a notice in hunting mode and carry on.
+		LogOverlay(LOG_NOTICE, "WARNING: [%S] local %S masks an ini global variable with the same name\n", section, name.c_str());
+	}
+
 	pre_command_list->static_vars.emplace_front(CommandListVariable(name, 0.0f, VariableFlags::NONE));
 	pre_command_list->scope->front()[name] = &pre_command_list->static_vars.front();
 
@@ -5483,7 +5612,9 @@ bool CommandListOperand::parse(const wstring *operand, const wstring *ini_namesp
 
 	// Try parsing operand as a variable:
 	if (find_local_variable(*operand, scope, &var) ||
-	    parse_command_list_var_name(*operand, ini_namespace, &var)) {
+	    parse_command_list_var_name(*operand, ini_namespace, &var) ||
+		parse_command_list_ini_global_name(*operand, ini_namespace, &var) || parse_command_list_persistent_ini_global_name(*operand, ini_namespace, &var))
+	{
 		type = ParamOverrideType::VARIABLE;
 		var_ftarget = var->get_pval();
 		//var_ftarget = var->pVal;
@@ -5572,7 +5703,6 @@ bail:
 	delete param;
 	return false;
 }
-
 bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
@@ -5598,7 +5728,7 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 	}
 
 	if (!find_local_variable(name, pre_command_list->scope, &var) &&
-	    !parse_command_list_var_name(name, ini_namespace, &var))
+	    !parse_command_list_var_name(name, ini_namespace, &var) && !parse_command_list_ini_global_name(name, ini_namespace, &var) && !parse_command_list_persistent_ini_global_name(name, ini_namespace, &var))
 		return false;
 
 	command = new VariableAssignment();
@@ -5614,7 +5744,27 @@ bail:
 	delete command;
 	return false;
 }
+bool ParseCommandListPersistIniGlobal(const wchar_t* section,
+	const wchar_t* key, wstring* val, const wstring* raw_line,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace)
+{
+	PersistIniGlobal* command = NULL;
 
+	Variable* var = NULL;
+	if (!parse_command_list_persistent_ini_global_name(key, ini_namespace, &var))
+		return false;
+	
+	command = new PersistIniGlobal();
+	command->global = reinterpret_cast<PersistentIniGlobal*>(var);;
+	
+	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+	return true;
+bail:
+	delete command;
+	return false;
+}
 ResourcePool::~ResourcePool()
 {
 	ResourcePoolCache::iterator i;
@@ -9922,7 +10072,7 @@ bool ParseStagedResourceAssignments(const wchar_t *section,
 		}
 		std::shared_ptr<StagedResourceAssignment> staged_assignment = make_shared<StagedResourceAssignment>();
 		if (find_local_variable(_val, pre_command_list->scope, &var) ||
-			parse_command_list_var_name(_val, ini_namespace, &var))
+			parse_command_list_var_name(_val, ini_namespace, &var) || parse_command_list_ini_global_name(_val, ini_namespace, &var) || parse_command_list_persistent_ini_global_name(_val, ini_namespace, &var))
 		{
 			std::shared_ptr<VariableAssignment> var_assignment = make_shared<VariableAssignment>();
 			var_assignment->var = var;
@@ -10081,4 +10231,67 @@ void AutoHudVariable::set_fval(float fval)
 	if (fval != *(get_pval()))
 		G->dm_auto_conv_state_dirty = true;
 	IniGlobal::set_fval(fval);
+}
+
+void PersistIniGlobal::run(CommandListState<HackerDevice, HackerContext>*state)
+{
+	RunPersistIniGlobal(state);
+}
+void PersistIniGlobal::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
+{
+	RunPersistIniGlobal(state);
+}
+template<class HackerDevice, class HackerContext>
+void PersistIniGlobal::RunPersistIniGlobal(CommandListState<HackerDevice, HackerContext>* state)
+{
+	global->set_fval(*(global->pVar->get_pval()));
+}
+void PersistSeparation::run(CommandListState<HackerDevice, HackerContext>*)
+{
+}
+void PersistSeparation::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
+{
+	RunPersistSeparation(state);
+}
+template<class HackerDevice, class HackerContext>
+void PersistSeparation::RunPersistSeparation(CommandListState<HackerDevice, HackerContext>* state)
+{
+	if (G->dm_separation_persisted != G->dm_separation)
+	{
+		G->user_config_dirty |= 1;
+		G->dm_separation_persisted = G->dm_separation;
+	}
+}
+
+void PersistConvergence::run(CommandListState<HackerDevice, HackerContext>*)
+{
+}
+void PersistConvergence::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
+{
+	RunPersistConvergence(state);
+}
+template<class HackerDevice, class HackerContext>
+void PersistConvergence::RunPersistConvergence(CommandListState<HackerDevice, HackerContext>* state)
+{
+	if (G->dm_convergence_persisted != G->dm_convergence)
+	{
+		G->user_config_dirty |= 1;
+		G->dm_convergence_persisted = G->dm_convergence;
+	}
+}
+
+void PersistentIniGlobal::set_fval(float fval)
+{
+	pVar->set_fval(fval);
+	if (_fval != fval)
+		G->user_config_dirty |= 1;
+	_fval = fval;
+}
+void OverlayNoticeCommand::run(CommandListState<HackerDevice, HackerContext>*)
+{
+
+}
+void OverlayNoticeCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
+{
+	LogOverlayW(LOG_INFO, notice.c_str());
 }
