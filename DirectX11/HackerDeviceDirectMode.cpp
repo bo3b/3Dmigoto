@@ -1067,6 +1067,8 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		if (!sliEnabled)
 			afrSpecific = true;
 	}
+	InitializeCriticalSection(&mRasterStatesCS);
+	InitializeCriticalSection(&mRasterStatesCS1);
 	if (G->matrix_analyzer)
 	{
 		InitializeCriticalSection(&copied_matrix_cs);
@@ -8672,6 +8674,9 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			NvAPI_Stereo_Deactivate(mStereoHandle);
 
 		Delete();
+		DeleteCriticalSection(&mRasterStatesCS);
+		DeleteCriticalSection(&mRasterStatesCS1);
+
 		if (G->dm_hud_detection > 0)
 			DeleteCriticalSection(&mHudRTVDescsCS);
 

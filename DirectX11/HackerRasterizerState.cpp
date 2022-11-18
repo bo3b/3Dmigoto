@@ -7,6 +7,16 @@ HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D1
 HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc)
 	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(pRasterizerState), mOrigDesc1(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable), mOrigRasterizerStateScissorDisabled(nullptr)//, mState1(true)
 {
+	mOrigDesc.AntialiasedLineEnable = mOrigDesc1.AntialiasedLineEnable;
+	mOrigDesc.CullMode = mOrigDesc1.CullMode;
+	mOrigDesc.DepthBias = mOrigDesc1.DepthBias;
+	mOrigDesc.DepthBiasClamp = mOrigDesc1.DepthBiasClamp;
+	mOrigDesc.DepthClipEnable = mOrigDesc1.DepthClipEnable;
+	mOrigDesc.FillMode = mOrigDesc1.FillMode;
+	mOrigDesc.FrontCounterClockwise = mOrigDesc1.FrontCounterClockwise;
+	mOrigDesc.MultisampleEnable = mOrigDesc1.MultisampleEnable;
+	mOrigDesc.ScissorEnable = mOrigDesc1.ScissorEnable;
+	mOrigDesc.SlopeScaledDepthBias = mOrigDesc1.SlopeScaledDepthBias;
 }
 HRESULT STDMETHODCALLTYPE HackerRasterizerState::QueryInterface(
 	/* [in] */ REFIID riid,
@@ -28,6 +38,11 @@ HRESULT STDMETHODCALLTYPE HackerRasterizerState::QueryInterface(
 	{
 		*ppvObject = this;
 		LogDebug("  return HackerRasterizerState(%s@%p) wrapper of %p\n", type_name(this), this, mOrigRasterizerState);
+	}
+	if (riid == __uuidof(ID3D11RasterizerState1) && mOrigRasterizerState1)
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerRasterizerState1(%s@%p) wrapper of %p\n", type_name(this), this, mOrigRasterizerState1);
 	}
 
 	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);

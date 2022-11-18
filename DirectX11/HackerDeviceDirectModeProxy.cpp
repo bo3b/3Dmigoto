@@ -1538,6 +1538,9 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState(THIS_
 {
 	HRESULT hr;
 	D3D11_RASTERIZER_DESC origDesc;
+	D3D11_RASTERIZER_DESC newDesc;
+	const D3D11_RASTERIZER_DESC* pNewDesc = pRasterizerDesc;
+	ID3D11RasterizerState* origRSState = nullptr;
 	if (pRasterizerDesc) {
 		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState called with\n"
 			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
@@ -1546,21 +1549,33 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState(THIS_
 			pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
 			pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
 		origDesc = *pRasterizerDesc;
+		newDesc = *pRasterizerDesc;
+		if (G->dm_auto_scissor_rect || G->SCISSOR_DISABLE)
+		{
+			LogDebug("  disabling scissor mode.\n");
+			newDesc.ScissorEnable = FALSE;
+		}
+		pNewDesc = &newDesc;
 	}
-
-	if (G->dm_auto_scissor_rect || (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable))
+	EnterCriticalSectionPretty(&mHackerDevice->mRasterStatesCS);
+	hr = mOrigDevice1->CreateRasterizerState(pNewDesc, &origRSState);
+	if (!FAILED(hr) && ppRasterizerState && origRSState)
 	{
-		LogDebug("  disabling scissor mode.\n");
-		const_cast<D3D11_RASTERIZER_DESC*>(pRasterizerDesc)->ScissorEnable = FALSE;
-	}
-
-	hr = mOrigDevice1->CreateRasterizerState(pRasterizerDesc, ppRasterizerState);
-	if (!FAILED(hr) && ppRasterizerState && *ppRasterizerState)
-	{
-		*ppRasterizerState = new HackerRasterizerState(mHackerDevice, *ppRasterizerState, &origDesc);
+		if (!pRasterizerDesc)
+			origRSState->GetDesc(&origDesc);
+		ULONG ref = origRSState->AddRef();
+		ref = origRSState->Release();
+		std::size_t hash = std::hash<D3D11_RASTERIZER_DESC>{}(origDesc);
+		if (ref > 1)
+			*ppRasterizerState = mHackerDevice->mRasterStates[hash];
+		else {
+			HackerRasterizerState* wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
+			mHackerDevice->mRasterStates[hash] = wrapper;
+			*ppRasterizerState = wrapper;
+		}
 		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
 	}
-
+	LeaveCriticalSection(&mHackerDevice->mRasterStatesCS);
 	LogDebug("  returns result = %x\n", hr);
 	return hr;
 }
@@ -1657,32 +1672,46 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState1(
 	/* [annotation] */
 	_Out_opt_  ID3D11RasterizerState1 **ppRasterizerState)
 {
-	//return mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
 	HRESULT hr;
 	D3D11_RASTERIZER_DESC1 origDesc;
+	D3D11_RASTERIZER_DESC1 newDesc;
+	const D3D11_RASTERIZER_DESC1* pNewDesc = pRasterizerDesc;
+	ID3D11RasterizerState1* origRSState = nullptr;
 	if (pRasterizerDesc) {
 		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState1 called with\n"
 			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
-			"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d, ForcedSampleCount = %i\n",
+			"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d\n",
 			pRasterizerDesc->FillMode, pRasterizerDesc->CullMode, pRasterizerDesc->DepthBias, pRasterizerDesc->DepthBiasClamp,
 			pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
-			pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable, pRasterizerDesc->ForcedSampleCount);
+			pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
 		origDesc = *pRasterizerDesc;
+		newDesc = *pRasterizerDesc;
+		if (G->dm_auto_scissor_rect || G->SCISSOR_DISABLE)
+		{
+			LogDebug("  disabling scissor mode.\n");
+			newDesc.ScissorEnable = FALSE;
+		}
+		pNewDesc = &newDesc;
 	}
-
-	if (G->dm_auto_scissor_rect || (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable))
+	EnterCriticalSectionPretty(&mHackerDevice->mRasterStatesCS1);
+	hr = mOrigDevice1->CreateRasterizerState1(pNewDesc, &origRSState);
+	if (!FAILED(hr) && ppRasterizerState && origRSState)
 	{
-		LogDebug("  disabling scissor mode.\n");
-		const_cast<D3D11_RASTERIZER_DESC1*>(pRasterizerDesc)->ScissorEnable = FALSE;
-	}
-
-	hr = mOrigDevice1->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
-	if (!FAILED(hr) && ppRasterizerState && *ppRasterizerState)
-	{
-		*ppRasterizerState = new HackerRasterizerState(mHackerDevice, *ppRasterizerState, &origDesc);
+		if (!pRasterizerDesc)
+			origRSState->GetDesc1(&origDesc);
+		ULONG ref = origRSState->AddRef();
+		ref = origRSState->Release();
+		std::size_t hash = std::hash<D3D11_RASTERIZER_DESC1>{}(origDesc);
+		if (ref > 1)
+			*ppRasterizerState = mHackerDevice->mRasterStates1[hash];
+		else {
+			HackerRasterizerState* wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
+			mHackerDevice->mRasterStates1[hash] = wrapper;
+			*ppRasterizerState = wrapper;
+		}
 		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
 	}
-
+	LeaveCriticalSection(&mHackerDevice->mRasterStatesCS1);
 	LogDebug("  returns result = %x\n", hr);
 	return hr;
 }
