@@ -131,7 +131,49 @@ UINT STDMETHODCALLTYPE HackerCommandList::GetContextFlags(THIS_)
 
 	return ret;
 }
-HackerCommandListDepthStats::HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList * pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams, draw_stats *pStats, UINT start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices)// , std::vector<draw_stats> *pDepth_buffer_clears)
+HackerCommandListDepthStats::HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList * pCommandList, float setSep, float setConv, bool cbParamUsed, std::unordered_map<iniParam, float>* pIniParams, draw_stats *pStats, int start_clear_index, draw_stats *pStart_clear_stats, draw_stats *pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info> *pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices)// , std::vector<draw_stats> *pDepth_buffer_clears)
 	: HackerCommandList(pHackerDevice, pCommandList, setSep, setConv, cbParamUsed, pIniParams, pCopiedMatrices), stats(*pStats), start_clear_index(start_clear_index), start_clear_stats(*pStart_clear_stats), end_clear_stats(*pEnd_clear_stats), depth_info(*pDepth_info)//, depth_buffer_clears(*pDepth_buffer_clears)
 {
+}
+
+HRESULT __stdcall HackerCommandListDepthStats::QueryInterface(REFIID riid, void** ppvObject)
+{
+	LogDebug("HackerCommandListDepthStats::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+
+	HRESULT hr = mOrigCommandList->QueryInterface(riid, ppvObject);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppvObject);
+		return hr;
+	}
+
+	// No need for further checks of null ppvObject, as it could not have successfully
+	// called the original in that case.
+
+	if (riid == __uuidof(ID3D11CommandList))
+	{
+		*ppvObject = this;
+		LogDebug("  return HackerCommandListDepthStats(%s@%p) wrapper of %p\n", type_name(this), this, mOrigCommandList);
+	}
+
+	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
+	return hr;
+}
+
+ULONG __stdcall HackerCommandListDepthStats::Release(void)
+{
+	ULONG ulRef = mOrigCommandList->Release();
+	LogDebug("HackerCommandListDepthStats::Release counter=%d, this=%p\n", ulRef, this);
+
+	if (ulRef <= 0)
+	{
+		if (!gLogDebug)
+			LogInfo("HackerCommandListDepthStats::Release counter=%d, this=%p\n", ulRef, this);
+		LogInfo("  deleting self\n");
+		for (auto it : copiedMatrices)
+			it.second->Release();
+		delete this;
+		return 0L;
+	}
+	return ulRef;
 }

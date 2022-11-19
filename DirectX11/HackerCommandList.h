@@ -53,10 +53,17 @@ class HackerCommandListDepthStats : public HackerCommandList
 {
 public:
 	
-	HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUpdate, std::unordered_map<iniParam, float>* pIniParams, draw_stats* pStats, UINT start_clear_index, draw_stats* pStart_clear_stats, draw_stats* pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info>* pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices);
+	HackerCommandListDepthStats(HackerDeviceDirectMode* pHackerDevice, ID3D11CommandList* pCommandList, float setSep, float setConv, bool cbParamUpdate, std::unordered_map<iniParam, float>* pIniParams, draw_stats* pStats, int start_clear_index, draw_stats* pStart_clear_stats, draw_stats* pEnd_clear_stats, std::unordered_map<HackerTexture2D*, depth_source_info>* pDepth_info, std::unordered_map<CopiedMatrix*, HackerVertexShader*>* pCopiedMatrices);
 	draw_stats stats;
-	UINT start_clear_index;
+	int start_clear_index;
 	draw_stats start_clear_stats;
 	draw_stats end_clear_stats;
 	std::unordered_map<HackerTexture2D*, depth_source_info> depth_info;
+
+	HRESULT STDMETHODCALLTYPE QueryInterface(
+		/* [in] */ REFIID riid,
+		/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR* __RPC_FAR* ppvObject) override;
+
+	ULONG STDMETHODCALLTYPE Release(void) override;
+
 };
