@@ -250,45 +250,6 @@ namespace std {
 			return res;
 		}
 	};
-	template <>
-	struct hash<D3D11_RASTERIZER_DESC>
-	{
-		std::size_t operator()(const D3D11_RASTERIZER_DESC& desc) const
-		{
-			std::size_t res = 0;
-			hash_combine(res, desc.AntialiasedLineEnable);
-			hash_combine(res, desc.CullMode);
-			hash_combine(res, desc.DepthBias);
-			hash_combine(res, desc.DepthBiasClamp);
-			hash_combine(res, desc.DepthClipEnable);
-			hash_combine(res, desc.FillMode);
-			hash_combine(res, desc.FrontCounterClockwise);
-			hash_combine(res, desc.MultisampleEnable);
-			hash_combine(res, desc.ScissorEnable);
-			hash_combine(res, desc.SlopeScaledDepthBias);
-			return res;
-		}
-	};
-	template <>
-	struct hash<D3D11_RASTERIZER_DESC1>
-	{
-		std::size_t operator()(const D3D11_RASTERIZER_DESC1& desc) const
-		{
-			std::size_t res = 0;
-			hash_combine(res, desc.AntialiasedLineEnable);
-			hash_combine(res, desc.CullMode);
-			hash_combine(res, desc.DepthBias);
-			hash_combine(res, desc.DepthBiasClamp);
-			hash_combine(res, desc.DepthClipEnable);
-			hash_combine(res, desc.FillMode);
-			hash_combine(res, desc.FrontCounterClockwise);
-			hash_combine(res, desc.MultisampleEnable);
-			hash_combine(res, desc.ScissorEnable);
-			hash_combine(res, desc.SlopeScaledDepthBias);
-			hash_combine(res, desc.ForcedSampleCount);
-			return res;
-		}
-	};
 };
 class HackerDeviceDirectMode : public HackerDevice
 {
@@ -431,8 +392,8 @@ public:
 	stereoParams leftMonoData;
 	stereoParams rightMonoData;
 
-	std::unordered_map< std::size_t, HackerRasterizerState*> mRasterStates;
-	std::unordered_map< std::size_t, HackerRasterizerState*> mRasterStates1;
+	std::unordered_map< ID3D11RasterizerState*, HackerRasterizerState*> mRasterStates;
+	std::unordered_map< ID3D11RasterizerState1*, HackerRasterizerState*> mRasterStates1;
 	CRITICAL_SECTION mRasterStatesCS;
 	CRITICAL_SECTION mRasterStatesCS1;
 

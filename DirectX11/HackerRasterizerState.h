@@ -1,10 +1,10 @@
 #pragma once
 #include <d3d11_1.h>
-#include "HackerDevice.h"
+#include "HackerDeviceDirectMode.h"
 class HackerRasterizerState : public ID3D11RasterizerState1
 {
 protected:
-	HackerDevice *mHackerDevice;
+	HackerDeviceDirectMode*mHackerDevice;
 	ID3D11RasterizerState *mRealOrigRasterizerState;
 public:
 	ID3D11RasterizerState* mOrigRasterizerStateScissorDisabled;
@@ -15,8 +15,8 @@ public:
 	D3D11_RASTERIZER_DESC mOrigDesc;
 	D3D11_RASTERIZER_DESC1 mOrigDesc1;
 	//bool mState1;
-	HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState * pRasterizerState, D3D11_RASTERIZER_DESC *pOrigDesc);
-	HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc);
+	HackerRasterizerState(HackerDeviceDirectMode* pHackerDevice, ID3D11RasterizerState * pRasterizerState, D3D11_RASTERIZER_DESC *pOrigDesc);
+	HackerRasterizerState(HackerDeviceDirectMode* pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc);
 
 	HRESULT STDMETHODCALLTYPE QueryInterface(
 		/* [in] */ REFIID riid,

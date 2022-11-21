@@ -1,10 +1,10 @@
 #include "HackerRasterizerState.h"
 //
-HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState * pRasterizerState, D3D11_RASTERIZER_DESC *pOrigDesc)
+HackerRasterizerState::HackerRasterizerState(HackerDeviceDirectMode* pHackerDevice, ID3D11RasterizerState * pRasterizerState, D3D11_RASTERIZER_DESC *pOrigDesc)
 	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(nullptr), mOrigDesc(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable), mOrigRasterizerStateScissorDisabled(nullptr)//, mState1(false)
 {
 }
-HackerRasterizerState::HackerRasterizerState(HackerDevice * pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc)
+HackerRasterizerState::HackerRasterizerState(HackerDeviceDirectMode* pHackerDevice, ID3D11RasterizerState1 * pRasterizerState, D3D11_RASTERIZER_DESC1 *pOrigDesc)
 	: mHackerDevice(pHackerDevice), mOrigRasterizerState(pRasterizerState), mOrigRasterizerState1(pRasterizerState), mOrigDesc1(*pOrigDesc), mOrigScissorEnabled(pOrigDesc->ScissorEnable), mOrigRasterizerStateScissorDisabled(nullptr)//, mState1(true)
 {
 	mOrigDesc.AntialiasedLineEnable = mOrigDesc1.AntialiasedLineEnable;
@@ -34,17 +34,11 @@ HRESULT STDMETHODCALLTYPE HackerRasterizerState::QueryInterface(
 	// No need for further checks of null ppvObject, as it could not have successfully
 	// called the original in that case.
 
-	if (riid == __uuidof(ID3D11RasterizerState))
+	if (riid == __uuidof(ID3D11RasterizerState) || riid == __uuidof(ID3D11RasterizerState1))
 	{
 		*ppvObject = this;
 		LogDebug("  return HackerRasterizerState(%s@%p) wrapper of %p\n", type_name(this), this, mOrigRasterizerState);
 	}
-	if (riid == __uuidof(ID3D11RasterizerState1) && mOrigRasterizerState1)
-	{
-		*ppvObject = this;
-		LogDebug("  return HackerRasterizerState1(%s@%p) wrapper of %p\n", type_name(this), this, mOrigRasterizerState1);
-	}
-
 	LogDebug("  returns result = %x for %p\n", hr, *ppvObject);
 	return hr;
 }
@@ -56,6 +50,12 @@ STDMETHODIMP_(ULONG) HackerRasterizerState::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerRasterizerState::Release(THIS)
 {
+	CRITICAL_SECTION* cs = nullptr;
+	if (mOrigRasterizerState1)
+		cs = &mHackerDevice->mRasterStatesCS1;
+	else
+		cs = &mHackerDevice->mRasterStatesCS;
+	EnterCriticalSection(cs);
 	ULONG ulRef = mOrigRasterizerState->Release();
 	LogDebug("HackerRasterizerState::Release counter=%d, this=%p\n", ulRef, this);
 
@@ -65,17 +65,25 @@ STDMETHODIMP_(ULONG) HackerRasterizerState::Release(THIS)
 			it.second->Release();
 		mHackerDevice->migotoResourceCount -= (UINT)mMergedRasterStates.size();
 		mMergedRasterStates.clear();
-		if (mOrigRasterizerStateScissorDisabled) 
+		if (mOrigRasterizerStateScissorDisabled)
 		{
 			mHackerDevice->migotoResourceCount--;
 			mOrigRasterizerStateScissorDisabled->Release();
 		}
+
+		if (mOrigRasterizerState1)
+			mHackerDevice->mRasterStates1.erase(mOrigRasterizerState1);
+		else
+			mHackerDevice->mRasterStates.erase(mOrigRasterizerState);
+
+		LeaveCriticalSection(cs);
 		if (!gLogDebug)
 			LogInfo("HackerRasterizerState::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 		delete this;
 		return 0L;
 	}
+	LeaveCriticalSection(cs);
 	return ulRef;
 }
 STDMETHODIMP_(void) HackerRasterizerState::GetDevice(THIS_

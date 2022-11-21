@@ -1532,15 +1532,16 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateComputeShader(THIS_
 
 STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState(THIS_
 	/* [annotation] */
-	__in const D3D11_RASTERIZER_DESC *pRasterizerDesc,
+	__in const D3D11_RASTERIZER_DESC* pRasterizerDesc,
 	/* [annotation] */
-	__out_opt  ID3D11RasterizerState **ppRasterizerState)
+	__out_opt  ID3D11RasterizerState** ppRasterizerState)
 {
 	HRESULT hr;
 	D3D11_RASTERIZER_DESC origDesc;
 	D3D11_RASTERIZER_DESC newDesc;
 	const D3D11_RASTERIZER_DESC* pNewDesc = pRasterizerDesc;
 	ID3D11RasterizerState* origRSState = nullptr;
+	HackerRasterizerState* wrapper = nullptr;
 	if (pRasterizerDesc) {
 		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState called with\n"
 			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
@@ -1557,20 +1558,18 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState(THIS_
 		}
 		pNewDesc = &newDesc;
 	}
-	EnterCriticalSectionPretty(&mHackerDevice->mRasterStatesCS);
+	EnterCriticalSection(&mHackerDevice->mRasterStatesCS);
 	hr = mOrigDevice1->CreateRasterizerState(pNewDesc, &origRSState);
 	if (!FAILED(hr) && ppRasterizerState && origRSState)
 	{
 		if (!pRasterizerDesc)
 			origRSState->GetDesc(&origDesc);
-		ULONG ref = origRSState->AddRef();
-		ref = origRSState->Release();
-		std::size_t hash = std::hash<D3D11_RASTERIZER_DESC>{}(origDesc);
-		if (ref > 1)
-			*ppRasterizerState = mHackerDevice->mRasterStates[hash];
+		auto it = mHackerDevice->mRasterStates.find(origRSState);
+		if (it != mHackerDevice->mRasterStates.end())
+			*ppRasterizerState = it->second;
 		else {
-			HackerRasterizerState* wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
-			mHackerDevice->mRasterStates[hash] = wrapper;
+			wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
+			mHackerDevice->mRasterStates[origRSState] = wrapper;
 			*ppRasterizerState = wrapper;
 		}
 		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
@@ -1668,15 +1667,16 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateBlendState1(
 
 STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState1(
 	/* [annotation] */
-	_In_  const D3D11_RASTERIZER_DESC1 *pRasterizerDesc,
+	_In_  const D3D11_RASTERIZER_DESC1* pRasterizerDesc,
 	/* [annotation] */
-	_Out_opt_  ID3D11RasterizerState1 **ppRasterizerState)
+	_Out_opt_  ID3D11RasterizerState1** ppRasterizerState)
 {
 	HRESULT hr;
 	D3D11_RASTERIZER_DESC1 origDesc;
 	D3D11_RASTERIZER_DESC1 newDesc;
 	const D3D11_RASTERIZER_DESC1* pNewDesc = pRasterizerDesc;
 	ID3D11RasterizerState1* origRSState = nullptr;
+	HackerRasterizerState* wrapper = nullptr;
 	if (pRasterizerDesc) {
 		LogDebug("HackerDeviceDirectModeProxy::CreateRasterizerState1 called with\n"
 			"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
@@ -1693,20 +1693,18 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateRasterizerState1(
 		}
 		pNewDesc = &newDesc;
 	}
-	EnterCriticalSectionPretty(&mHackerDevice->mRasterStatesCS1);
+	EnterCriticalSection(&mHackerDevice->mRasterStatesCS1);
 	hr = mOrigDevice1->CreateRasterizerState1(pNewDesc, &origRSState);
 	if (!FAILED(hr) && ppRasterizerState && origRSState)
 	{
 		if (!pRasterizerDesc)
 			origRSState->GetDesc1(&origDesc);
-		ULONG ref = origRSState->AddRef();
-		ref = origRSState->Release();
-		std::size_t hash = std::hash<D3D11_RASTERIZER_DESC1>{}(origDesc);
-		if (ref > 1)
-			*ppRasterizerState = mHackerDevice->mRasterStates1[hash];
+		auto it = mHackerDevice->mRasterStates1.find(origRSState);
+		if (it != mHackerDevice->mRasterStates1.end())
+			*ppRasterizerState = it->second;
 		else {
-			HackerRasterizerState* wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
-			mHackerDevice->mRasterStates1[hash] = wrapper;
+			wrapper = new HackerRasterizerState(mHackerDevice, origRSState, &origDesc);
+			mHackerDevice->mRasterStates1[origRSState] = wrapper;
 			*ppRasterizerState = wrapper;
 		}
 		LogDebug("  ppRasterizerState = %p\n", *ppRasterizerState);
