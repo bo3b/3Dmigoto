@@ -290,11 +290,13 @@ bool HackerContextDirectMode3DV::BeforeDispatch(DispatchContextDM* data)
 			else
 				pBuffer = mHackerDeviceDM3DV->mono_right_cb;
 
-			if (mHackerDeviceDM3DV->GetHackerContext() == (HackerContextDirectMode*)this)
+			if (mHackerDeviceDM3DV->GetHackerContext() == (HackerContextDirectMode*)this) 
+			{
 				if (mHackerDeviceDM3DV->mono_cb_dirty)
 					mHackerDeviceDM3DV->UpdateCBParams();
-				else
-					cbParamUsed = true;
+			}
+			else
+				cbParamUsed = true;
 
 			if (csBoundPerEyeBuffer == nullptr || csBoundPerEyeBuffer != pBuffer)
 				mActualOrigContext1->CSSetConstantBuffers(G->StereoParamsCBReg, 1, &pBuffer);

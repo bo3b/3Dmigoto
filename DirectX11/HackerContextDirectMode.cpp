@@ -6870,9 +6870,10 @@ void HackerContextDirectMode::dmPerEyeBuffersDispatch(Eye eye, DispatchCallInfoD
 		call_info->eyeBufferPair = &GetHackerDevice()->mono_right_left_cb;
 
 	
-	if (mHackerDeviceDM->GetHackerContext() == this)
+	if (mHackerDeviceDM->GetHackerContext() == this) {
 		if (mHackerDeviceDM->mono_cb_dirty)
 			mHackerDeviceDM->UpdateCBParams();
+	}
 	else
 		cbParamUsed = true;
 }
