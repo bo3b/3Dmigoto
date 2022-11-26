@@ -46,11 +46,11 @@ extern "C" HRESULT(__stdcall *fnOrigCreateDXGIFactory2)(
 
 // Called from d3d11Wrapper for CreateDeviceAndSwapChain
 
-void                       override_swap_chain(DXGI_SWAP_CHAIN_DESC* pDesc, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, ID3D11Device* pDevice, bool dm);
+void                       override_swap_chain(DXGI_SWAP_CHAIN_DESC* pDesc, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, ID3D11Device* pDevice, bool dm, bool upscaling);
 
-HackerSwapChain*           wrap_swap_chain(HackerDevice* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain);
+HackerSwapChain*           wrap_swap_chain(HackerDevice* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain, bool upscaling);
 
-HackerSwapChainDirectMode* wrap_swap_chain(HackerDeviceDirectMode* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain);
+HackerSwapChainDirectMode* wrap_swap_chain(HackerDeviceDirectMode* hackerDevice, DXGI_SWAP_CHAIN_DESC* origSwapChainDesc, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, IDXGISwapChain* pSwapChain, bool upscaling);
 
 
 // Called from HookedDXGI

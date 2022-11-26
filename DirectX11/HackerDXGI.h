@@ -21,7 +21,7 @@ class BaseOverlay;
 void InstallWindowPosHooks();
 void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain* pSwapchain);
 
-void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc);
+void ForceDisplayMode(DXGI_MODE_DESC* BufferDesc, bool upscaling);
 DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1* pDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc);
 
 // -----------------------------------------------------------------------------

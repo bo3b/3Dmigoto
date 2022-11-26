@@ -4675,7 +4675,7 @@ STDMETHODIMP HackerSwapChain::ResizeTarget(THIS_
 	}*/
 	
 	memcpy(&new_desc, pNewTargetParameters, sizeof(DXGI_MODE_DESC));
-	ForceDisplayMode(&new_desc);
+	ForceDisplayMode(&new_desc, false);
 
 	HRESULT hr = mOrigSwapChain->ResizeTarget(&new_desc);
 	LogInfo("  returns result = %x\n", hr);
