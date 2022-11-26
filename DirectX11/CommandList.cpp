@@ -4211,6 +4211,8 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		return G->dm_separation;
 	case ParamOverrideType::CONVERGENCE:
 		return G->dm_convergence;
+	case ParamOverrideType::PREV_CONVERGENCE:
+		return G->dm_prev_convergence;
 	case ParamOverrideType::EYE_SEPARATION:
 		return G->dm_eye_separation;
 	case ParamOverrideType::STEREO_ACTIVE:
@@ -4505,6 +4507,7 @@ bool CommandListOperand::static_evaluate(float *ret, HackerDeviceDirectMode *dev
 		return true;
 	case ParamOverrideType::RAW_SEPARATION:
 	case ParamOverrideType::CONVERGENCE:
+	case ParamOverrideType::PREV_CONVERGENCE:
 	case ParamOverrideType::EYE_SEPARATION:
 	case ParamOverrideType::NEAREST_W:
 	case ParamOverrideType::NEAREST_W_ENABLED:
@@ -5401,6 +5404,7 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope*
 	case ParamOverrideType::TIME:
 	case ParamOverrideType::RAW_SEPARATION:
 	case ParamOverrideType::CONVERGENCE:
+	case ParamOverrideType::PREV_CONVERGENCE:
 	case ParamOverrideType::EYE_SEPARATION:
 	case ParamOverrideType::STEREO_ACTIVE:
 	case ParamOverrideType::STEREO_AVAILABLE:

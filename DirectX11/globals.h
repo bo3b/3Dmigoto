@@ -701,6 +701,7 @@ struct Globals
 	float dm_convergence_persisted;
 	bool dm_separation_persist;
 	bool dm_convergence_persist;
+	float dm_prev_convergence;
 
 	bool dm_stereo_enabled;
 	float dm_convergence;
@@ -993,6 +994,7 @@ struct Globals
 		dm_eye_separation(0.104522616f),
 		dm_final_separation(0.0f),
 		dm_convergence(4.0f),
+		dm_prev_convergence(4.0f),
 		//dm_hud_depth_override(-1.0f),
 		dm_hud_detection(0),
 		dm_hud_detection_disable_scissor(true),
