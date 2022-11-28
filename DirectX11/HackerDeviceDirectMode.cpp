@@ -4568,7 +4568,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		srvDesc.Buffer.FirstElement = 0;
 		srvDesc.Buffer.ElementOffset = 0;
 		srvDesc.Buffer.ElementWidth = 1;
-		srvDesc.Buffer.NumElements = 2;
+		srvDesc.Buffer.NumElements = 3;
 
 		hr = GetPassThroughOrigDevice1()->CreateShaderResourceView(left, &srvDesc, &leftSRV);
 		if (FAILED(hr))
