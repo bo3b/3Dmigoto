@@ -382,6 +382,9 @@ private:
 	bool mOrigSRV;
 	bool mUAV;
 
+	float start_of_frame_final_sep;
+	float start_of_frame_conv;
+
     HRESULT ResizeFakeSwapChain(UINT BufferCount,
 		/* [in] */ UINT Width,
 		/* [in] */ UINT Height,

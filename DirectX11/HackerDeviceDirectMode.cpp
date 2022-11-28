@@ -877,6 +877,8 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mSamplePS(nullptr),
 	mDMMappedConvergence(G->dm_convergence),
 	mDMMappedSeparation(G->dm_separation),
+	mDMMappedPrevSeparation(G->dm_prev_final_separation),
+	mDMMappedPrevConvergence(G->dm_prev_convergence),
 	mDMMappedNearestW(G->dm_convergence),
 	mDMMappedHudOffset(0.0f),
 	mono_right(nullptr),
@@ -4469,6 +4471,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		G->dm_eye_separation = 0.104522616f;// *((((float)G->SCREEN_WIDTH / (float)x) / 23.703703703703703703703703703704f) / 2);
 		//G->dm_eye_separation = x / (G->SCREEN_WIDTH * 0.40362078193680112254366079012029);
 		G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
+		G->dm_prev_final_separation = G->dm_final_separation;
+		mDMMappedPrevSeparation = G->dm_prev_final_separation;
 
 		LogDebug("dm_convergence - %f \n", G->dm_convergence);
 		LogDebug("dm_eye_separation - %f \n", G->dm_eye_separation);
@@ -4482,7 +4486,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			NvAPI_Stereo_SetConvergence(mStereoHandle, G->dm_convergence);
 		}
 		D3D11_BUFFER_DESC bufDescCB;
-		bufDescCB.ByteWidth = 32;
+		bufDescCB.ByteWidth = 48;
 		bufDescCB.MiscFlags = 0;
 		bufDescCB.StructureByteStride = 0;
 		bufDescCB.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -4492,7 +4496,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		D3D11_BUFFER_DESC bufDesc;
 		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
 		srvDesc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-		bufDesc.ByteWidth = 32;
+		bufDesc.ByteWidth = 48;
 		bufDesc.MiscFlags = 0;
 		bufDesc.StructureByteStride = 0;
 
@@ -4511,6 +4515,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		leftData.hud_offset = -hud_offset;
 		leftData.nearest_w = G->dm_convergence;
 		leftData.rawSeparation = -G->dm_separation * 0.01f;
+		leftData.prev_final_separation = -G->dm_prev_final_separation;
+		leftData.prev_convergence = G->dm_prev_convergence;
 
 		rightData.separation = G->dm_final_separation;
 		rightData.convergence = G->dm_convergence;
@@ -4519,6 +4525,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		rightData.hud_offset = hud_offset;
 		rightData.nearest_w = G->dm_convergence;
 		rightData.rawSeparation = G->dm_separation * 0.01f;
+		rightData.prev_final_separation = G->dm_prev_final_separation;
+		rightData.prev_convergence = G->dm_prev_convergence;
 
 		leftMonoData.separation = -G->dm_final_separation;
 		leftMonoData.convergence = G->dm_convergence;
@@ -4527,6 +4535,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		leftMonoData.hud_offset = -hud_offset;
 		leftMonoData.nearest_w = G->dm_convergence;
 		leftMonoData.rawSeparation = -G->dm_separation * 0.01f;
+		leftMonoData.prev_final_separation = -G->dm_prev_final_separation;
+		leftMonoData.prev_convergence = G->dm_prev_convergence;
 
 		rightMonoData.separation = G->dm_final_separation;
 		rightMonoData.convergence = G->dm_convergence;
@@ -4535,6 +4545,8 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		rightMonoData.hud_offset = hud_offset;
 		rightMonoData.nearest_w = G->dm_convergence;
 		rightMonoData.rawSeparation = G->dm_separation * 0.01f;
+		rightMonoData.prev_final_separation = G->dm_prev_final_separation;
+		rightMonoData.prev_convergence = G->dm_prev_convergence;
 		
 		// Fill in the subresource data.
 		D3D11_SUBRESOURCE_DATA InitData;
@@ -4797,10 +4809,11 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				auto_convergence_uav_cpu params;
 				params.depth_buffer_func = D3D11_COMPARISON_LESS;
 				params.final_separation = G->dm_final_separation;
+				params.prev_final_separation = G->dm_prev_final_separation;
 				params.raw_separation = G->dm_separation * 0.01f;
 			
 				D3D11_BUFFER_DESC auto_convergence_uav_params_desc;
-				auto_convergence_uav_params_desc.ByteWidth = 16;
+				auto_convergence_uav_params_desc.ByteWidth = 32;
 				auto_convergence_uav_params_desc.Usage = D3D11_USAGE_DYNAMIC;
 				auto_convergence_uav_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 				auto_convergence_uav_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -5428,8 +5441,11 @@ HRESULT HackerDeviceDirectMode::CreateNearestWResources(D3D11_SUBRESOURCE_DATA I
 	params.convergence = G->dm_convergence;
 	params.final_separation = G->dm_final_separation;
 	params.raw_separation = G->dm_separation * 0.01f;
+	params.prev_final_separation = G->dm_prev_final_separation;
+	params.prev_convergence = G->dm_prev_convergence;
+	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 	D3D11_BUFFER_DESC nearest_w_params_desc;
-	nearest_w_params_desc.ByteWidth = 16;
+	nearest_w_params_desc.ByteWidth = 32;
 	nearest_w_params_desc.Usage = D3D11_USAGE_DYNAMIC;
 	nearest_w_params_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	nearest_w_params_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;

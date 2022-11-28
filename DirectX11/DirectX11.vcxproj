@@ -418,6 +418,9 @@
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">auto_convergence_uav</EntryPointName>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">auto_convergence_uav</EntryPointName>
     </FxCompile>
+    <FxCompile Include="dm_depth_info_common.fx">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="dm_depth_info_downscale_half_max.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
@@ -521,6 +524,9 @@
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjDir)%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjDir)%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">$(ProjDir)%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_nearest_w_uav.fx">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="dm_depth_info_nearest_w_uav.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">nearest_w_uav</EntryPointName>

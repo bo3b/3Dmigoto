@@ -1139,6 +1139,13 @@ void HackerSwapChainDirectMode::FrameActions()
 
 	//get_tls()->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
+
+	G->dm_prev_final_separation = start_of_frame_final_sep;
+	start_of_frame_final_sep = G->dm_final_separation;
+
+	G->dm_prev_convergence = start_of_frame_conv;
+	start_of_frame_conv = G->dm_convergence;
+
 	OMState state = OMState(mHackerContextDM->UAVSlotCount);
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
 
@@ -1795,6 +1802,9 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 		mOverlay = NULL;
 	}
 
+	start_of_frame_final_sep = G->dm_final_separation;
+	start_of_frame_conv = G->dm_convergence;
+
 #ifdef SPATIAL_LABS
 	if (G->gDirectMode == Spatial_Labs)
 	{
@@ -2117,7 +2127,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			mHackerDeviceDM->DetectDepthBuffer(&depth_buffer_detect_run, &depth_buffer_changed);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-
+		
 		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode, OverlayDM>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -2544,6 +2554,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->mDMMappedConvergence = G->dm_convergence;
 			mHackerDeviceDM->mDMMappedNearestW = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->mDMMappedSeparation = G->dm_separation;
+			mHackerDeviceDM->mDMMappedPrevSeparation = G->dm_prev_final_separation;
+			mHackerDeviceDM->mDMMappedPrevConvergence = G->dm_prev_convergence;
 			mHackerDeviceDM->mDMMappedHudOffset = mHackerDeviceDM->hud_offset;
 			return;
 		}
@@ -2592,7 +2604,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		}*/
 
-		if ((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w) || (mHackerDeviceDM->mDMMappedHudOffset != mHackerDeviceDM->hud_offset))
+		if ((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedPrevConvergence != G->dm_prev_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w) || (mHackerDeviceDM->mDMMappedHudOffset != mHackerDeviceDM->hud_offset))
 		{
 			mHackerDeviceDM->mono_cb_dirty = true;
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
@@ -2611,6 +2623,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->mDMMappedConvergence = G->dm_convergence;
 			mHackerDeviceDM->mDMMappedNearestW = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->mDMMappedSeparation = G->dm_separation;
+			mHackerDeviceDM->mDMMappedPrevSeparation = G->dm_prev_final_separation;
+			mHackerDeviceDM->mDMMappedPrevConvergence = G->dm_prev_convergence;
 			mHackerDeviceDM->mDMMappedHudOffset = mHackerDeviceDM->hud_offset;
 
 			//float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - (G->dm_auto_convergence > 0 ? mHackerDeviceDM->new_convergence : G->dm_convergence)) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
@@ -2622,6 +2636,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->leftData.hud_offset = -mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->leftData.nearest_w = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->leftData.rawSeparation = -G->dm_separation * 0.01f;
+			mHackerDeviceDM->leftData.prev_final_separation = -G->dm_prev_final_separation;
+			mHackerDeviceDM->leftData.prev_convergence = G->dm_prev_convergence;
 			/*left._separation = G->dm_final_separation;
 			left._convergence = G->dm_convergence;
 			left._eye = 1;
@@ -2636,6 +2652,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->rightData.hud_offset = mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->rightData.nearest_w = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->rightData.rawSeparation = G->dm_separation * 0.01f;
+			mHackerDeviceDM->rightData.prev_final_separation = G->dm_prev_final_separation;
+			mHackerDeviceDM->rightData.prev_convergence = G->dm_prev_convergence;
 			/*right._separation = -G->dm_final_separation;
 			right._convergence = G->dm_convergence;
 			right._eye = 0;
@@ -2650,6 +2668,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->leftMonoData.hud_offset = -mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->leftMonoData.nearest_w = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_separation * 0.01f;
+			mHackerDeviceDM->leftMonoData.prev_final_separation = -G->dm_prev_final_separation;
+			mHackerDeviceDM->leftMonoData.prev_convergence = G->dm_prev_convergence;
 			/*left_mono._separation = G->dm_final_separation;
 			left_mono._convergence = G->dm_convergence;
 			left_mono._eye = 1;
@@ -2664,6 +2684,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			mHackerDeviceDM->rightMonoData.hud_offset = mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->rightMonoData.nearest_w = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_separation * 0.01f;
+			mHackerDeviceDM->rightMonoData.prev_final_separation = G->dm_prev_final_separation;
+			mHackerDeviceDM->rightMonoData.prev_convergence = G->dm_prev_convergence;
 			/*right_mono._separation = -G->dm_final_separation;
 			right_mono._convergence = G->dm_convergence;
 			right_mono._eye = 0;
@@ -2753,8 +2775,6 @@ void HackerSwapChain::RunFrameActions()
 	// Regardless of log settings, since this runs every frame, let's flush the log
 	// so that the most lost will be one frame worth.  Tradeoff of performance to accuracy
 	if (LogFile) fflush(LogFile);
-
-	G->dm_prev_convergence = G->dm_convergence;
 
 	// Run the command list here, before drawing the overlay so that a
 	// custom shader on the present call won't remove the overlay. Also,
@@ -3506,6 +3526,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
 	params.raw_separation = G->dm_separation * 0.01f;
 	params.final_separation = params.raw_separation * G->dm_eye_separation;
+	params.prev_final_separation = G->dm_prev_final_separation;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 
 	D3D11_MAPPED_SUBRESOURCE mapping;
@@ -3806,17 +3827,20 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 
-	auto_convergence_uav_cpu params;
+	nearest_w_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
 	params.raw_separation = G->dm_separation * 0.01f;
 	params.final_separation = params.raw_separation * G->dm_eye_separation;
+	params.prev_final_separation = G->dm_prev_final_separation;
+	params.prev_convergence = G->dm_prev_convergence;
+	params.convergence = G->dm_convergence;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 
 	D3D11_MAPPED_SUBRESOURCE mapping;
-	mHackerContextDM->GetActualPassThroughOrigContext1()->Map(mHackerDeviceDM->auto_convergence_uav_cpu_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping);
-	memcpy(mapping.pData, &params, sizeof(auto_convergence_uav_cpu));
-	mHackerContextDM->GetActualPassThroughOrigContext1()->Unmap(mHackerDeviceDM->auto_convergence_uav_cpu_buf, 0);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->Map(mHackerDeviceDM->nearest_w_uav_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping);
+	memcpy(mapping.pData, &params, sizeof(nearest_w_uav_cpu));
+	mHackerContextDM->GetActualPassThroughOrigContext1()->Unmap(mHackerDeviceDM->nearest_w_uav_buf, 0);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mAutoConvergenceDownscale, nullptr, 0);
@@ -3839,7 +3863,7 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &vp);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
-	ID3D11Buffer* cbs[3] = { mHackerDeviceDM->auto_convergence_uav_cpu_buf,  mHackerDeviceDM->matrix_copied_buffer_info, mHackerDeviceDM->matrix_copied_buffer };
+	ID3D11Buffer* cbs[3] = { mHackerDeviceDM->nearest_w_uav_buf,  mHackerDeviceDM->matrix_copied_buffer_info, mHackerDeviceDM->matrix_copied_buffer };
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(10, 3, cbs);
 
 	if (G->dm_auto_convergence_compute)

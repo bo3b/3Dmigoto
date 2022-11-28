@@ -1,1 +1,1 @@
-#include "dm_depth_info.fx"
+#include "dm_depth_info_nearest_w_uav.fx"

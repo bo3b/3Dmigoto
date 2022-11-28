@@ -287,6 +287,12 @@
     <FxCompile Include="dm_depth_info_nearest_w_uav.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="dm_depth_info_common.fx">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="dm_depth_info_nearest_w_uav.fx">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="SurfaceQueue">

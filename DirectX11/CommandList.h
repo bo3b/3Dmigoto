@@ -1098,6 +1098,7 @@ enum class ParamOverrideType {
 	RAW_SEPARATION, // These get the values as they are right now -
 	EYE_SEPARATION, // StereoParams is only updated at the start of each
 	CONVERGENCE,    // frame. Intended for use if the convergence may have
+	PREV_FINAL_SEPARATION,
 	PREV_CONVERGENCE,
 	STEREO_ACTIVE,	// been changed during the frame (e.g. if staged from
 	STEREO_AVAILABLE,// the GPU and it is unknown whether the operation has
@@ -1182,6 +1183,7 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{L"raw_separation", ParamOverrideType::RAW_SEPARATION},
 	{L"eye_separation", ParamOverrideType::EYE_SEPARATION},
 	{L"convergence", ParamOverrideType::CONVERGENCE},
+	{L"prev_final_separation", ParamOverrideType::PREV_FINAL_SEPARATION},
 	{L"prev_convergence", ParamOverrideType::PREV_CONVERGENCE},
 	{L"stereo_active", ParamOverrideType::STEREO_ACTIVE},
 	{L"stereo_available", ParamOverrideType::STEREO_AVAILABLE},

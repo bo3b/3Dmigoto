@@ -36,7 +36,9 @@ struct stereoParams
 	//direct mode/>
 	//for backwards compatibility
 	float rawSeparation;
-	//float unused1;
+	float unused1;
+	float prev_final_separation;
+	float prev_convergence;
 	//float unused2;
 
 	//float _separation;
@@ -61,6 +63,7 @@ struct auto_convergence_uav_cpu
 	float raw_separation;
 	UINT depth_buffer_func;
 	float time;
+	float prev_final_separation;
 };
 struct update_sep_data
 {
@@ -78,10 +81,13 @@ struct update_conv_data
 };
 struct nearest_w_uav_cpu
 {
-	float convergence;
 	float final_separation;
 	float raw_separation;
+	float convergence;
 	UINT depth_buffer_func;
+	float time;
+	float prev_final_separation;
+	float prev_convergence;
 };
 struct auto_convergence_uav_gpu
 {
@@ -477,6 +483,8 @@ public:
 
 	float mDMMappedConvergence;
 	float mDMMappedSeparation;
+	float mDMMappedPrevSeparation;
+	float mDMMappedPrevConvergence;
 	float mDMMappedNearestW;
 	float mDMMappedHudOffset;
 	

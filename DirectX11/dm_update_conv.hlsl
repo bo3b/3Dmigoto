@@ -7,6 +7,9 @@ struct stereoParams
 	float nearest_w;
 	float hud_offset;
 	float raw_separation;
+	float unused1;
+	float prev_final_separation;
+	float prev_convergence;
 };
 RWStructuredBuffer<struct stereoParams> stereo_buffers : register(u7);
 cbuffer update_conv_data : register(b13)
