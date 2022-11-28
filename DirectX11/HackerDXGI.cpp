@@ -1139,13 +1139,6 @@ void HackerSwapChainDirectMode::FrameActions()
 
 	//get_tls()->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
-
-	G->dm_prev_final_separation = start_of_frame_final_sep;
-	start_of_frame_final_sep = G->dm_final_separation;
-
-	G->dm_prev_convergence = start_of_frame_conv;
-	start_of_frame_conv = G->dm_convergence;
-
 	OMState state = OMState(mHackerContextDM->UAVSlotCount);
 		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
 
@@ -2532,6 +2525,12 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 		LogInfo("dm_final_separation - %f \n", G->dm_final_separation);
 		LogInfo("nearest_w - %f \n", mHackerDeviceDM->nearest_w);
 		LogInfo("scale - %f \n", mHackerDeviceDM->scale);
+
+		G->dm_prev_final_separation = start_of_frame_final_sep;
+		start_of_frame_final_sep = G->dm_final_separation;
+
+		G->dm_prev_convergence = start_of_frame_conv;
+		start_of_frame_conv = G->dm_convergence;
 
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w))
 		{
