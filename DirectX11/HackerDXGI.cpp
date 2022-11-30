@@ -3525,7 +3525,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
 	params.raw_separation = G->dm_separation * 0.01f;
 	params.final_separation = params.raw_separation * G->dm_eye_separation;
-	params.prev_final_separation = G->dm_prev_final_separation;
+	params.prev_final_separation = start_of_frame_final_sep;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 
 	D3D11_MAPPED_SUBRESOURCE mapping;
@@ -3831,8 +3831,8 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
 	params.raw_separation = G->dm_separation * 0.01f;
 	params.final_separation = params.raw_separation * G->dm_eye_separation;
-	params.prev_final_separation = G->dm_prev_final_separation;
-	params.prev_convergence = G->dm_prev_convergence;
+	params.prev_final_separation = start_of_frame_final_sep;
+	params.prev_convergence = start_of_frame_conv;
 	params.convergence = G->dm_convergence;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 
