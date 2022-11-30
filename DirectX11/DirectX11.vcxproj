@@ -122,7 +122,14 @@
     <None Include="dm_auto_convergence_min_32_16.cso" />
     <None Include="dm_auto_convergence_min_4_2.cso" />
     <None Include="dm_auto_convergence_uav.cso" />
-    <None Include="dm_depth_info_downscale_half_max.cso" />
+    <None Include="dm_depth_info_downscale_half_max.cso">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">true</ExcludedFromBuild>
+    </None>
     <None Include="dm_depth_info_downscale_half_max_uav.cso" />
     <None Include="dm_depth_info_nearest_w.cso" />
     <None Include="dm_depth_info_nearest_w_auto_hud_uav.cso" />
@@ -420,6 +427,7 @@
     </FxCompile>
     <FxCompile Include="dm_depth_info_common.fx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="dm_depth_info_downscale_half_max.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
@@ -527,6 +535,11 @@
     </FxCompile>
     <FxCompile Include="dm_depth_info_nearest_w_uav.fx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="dm_depth_info_nearest_w_uav.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">nearest_w_uav</EntryPointName>

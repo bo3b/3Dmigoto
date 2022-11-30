@@ -237,15 +237,22 @@ HRESULT STDMETHODCALLTYPE HackerBuffer::QueryInterface(
 }
 STDMETHODIMP_(ULONG) HackerBuffer::AddRef(THIS)
 {
-	return mOrigBuffer->AddRef();
+	ULONG ref = mOrigBuffer->AddRef();
+	INT adjusted = (INT)ref - geo11Ref;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 
 STDMETHODIMP_(ULONG) HackerBuffer::Release(THIS)
 {
-	UINT ref = mOrigBuffer->Release();
-	//if (ref == 0)
+	ULONG ref = mOrigBuffer->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	//if (ref == 0 && geo11Ref == 0)
 		//Delete();
-	return ref;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
+	//UINT ref = mOrigBuffer->Release();
+	////if (ref == 0)
+	//	//Delete();
+	//return ref;
 }
 STDMETHODIMP_(void) HackerBuffer::GetDevice(THIS_
 	/* [annotation] */

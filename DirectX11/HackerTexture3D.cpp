@@ -252,15 +252,22 @@ HRESULT STDMETHODCALLTYPE HackerTexture3D::QueryInterface(
 }
 STDMETHODIMP_(ULONG) HackerTexture3D::AddRef(THIS)
 {
-	return mOrigTexture3D->AddRef();
+	ULONG ref = mOrigTexture3D->AddRef();
+	INT adjusted = (INT)ref - geo11Ref;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 
 STDMETHODIMP_(ULONG) HackerTexture3D::Release(THIS)
 {
-	UINT ref = mOrigTexture3D->Release();
+	ULONG ref = mOrigTexture3D->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	if (ref == 0 && geo11Ref == 0)
+		Delete();
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
+	/*UINT ref = mOrigTexture3D->Release();
 	if (ref == 0)
 		Delete();
-	return ref;
+	return ref;*/
 }
 STDMETHODIMP_(void) HackerTexture3D::GetDevice(THIS_
 	/* [annotation] */

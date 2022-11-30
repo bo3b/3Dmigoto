@@ -1717,23 +1717,28 @@ HRESULT STDMETHODCALLTYPE HackerTexture2D::QueryInterface(
 }
 STDMETHODIMP_(ULONG) HackerTexture2D::AddRef(THIS)
 {
-	//mZeroRef = false;
-	return mOrigTexture2D->AddRef();
-	//return mOrigTexture2D->AddRef();
+	ULONG ref = mOrigTexture2D->AddRef();
+	INT adjusted = (INT)ref - geo11Ref;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 
 STDMETHODIMP_(ULONG) HackerTexture2D::Release(THIS)
 {
-	//mOrigTexture2D->AddRef();
-	UINT ref = mOrigTexture2D->Release();
-	if (ref == 0)
-	{
-		//if (mBoundCount == 0)
-			Delete();
-		//else
-		//	mZeroRef = true;
-	}
-	return ref;
+	ULONG ref = mOrigTexture2D->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	if (ref == 0 && geo11Ref == 0)
+		Delete();
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
+	////mOrigTexture2D->AddRef();
+	//UINT ref = mOrigTexture2D->Release();
+	//if (ref == 0)
+	//{
+	//	//if (mBoundCount == 0)
+	//		Delete();
+	//	//else
+	//	//	mZeroRef = true;
+	//}
+	//return ref;
 	//ULONG ulRef = mOrigTexture2D->Release();
 	//LogDebug("HackerTexture2D::Release counter=%d, this=%p\n", ulRef, this);
 
