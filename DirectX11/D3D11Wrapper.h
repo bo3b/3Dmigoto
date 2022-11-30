@@ -42,10 +42,10 @@ extern "C" HMODULE(__stdcall *fnOrigLoadLibraryW)(
 
 extern "C" HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName);
 
-extern "C" EOS_HPlatform(*fnEOSPlatformCreate)(
+extern "C" EOS_HPlatform(__stdcall *fnEOSPlatformCreate)(
 	const EOS_Platform_Options * Options);
 
-extern "C" EOS_HPlatform Hooked_EOS_Platform_Create(const EOS_Platform_Options * Options);
+extern "C" EOS_HPlatform __stdcall Hooked_EOS_Platform_Create(const EOS_Platform_Options * Options);
 
 typedef BOOL(WINAPI *isSandBoxStereoEnabled_Type)();
 typedef void (WINAPI *CheckCompatibility_Type)(DWORD_PTR arg_0);

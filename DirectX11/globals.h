@@ -646,6 +646,8 @@ struct Globals
 	
 	bool check_foreground_window;
 
+	int epic_games_overlay;
+
 	CRITICAL_SECTION mCriticalSection;
 
 	std::set<uint32_t> mVisitedIndexBuffers;				// std::set is sorted for consistent order while hunting
@@ -1058,6 +1060,7 @@ struct Globals
 			, dm_convergence_persisted(0.0f)
 			, dm_separation_persist(false)
 			, dm_convergence_persist(false)
+			, epic_games_overlay(-1)
 
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
