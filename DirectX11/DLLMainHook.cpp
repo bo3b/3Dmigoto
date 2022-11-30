@@ -606,7 +606,20 @@ static HRESULT HookLoadLibraryA()
 
 	return NOERROR;
 }
-
+static HRESULT HookEOS()
+{
+	HRESULT hr = E_FAIL;
+#ifdef _WIN64
+	hr = InstallHookDLLMain(L"EOSSDK-Win64-Shipping.dll", "EOS_Platform_Create", (LPVOID*)&fnEOSPlatformCreate, Hooked_EOS_Platform_Create);
+	if (FAILED(hr))
+		return E_FAIL;
+#else
+	hr = InstallHookDLLMain(L"EOSSDK-Win32-Shipping.dll", "EOS_Platform_Create", (LPVOID*)&fnEOSPlatformCreate, Hooked_EOS_Platform_Create);
+	if (FAILED(hr))
+		return E_FAIL;
+#endif 
+	return NOERROR;
+}
 // ----------------------------------------------------------------------------
 // Object			OS				DXGI version	Feature level
 // IDXGIFactory		Win7			1.0				11.0
@@ -852,6 +865,9 @@ BOOL WINAPI DllMain(
 				return false;
 			if (FAILED(HookDXGIFactories()))
 				return false;
+			HookEOS();
+
+
 			//if (FAILED(HooknvSCPAPI()))
 			//	return false;
 			//if (FAILED(HooknvSCPAPI64()))

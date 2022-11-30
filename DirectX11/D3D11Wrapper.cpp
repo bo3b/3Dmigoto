@@ -2088,7 +2088,14 @@ HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
 	// Normal unchanged case.
 	return fnOrigLoadLibraryA(lpLibFileName);
 }
-
+EOS_HPlatform(*fnEOSPlatformCreate)(
+	const EOS_Platform_Options* Options) = EOS_Platform_Create;
+EOS_HPlatform Hooked_EOS_Platform_Create(const EOS_Platform_Options* Options)
+{
+	EOS_Platform_Options opt = *Options;
+	opt.Flags |= EOS_PF_DISABLE_OVERLAY;
+	return fnEOSPlatformCreate(&opt);
+}
 // This callback proc allows us to hook into any application we need. It is
 // installed from an external program (of matching bit size) with code like:
 //
