@@ -819,7 +819,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib_Debug.lib;..\pcre2\pcre2-8-32d.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win32-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib_Debug.lib;..\pcre2\pcre2-8-32d.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <ForceSymbolReferences>_CreateDXGIFactory@8</ForceSymbolReferences>
       <EmbedManagedResourceFile>DirectModeGeometryShaderTemplates.hlsl</EmbedManagedResourceFile>
     </Link>
@@ -847,7 +847,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib64_Debug.lib;..\pcre2\pcre2-8-64d.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win64-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib64_Debug.lib;..\pcre2\pcre2-8-64d.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
     </Link>
     <PostBuildEvent>
@@ -886,7 +886,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib.lib;..\pcre2\pcre2-8-32.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win32-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib.lib;..\pcre2\pcre2-8-32.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>
       </IgnoreSpecificDefaultLibraries>
       <ForceSymbolReferences>_CreateDXGIFactory@8</ForceSymbolReferences>
@@ -919,7 +919,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib.lib;..\pcre2\pcre2-8-32.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win32-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib.lib;..\pcre2\pcre2-8-32.lib;$(OutDir)nvapi.lib;..\nvapi.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <ForceSymbolReferences>_CreateDXGIFactory@8</ForceSymbolReferences>
     </Link>
     <PostBuildEvent>
@@ -950,7 +950,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib64.lib;..\pcre2\pcre2-8-64.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win64-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib64.lib;..\pcre2\pcre2-8-64.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
       <AdditionalLibraryDirectories>
       </AdditionalLibraryDirectories>
@@ -992,7 +992,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>..\Nektra\NktHookLib64.lib;..\pcre2\pcre2-8-64.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib;..\EOS-SDK\Lib\EOSSDK-Win64-Shipping.lib</AdditionalDependencies>
+      <AdditionalDependencies>..\Nektra\NktHookLib64.lib;..\pcre2\pcre2-8-64.lib;$(OutDir)nvapi64.lib;..\nvapi64.lib;XINPUT9_1_0.lib;d3dcompiler.lib;DXGI.lib;Shlwapi.lib;Dbghelp.lib;setupapi.lib;SimulatedRealityDirectX.lib;SimulatedReality.lib;SimulatedRealityCore.lib;SimulatedRealityDisplays.lib;opencv_world343.lib;%(AdditionalDependencies);chimera.lib;hs.lib;pcre.lib</AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
     </Link>
     <PostBuildEvent>

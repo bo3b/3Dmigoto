@@ -2087,10 +2087,10 @@ HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
 		hook_enabled = true;
 	// Normal unchanged case.
 	return fnOrigLoadLibraryA(lpLibFileName);
-}
-EOS_HPlatform(__stdcall *fnEOSPlatformCreate)(
-	const EOS_Platform_Options* Options) = EOS_Platform_Create;
-EOS_HPlatform __stdcall Hooked_EOS_Platform_Create(const EOS_Platform_Options* Options)
+};
+DWORD_PTR*(__stdcall *fnEOSPlatformCreate)(
+	const EOS_Platform_Options* Options) = nullptr;
+DWORD_PTR* __stdcall Hooked_EOS_Platform_Create(const EOS_Platform_Options* Options)
 {
 	EOS_Platform_Options opt = *Options;
 	if (!(opt.Flags & EOS_PF_DISABLE_OVERLAY))

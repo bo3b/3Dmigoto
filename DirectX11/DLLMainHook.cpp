@@ -609,6 +609,17 @@ static HRESULT HookLoadLibraryA()
 static HRESULT HookEOS()
 {
 	HRESULT hr = E_FAIL;
+	HMODULE orig = nullptr;
+#ifdef _WIN64
+	orig = LoadLibrary(L"EOSSDK-Win64-Shipping.dll");
+#else
+	orig = LoadLibrary(L"EOSSDK-Win32-Shipping.dll");
+#endif
+	if (!orig)
+		return hr;
+	fnEOSPlatformCreate = (EOSPlatformCreate)GetProcAddress(orig, "EOS_Platform_Create");
+	if (!fnEOSPlatformCreate)
+		return hr;
 #ifdef _WIN64
 	hr = InstallHookDLLMain(L"EOSSDK-Win64-Shipping.dll", "EOS_Platform_Create", (LPVOID*)&fnEOSPlatformCreate, Hooked_EOS_Platform_Create);
 	if (FAILED(hr))
