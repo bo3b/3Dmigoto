@@ -173,6 +173,18 @@ IDR_TEXT5               TEXT                    "dm_auto_convergence_downscale_c
 
 IDR_TEXT7               TEXT                    "DirectModeShadersD3D9.hlsl"
 
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// TTF
+//
+
+IDR_COURIERBOLD_TTF     TTF                     "..\\courbd.ttf"
+
+IDR_COURIER_TTF         TTF                     "..\\cour.ttf"
+
+IDR_ARIAL_TTF           TTF                     "..\\arial.ttf"
+
 #endif    // English (United Kingdom) resources
 /////////////////////////////////////////////////////////////////////////////
 

@@ -758,7 +758,7 @@ void HackerSwapChain::Delete()
 
 	if (mOverlay)
 	{
-	    delete reinterpret_cast<Overlay*>(mOverlay);
+	    delete mOverlay;
         mOverlay = nullptr;
 	}
 }
@@ -859,7 +859,7 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevi
 
 void HackerSwapChain::DrawOverlay()
 {
-	reinterpret_cast<Overlay*>(mOverlay)->DrawOverlay();
+	mOverlay->DrawOverlay();
 }
 static float auto_convergence(HackerDeviceDirectMode *pDevice, float new_convergence, float convergence_difference, float scale, float time)
 {
@@ -1788,7 +1788,18 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 	try {
 		// Create Overlay class that will be responsible for drawing any text
 		// info over the game. Using the Hacker Device and Context we gave the game.
-		mOverlay = new OverlayDM(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+		switch (G->overlay)
+		{
+		case 1:
+			mOverlay = new OverlayDM<Overlay>(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+			break;
+		case 2:
+			mOverlay = new OverlayDM<OverlayIMGUI>(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+			break;
+		default:
+			mOverlay = NULL;
+			break;
+		}
 	}
 	catch (...) {
 		LogInfo("  *** Failed to create Overlay. Exception caught.\n");
@@ -2004,7 +2015,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
 
 void HackerSwapChainDirectMode::DrawOverlay()
 {
-	reinterpret_cast<OverlayDM*>(mOverlay)->DrawOverlay();
+	mOverlay->DrawOverlay();
 }
 
 
@@ -2121,7 +2132,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
 		
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode, OverlayDM>();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2181,6 +2192,9 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		//	//float rgba[4] = { 0, 0, 0, 0 };
 		//	//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(mHackerDeviceDM->mBackBufferRenderTargetView, rgba);
 		//}
+		//if (mOverlay)
+		//	mOverlay->NewFrame();
+		
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2448,7 +2462,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
 
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode, OverlayDM>();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2501,6 +2515,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 			}
 		}
 		HudDetectionTex();
+
+		//if (mOverlay)
+		//	mOverlay->NewFrame();
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -2766,7 +2783,7 @@ void HackerSwapChain::UpdateStereoParams()
 			LogDebug("  stereo parameter texture missing.\n");
 		}
 }
-template<class HackerDevice, class HackerContext, class SwapChain, class Overlay>
+template<class HackerDevice, class HackerContext, class SwapChain>
 void HackerSwapChain::RunFrameActions()
 {
 	LogDebug("Running frame actions.  Device: %p\n", mHackerDevice);
@@ -2825,7 +2842,7 @@ void HackerSwapChain::RunFrameActions()
 	// config reloads, so if they have any notices we will see them this
 	// frame (just in case we crash next frame or something).
 	if (mOverlay && !G->suppress_overlay)
-		reinterpret_cast<Overlay*>(mOverlay)->DrawOverlay();
+		mOverlay->DrawOverlay();
 	G->suppress_overlay = false;
 
 	reinterpret_cast<SwapChain*>(this)->FrameActions();
@@ -4521,7 +4538,7 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 			Profiling::start(&profiling_state);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain, Overlay>();
+		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -4828,7 +4845,7 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 			Profiling::start(&profiling_state);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain, Overlay>();
+		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -5357,7 +5374,7 @@ ULONG __stdcall HackerUpscalingSwapChain::Release(void)
 	{
 		Delete();
 		if (mOverlay)
-			delete reinterpret_cast<Overlay*>(mOverlay);
+			delete mOverlay;
 		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
 
 		delete this;

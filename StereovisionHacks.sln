@@ -89,6 +89,11 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Injector", "Injector\Inject
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SpatialLabs3D", "SpatialLabs3D\SpatialLabs3D.vcxproj", "{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ShaderFixesDM", "ShaderFixesDM", "{F7B93184-B770-45A0-AC68-D9AC0FA5386B}"
+	ProjectSection(SolutionItems) = preProject
+		Dependencies\ShaderFixesDM\hotkeys.ini = Dependencies\ShaderFixesDM\hotkeys.ini
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
@@ -241,6 +246,7 @@ Global
 		{09915712-7D63-41F9-8110-D5667F1F9FCF} = {1693604A-42AF-4848-B892-D1540FB17FDE}
 		{83DCC342-4199-4E03-B720-80E5EDF18500} = {1693604A-42AF-4848-B892-D1540FB17FDE}
 		{2356EA4F-1B7B-439C-803F-6F30F7A86FE3} = {83DCC342-4199-4E03-B720-80E5EDF18500}
+		{F7B93184-B770-45A0-AC68-D9AC0FA5386B} = {83DCC342-4199-4E03-B720-80E5EDF18500}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A93030B7-FA63-4CBB-87C6-2E430AF6A6BA}

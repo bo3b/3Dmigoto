@@ -59,7 +59,7 @@ public:
 	
 	IDXGISwapChain* GetOrigSwapChain();
 	void UpdateStereoParams();
-	template<class HackerDevice, class HackerContext, class SwapChain, class Overlay>
+	template<class HackerDevice, class HackerContext, class SwapChain>
 	void RunFrameActions();
 	//void NearestW();
 	//void Autoconvergence();

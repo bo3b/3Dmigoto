@@ -937,7 +937,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode, OverlayDM>();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}

@@ -647,6 +647,7 @@ struct Globals
 	bool check_foreground_window;
 
 	int epic_games_overlay;
+	int overlay;
 
 	CRITICAL_SECTION mCriticalSection;
 
@@ -1061,6 +1062,7 @@ struct Globals
 			, dm_separation_persist(false)
 			, dm_convergence_persist(false)
 			, epic_games_overlay(-1)
+			, overlay(0)
 
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)

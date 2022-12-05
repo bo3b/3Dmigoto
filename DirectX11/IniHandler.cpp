@@ -1463,15 +1463,14 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 	else
 		G->user_config = rel_path;
 }
-
-static void ParseIncludedIniFiles()
+static void ParseIncludedIniFiles(std::wstring ini_namespace)
 {
 	IniSections include_sections;
 	IniSections::iterator lower, upper, i;
-	const wchar_t *section_id;
-	IniSectionVector *section = NULL;
+	const wchar_t* section_id;
+	IniSectionVector* section = NULL;
 	IniSectionVector::iterator entry;
-	wstring *key, *val;
+	wstring* key, * val;
 	std::unordered_set<wstring> seen;
 	wstring namespace_path, rel_path, ini_path;
 	wchar_t migoto_path[MAX_PATH];
@@ -1485,9 +1484,12 @@ static void ParseIncludedIniFiles()
 	// ini_sections data structure:
 	GetUserConfigPath(migoto_path);
 
+	std::wstring _include = L"Include";
+	if (ini_namespace != L"")
+		_include = L"Include\\" + ini_namespace + L"\\";
 	// Do this before removing [Include] from ini_sections. TODO: Allow
 	// recursively included files to modify the exclude mid-recursion:
-	exclude = globbing_vector_to_regex(GetIniStringMultipleKeys(L"Include", L"exclude_recursive"));
+	exclude = globbing_vector_to_regex(GetIniStringMultipleKeys(_include.c_str(), L"exclude_recursive"));
 
 	do {
 		// To safely allow included files to include more files, we
@@ -1497,8 +1499,8 @@ static void ParseIncludedIniFiles()
 		// included files anything new in the ini_sections data
 		// will be included from one of the newly parsed files. We
 		// repeat this process until no more include files appear.
-		lower = ini_sections.lower_bound(wstring(L"Include"));
-		upper = prefix_upper_bound(ini_sections, wstring(L"Include"));
+		lower = ini_sections.lower_bound(_include);
+		upper = prefix_upper_bound(ini_sections, _include);
 		include_sections.clear();
 		include_sections.insert(lower, upper);
 		ini_sections.erase(lower, upper);
@@ -1528,13 +1530,17 @@ static void ParseIncludedIniFiles()
 				if (!wcscmp(key->c_str(), L"include")) {
 					ini_path = wstring(migoto_path) + rel_path;
 					ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
-				} else if (!wcscmp(key->c_str(), L"include_recursive")) {
+				}
+				else if (!wcscmp(key->c_str(), L"include_recursive")) {
 					ParseIniFilesRecursive(migoto_path, rel_path, exclude);
-				} else if (!wcscmp(key->c_str(), L"exclude_recursive")) {
+				}
+				else if (!wcscmp(key->c_str(), L"exclude_recursive")) {
 					// Handled above
-				} else if (!wcscmp(key->c_str(), L"user_config")) {
+				}
+				else if (!wcscmp(key->c_str(), L"user_config")) {
 					// Handled below
-				} else {
+				}
+				else {
 					IniWarning("WARNING: Unrecognised entry: %S=%S\n", key->c_str(), rel_path.c_str());
 				}
 			}
@@ -1543,13 +1549,12 @@ static void ParseIncludedIniFiles()
 
 	free_globbing_vector(exclude);
 
-	// User config is loaded very last to allow it to override all other
-	// ini files.
-	attrib = GetFileAttributes(G->user_config.c_str());
-	if (attrib != INVALID_FILE_ATTRIBUTES)
-		ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
+	//// User config is loaded very last to allow it to override all other
+	//// ini files.
+	//attrib = GetFileAttributes(G->user_config.c_str());
+	//if (attrib != INVALID_FILE_ATTRIBUTES)
+	//	ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
 }
-
 static void RegisterPresetKeyBindings()
 {
 	KeyOverrideType type;
@@ -4491,7 +4496,7 @@ void LoadConfigFile()
 		enable_lock_dependency_checks();
 
 	// [Include]
-	ParseIncludedIniFiles();
+	ParseIncludedIniFiles(L"");
 
 	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
 	if (G->gForceStereo == 2)
@@ -4503,8 +4508,15 @@ void LoadConfigFile()
 		if (f) {
 			wstring dmNameSpace = L"DirectMode";
 			ParseIniStream(&f, &dmNameSpace);
+			ParseIncludedIniFiles(L"DirectMode");
 		}
 	}
+
+	// User config is loaded very last to allow it to override all other
+	// ini files.
+	DWORD attrib = GetFileAttributes(G->user_config.c_str());
+	if (attrib != INVALID_FILE_ATTRIBUTES)
+		ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
 
 	// [System]
 	LogInfo("[System]\n");
@@ -4512,6 +4524,7 @@ void LoadConfigFile()
 	G->load_library_redirect = GetIniInt(L"System", L"load_library_redirect", 2, NULL);
 
 	G->epic_games_overlay = GetIniInt(L"System", L"epic_games_overlay", -1, NULL);
+	G->overlay = GetIniInt(L"System", L"overlay", 2, NULL);
 
 	if (GetIniStringAndLog(L"System", L"hook", L"none", setting, MAX_PATH))
 	{

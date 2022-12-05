@@ -305,4 +305,9 @@
       <UniqueIdentifier>{ed6f4331-06dd-4226-9200-a845db14031f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
+  <ItemGroup>
+    <Font Include="..\courbd.ttf" />
+    <Font Include="..\cour.ttf" />
+    <Font Include="..\arial.ttf" />
+  </ItemGroup>
 </Project>
