@@ -2428,6 +2428,8 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 	//eraseExisting(pInsOperands, pDstMaskComponents, pPossibleMatrices);
 	//std::unordered_map<uint32_t, std::vector<uint32_t>> processed;
 	std::unordered_set<PossibleMatrixSrc> to_insert;
+	if ((*pInsOperands)[0].type != OPERAND_TYPE_TEMP && (*pInsOperands)[0].type != OPERAND_TYPE_OUTPUT)
+		return;
 	//if ((*pInsOperands)[0].type == OPERAND_TYPE_TEMP)
 	//{
 	//	std::vector<uint32_t> *pDst = &processed[(*pInsOperands)[0].operand_reg];
@@ -2550,14 +2552,16 @@ static void default(vector<Operand1> *pInsOperands, std::vector<uint32_t> *pDstM
 		{
 			std::vector<PossibleMatrixSrc>* pSources = &(*it).components[(*pDstMaskComponents)[x]];
 			pSources->clear();
-			pSources->insert(pSources->begin(), to_insert.begin(), to_insert.end());
+			pSources->insert(pSources->end(), to_insert.begin(), to_insert.end());
 			if (pSources->size() == 0) {
 				//pPossibleMatrices->erase(it);
 				(*it).components.erase((*pDstMaskComponents)[x]);
 			}
 		}
-		if (it->components.size() == 0)
+		if (it->components.size() == 0) {
 			pPossibleMatrices->erase(it);
+			updated = false;
+		}
 	}
 	if (updated && it->components.size() >= 2) {
 		std::unordered_map<uint32_t, std::unordered_set<MatrixAnalysis>> mapAnalysis;
