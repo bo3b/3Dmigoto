@@ -105,8 +105,32 @@ static bool InitializeDLL()
 
 	log_nv_driver_version();
 	log_check_and_update_nv_profiles();
-	if (G->gForceStereo == 2)
+	if (G->gForceStereo == 2) {
 		update_globals_from_profile_flags();
+		if (G->gDirectMode == DirectMode::Spatial_Labs)
+		{
+			if (G->popout_conv_scale == -1.0f)
+			{
+				int x = 1;
+				while (x < 4)
+				{
+					if (G->dm_convergence / pow(10.0f, x) < 1.0f)
+						break;
+					x++;
+				}
+				if (x < 2)
+					G->popout_conv_scale = 1.0f;
+				else
+					G->popout_conv_scale = pow(10.0f, x);
+			}
+			G->popout_conv_max = G->popout_conv_max * G->popout_conv_scale;
+			G->popout_conv_min = G->popout_conv_min * G->popout_conv_scale;
+
+			G->popout_conv_step = ((G->popout_conv_max - G->popout_conv_min) / 100.0f);
+			G->dm_prev_convergence = G->dm_convergence;
+			G->dm_prev_final_separation = G->dm_separation;
+		}
+	}
 
 	// This sequence is to make the force_no_nvapi work.  When the game pCars
 	// starts it calls NvAPI_Initialize that we want to return an error for.

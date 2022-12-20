@@ -1123,7 +1123,9 @@ enum class ParamOverrideType {
 	//HUD_DEPTH_MAX_OFFSET_IN, 
 //	HUD_DEPTH,
 	SHADER_MATRIX_DP4,
-
+	DIRECT_MODE,
+	POPOUT_CONV_STEP,
+	POPOUT_AC_BIAS_STEP,
 	/*DM_MIN_CONVERGENCE,
 	DM_MAX_CONVERGENCE_SOFT,
 	DM_MAX_CONVERGENCE_HARD,
@@ -1197,6 +1199,9 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	//{L"hud_depth_max_offset_in", ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN},
 	//{L"hud_depth", ParamOverrideType::HUD_DEPTH},
 	{L"shader_matrix_dp4", ParamOverrideType::SHADER_MATRIX_DP4},
+	{L"direct_mode", ParamOverrideType::DIRECT_MODE},
+	{L"popout_conv_step", ParamOverrideType::POPOUT_CONV_STEP},
+	{L"popout_ac_bias_step", ParamOverrideType::POPOUT_AC_BIAS_STEP},
 	//{L"hud_depth_override", ParamOverrideType::HUD_DEPTH_OVERRIDE},
 
 	//{L"dm_min_convergence", ParamOverrideType::DM_MIN_CONVERGENCE },

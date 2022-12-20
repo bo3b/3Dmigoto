@@ -198,13 +198,13 @@ public:
 	//D3D11_COMPARISON_FUNC depth_func;
 
 	//void CopyDepthBuffer();
-	void GetDepthBufferSRV(ID3D11ShaderResourceView **ppResourceView);
+	void GetDepthBufferSRV(ID3D11ShaderResourceView **ppResourceView, void (HackerContextDirectMode::*ResolveTex2D)(ID3D11ComputeShader*, ID3D11ShaderResourceView*, ID3D11UnorderedAccessView*, int, int));
 	void GetDepthBufferResource(ID3D11Resource **ppResource);
 	//void GetDepthBufferSRV(HackerShaderResourceView** ppResourceView);
 	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView **ppResourceView, ID3D11Texture2D **ppTexture);
 	//void GetDepthBufferViewAndResourceWrapper(HackerShaderResourceView** ppResourceView, HackerTexture2D** ppTexture);
 	//void GetDepthBufferViewAndResource(ID3D11ShaderResourceView** ppResourceView, ID3D11Resource** ppTexture);
-	void PreserveDepthBuffer(HackerContextDirectMode *pContext);
+	void PreserveDepthBuffer(HackerContextDirectMode *pContext, void (HackerContextDirectMode::* ResolveTex2D)(ID3D11ComputeShader*, ID3D11ShaderResourceView*, ID3D11UnorderedAccessView*, int, int));
 
 };
 

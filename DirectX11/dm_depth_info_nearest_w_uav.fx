@@ -14,6 +14,8 @@ float _auto_hud_depth(float new_offset, float offset_difference, float time)
 {
 	//if (new_depth < 0.0f)
 		//return state[0].current_hud_depth;
+	if (final_separation == 0.0f)
+		return 0.0f;
 
 	float _slow_threshold_near = state[0].auto_hud_offset_slow_threshold_near;
 	float _slow_threshold_far = state[0].auto_hud_offset_slow_threshold_far;
@@ -39,6 +41,8 @@ float auto_hud_depth(float w, float convergence, float time)
 		return _auto_hud_depth(state[0].new_auto_hud_offset, state[0].new_auto_hud_offset - state[0].current_hud_offset, time);
 	else
 	{
+		if (final_separation == 0.0f)
+			return 0.0f;
 		float target_hud_offset, hud_offset_difference;
 		target_hud_offset = max(min((final_separation * (w - convergence) / w), state[0].auto_hud_offset_max), state[0].auto_hud_offset_min);
 
@@ -68,15 +72,27 @@ void nearest_w_auto_hud_uav()
 
 	stereo_buffers[0].prev_final_separation = -prev_final_separation;
 	stereo_buffers[0].prev_convergence = prev_convergence;
+	stereo_buffers[0].convergence = convergence;
+	stereo_buffers[0].separation = -final_separation;
+	stereo_buffers[0].raw_separation = -raw_separation;
 
 	stereo_buffers[1].prev_final_separation = prev_final_separation;
 	stereo_buffers[1].prev_convergence = prev_convergence;
+	stereo_buffers[1].convergence = convergence;
+	stereo_buffers[1].separation = final_separation;
+	stereo_buffers[1].raw_separation = raw_separation;
 
 	stereo_buffers[2].prev_final_separation = -prev_final_separation;
 	stereo_buffers[2].prev_convergence = prev_convergence;
+	stereo_buffers[2].convergence = convergence;
+	stereo_buffers[2].separation = -final_separation;
+	stereo_buffers[2].raw_separation = -raw_separation;
 
 	stereo_buffers[3].prev_final_separation = prev_final_separation;
 	stereo_buffers[3].prev_convergence = prev_convergence;
+	stereo_buffers[3].convergence = convergence;
+	stereo_buffers[3].separation = final_separation;
+	stereo_buffers[3].raw_separation = raw_separation;
 
 	result[0].matrix_fail = 0;
 	if (!any(mMatrix) || mMatrix._44 == 1.0f)
@@ -154,15 +170,27 @@ void nearest_w_uav()
 
 	stereo_buffers[0].prev_final_separation = -prev_final_separation;
 	stereo_buffers[0].prev_convergence = prev_convergence;
+	stereo_buffers[0].convergence = convergence;
+	stereo_buffers[0].separation = -final_separation;
+	stereo_buffers[0].raw_separation = -raw_separation;
 
 	stereo_buffers[1].prev_final_separation = prev_final_separation;
 	stereo_buffers[1].prev_convergence = prev_convergence;
+	stereo_buffers[1].convergence = convergence;
+	stereo_buffers[1].separation = final_separation;
+	stereo_buffers[1].raw_separation = raw_separation;
 
 	stereo_buffers[2].prev_final_separation = -prev_final_separation;
 	stereo_buffers[2].prev_convergence = prev_convergence;
+	stereo_buffers[2].convergence = convergence;
+	stereo_buffers[2].separation = -final_separation;
+	stereo_buffers[2].raw_separation = -raw_separation;
 
 	stereo_buffers[3].prev_final_separation = prev_final_separation;
 	stereo_buffers[3].prev_convergence = prev_convergence;
+	stereo_buffers[3].convergence = convergence;
+	stereo_buffers[3].separation = final_separation;
+	stereo_buffers[3].raw_separation = raw_separation;
 
 	result[0].matrix_fail = 0;
 	if (!any(mMatrix) || mMatrix._44 == 1.0f)

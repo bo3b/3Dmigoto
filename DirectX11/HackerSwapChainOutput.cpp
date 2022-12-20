@@ -730,29 +730,10 @@ ULONG __stdcall HackerSwapChainD3D9::Release(void)
 void HackerSwapChainD3D9::CopyToOutput()
 {
     HRESULT                   hr;
-    ID3D11ShaderResourceView* saved_tex           = nullptr;
     ID3D11ShaderResourceView* saved_tex_right = nullptr;
-    ID3D11VertexShader*       saved_vertex        = nullptr;
-    ID3D11PixelShader*        saved_pixel         = nullptr;
-    ID3D11RasterizerState*    saved_rs_state      = nullptr;
-    UINT                      num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-    D3D11_VIEWPORT            saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-    D3D11_PRIMITIVE_TOPOLOGY  saved_topology;
 
     LogDebug(" gDirectMode=nvidia_dx9\n");
-
-    OMState state = OMState(mHackerContextDM->UAVSlotCount);
-    save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
     {
-        // Save current GPU state that we will break.
-        // Could maybe use Overlay::Save/RestoreState
-        mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
-        {
             mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
             D3D11_VIEWPORT viewport;
@@ -887,24 +868,7 @@ void HackerSwapChainD3D9::CopyToOutput()
             pTexture9->Release();
         }
         // Restore game's GPU state
-        mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-        mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
-
-        if (saved_vertex)
-            saved_vertex->Release();
-        if (saved_pixel)
-            saved_pixel->Release();
-        if (saved_tex)
-            saved_tex->Release();
-        if (saved_rs_state)
-            saved_rs_state->Release();
-    }
-    restore_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
-}
+     }
 
     // Once we get here, this will will call the DX11 Present so that
     // the frame can be finalized, and any hooked code can run, including
@@ -935,9 +899,10 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		if (G->auto_detect_depth_buffer)
 			mHackerDeviceDM->DetectDepthBuffer(&depth_buffer_detect_run, &depth_buffer_changed);
 
+        SaveState();
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>(true);
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -979,12 +944,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state = OMState(mHackerContextDM->UAVSlotCount);
-		    save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-		    {
-			    Autoconvergence();
-		    }
-		    restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
+			 Autoconvergence();
 		}
 		UpdateStereoParams();
 
@@ -999,6 +959,9 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		if (G->matrix_analyzer)
 			mHackerDeviceDM->matrix_buffer_copied_this_frame = false;
         HudDetectionTex();
+
+        RestoreState();
+
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}

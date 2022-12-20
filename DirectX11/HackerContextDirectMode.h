@@ -156,8 +156,6 @@ protected:
 	void DeferredShaderReplacementBeforeDispatch();
 	void DeferredShaderReplacementBeforeDispatchAsync();
 private:
-	void UpdateConvergenceShader(float conv);
-	void UpdateSeparationShader(float sep);
 
 	void DeferredShaderReplacementSetVS(ID3D11VertexShader* patchedShader);
 	void DeferredShaderReplacementSetPS(ID3D11PixelShader* patchedShader);
@@ -263,8 +261,13 @@ public:
 	//ID3D11DeviceContext1* GetPassThroughOrigContext1();
 	void HookContext();
 
+	void UpdateConvergenceShader(float conv);
+	void UpdateSeparationShader(float sep);
+
 	void ResolveTex2DAvg(D3D11_TEXTURE2D_DESC* pDesc, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView);
 	void ResolveTex2D(ID3D11ComputeShader* pResolveShader, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView, int width, int height);
+	void ResolveTex2DIgnoreState(ID3D11ComputeShader* pResolveShader, ID3D11ShaderResourceView* pMSAAResourceView, ID3D11UnorderedAccessView* pResolvedResourceView, int width, int height);
+
 
 	int ShouldSetVSHudShader(DrawContextDM* pData);
 	//std::vector<HackerTexture2D*> hudInputs;

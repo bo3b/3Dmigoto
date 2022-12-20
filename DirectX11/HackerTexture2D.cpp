@@ -269,7 +269,7 @@ void HackerTexture2D::GetDepthBufferResource(ID3D11Resource** ppResource)
 	*ppResource = pResource;
 	pResource->Release();
 }
-void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceView)
+void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceView, void (HackerContextDirectMode::*ResolveTex2D)(ID3D11ComputeShader*, ID3D11ShaderResourceView*, ID3D11UnorderedAccessView*, int, int))
 {
 	ID3D11Resource *pResource;
 	HRESULT hr;
@@ -400,15 +400,15 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 		if (desc.ArraySize > 1)
 		{
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(mHackerDevice->GetHackerContext()->*ResolveTex2D)(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(mHackerDevice->GetHackerContext()->*ResolveTex2D)(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 		else {
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(mHackerDevice->GetHackerContext()->*ResolveTex2D)(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				mHackerDevice->GetHackerContext()->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(mHackerDevice->GetHackerContext()->*ResolveTex2D)(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 		depth_buffer_copied_this_frame = true;
 		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)
@@ -795,7 +795,7 @@ void HackerTexture2D::GetDepthBufferSRV(ID3D11ShaderResourceView ** ppResourceVi
 //	//(*ppResourceView)->AddRef();
 //	////pSrcResource->Release();
 //}
-void HackerTexture2D::PreserveDepthBuffer(HackerContextDirectMode *pContext)
+void HackerTexture2D::PreserveDepthBuffer(HackerContextDirectMode *pContext, void (HackerContextDirectMode::* ResolveTex2D)(ID3D11ComputeShader*, ID3D11ShaderResourceView*, ID3D11UnorderedAccessView*, int, int))
 {
 	if (!mHackerDevice->afrSpecific)
 		return;
@@ -815,15 +815,15 @@ void HackerTexture2D::PreserveDepthBuffer(HackerContextDirectMode *pContext)
 		if (desc.ArraySize > 1)
 		{
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				pContext->ResolveTex2D(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(pContext->*ResolveTex2D)(mHackerDevice->mResolveShaderArrayMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				pContext->ResolveTex2D(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(pContext->*ResolveTex2D)(mHackerDevice->mResolveShaderArrayMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 		else {
 			if (func == D3D11_COMPARISON_GREATER || func == D3D11_COMPARISON_GREATER_EQUAL)
-				pContext->ResolveTex2D(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(pContext->*ResolveTex2D)(mHackerDevice->mResolveShaderMax, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 			else
-				pContext->ResolveTex2D(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
+				(pContext->*ResolveTex2D)(mHackerDevice->mResolveShaderMin, depth_buffer_to_resolve_shader_resource, depth_buffer_resolved_unordered_access_view, desc.Width, desc.Height);
 		}
 
 		if (orig_desc.Width != G->mResolutionInfo.width || orig_desc.Height != G->mResolutionInfo.height)

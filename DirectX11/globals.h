@@ -707,6 +707,14 @@ struct Globals
 	float dm_prev_final_separation;
 	float dm_prev_convergence;
 
+	float popout_conv_step;
+	float popout_conv_min;
+	float popout_conv_max;
+	float popout_conv_scale;
+	float popout_ac_bias_min;
+	float popout_ac_bias_max;
+	float popout_ac_bias_step;
+	
 	bool dm_stereo_enabled;
 	float dm_convergence;
 	float dm_separation;
@@ -1000,7 +1008,15 @@ struct Globals
 		dm_convergence(4.0f),
 		dm_prev_final_separation(15.0f),
 		dm_prev_convergence(4.0f),
-		//dm_hud_depth_override(-1.0f),
+
+		popout_conv_scale(-1.0f),
+		popout_conv_step(0.2f),
+		popout_conv_min(0.2f),
+		popout_conv_max(20.2f),
+		popout_ac_bias_step(0.01f),
+		popout_ac_bias_min(-0.04f),
+		popout_ac_bias_max(0.06f),
+		
 		dm_hud_detection(0),
 		dm_hud_detection_disable_scissor(true),
 		dm_hud_detection_stencil_tex(true),
@@ -1063,7 +1079,6 @@ struct Globals
 			, dm_convergence_persist(false)
 			, epic_games_overlay(-1)
 			, overlay(0)
-
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

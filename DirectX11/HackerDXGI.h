@@ -16,7 +16,37 @@ class HackerContext;
 class HackerBackBuffer;
 class BaseOverlay;
 //class OverlayD3D9;
+struct State
+{
+	State(UINT UAVSlotCount) : om_state(OMState(UAVSlotCount)) {};
+	OMState om_state;
+	UINT num_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+	UINT num_scissor_rects = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	RECT scissor_rects[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+	ID3D11BlendState* blend_state = nullptr;
+	FLOAT blend_factor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	UINT sample_mask = 0;
+	ID3D11DepthStencilState* ds_state = nullptr;
+	UINT stencil_ref = 0;
+	D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY::D3D10_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
 
+	UINT vertex_num_class_instances = 0;
+	ID3D11ClassInstance* vertex_class_instances[256];
+	ID3D11VertexShader* vertex_shader = nullptr;
+
+	UINT pixel_num_class_instances = 0;
+	ID3D11ClassInstance* pixel_class_instances[256];
+	ID3D11PixelShader* pixel_shader = nullptr;
+
+	UINT compute_num_class_instances = 0;
+	ID3D11ClassInstance* compute_class_instances[256];
+	ID3D11ComputeShader* compute_shader = nullptr;
+
+	ID3D11ShaderResourceView* pst100 = nullptr;
+	ID3D11ShaderResourceView* cst127 = nullptr;
+	ID3D11UnorderedAccessView* u7 = nullptr;
+};
 
 void InstallWindowPosHooks();
 void ActualOrigSwapChainWidthHeight(UINT* pWidth, UINT* pHeight, IDXGISwapChain* pSwapchain);
@@ -60,7 +90,7 @@ public:
 	IDXGISwapChain* GetOrigSwapChain();
 	void UpdateStereoParams();
 	template<class HackerDevice, class HackerContext, class SwapChain>
-	void RunFrameActions();
+	void RunFrameActions(bool draw_overlay);
 	//void NearestW();
 	//void Autoconvergence();
 	//void AutoconvergenceUAV();
@@ -303,8 +333,6 @@ class HackerUpscalingSwapChain : public HackerSwapChain
 {
 protected:
     ID3D11Texture2D* mFakeBackBuffer;
-    UINT             mActualBBWidth;
-    UINT             mActualBBHeight;
     DXGI_FORMAT      mActualBBFormat;
     //DWORD GAME_WINDOW_STYLE;
     //DWORD GAME_WINDOW_STYLEEX;
@@ -312,6 +340,8 @@ protected:
     void Delete();
 
 public:
+	UINT             mActualBBWidth;
+	UINT             mActualBBHeight;
 	IDXGISwapChain1* mFakeSwapChain1;
 	HackerUpscalingSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
 		DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight);
@@ -373,6 +403,7 @@ class HackerSwapChainDirectMode : public HackerUpscalingSwapChain
 {
 protected:
 	void Autoconvergence();
+	void UpdateStereoParamsShader();
 	void ProcessResolution(UINT Width, UINT Height);
 	void Delete();
 	void HudDetectionTex();
@@ -381,6 +412,9 @@ private:
 	bool mOrigUAV;
 	bool mOrigSRV;
 	bool mUAV;
+	bool mUAVUpdateThisFrame;
+	int mUAVWasStillDrawingCount;
+	bool mPrevConvDirty;
 
 	float start_of_frame_final_sep;
 	float start_of_frame_conv;
@@ -395,6 +429,7 @@ private:
 	void AutoconvergenceUAV();
 	void NearestWUAV();
 	void Init(HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext);
+	State state;
 	
 public:
 	HackerDeviceDirectMode* mHackerDeviceDM;
@@ -420,6 +455,9 @@ public:
     HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height);
 
 	void DrawOverlay();
+
+	void SaveState();
+	void RestoreState();
 
 	ULONG STDMETHODCALLTYPE Release(void);
 

@@ -4241,6 +4241,12 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		//return (device->nearest_w - G->dm_convergence) / device->nearest_w;
 	case ParamOverrideType::SHADER_MATRIX_DP4:
 		return device->matrix_copied_buffer_dp4;
+	case ParamOverrideType::DIRECT_MODE:
+		return (float)G->gDirectMode;
+	case ParamOverrideType::POPOUT_CONV_STEP:
+		return G->popout_conv_step;
+	case ParamOverrideType::POPOUT_AC_BIAS_STEP:
+		return G->popout_ac_bias_step;
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 	//	return G->dm_hud_depth_override;
 	/*case ParamOverrideType::DM_MIN_CONVERGENCE:
@@ -5439,6 +5445,9 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope*
 		//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
 		//case ParamOverrideType::HUD_DEPTH:
 	case ParamOverrideType::SHADER_MATRIX_DP4:
+	case ParamOverrideType::DIRECT_MODE:
+	case ParamOverrideType::POPOUT_CONV_STEP:
+	case ParamOverrideType::POPOUT_AC_BIAS_STEP:
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 		return true;
 	}
@@ -10301,5 +10310,5 @@ void OverlayNoticeCommand::run(CommandListState<HackerDevice, HackerContext>*)
 }
 void OverlayNoticeCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
 {
-	LogOverlayW(LOG_INFO, notice.c_str());
+	LogOverlayW(LOG_INFO_RELEASE, notice.c_str());
 }

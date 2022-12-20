@@ -740,17 +740,20 @@ void Override::Activating(HackerDevice* device, bool override_has_deactivate_con
 	}
 
 	float conv = FLT_MAX;
-	if (mOverrideConvergence)
+	if (G->dm_auto_convergence == 0)
 	{
-		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
-		if (conv < 0)
-			conv = 0;
-		else if (mPersistConvergence)
+		if (mOverrideConvergence)
 		{
-			if (G->dm_convergence_persisted != conv)
+			conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+			if (conv < 0)
+				conv = 0;
+			else if (mPersistConvergence)
 			{
-				G->dm_convergence_persisted = conv;
-				G->user_config_dirty |= 1;
+				if (G->dm_convergence_persisted != conv)
+				{
+					G->dm_convergence_persisted = conv;
+					G->user_config_dirty |= 1;
+				}
 			}
 		}
 	}
@@ -832,17 +835,20 @@ void Override::Update(HackerDevice* device)
 	}
 
 	float conv = FLT_MAX;
-	if (mOverrideConvergence)
+	if (G->dm_auto_convergence == 0)
 	{
-		conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
-		if (conv < 0)
-			conv = 0;
-		else if (mPersistConvergence)
+		if (mOverrideConvergence)
 		{
-			if (G->dm_convergence_persisted != conv)
+			conv = mConvergence.evaluate<HackerDevice, HackerContext>(nullptr, device);
+			if (conv < 0)
+				conv = 0;
+			else if (mPersistConvergence)
 			{
-				G->dm_convergence_persisted = conv;
-				G->user_config_dirty |= 1;
+				if (G->dm_convergence_persisted != conv)
+				{
+					G->dm_convergence_persisted = conv;
+					G->user_config_dirty |= 1;
+				}
 			}
 		}
 	}
@@ -1216,13 +1222,13 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 	val = _UpdateTransition(&separation, now);
 	if (val != FLT_MAX) {
 		LogInfo(" Transitioning separation to %#.2f\n", val);
-		wrapper->GetHackerContext()->SetSeparation(val);
+		G->dm_separation = val;
 	}
 
 	val = _UpdateTransition(&convergence, now);
 	if (val != FLT_MAX) {
 		LogInfo(" Transitioning convergence to %#.2f\n", val);
-		wrapper->GetHackerContext()->SetConvergence(val);
+		G->dm_convergence = val;
 	}
 
 	if (!params.empty()) {
@@ -1422,7 +1428,7 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 		val = CurrentTransition.separation.target;
 	if (val != FLT_MAX) {
 		LogInfo(" Restoring separation to %#.2f\n", val);
-		wrapper->GetHackerContext()->SetSeparation(val);
+		G->dm_separation = val;
 	}
 
 	val = convergence.Reset();
@@ -1430,7 +1436,7 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 		val = CurrentTransition.convergence.target;
 	if (val != FLT_MAX) {
 		LogInfo(" Restoring convergence to %#.2f\n", val);
-		wrapper->GetHackerContext()->SetConvergence(val);
+		G->dm_convergence = val;
 	}
 
 	// Make sure any current transition won't continue to change the

@@ -69,15 +69,24 @@ struct update_sep_data
 {
 	float final_separation;
 	float raw_separation;
-	float auto_hud_offset_min;
-	float auto_hud_offset_max;
-	UINT auto_conv;
+};
+struct update_stereo_data
+{
+	float final_separation;
+	float raw_separation;
+	float prev_final_separation;
+};
+struct update_stereo_data_nearestw
+{
+	float final_separation;
+	float raw_separation;
+	float prev_final_separation;
+	float convergence;
+	float prev_convergence;
 };
 struct update_conv_data
 {
 	float convergence;
-	float auto_hud_offset_min;
-	float auto_hud_offset_max;
 };
 struct nearest_w_uav_cpu
 {
@@ -480,7 +489,7 @@ public:
 	void writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite);
 	void writeToShaderFixes(const wchar_t *file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType);
 	
-
+	bool mDMMappedStereoEnabled;
 	float mDMMappedConvergence;
 	float mDMMappedSeparation;
 	float mDMMappedPrevSeparation;
@@ -566,6 +575,8 @@ public:
 	ID3D11PixelShader* mAutoConvergenceUAV;
 
 	ID3D11ComputeShader* mUpdateSep;
+	ID3D11ComputeShader* mUpdateStereoParams;
+	ID3D11ComputeShader* mUpdateStereoParamsNearestW;
 	ID3D11ComputeShader* mUpdateConv;
 
 	ID3D11ComputeShader* mAutoConvergenceUAVMinCS_32_16;
@@ -584,10 +595,8 @@ public:
 	ID3D11ShaderResourceView *mFakeBackBufferShaderResourceViewRight;
 	ID3D11ShaderResourceView *mFakeBackBufferShaderResourceView;
 
-	ID3D11RenderTargetView *mFakeBackBufferRTVLeft;
-	ID3D11RenderTargetView *mFakeBackBufferRTVRight;
-
-
+	ID3D11RenderTargetView *mOverlayRTVLeft;
+	ID3D11RenderTargetView* mOverlayRTVRight;
 	ID3D11UnorderedAccessView *mRealBackBufferUnorderedAccessView;
 	ID3D11SamplerState *mComputeShaderSampler;
 
@@ -693,6 +702,8 @@ public:
 	ID3D11Buffer* auto_convergence_uav_result_staging_buf;
 
 	ID3D11Buffer* update_sep_buf;
+	ID3D11Buffer* update_stereoparams_buf;
+	ID3D11Buffer* update_stereoparams_nearestw_buf;
 	ID3D11Buffer* update_conv_buf;
 
 	ID3D11UnorderedAccessView* auto_convergence_uav_gpu_uav;

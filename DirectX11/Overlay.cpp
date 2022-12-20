@@ -26,12 +26,12 @@
 
 #include <locale> 
 #include <codecvt>
+#include "OverlayIMGUITruGame.h"
 
 #define MAX_SIMULTANEOUS_NOTICES 10
 
-static bool has_notice = false;
 static unsigned notice_cleared_frame = 0;
-
+bool has_notice = false;
 static class Notices
 {
 public:
@@ -48,52 +48,6 @@ public:
 		DeleteCriticalSection(&lock);
 	}
 } notices;
-namespace ImGui
-{
-	namespace Colors
-	{
-		ImColor LimeGreen = ImColor(DirectX::Colors::LimeGreen.f[0], DirectX::Colors::LimeGreen.f[1], DirectX::Colors::LimeGreen.f[2], DirectX::Colors::LimeGreen.f[3]);
-		ImColor Goldenrod = ImColor(DirectX::Colors::Goldenrod.f[0], DirectX::Colors::Goldenrod.f[1], DirectX::Colors::Goldenrod.f[2], DirectX::Colors::Goldenrod.f[3]);
-		ImColor Red = ImColor(DirectX::Colors::Red.f[0], DirectX::Colors::Red.f[1], DirectX::Colors::Red.f[2], DirectX::Colors::Red.f[3]);
-		ImColor OrangeRed = ImColor(DirectX::Colors::OrangeRed.f[0], DirectX::Colors::OrangeRed.f[1], DirectX::Colors::OrangeRed.f[2], DirectX::Colors::OrangeRed.f[3]);
-		ImColor Orange = ImColor(DirectX::Colors::Orange.f[0], DirectX::Colors::Orange.f[1], DirectX::Colors::Orange.f[2], DirectX::Colors::Orange.f[3]);
-	}
-};
-struct Colour
-{
-	Colour(DirectX::XMVECTORF32 colour, ImColor colourIMGUI) : colour(colour), colourIMGUI(colourIMGUI) {};
-	DirectX::XMVECTORF32 colour;
-	ImColor colourIMGUI;
-};
-struct LogFont
-{
-	LogFont(std::unique_ptr<DirectX::SpriteFont> Overlay::* logfont, std::unique_ptr<ImFont> OverlayIMGUI::* logfontIMGUI) : logfont(logfont), logfontIMGUI(logfontIMGUI) {};
-	std::unique_ptr<DirectX::SpriteFont> Overlay::* logfont;
-	std::unique_ptr<ImFont> OverlayIMGUI::* logfontIMGUI;
-};
-
-static Colour LogRed = Colour(DirectX::Colors::Red, ImGui::Colors::Red);
-static Colour LogOrangeRed = Colour(DirectX::Colors::OrangeRed, ImGui::Colors::OrangeRed);
-static Colour LogOrange = Colour(DirectX::Colors::Orange, ImGui::Colors::Orange);
-static Colour LogLimeGreen = Colour(DirectX::Colors::LimeGreen, ImGui::Colors::LimeGreen);
-
-static LogFont LogFontNotifications = LogFont(&Overlay::mFontNotifications, &OverlayIMGUI::mFontNotifications);
-static LogFont LogFontProfiling = LogFont(&Overlay::mFontNotifications, &OverlayIMGUI::mFontProfiling);
-using namespace DirectX::Colors;
-struct LogLevelParams {
-	Colour *colour;
-	DWORD duration;
-	bool hide_in_release;
-	LogFont *font;
-};
-struct LogLevelParams log_levels[] = {
-	{&LogRed, 20000, false, &LogFontNotifications},        // DIRE
-	{&LogOrangeRed, 10000, false, &LogFontNotifications},  // WARNING
-	{&LogOrangeRed, 10000, false, &LogFontProfiling},      // WARNING_MONOSPACE
-	{&LogOrange, 5000, true, &LogFontNotifications},       // NOTICE
-	{&LogLimeGreen, 2000, true, &LogFontNotifications},    // INFO
-};
-
 // Side note: Not really stoked with C++ string handling.  There are like 4 or
 // 5 different ways to do things, all partly compatible, none a clear winner in
 // terms of simplicity and clarity.  Generally speaking we'd want to use C++
@@ -108,9 +62,6 @@ struct LogLevelParams log_levels[] = {
 // In particular, we also want to avoid 5 different libraries for string handling,
 // Microsoft has way too many variants.  We'll use the regular C library from
 // the standard c runtime, but use the _s safe versions.
-
-// Max expected on-screen string size, used for buffer safe calls.
-const int maxstring = 1024;
 
 using namespace DirectX::SimpleMath;
 
@@ -178,7 +129,7 @@ static void CreateShaderCountString(wchar_t *counts)
 	if (marking_mode)
 		wcscat_s(counts, maxstring, marking_mode);
 }
-static void CreateShaderCountString(char* counts)
+void CreateShaderCountString(char* counts)
 {
 	char marking_mode[maxstring];
 	const wchar_t* _marking_mode;
@@ -348,7 +299,8 @@ static void _CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
 		swprintf_s(info, maxstring, L"Stereo disabled");
 }
 
-BaseOverlay::BaseOverlay(HackerDevice * pDevice, HackerContext* pContext, ID3D11Device1 *pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain) : state(_state(pContext->UAVSlotCount))
+BaseOverlay::BaseOverlay(HackerDevice * pDevice, HackerContext* pContext, ID3D11Device1 *pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain) //: state(_state(pContext->UAVSlotCount))
+	: coord_x_offset(0.0f)
 {
 	LogInfo("Overlay::Overlay created for %p\n", pSwapChain);
 	LogInfo("  on HackerDevice: %p, HackerContext: %p\n", pDevice, pContext);
@@ -374,8 +326,8 @@ BaseOverlay::~BaseOverlay()
 	if (G->gForceStereo != 2)
 		mHackerDevice->Release();
 }
-template<class Overlay>
-void BaseOverlay::DrawOverlay(void)
+template<class O>
+void Overlay::DrawOverlay(void)
 {
 	Profiling::State profiling_state;
 	HRESULT hr;
@@ -389,18 +341,51 @@ void BaseOverlay::DrawOverlay(void)
 	// Since some games did not like having us change their drawing state from
 	// SpriteBatch, we now save and restore all state information for the GPU
 	// around our drawing.  
-	reinterpret_cast<Overlay*>(this)->SaveState();
+	reinterpret_cast<O*>(this)->SaveState();
+	{
+		hr = reinterpret_cast<O*>(this)->InitDrawState();
+		if (FAILED(hr))
+			goto fail_restore;
+
+		reinterpret_cast<O*>(this)->_DrawOverlay();
+		//DirectMode();
+	}
+fail_restore:
+	reinterpret_cast<O*>(this)->RestoreState();
+
+	reinterpret_cast<O*>(this)->PostDrawOverlay();
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::overlay_overhead);
+}
+template<class Overlay>
+void OverlayIMGUI::DrawOverlay(void)
+{
+	Profiling::State profiling_state;
+	HRESULT hr;
+
+	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+		return;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
 	{
 		hr = reinterpret_cast<Overlay*>(this)->InitDrawState();
 		if (FAILED(hr))
 			goto fail_restore;
 
+		if (scale != mOutputDimensions.y / 2160.0f) {
+			scale = mOutputDimensions.y / 2160.0f;
+			ImGui_ImplDX11_InvalidateDeviceObjects();
+			reinterpret_cast<Overlay*>(this)->CreateFonts();
+			ImGui_ImplDX11_CreateDeviceObjects();
+		}
+
 		reinterpret_cast<Overlay*>(this)->_DrawOverlay();
 		//DirectMode();
 	}
 fail_restore:
-	reinterpret_cast<Overlay*>(this)->RestoreState();
-
 	reinterpret_cast<Overlay*>(this)->PostDrawOverlay();
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -482,13 +467,7 @@ void BaseOverlay::DrawNotices(float *y)
 				continue;
 			}
 
-			Vector2 strSize = reinterpret_cast<Overlay*>(this)->DrawNotice(notice._Ptr, level, *y);
-			/*strSize = (this->*log_levels[level].font)->MeasureString(notice->message.c_str());
-
-			DrawRectangle(0, *y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
-
-			(this->*log_levels[level].font)->DrawString(mSpriteBatch.get(), notice->message.c_str(), Vector2(0, *y), colours[log_levels[level].colour].first);*/
-			*y += strSize.y + 5;
+			reinterpret_cast<Overlay*>(this)->DrawNotice(notice._Ptr, level, y);
 
 			has_notice = true;
 			notice++;
@@ -708,9 +687,9 @@ HRESULT Overlay::InitDrawState()
 		// hunting overlay had ever been displayed since launch.
 		backbuffer->Release();
 
-		mResolution = DirectX::XMUINT2(description.Width, description.Height);
+		mOutputDimensions = DirectX::XMUINT2(description.Width, description.Height);
 	// Make sure there is at least one open viewport for DirectXTK to use.
-	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mResolution.x), float(mResolution.y));
+	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x), float(mOutputDimensions.y));
 	mOrigContext->RSSetViewports(1, &openView);
 
 	return S_OK;
@@ -718,13 +697,13 @@ HRESULT Overlay::InitDrawState()
 template<class Overlay>
 HRESULT OverlayDM<Overlay>::InitDrawState()
 {
-    mResolution = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Width, mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Height);
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVLeft, NULL);
-
+	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Width, mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Height);
+	mViewportDimensions = mOutputDimensions;
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
 	//mResolution = DirectX::XMUINT2(description.Width, description.Height);
 
 	// Make sure there is at least one open viewport for DirectXTK to use.
-	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mResolution.x), float(mResolution.y));
+	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x), float(mOutputDimensions.y));
 	mOrigContext->RSSetViewports(1, &openView);
 
 	return S_OK;
@@ -732,54 +711,31 @@ HRESULT OverlayDM<Overlay>::InitDrawState()
 void OverlayDM<Overlay>::_DrawOverlay(void)
 {
 	Overlay::__DrawOverlay<OverlayDM<Overlay>>();
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVRight, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
 	Overlay::__DrawOverlay<OverlayDM<Overlay>>();
 }
 void OverlayDM<OverlayIMGUI>::_DrawOverlay(void)
 {
 	__DrawOverlay();
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mFakeBackBufferRTVRight, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
 	__DrawOverlay();
 }
-template<class Overlay>
-void OverlayDM<Overlay>::DrawOverlay(void)
+void OverlayDM<OverlayIMGUITruGame>::_DrawOverlay(void)
 {
-	BaseOverlay::DrawOverlay<OverlayDM<Overlay>>();
+	__DrawOverlay();
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
+	__DrawOverlay();
 }
 template<class Overlay>
 void OverlayDM<Overlay>::CreateStereoInfoString(wchar_t* info)
 {
 	_CreateStereoInfoString(info);
 }
-// Expected to be called at DXGI::Present() to be the last thing drawn.
-
-// Notes:
-	//1) Active PS location(probably x / N format)
-	//2) Active VS location(x / N format)
-	//3) Current convergence and separation. (convergence, a must)
-	//4) Error state of reload(syntax errors go red or something)
-	//5) Duplicate Mark(maybe yellow text for location, red if Decompile failed)
-
-	//Maybe:
-	//5) Other state, like show_original active.
-	//6) Active toggle override.
-
-
-// We need to save off everything that DirectTK will clobber and
-// restore it before returning to the application. This is necessary
-// to prevent rendering issues in some games like The Long Dark, and
-// helps avoid introducing pipeline errors in other games like The
-// Witcher 3.
-// Only saving and restoring the first RenderTarget, as the only one
-// we change for drawing overlay.
-
-void BaseOverlay::SaveState()
+void OverlayDM1::SaveState()
 {
 	memset(&state, 0, sizeof(state));
-	state.om_state = OMState(mHackerContext->UAVSlotCount);
-	save_om_state(mOrigContext, &state.om_state);
-	state.RSNumViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-	mOrigContext->RSGetViewports(&state.RSNumViewPorts, state.pViewPorts);
+	//state.RSNumViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	//mOrigContext->RSGetViewports(&state.RSNumViewPorts, state.pViewPorts);
 
 	mOrigContext->OMGetBlendState(&state.pBlendState, state.BlendFactor, &state.SampleMask);
 	mOrigContext->OMGetDepthStencilState(&state.pDepthStencilState, &state.StencilRef);
@@ -787,22 +743,17 @@ void BaseOverlay::SaveState()
 	mOrigContext->PSGetSamplers(0, 1, state.samplers);
 	mOrigContext->IAGetPrimitiveTopology(&state.topology);
 	mOrigContext->IAGetInputLayout(&state.pInputLayout);
-	mOrigContext->VSGetShader(&state.pVertexShader, state.pVSClassInstances, &state.VSNumClassInstances);
-	mOrigContext->PSGetShader(&state.pPixelShader, state.pPSClassInstances, &state.PSNumClassInstances);
 	mOrigContext->IAGetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	mOrigContext->IAGetIndexBuffer(&state.IndexBuffer, &state.Format, &state.Offset);
 	mOrigContext->VSGetConstantBuffers(0, 1, state.pVSConstantBuffers);
 	mOrigContext->PSGetConstantBuffers(0, 1, state.pPSConstantBuffers);
 	mOrigContext->PSGetShaderResources(0, 1, state.pShaderResourceViews);
 }
-
-void BaseOverlay::RestoreState()
+void OverlayDM1::RestoreState()
 {
 	unsigned i;
 
-	restore_om_state(mOrigContext, &state.om_state);
-
-	mOrigContext->RSSetViewports(state.RSNumViewPorts, state.pViewPorts);
+	//mOrigContext->RSSetViewports(state.RSNumViewPorts, state.pViewPorts);
 
 	mOrigContext->OMSetBlendState(state.pBlendState, state.BlendFactor, state.SampleMask);
 	if (state.pBlendState)
@@ -826,18 +777,6 @@ void BaseOverlay::RestoreState()
 	if (state.pInputLayout)
 		state.pInputLayout->Release();
 
-	mOrigContext->VSSetShader(state.pVertexShader, state.pVSClassInstances, state.VSNumClassInstances);
-	if (state.pVertexShader)
-		state.pVertexShader->Release();
-	for (i = 0; i < state.VSNumClassInstances; i++)
-		state.pVSClassInstances[i]->Release();
-
-	mOrigContext->PSSetShader(state.pPixelShader, state.pPSClassInstances, state.PSNumClassInstances);
-	if (state.pPixelShader)
-		state.pPixelShader->Release();
-	for (i = 0; i < state.PSNumClassInstances; i++)
-		state.pPSClassInstances[i]->Release();
-
 	mOrigContext->IASetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	if (state.pVertexBuffers[0])
 		state.pVertexBuffers[0]->Release();
@@ -858,6 +797,113 @@ void BaseOverlay::RestoreState()
 	if (state.pShaderResourceViews[0])
 		state.pShaderResourceViews[0]->Release();
 }
+// Expected to be called at DXGI::Present() to be the last thing drawn.
+
+// Notes:
+	//1) Active PS location(probably x / N format)
+	//2) Active VS location(x / N format)
+	//3) Current convergence and separation. (convergence, a must)
+	//4) Error state of reload(syntax errors go red or something)
+	//5) Duplicate Mark(maybe yellow text for location, red if Decompile failed)
+
+	//Maybe:
+	//5) Other state, like show_original active.
+	//6) Active toggle override.
+
+
+// We need to save off everything that DirectTK will clobber and
+// restore it before returning to the application. This is necessary
+// to prevent rendering issues in some games like The Long Dark, and
+// helps avoid introducing pipeline errors in other games like The
+// Witcher 3.
+// Only saving and restoring the first RenderTarget, as the only one
+// we change for drawing overlay.
+
+//void BaseOverlay::SaveState()
+//{
+//	memset(&state, 0, sizeof(state));
+//	state.om_state = OMState(mHackerContext->UAVSlotCount);
+//	save_om_state(mOrigContext, &state.om_state);
+//	state.RSNumViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+//	mOrigContext->RSGetViewports(&state.RSNumViewPorts, state.pViewPorts);
+//
+//	mOrigContext->OMGetBlendState(&state.pBlendState, state.BlendFactor, &state.SampleMask);
+//	mOrigContext->OMGetDepthStencilState(&state.pDepthStencilState, &state.StencilRef);
+//	mOrigContext->RSGetState(&state.pRasterizerState);
+//	mOrigContext->PSGetSamplers(0, 1, state.samplers);
+//	mOrigContext->IAGetPrimitiveTopology(&state.topology);
+//	mOrigContext->IAGetInputLayout(&state.pInputLayout);
+//	mOrigContext->VSGetShader(&state.pVertexShader, state.pVSClassInstances, &state.VSNumClassInstances);
+//	mOrigContext->PSGetShader(&state.pPixelShader, state.pPSClassInstances, &state.PSNumClassInstances);
+//	mOrigContext->IAGetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
+//	mOrigContext->IAGetIndexBuffer(&state.IndexBuffer, &state.Format, &state.Offset);
+//	mOrigContext->VSGetConstantBuffers(0, 1, state.pVSConstantBuffers);
+//	mOrigContext->PSGetConstantBuffers(0, 1, state.pPSConstantBuffers);
+//	mOrigContext->PSGetShaderResources(0, 1, state.pShaderResourceViews);
+//}
+
+//void BaseOverlay::RestoreState()
+//{
+//	unsigned i;
+//
+//	restore_om_state(mOrigContext, &state.om_state);
+//
+//	mOrigContext->RSSetViewports(state.RSNumViewPorts, state.pViewPorts);
+//
+//	mOrigContext->OMSetBlendState(state.pBlendState, state.BlendFactor, state.SampleMask);
+//	if (state.pBlendState)
+//		state.pBlendState->Release();
+//
+//	mOrigContext->OMSetDepthStencilState(state.pDepthStencilState, state.StencilRef);
+//	if (state.pDepthStencilState)
+//		state.pDepthStencilState->Release();
+//
+//	mOrigContext->RSSetState(state.pRasterizerState);
+//	if (state.pRasterizerState)
+//		state.pRasterizerState->Release();
+//
+//	mOrigContext->PSSetSamplers(0, 1, state.samplers);
+//	if (state.samplers[0])
+//		state.samplers[0]->Release();
+//
+//	mOrigContext->IASetPrimitiveTopology(state.topology);
+//
+//	mOrigContext->IASetInputLayout(state.pInputLayout);
+//	if (state.pInputLayout)
+//		state.pInputLayout->Release();
+//
+//	mOrigContext->VSSetShader(state.pVertexShader, state.pVSClassInstances, state.VSNumClassInstances);
+//	if (state.pVertexShader)
+//		state.pVertexShader->Release();
+//	for (i = 0; i < state.VSNumClassInstances; i++)
+//		state.pVSClassInstances[i]->Release();
+//
+//	mOrigContext->PSSetShader(state.pPixelShader, state.pPSClassInstances, state.PSNumClassInstances);
+//	if (state.pPixelShader)
+//		state.pPixelShader->Release();
+//	for (i = 0; i < state.PSNumClassInstances; i++)
+//		state.pPSClassInstances[i]->Release();
+//
+//	mOrigContext->IASetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
+//	if (state.pVertexBuffers[0])
+//		state.pVertexBuffers[0]->Release();
+//
+//	mOrigContext->IASetIndexBuffer(state.IndexBuffer, state.Format, state.Offset);
+//	if (state.IndexBuffer)
+//		state.IndexBuffer->Release();
+//
+//	mOrigContext->VSSetConstantBuffers(0, 1, state.pVSConstantBuffers);
+//	if (state.pVSConstantBuffers[0])
+//		state.pVSConstantBuffers[0]->Release();
+//
+//	mOrigContext->PSSetConstantBuffers(0, 1, state.pPSConstantBuffers);
+//	if (state.pPSConstantBuffers[0])
+//		state.pPSConstantBuffers[0]->Release();
+//
+//	mOrigContext->PSSetShaderResources(0, 1, state.pShaderResourceViews);
+//	if (state.pShaderResourceViews[0])
+//		state.pShaderResourceViews[0]->Release();
+//}
 
 // We can't trust the game to have a proper drawing environment for DirectXTK.
 //
@@ -875,7 +921,7 @@ void Overlay::DrawRectangle(float x, float y, float w, float h, float r, float g
 	mOrigContext->RSSetState(mStates->CullNone());
 
 	// Use pixel coordinates to match SpriteBatch:
-	Matrix proj = Matrix::CreateScale(2.0f / mResolution.x, -2.0f / mResolution.y, 1)
+	Matrix proj = Matrix::CreateScale(2.0f / mOutputDimensions.x, -2.0f / mOutputDimensions.y, 1)
 		* Matrix::CreateTranslation(-1, 1, 0);
 	mEffect->SetProjection(proj);
 
@@ -899,16 +945,16 @@ void Overlay::DrawRectangle(float x, float y, float w, float h, float r, float g
 
 void Overlay::DrawOutlinedString(DirectX::SpriteFont *font, wchar_t const *text, DirectX::XMFLOAT2 const &position, DirectX::FXMVECTOR color)
 {
-	font->DrawString(mSpriteBatch.get(), text, position + Vector2(-1, 0), DirectX::Colors::Black);
-	font->DrawString(mSpriteBatch.get(), text, position + Vector2( 1, 0), DirectX::Colors::Black);
-	font->DrawString(mSpriteBatch.get(), text, position + Vector2( 0,-1), DirectX::Colors::Black);
-	font->DrawString(mSpriteBatch.get(), text, position + Vector2( 0, 1), DirectX::Colors::Black);
-	font->DrawString(mSpriteBatch.get(), text, position, color);
+	font->DrawString(mSpriteBatch.get(), text, OffsetCoords(position + Vector2(-1, 0)), DirectX::Colors::Black);
+	font->DrawString(mSpriteBatch.get(), text, OffsetCoords(position + Vector2( 1, 0)), DirectX::Colors::Black);
+	font->DrawString(mSpriteBatch.get(), text, OffsetCoords(position + Vector2( 0,-1)), DirectX::Colors::Black);
+	font->DrawString(mSpriteBatch.get(), text, OffsetCoords(position + Vector2( 0, 1)), DirectX::Colors::Black);
+	font->DrawString(mSpriteBatch.get(), text, OffsetCoords(position), color);
 }
 
-void Overlay::DrawOverlay(void)
+void Overlay3DMigoto::DrawOverlay(void)
 {
-	BaseOverlay::DrawOverlay<Overlay>();
+	Overlay::DrawOverlay<Overlay3DMigoto>();
 }
 
 void Overlay::CreateStereoInfoString(wchar_t* info)
@@ -916,6 +962,10 @@ void Overlay::CreateStereoInfoString(wchar_t* info)
 	_CreateStereoInfoString(mHackerDevice->mStereoHandle, info);
 }
 
+DirectX::XMFLOAT2 Overlay::OffsetCoords(DirectX::XMFLOAT2 pos)
+{
+	return pos;
+}
 // This is for a line of text as info about the currently selected shader.
 // The line is pulled out of the header of the HLSL text file, and can be
 // anything. Since there can be multiple shaders selected, VS and PS and HS for
@@ -934,20 +984,22 @@ void Overlay::DrawShaderInfoLine(char *type, UINT64 selectedShader, float *y, bo
 	strSize = mFont->MeasureString(osdString);
 
 	if (!G->verbose_overlay)
-		x = max(float(mResolution.x - strSize.x) / 2, 0);
+		x = max(float(mOutputDimensions.x - strSize.x) / 2, 0);
 
 	textPosition = Vector2(x, *y);
 	*y += strSize.y;
 	DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 }
-Vector2 Overlay::DrawNotice(OverlayNotice * notice, int level, float y)
+void Overlay::DrawNotice(OverlayNotice * notice, int level, float *y)
 {
-	Vector2 strSize = (this->*log_levels[level].font->logfont)->MeasureString(notice->message.c_str());
+	Vector2 strSize = logFont(log_levels[level].font)->MeasureString(notice->message.c_str());
 
-	DrawRectangle(0, y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
+	DrawRectangle(0, *y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
 
-	(this->*log_levels[level].font->logfont)->DrawString(mSpriteBatch.get(), notice->message.c_str(), Vector2(0, y), log_levels[level].colour->colour);
-	return strSize;
+	logFont(log_levels[level].font)->DrawString(mSpriteBatch.get(), notice->message.c_str(), OffsetCoords(Vector2(0, *y)), logColour(log_levels[level].colour));
+	
+	if (strSize.y > 0)
+		*y += strSize.y + 5;
 }
 
 void Overlay::DrawProfiling(float *y)
@@ -957,12 +1009,16 @@ void Overlay::DrawProfiling(float *y)
 	Vector2 strSize = mFontProfiling->MeasureString(Profiling::text.c_str());
 	DrawRectangle(0, *y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
 
-	mFontProfiling->DrawString(mSpriteBatch.get(), Profiling::text.c_str(), Vector2(0, *y), DirectX::Colors::Goldenrod);
+	mFontProfiling->DrawString(mSpriteBatch.get(), Profiling::text.c_str(), OffsetCoords(Vector2(0, *y)), DirectX::Colors::Goldenrod);
 }
 void Overlay::DrawFPS(float * y)
 {
 	BaseOverlay::DrawFPS(y);
 	DrawOutlinedString(mFontFPS.get(), FPSText.c_str(), Vector2(0, *y), DirectX::Colors::LimeGreen);
+
+	Vector2 strSize = mFontFPS->MeasureString(FPSText.c_str());
+	if (strSize.y > 0)
+		*y += strSize.y + 5;
 }
 Overlay::Overlay(HackerDevice* pDevice, HackerContext* pContext, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain )
 	:BaseOverlay(pDevice, pContext, pOrigDevice, pOrigContext, pSwapChain)
@@ -1110,6 +1166,30 @@ Overlay::~Overlay()
 	//mInputLayout->Release();
 	//mInputLayout.Get()->Release();
 }
+DirectX::FXMVECTOR Overlay::logColour(LogColour colour)
+{
+	switch (colour)
+	{
+	case LogColour::LogInfo:
+		return DirectX::Colors::LimeGreen;
+	case LogColour::LogNotice:
+		return DirectX::Colors::Orange;
+	case LogColour::LogWarning:
+		return DirectX::Colors::OrangeRed;
+	case LogColour::LogDire:
+		return DirectX::Colors::Red;
+	};
+}
+DirectX::SpriteFont* Overlay::logFont(LogFont font)
+{
+	switch (font)
+	{
+	case LogFont::LogFontProfiling:
+		return mFontProfiling.get();
+	case LogFont::LogFontNotifications:
+		return mFontNotifications.get();
+	}
+}
 OverlayNotice::OverlayNotice(std::wstring message) :
 	message(message),
 	timestamp(0)
@@ -1199,45 +1279,61 @@ OverlayDM<Overlay>::OverlayDM(HackerDeviceDirectMode* pDevice, HackerContextDire
 OverlayDM<OverlayIMGUI>::OverlayDM(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
 	: OverlayIMGUI(pDevice, pContext, pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1(), pSwapChain), mHackerDeviceDM(pDevice)
 {
+
 }
-
-OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain)
-	: BaseOverlay(pDevice, pContext, pOrigDevice, pOrigContext, pSwapChain), state(_state(pContext->UAVSlotCount))//, mWindowPadding(FLT_MAX, FLT_MAX)
+OverlayDM<OverlayIMGUITruGame>::OverlayDM(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+	: OverlayIMGUITruGame(pDevice, pContext, pSwapChain), mHackerDeviceDM(pDevice)
 {
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO();
 
-	// Initialize Platform + Renderer backends (here: using imgui_impl_win32.cpp + imgui_impl_dx11.cpp)
-	ImGui_ImplWin32_Init(G->hWnd);
-	ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
-
-	// We are actively using the Device and Context, so we need to make
-	// sure they do not get Released without us.  This happened in FFXIV.
-	//
-	// We do not hold a reference on the swap chain, as that would prevent
-	// the swap chain from being released until the overlay is deleted, but
-	// the overlay will not be deleted until the swap chain is released,
-	// and since the overlay also holds references to the device and
-	// context this would prevent everything from being released. So long
-	// as the overlay exists we know the swap chain hasn't been released
-	// yet, so this is safe.
-	//
-	// Alternatively, we could forgo holding pointers to these at all,
-	// since we can always get access to the device and immediate context
-	// via SwapChain->GetParent(ID3D11Device) and GetImmediateContext(),
-	// but that would mean extra calls in a fast path.
-	//
-	// Note that the swap chain itself also holds references to these two
-	// now, so this is technically unecessary, but since the overlay code
-	// still accesses these it is more safer to leave this in place (more
-	// resistant to code changes in the swap chain breaking this).
-
+}
+OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain)
+	: BaseOverlay(pDevice, pContext, pOrigDevice, pOrigContext, pSwapChain)//, state(_state(pContext->UAVSlotCount))
+	, primaryColour(ImGui::Colors::LimeGreen), scale(0.0f)//, mWindowPadding(FLT_MAX, FLT_MAX)
+{
+	Init(pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1());
 	// The courierbold.spritefont is now included as binary resource data attached
 	// to the d3d11.dll.  We can fetch that resource and pass it to new SpriteFont
 	// to avoid having to drag around the font file. We get the module
 	// handle by address to ensure we don't get some other d3d11.dll, which
 	// is of particular importance when we are injected into a Windows
 	// Store app and may not even be called that ourselves.
+}
+static float IMGUIMargin = 20.0f;
+void OverlayIMGUI::AddText(const ImFont* font, float font_size, const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)
+{
+	ImGui::GetForegroundDrawList()->AddText(font, font_size, OffsetCoords(ImVec2((pos.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (pos.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin)), col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);
+}
+
+void OverlayIMGUI::AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags, float thickness)
+{
+	ImGui::GetForegroundDrawList()->AddRect(OffsetCoords(ImVec2((p_min.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_min.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin)), OffsetCoords(ImVec2((p_max.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_max.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin)), col, rounding, flags, thickness);
+}
+
+void OverlayIMGUI::AddRectFilled(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags)
+{
+	ImGui::GetForegroundDrawList()->AddRectFilled(OffsetCoords(ImVec2((p_min.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_min.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin)), OffsetCoords(ImVec2((p_max.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_max.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin)), col, rounding, flags);
+}
+
+ImVec2 OverlayIMGUI::ScaleCoords(ImVec2 pos)
+{
+	return ImVec2(ceil(pos.x* scale), ceil(pos.y* scale));
+}
+
+ImVec2 OverlayIMGUI::OffsetCoords(ImVec2 pos)
+{
+	return ImVec2(ceil(pos.x* scale), ceil(pos.y* scale));
+}
+
+void OverlayIMGUI::CreateFonts()
+{
+	if (mFont)
+		mFont.release();
+	if (mFontNotifications)
+		mFontNotifications.release();
+	if (mFontProfiling)
+		mFontProfiling.release();
+	ImGuiIO& io = ImGui::GetIO();
+
 	HMODULE handle = NULL;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1249,7 +1345,7 @@ OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D1
 
 	ImFontConfig cfg;
 	cfg.FontDataOwnedByAtlas = false;
-	mFont.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 36.25f, &cfg));
+	mFont.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 72.0f * scale, &cfg));
 
 	// Courier is a nice choice for hunting status lines, and showing the
 	// shader hashes since it is monospace, but for arbitrary notifications
@@ -1261,32 +1357,15 @@ OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D1
 	fontSize = SizeofResource(handle, rc);
 	fontBlob = LockResource(rcData);
 
-	mFontNotifications.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 24.5312500f, &cfg));
+	mFontNotifications.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 48.0f * scale, &cfg));
 
-//	// Smaller monospaced font for profiling text
+	//	// Smaller monospaced font for profiling text
 	rc = FindResource(handle, MAKEINTRESOURCE(133), L"TTF");
 	rcData = LoadResource(handle, rc);
 	fontSize = SizeofResource(handle, rc);
 	fontBlob = LockResource(rcData);
 
-	mFontProfiling.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 15.1041660f, &cfg));
-
-	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-}
-static float IMGUIMargin = 10.0f;
-void OverlayIMGUI::AddText(const ImFont* font, float font_size, const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)
-{
-	ImGui::GetForegroundDrawList()->AddText(font, font_size, ImVec2((pos.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (pos.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin), col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);
-}
-
-void OverlayIMGUI::AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags, float thickness)
-{
-	ImGui::GetForegroundDrawList()->AddRect(ImVec2((p_min.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_min.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin), ImVec2((p_max.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_max.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin), col, rounding, flags, thickness);
-}
-
-void OverlayIMGUI::AddRectFilled(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags)
-{
-	ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2((p_min.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_min.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin), ImVec2((p_max.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (p_max.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin), col, rounding, flags);
+	mFontProfiling.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 36.0f * scale, &cfg));
 }
 
 bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader, char* osdString)
@@ -1314,6 +1393,13 @@ bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader,
 OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
 	: OverlayIMGUI(pDevice, pContext, pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1(), pSwapChain)
 {
+	
+}
+
+OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain, ImColor primaryColour)
+	: BaseOverlay(pDevice, pContext, pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1(), pSwapChain)//, state(_state(pContext->UAVSlotCount))
+	, primaryColour(primaryColour)
+{
 }
 
 void OverlayIMGUI::DrawShaderInfoLine(char* type, UINT64 selectedShader, float* y, bool shader)
@@ -1325,10 +1411,10 @@ void OverlayIMGUI::DrawShaderInfoLine(char* type, UINT64 selectedShader, float* 
 	ImVec2 textPosition;
 	float x = 0;
 
-	strSize = mFont->CalcTextSizeA(mFont->FontSize, FLT_MAX, 0.0f, osdString);
+	strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, osdString);
 
 	if (!G->verbose_overlay)
-		x = max(float(mResolution.x - strSize.x) / 2, 0);
+		x = max(float(3840 - strSize.x) / 2, 0);
 
 	textPosition = ImVec2(x, *y);
 	*y += strSize.y;
@@ -1341,8 +1427,8 @@ void OverlayIMGUI::DrawProfiling(float* y)
 	using convert_type = std::codecvt_utf8<wchar_t>;
 	std::wstring_convert<convert_type, wchar_t> converter;
 	std::string converted_str = converter.to_bytes(Profiling::text);
-	ImVec2 strSize = mFontProfiling->CalcTextSizeA(mFontProfiling->FontSize, FLT_MAX, 0.0f, converted_str.c_str());
-	DrawRectangle(0, *y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
+	ImVec2 strSize = mFontProfiling->CalcTextSizeA(mFontProfiling->FontSize / scale, FLT_MAX, 0.0f, converted_str.c_str());
+	DrawRectangle(0, *y, strSize.x + 6, strSize.y, 0, 0, 0, 0.75);
 	AddText(mFontProfiling.get(), mFontProfiling->FontSize, ImVec2(0, *y), ImGui::Colors::Goldenrod, converted_str.c_str(), 0, 0.0f, 0);
 }
 
@@ -1352,7 +1438,11 @@ void OverlayIMGUI::DrawFPS(float* y)
 	using convert_type = std::codecvt_utf8<wchar_t>;
 	std::wstring_convert<convert_type, wchar_t> converter;
 	std::string converted_str = converter.to_bytes(FPSText);
-	DrawOutlinedString(mFont.get(), converted_str.c_str(), ImVec2(0, *y), ImGui::Colors::LimeGreen);
+	DrawOutlinedString(mFont.get(), converted_str.c_str(), ImVec2(0, *y), primaryColour);
+
+	ImVec2 strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, converted_str.c_str());
+	if (strSize.y > 0)
+		*y += strSize.y + 10;
 }
 
 void OverlayIMGUI::DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity)
@@ -1361,18 +1451,20 @@ void OverlayIMGUI::DrawRectangle(float x, float y, float w, float h, float r, fl
 	AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), colour, 5.0f, ImDrawFlags_RoundCornersAll);
 }
 
-ImVec2 OverlayIMGUI::DrawNotice(OverlayNotice* notice, int level, float y)
+void OverlayIMGUI::DrawNotice(OverlayNotice* notice, int level, float *y)
 {
 	using convert_type = std::codecvt_utf8<wchar_t>;
 	std::wstring_convert<convert_type, wchar_t> converter;
 	std::string converted_str = converter.to_bytes(notice->message);
-	ImFont *font = (this->*log_levels[level].font->logfontIMGUI).get();
-	ImVec2 strSize = font->CalcTextSizeA(font->FontSize, FLT_MAX, 0.0f, converted_str.c_str());
-	DrawRectangle(0, y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
+	ImFont *font = logFont(log_levels[level].font);
+	ImVec2 strSize = font->CalcTextSizeA(font->FontSize / scale, FLT_MAX, 0.0f, converted_str.c_str());
+	DrawRectangle(0, *y, strSize.x + 6, strSize.y, 0, 0, 0, 0.75);
 
-	ImColor colour = log_levels[level].colour->colourIMGUI;
-	AddText(font, font->FontSize, ImVec2(0, y), colour, converted_str.c_str(), 0, 0.0f, 0);
-	return strSize;
+	ImColor colour = logColour(log_levels[level].colour);
+	AddText(font, font->FontSize, ImVec2(0, *y), colour, converted_str.c_str(), 0, 0.0f, 0);
+
+	if (strSize.y > 0)
+		*y += strSize.y + 10;
 }
 
 void OverlayIMGUI::PostDrawOverlay()
@@ -1382,69 +1474,77 @@ void OverlayIMGUI::PostDrawOverlay()
 
 void OverlayIMGUI::DrawOutlinedString(ImFont* font, char const* text, ImVec2 const& position, ImColor color)
 {
-	AddText(font, font->FontSize, ImVec2(position.x - 1, position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
-	AddText(font, font->FontSize, ImVec2(position.x + 1, position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
-	AddText(font, font->FontSize, ImVec2(position.x, position.y - 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
-	AddText(font, font->FontSize, ImVec2(position.x, position.y + 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImVec2 offset_position = OffsetCoords(ImVec2((position.x * ((ImGui::GetIO().DisplaySize.x - IMGUIMargin) / ImGui::GetIO().DisplaySize.x)) + IMGUIMargin, (position.y * ((ImGui::GetIO().DisplaySize.y - IMGUIMargin) / ImGui::GetIO().DisplaySize.y)) + IMGUIMargin));
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - 1, offset_position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + 1, offset_position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x, offset_position.y - 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x, offset_position.y + 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
 
-	AddText(font, font->FontSize, position, color, text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + 1, offset_position.y + 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - 1, offset_position.y - 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + 1, offset_position.y - 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - 1, offset_position.y + 1), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+
+	for (int i = 2; i < ((int)ceil(scale * 2) + 1); i++)
+	{
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - i, offset_position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + i, offset_position.y), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x, offset_position.y - i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x, offset_position.y + i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + i, offset_position.y + i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - i, offset_position.y - i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x + i, offset_position.y - i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+		ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, ImVec2(offset_position.x - i, offset_position.y + i), ImColor(IM_COL32_BLACK), text, 0, 0.0f, 0);
+	}
+
+	ImGui::GetForegroundDrawList()->AddText(font, font->FontSize, offset_position, color, text, 0, 0.0f, 0);
 }
 void OverlayIMGUI::CreateStereoInfoString(char* info)
 {
 	_CreateStereoInfoString(info);
 }
-OverlayIMGUI::~OverlayIMGUI()
+void OverlayIMGUI::LayoutOverlay()
 {
-	ImGui::PopStyleColor();
-	ImGui_ImplDX11_Shutdown();
-	ImGui_ImplWin32_Shutdown();
-	ImGui::DestroyContext();
-}
-void OverlayIMGUI::__DrawOverlay(void)
-{
-	ImGui_ImplDX11_NewFrame();
-	ImGui_ImplWin32_NewFrame();
-	ImGui::NewFrame();
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);    
-	ImGui::Begin("Geo11", reinterpret_cast<bool*>(true), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
-	
-	ImGui::SetWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-	ImGui::SetWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y), ImGuiCond_Always);
-
 	char osdString[maxstring];
 	ImVec2 strSize;
 	ImVec2 textPosition;
-	float y = 10.0f;
-
-	if (G->show_fps_monitor)
-		DrawFPS(&y);
+	float y = 20.0f;
 
 	if (G->hunting == HUNTING_MODE_ENABLED) {
+		float _y = y;
 		// Top of screen
 		CreateShaderCountString(osdString);
-		strSize = mFont->CalcTextSizeA(mFont->FontSize, FLT_MAX, 0.0f, osdString);
+		strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, osdString);
 		//MeasureString(osdString);
-		textPosition = ImVec2(float(mResolution.x - strSize.x) / 2, y);
+		textPosition = ImVec2(float(3840 - strSize.x) / 2, y);
 		DrawOutlinedString(mFont.get(), osdString, textPosition, ImGui::Colors::LimeGreen);
-		y += strSize.y;     
 
-		DrawShaderInfoLines<OverlayIMGUI>(&y);
+		if (G->show_fps_monitor)
+			DrawFPS(&y);     
+		if (y == _y)
+			y += strSize.y + 10;
+		DrawShaderInfoLines<OverlayIMGUI>(&_y);
 
 		// Bottom of screen
 		CreateStereoInfoString(osdString);
-		strSize = mFont->CalcTextSizeA(mFont->FontSize, FLT_MAX, 0.0f, osdString);
-		textPosition = ImVec2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+		strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, osdString);
+		textPosition = ImVec2(float(3840 - strSize.x) / 2, float(2160 - strSize.y - 20));
 		DrawOutlinedString(mFont.get(), osdString, textPosition, ImGui::Colors::LimeGreen);
 	}
 	else if (G->show_stereo_params)
 	{
+		if (G->show_fps_monitor)
+			DrawFPS(&y);
 		// Bottom of screen
 		CreateStereoInfoString(osdString);
-		strSize = mFont->CalcTextSizeA(mFont->FontSize, FLT_MAX, 0.0f, osdString);
-		textPosition = ImVec2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+		strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, osdString);
+		textPosition = ImVec2(float(3840 - strSize.x) / 2, float(2160 - strSize.y - 20));
 		DrawOutlinedString(mFont.get(), osdString, textPosition, ImGui::Colors::LimeGreen);
+	}
+	else {
+		if (G->show_fps_monitor)
+			DrawFPS(&y);
 	}
 
 	if (has_notice)
@@ -1452,6 +1552,96 @@ void OverlayIMGUI::__DrawOverlay(void)
 
 	if (Profiling::mode != Profiling::Mode::NONE)
 		DrawProfiling(&y);
+}
+static bool imgui_init = false;
+OverlayIMGUI::~OverlayIMGUI()
+{
+	ImGui::PopStyleColor();
+	ImGui_ImplDX11_Shutdown();
+	ImGui_ImplWin32_Shutdown();
+	ImGui::DestroyContext();
+	imgui_init = false;
+}
+void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
+{
+	if (imgui_init)
+	{
+		ImGui::PopStyleColor();
+		ImGui_ImplDX11_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+		ImGui::DestroyContext();
+		scale = 0.0f;
+	}
+
+	ImGui::CreateContext();
+	ImGuiIO& io = ImGui::GetIO();
+	//io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+	// Initialize Platform + Renderer backends (here: using imgui_impl_win32.cpp + imgui_impl_dx11.cpp)
+	ImGui_ImplWin32_Init(G->hWnd);
+	ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
+	imgui_init = true;
+
+	// We are actively using the Device and Context, so we need to make
+	// sure they do not get Released without us.  This happened in FFXIV.
+	//
+	// We do not hold a reference on the swap chain, as that would prevent
+	// the swap chain from being released until the overlay is deleted, but
+	// the overlay will not be deleted until the swap chain is released,
+	// and since the overlay also holds references to the device and
+	// context this would prevent everything from being released. So long
+	// as the overlay exists we know the swap chain hasn't been released
+	// yet, so this is safe.
+	//
+	// Alternatively, we could forgo holding pointers to these at all,
+	// since we can always get access to the device and immediate context
+	// via SwapChain->GetParent(ID3D11Device) and GetImmediateContext(),
+	// but that would mean extra calls in a fast path.
+	//
+	// Note that the swap chain itself also holds references to these two
+	// now, so this is technically unecessary, but since the overlay code
+	// still accesses these it is more safer to leave this in place (more
+	// resistant to code changes in the swap chain breaking this).
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+}
+ImColor OverlayIMGUI::logColour(LogColour colour)
+{
+	switch (colour)
+	{
+	case LogColour::LogInfo:
+		return ImGui::Colors::LimeGreen;
+	case LogColour::LogNotice:
+		return ImGui::Colors::Orange;
+	case LogColour::LogWarning:
+		return ImGui::Colors::OrangeRed;
+	case LogColour::LogDire:
+		return ImGui::Colors::Red;
+	};
+}
+ImFont* OverlayIMGUI::logFont(LogFont font)
+{
+	switch (font)
+	{
+	case LogFont::LogFontNotifications:
+		return mFontNotifications.get();
+	case LogFont::LogFontProfiling:
+		return mFontProfiling.get();
+	}
+}
+void OverlayIMGUI::__DrawOverlay(void)
+{
+	ImGui_ImplDX11_NewFrame();
+	ImGui_ImplWin32_NewFrame();
+	ImGuiIO& io = ImGui::GetIO();
+	io.DisplaySize = ImVec2(mViewportDimensions.x, mViewportDimensions.y);
+	ImGui::NewFrame();
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);  
+	ImGui::Begin("Geo11", reinterpret_cast<bool*>(true), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
+	ImGui::SetWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+	ImGui::SetWindowSize(ImVec2(mViewportDimensions.x, mViewportDimensions.y), ImGuiCond_Always);
+
+	LayoutOverlay();
 
 	ImGui::End();
 	ImGui::PopStyleVar(3);
@@ -1469,32 +1659,40 @@ void Overlay::__DrawOverlay(void)
 		Vector2 textPosition;
 		float y = 10.0f;
 
-		if (G->show_fps_monitor)
-			DrawFPS(&y);
-
 		if (G->hunting == HUNTING_MODE_ENABLED) {
+			float _y = y;
 			// Top of screen
 			CreateShaderCountString(osdString);
 			strSize = mFont->MeasureString(osdString);
-			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, y);
+			textPosition = Vector2(float(mOutputDimensions.x - strSize.x) / 2, y);
 			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
-			y += strSize.y;
-
-			DrawShaderInfoLines<Overlay>(&y);
+			if (G->show_fps_monitor)
+				DrawFPS(&y);
+			if (y == _y)     
+				y += strSize.y + 5;
+			DrawShaderInfoLines<Overlay>(&_y);
 
 			// Bottom of screen
 			reinterpret_cast<_Overlay*>(this)->CreateStereoInfoString(osdString);
 			strSize = mFont->MeasureString(osdString);
-			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+			textPosition = Vector2(float(mOutputDimensions.x - strSize.x) / 2, float(mOutputDimensions.y - strSize.y - 10));
 			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 		}
 		else if (G->show_stereo_params)
 		{
+			if (G->show_fps_monitor)
+				DrawFPS(&y);
+
 			// Bottom of screen
 			reinterpret_cast<_Overlay*>(this)->CreateStereoInfoString(osdString);
 			strSize = mFont->MeasureString(osdString);
-			textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+			textPosition = Vector2(float(mOutputDimensions.x - strSize.x) / 2, float(mOutputDimensions.y - strSize.y - 10));
+
 			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
+		}
+		else {
+			if (G->show_fps_monitor)
+				DrawFPS(&y);
 		}
 
 		if (has_notice)
@@ -1505,3 +1703,294 @@ void Overlay::__DrawOverlay(void)
 	}
 	mSpriteBatch->End();
 }
+
+Overlay3DMigoto::Overlay3DMigoto(HackerDevice* pDevice, HackerContext* pContext, IDXGISwapChain1* pSwapChain)
+	: Overlay(pDevice, pContext, pSwapChain), state(_state(pContext->UAVSlotCount))
+{
+}
+
+void Overlay3DMigoto::SaveState()
+{
+	memset(&state, 0, sizeof(state));
+	state.om_state = OMState(mHackerContext->UAVSlotCount);
+	save_om_state(mOrigContext, &state.om_state);
+	state.RSNumViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	mOrigContext->RSGetViewports(&state.RSNumViewPorts, state.pViewPorts);
+
+	mOrigContext->OMGetBlendState(&state.pBlendState, state.BlendFactor, &state.SampleMask);
+	mOrigContext->OMGetDepthStencilState(&state.pDepthStencilState, &state.StencilRef);
+	mOrigContext->RSGetState(&state.pRasterizerState);
+	mOrigContext->PSGetSamplers(0, 1, state.samplers);
+	mOrigContext->IAGetPrimitiveTopology(&state.topology);
+	mOrigContext->IAGetInputLayout(&state.pInputLayout);
+	mOrigContext->VSGetShader(&state.pVertexShader, state.pVSClassInstances, &state.VSNumClassInstances);
+	mOrigContext->PSGetShader(&state.pPixelShader, state.pPSClassInstances, &state.PSNumClassInstances);
+	mOrigContext->IAGetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
+	mOrigContext->IAGetIndexBuffer(&state.IndexBuffer, &state.Format, &state.Offset);
+	mOrigContext->VSGetConstantBuffers(0, 1, state.pVSConstantBuffers);
+	mOrigContext->PSGetConstantBuffers(0, 1, state.pPSConstantBuffers);
+	mOrigContext->PSGetShaderResources(0, 1, state.pShaderResourceViews);
+}
+
+void Overlay3DMigoto::RestoreState()
+{
+	unsigned i;
+
+	restore_om_state(mOrigContext, &state.om_state);
+
+	mOrigContext->RSSetViewports(state.RSNumViewPorts, state.pViewPorts);
+
+	mOrigContext->OMSetBlendState(state.pBlendState, state.BlendFactor, state.SampleMask);
+	if (state.pBlendState)
+		state.pBlendState->Release();
+
+	mOrigContext->OMSetDepthStencilState(state.pDepthStencilState, state.StencilRef);
+	if (state.pDepthStencilState)
+		state.pDepthStencilState->Release();
+
+	mOrigContext->RSSetState(state.pRasterizerState);
+	if (state.pRasterizerState)
+		state.pRasterizerState->Release();
+
+	mOrigContext->PSSetSamplers(0, 1, state.samplers);
+	if (state.samplers[0])
+		state.samplers[0]->Release();
+
+	mOrigContext->IASetPrimitiveTopology(state.topology);
+
+	mOrigContext->IASetInputLayout(state.pInputLayout);
+	if (state.pInputLayout)
+		state.pInputLayout->Release();
+
+	mOrigContext->VSSetShader(state.pVertexShader, state.pVSClassInstances, state.VSNumClassInstances);
+	if (state.pVertexShader)
+		state.pVertexShader->Release();
+	for (i = 0; i < state.VSNumClassInstances; i++)
+		state.pVSClassInstances[i]->Release();
+
+	mOrigContext->PSSetShader(state.pPixelShader, state.pPSClassInstances, state.PSNumClassInstances);
+	if (state.pPixelShader)
+		state.pPixelShader->Release();
+	for (i = 0; i < state.PSNumClassInstances; i++)
+		state.pPSClassInstances[i]->Release();
+
+	mOrigContext->IASetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
+	if (state.pVertexBuffers[0])
+		state.pVertexBuffers[0]->Release();
+
+	mOrigContext->IASetIndexBuffer(state.IndexBuffer, state.Format, state.Offset);
+	if (state.IndexBuffer)
+		state.IndexBuffer->Release();
+
+	mOrigContext->VSSetConstantBuffers(0, 1, state.pVSConstantBuffers);
+	if (state.pVSConstantBuffers[0])
+		state.pVSConstantBuffers[0]->Release();
+
+	mOrigContext->PSSetConstantBuffers(0, 1, state.pPSConstantBuffers);
+	if (state.pPSConstantBuffers[0])
+		state.pPSConstantBuffers[0]->Release();
+
+	mOrigContext->PSSetShaderResources(0, 1, state.pShaderResourceViews);
+	if (state.pShaderResourceViews[0])
+		state.pShaderResourceViews[0]->Release();
+}
+
+OverlayDM1::OverlayDM1(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+	: OverlayDM<Overlay>(pDevice, pContext, pSwapChain)//, state(_state(pContext->UAVSlotCount))
+{
+}
+//void Overlay::DrawOverlay()
+//{
+//	Overlay::DrawOverlay<Overlay>();
+//}
+void OverlayDM1::DrawOverlay()
+{
+	Overlay::DrawOverlay<OverlayDM1>();
+}
+//void OverlayIMGUI::DrawOverlay()
+//{
+//	OverlayIMGUI::DrawOverlay<OverlayIMGUI>();
+//}
+
+OverlayDMIMGUI::OverlayDMIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+	: OverlayDM<OverlayIMGUI>(pDevice, pContext, pSwapChain)
+{
+}
+
+void OverlayDMIMGUI::DrawOverlay()
+{
+	OverlayIMGUI::DrawOverlay<OverlayDMIMGUI>();
+}
+OverlayDMIMGUITruGame::OverlayDMIMGUITruGame(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+	: OverlayDM<OverlayIMGUITruGame>(pDevice, pContext, pSwapChain)
+{
+}
+
+void OverlayDMIMGUITruGame::DrawOverlay()
+{
+	OverlayIMGUI::DrawOverlay<OverlayDMIMGUITruGame>();
+}
+
+HRESULT OverlayDMIMGUITruGame::InitDrawState()
+{
+	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mActualBBWidth, mHackerDeviceDM->GetHackerSwapChain()->mActualBBHeight);
+	mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x * 2, mOutputDimensions.y);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
+	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x * 2), float(mOutputDimensions.y));
+	mOrigContext->RSSetViewports(1, &openView);
+	return S_OK;
+}
+
+void OverlayDMIMGUITruGame::_DrawOverlay(void)
+{
+	__DrawOverlay();
+}
+//ImVec2 OverlayDoubleWidthOutputIMGUI::OffsetCoords(ImVec2 pos)
+//{
+//	return ImVec2(ceil(coord_x_offset + (pos.x * scale)), ceil(pos.y* scale));
+//}
+//template<class O>
+//OverlayDM3DV<O>::OverlayDM3DV(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+//	: O(pDevice, pContext, pSwapChain)
+//{
+//}
+//template<class O>
+//void OverlayDM3DV<O>::DrawOverlay()
+//{
+//	Profiling::State profiling_state;
+//	HRESULT hr;
+//
+//	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+//		return;
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::start(&profiling_state);
+//
+//	// Since some games did not like having us change their drawing state from
+//	// SpriteBatch, we now save and restore all state information for the GPU
+//	// around our drawing.  
+//	reinterpret_cast<O*>(this)->SaveState();
+//	{
+//		hr = reinterpret_cast<O*>(this)->InitDrawState();
+//		if (FAILED(hr))
+//			goto end;
+//
+//		reinterpret_cast<O*>(this)->__DrawOverlay<O>();
+//	}
+//end:
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::end(&profiling_state, &Profiling::overlay_overhead);
+//}
+//void OverlayDM3DV<OverlayDMIMGUI>::DrawOverlay()
+//{
+//
+//	Profiling::State profiling_state;
+//	HRESULT hr;
+//
+//	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+//		return;
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::start(&profiling_state);
+// 
+//	hr = reinterpret_cast<OverlayDMIMGUI*>(this)->InitDrawState();
+//	if (FAILED(hr))
+//		goto end;
+//
+//	if (scale != mOutputDimensions.y / 2160.0f) {
+//		scale = mOutputDimensions.y / 2160.0f;
+//		ImGui_ImplDX11_InvalidateDeviceObjects();
+//		CreateFonts();
+//		ImGui_ImplDX11_CreateDeviceObjects();
+//	}
+//
+//	reinterpret_cast<OverlayDMIMGUI*>(this)->__DrawOverlay();
+//end:
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::end(&profiling_state, &Profiling::overlay_overhead);
+//
+//}
+//template<class O>
+//void OverlayDM3DV<O>::DrawOverlayRight()
+//{
+//	Profiling::State profiling_state;
+//	HRESULT hr;
+//
+//	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+//		return;
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::start(&profiling_state);
+//
+//	reinterpret_cast<O*>(this)->__DrawOverlay<O>();
+//
+//fail_restore:
+//	reinterpret_cast<O*>(this)->RestoreState();
+//
+//	reinterpret_cast<O*>(this)->PostDrawOverlay();
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::end(&profiling_state, &Profiling::overlay_overhead);
+//}
+//void OverlayDM3DV<OverlayDMIMGUI>::DrawOverlayRight()
+//{
+//	Profiling::State profiling_state;
+//	HRESULT hr;
+//
+//	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+//		return;
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::start(&profiling_state);
+//
+//	__DrawOverlay();
+//
+//fail_restore:
+//
+//	PostDrawOverlay();
+//
+//	if (Profiling::mode == Profiling::Mode::SUMMARY)
+//		Profiling::end(&profiling_state, &Profiling::overlay_overhead);
+//}
+//OverlayDM13DV::OverlayDM13DV(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+//	: OverlayDM3DV<OverlayDM1>(pDevice, pContext ,pSwapChain)
+//{
+//}
+//
+//OverlayDMIMGUI3DV::OverlayDMIMGUI3DV(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+//	: OverlayDM3DV<OverlayDMIMGUI>(pDevice, pContext, pSwapChain)
+//{
+//}
+//template<class O>
+//OverlayDoubleWidthOutput<O>::OverlayDoubleWidthOutput(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+//	: OverlayDM<O>(pDevice, pContext, pSwapChain)
+//{
+//}
+//template<class O>
+//void OverlayDoubleWidthOutput<O>::_DrawOverlay(void)
+//{
+//	OverlayDM<O>::__DrawOverlay();
+//	coord_x_offset = mOutputDimensions.xmout
+//	OverlayDM<O>::__DrawOverlay();
+//}
+//
+//template<class O>
+//HRESULT OverlayDoubleWidthOutput<O>::InitDrawState()
+//{
+//	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mActualBBWidth, mHackerDeviceDM->GetHackerSwapChain()->mActualBBHeight);
+//	mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x * 2, mOutputDimensions.y);
+//	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
+//	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x * 2), float(mOutputDimensions.y));
+//	mOrigContext->RSSetViewports(1, &openView);
+//	return S_OK;
+//}
+//
+//OverlayDoubleWidthOutputIMGUI::OverlayDoubleWidthOutputIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
+//	: OverlayDoubleWidthOutput<OverlayIMGUI>(pDevice, pContext, pSwapChain)
+//{
+//}
+
+//ImVec2 OverlayDoubleWidthOutputIMGUI::ScaleCoords(ImVec2 pos)
+//{
+//	ImVec2(coord_x_offset + (pos.x * scaleX), pos.y * scaleY);
+//}

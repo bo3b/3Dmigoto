@@ -107,6 +107,7 @@
 // will be missing, so it's OK to make these common for all builds.
 #include "SpatialLabs3D/DataTypes.h"
 
+#include "OverlayIMGUITruGame.h"
 //#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
@@ -438,7 +439,26 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_C
 
 	return mOrigDesc;
 }
+static fnStartSRWeaver StartSRWeaver = nullptr;
+static fnGetRTV        GetRTV = nullptr;
+static fnRender        Render = nullptr;
 
+#ifdef SPATIAL_LABS
+void SetupSL3DFunctions()
+{
+	HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
+	if (sl3D_dll == NULL)
+	{
+		LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
+		return;
+	}
+	StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
+	GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
+	Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
+
+	LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
+}
+#endif
 // -----------------------------------------------------------------------------
 
 // In the Elite Dangerous case, they Release the HackerContext objects before creating the 
@@ -583,7 +603,11 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 				mHackerDeviceDM->migotoResourceCount++;
 		}
 
-		//if (G->gDirectMode != Nvidia_DX9)
+		if (G->gDirectMode == Spatial_Labs && GetRTV != nullptr)
+		{
+			GetRTV(&mHackerDeviceDM->mOverlayRTVLeft);
+			mHackerDeviceDM->mOverlayRTVLeft->AddRef();
+		}else
 		{
 			D3D11_RENDER_TARGET_VIEW_DESC left_desc;
 			D3D11_RENDER_TARGET_VIEW_DESC right_desc;
@@ -609,19 +633,19 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 					right_desc.Texture2DArray.FirstArraySlice = 1;
 			}
 
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &left_desc, &mHackerDeviceDM->mFakeBackBufferRTVLeft);
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(fake_back_buffer, &left_desc, &mHackerDeviceDM->mOverlayRTVLeft);
 			if (FAILED(hr))
 				LogInfo(" error creating fake back buffer left rtv : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 
-			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(right_fake_back_buffer ? right_fake_back_buffer : fake_back_buffer, &right_desc, &mHackerDeviceDM->mFakeBackBufferRTVRight);
+			hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(right_fake_back_buffer ? right_fake_back_buffer : fake_back_buffer, &right_desc, &mHackerDeviceDM->mOverlayRTVRight);
 			if (FAILED(hr))
 				LogInfo(" error creating fake back buffer right rtv : %i \n", hr);
 			else
 				mHackerDeviceDM->migotoResourceCount++;
 		}
-		
+
 	}
 	mHackerBackBuffers.push_back(pHackerBackBuffer);
 	back_buffer->Release();
@@ -845,7 +869,10 @@ HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevi
 	try {
 		// Create Overlay class that will be responsible for drawing any text
 		// info over the game. Using the Hacker Device and Context we gave the game.
-		mOverlay = new Overlay(mHackerDevice, mHackerContext, mOrigSwapChain);
+		if (G->overlay != 0)
+			mOverlay = new Overlay3DMigoto(mHackerDevice, mHackerContext, mOrigSwapChain);
+		else
+			mOverlay = NULL;
 		//mHackerDeviceDM->migotoResourceCount += 16;
 	}
 	catch (...) {
@@ -1000,6 +1027,8 @@ static float auto_hud_depth(HackerDeviceDirectMode* pDevice, float new_offset, f
 {
 	//if (new_offset < 0.0f)
 		//return pDevice->hud_offset;
+	if (G->dm_final_separation == 0.0f || !G->dm_stereo_enabled)
+		return 0.0f;
 
 	float _slow_threshold_near = G->dm_auto_hud_offset_slow_threshold_near;
 	float _slow_threshold_far = G->dm_auto_hud_offset_slow_threshold_far;
@@ -1029,6 +1058,8 @@ static float auto_hud_depth(HackerDeviceDirectMode* pDevice, float time)
 		//pDevice->scale = scale;
 		//pDevice->nearest_w = w;
 		//pDevice->scale = scale / 0.115;
+	if (G->dm_final_separation == 0.0f || !G->dm_stereo_enabled)
+		return 0.0f;
 
 		float target_hud_offset, hud_offset_difference;
 		target_hud_offset = max(min((G->dm_final_separation * (pDevice->nearest_w - (G->dm_auto_convergence > 0 ? pDevice->new_convergence : G->dm_convergence)) / pDevice->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
@@ -1062,27 +1093,6 @@ static float auto_hud_depth(HackerDeviceDirectMode* pDevice, float time)
 // These become the function pointers to those routines that are typedef
 // in DataTypes.h. Initialized once at Init().  If the library is not
 // available for non-SL hardware or x32, the functions are skipped.
-
-static fnStartSRWeaver StartSRWeaver = nullptr;
-static fnGetRTV        GetRTV        = nullptr;
-static fnRender        Render        = nullptr;
-
-#ifdef SPATIAL_LABS
-void SetupSL3DFunctions()
-{
-    HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
-    if (sl3D_dll == NULL)
-    {
-        LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
-        return;
-    }
-    StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
-    GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
-    Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
-
-    LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
-}
-#endif
 //struct Point
 //{
 //	float x;
@@ -1139,324 +1149,204 @@ void HackerSwapChainDirectMode::FrameActions()
 
 	//get_tls()->upscaling_hooks_armed = false;
 	LogDebug("FrameActions \n");
-	OMState state = OMState(mHackerContextDM->UAVSlotCount);
-		save_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
 
-        if (G->gDirectMode == DirectMode::Nvidia_DX9)
-        {
-            // Now done as part of HackerSwapChainD3D9::Present
-        }
-		else if (G->gDirectMode == DirectMode::Nvidia_DX11)
-		{
-			ID3D11ShaderResourceView *saved_tex = nullptr;
-			ID3D11VertexShader *saved_vertex = nullptr;
-			ID3D11PixelShader *saved_pixel = nullptr;
-			UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-			D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-			D3D11_PRIMITIVE_TOPOLOGY saved_topology;
-
-			ID3D11RasterizerState* saved_rs_state = nullptr;
-			ID3D11BlendState* pSavedBS;
-			float savedBlendFactor[4];
-			UINT savedSampleMask;
-
-			LogDebug("gDirectMode nvidia_dx11\n");
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-
-			D3D11_VIEWPORT viewport;
-			viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
-			viewport.Height = mActualBBHeight;// mHackerBackBuffers[0]->new_desc.Height;
-			viewport.TopLeftX = 0;
-			viewport.TopLeftY = 0;
-			viewport.MinDepth = 0;
-			viewport.MaxDepth = 1;
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mSamplePS, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-
-			NvAPIOverride();
-			NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
-			if (nvret != NVAPI_OK)
-				LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
-
-			NvAPIOverride();
-			nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
-			if (nvret != NVAPI_OK)
-				LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-
-			if (saved_vertex)
-				saved_vertex->Release();
-			if (saved_pixel)
-				saved_pixel->Release();
-			if (saved_tex)
-				saved_tex->Release();
-
-			mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
-			mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
-
-			if (pSavedBS)
-				pSavedBS->Release();
-			if (saved_rs_state)
-				saved_rs_state->Release();
-		}
-		else // Not nvidia DM output
-        {
-			if (mUAV)
+	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
+	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+			if (G->gDirectMode == DirectMode::Nvidia_DX9)
 			{
-				ID3D11ComputeShader* pCSShader = nullptr;
-				switch (G->gDirectMode)
-				{
-				case SBS:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsscaledCS3DV : mHackerDeviceDM->msbsscaledCS;
-					break;
-				case SBS_Reversed:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsreversedscaledCS3DV : mHackerDeviceDM->msbsreversedscaledCS;
-					break;
-				case Interlaced:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedscaledCS3DV : mHackerDeviceDM->minterlacedscaledCS;
-					break;
-				case Interlaced_Reversed:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedreversedscaledCS3DV : mHackerDeviceDM->minterlacedreversedscaledCS;
-					break;
-				case Checkerboard:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardscaledCS3DV : mHackerDeviceDM->mcheckerboardscaledCS;
-					break;
-				case Checkerboard_Reversed:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardreversedscaledCS3DV : mHackerDeviceDM->mcheckerboardreversedscaledCS;
-					break;
-				case TAB_Reversed:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbreversedscaledCS3DV : mHackerDeviceDM->mtnbreversedscaledCS;
-					break;
-				default:
-					pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbscaledCS3DV : mHackerDeviceDM->mtnbscaledCS;
-				}
-				LogDebug("mUAV - 1, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
-				ID3D11RenderTargetView* rtvs[1] = { nullptr };
-				ID3D11SamplerState* savedSampler = nullptr;
-				ID3D11ComputeShader* savedShaderCS = nullptr;
-				UINT savedNumClassInstancesCS = 0;
-				ID3D11ClassInstance* savedClassInstancesCS[256];
-				ID3D11ShaderResourceView* savedSRV = nullptr;
-				ID3D11ShaderResourceView* savedSRVRight = nullptr;
-				ID3D11UnorderedAccessView* savedUAV = nullptr;
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetSamplers(15, 1, &savedSampler);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&savedShaderCS, savedClassInstancesCS, &savedNumClassInstancesCS);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShaderResources(127, 1, &savedSRV);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &savedUAV);
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, rtvs, nullptr);
-				//mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(0, nullptr);
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &mHackerDeviceDM->mComputeShaderSampler);
-				
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView, nullptr);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(pCSShader, nullptr, 0);
-
-				if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
-				{
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(126, 1, &savedSRVRight);
-					ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight, mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft };
-					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(126, 2, srvs);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
-
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(126, 1, &savedSRVRight);
-					if (savedSRVRight)
-						savedSRVRight->Release();
-				}
-				else {
-					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
-				}
-				
-				//ID3D11ShaderResourceView* srvs[1] = { nullptr };
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &savedSRV);
-				//ID3D11UnorderedAccessView* uavs[1] = { nullptr };
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &savedUAV, (UINT*)mHackerDeviceDM->GetHackerContext()->uav_initial_counts.data());
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(savedShaderCS, savedClassInstancesCS, savedNumClassInstancesCS);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &savedSampler);
-
-				if (savedShaderCS)
-					savedShaderCS->Release();
-				if (savedSRV)
-					savedSRV->Release();
-				if (savedUAV)
-					savedUAV->Release();
-				if (savedSampler)
-					savedSampler->Release();
-
-				for (UINT i = 0; i < savedNumClassInstancesCS; i++) {
-					if (savedClassInstancesCS[i])
-						savedClassInstancesCS[i]->Release();
-				}
+				// Now done as part of HackerSwapChainD3D9::Present
 			}
-			else
+			else if (G->gDirectMode == DirectMode::Nvidia_DX11)
 			{
-				LogDebug("mUAV - 0, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
-
-				ID3D11PixelShader* pPSShader = nullptr;
-				switch (G->gDirectMode)
-				{
-				case SBS:
-				case Spatial_Labs:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSPS3DV : mHackerDeviceDM->mScaleFromArraySBSPS;
-					break;
-				case SBS_Reversed:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSReversedPS3DV : mHackerDeviceDM->mScaleFromArraySBSReversedPS;
-					break;
-				case Interlaced:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedPS;
-					break;
-				case Interlaced_Reversed:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS;
-					break;
-				case Checkerboard:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardPS;
-					break;
-				case Checkerboard_Reversed:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS;
-					break;
-				case TAB_Reversed:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBReversedPS3DV : mHackerDeviceDM->mScaleFromArrayTNBReversedPS;
-					break;
-				default:
-					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBPS3DV : mHackerDeviceDM->mScaleFromArrayTNBPS;
-				}
-
-				ID3D11ShaderResourceView* saved_tex = nullptr;
-				ID3D11ShaderResourceView* saved_tex_right = nullptr;
-				ID3D11VertexShader* saved_vertex = nullptr;
-				ID3D11PixelShader* saved_pixel = nullptr;
-				ID3D11RasterizerState* saved_rs_state = nullptr;
-				UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-				D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-				D3D11_PRIMITIVE_TOPOLOGY saved_topology;
-				ID3D11BlendState* pSavedBS;
-				float savedBlendFactor[4];
-				UINT savedSampleMask;
-				mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(100, 1, &saved_tex);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&saved_vertex, nullptr, nullptr);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&saved_pixel, nullptr, nullptr);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&saved_topology);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetState(&saved_rs_state);
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+				LogDebug("gDirectMode nvidia_dx11\n");
 				D3D11_VIEWPORT viewport;
-				viewport.Height = mActualBBHeight;
+				viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
+				viewport.Height = mActualBBHeight;// mHackerBackBuffers[0]->new_desc.Height;
 				viewport.TopLeftX = 0;
 				viewport.TopLeftY = 0;
 				viewport.MinDepth = 0;
 				viewport.MaxDepth = 1;
-
-				if (G->gDirectMode == Spatial_Labs && GetRTV != nullptr)
-				{
-					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
-					viewport.Width = mActualBBWidth * 2;
-					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-					
-					GetRTV(&pSpatialLabsRTV);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
-					//pSpatialLabsRTV->Release();
-				}
-				else // x32 or missing SpatialLabs3D.dll
-				{
-					viewport.Width = mActualBBWidth;
-					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-				}
+				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mSamplePS, nullptr, 0);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 
-				if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
-				{
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
-					ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft, mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight };
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+				NvAPIOverride();
+				NvAPI_Status nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_LEFT);
+				if (nvret != NVAPI_OK)
+					LogInfo("NvAPI_Stereo_SetActiveEye left failed: %d\n", nvret);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(101, 1, &saved_tex_right);
-					if (saved_tex_right)
-						saved_tex_right->Release();
-				}
-				else {
-					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
-				}
-
-				if (G->gDirectMode == Spatial_Labs && Render != nullptr)
-				{
-					viewport.Width = mActualBBWidth;
-					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
-					Render();
-					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
-					//pSpatialLabsRTV->Release();
-				}
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-
-				mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(saved_vertex, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(saved_pixel, nullptr, 0);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &saved_tex);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(saved_rs_state);
-				mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
-
-				if (pSavedBS)
-					pSavedBS->Release();
-				if (saved_vertex)
-					saved_vertex->Release();
-				if (saved_pixel)
-					saved_pixel->Release();
-				if (saved_tex)
-					saved_tex->Release();
-				if (saved_rs_state)
-					saved_rs_state->Release();
+				NvAPIOverride();
+				nvret = NvAPI_Stereo_SetActiveEye(mHackerDeviceDM->mStereoHandle, NV_STEREO_ACTIVE_EYE::NVAPI_STEREO_EYE_RIGHT);
+				if (nvret != NVAPI_OK)
+					LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 			}
-		}
+			else // Not nvidia DM output
+			{
+				if (mUAV)
+				{
+					ID3D11ComputeShader* pCSShader = nullptr;
+					switch (G->gDirectMode)
+					{
+					case SBS:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsscaledCS3DV : mHackerDeviceDM->msbsscaledCS;
+						break;
+					case SBS_Reversed:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->msbsreversedscaledCS3DV : mHackerDeviceDM->msbsreversedscaledCS;
+						break;
+					case Interlaced:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedscaledCS3DV : mHackerDeviceDM->minterlacedscaledCS;
+						break;
+					case Interlaced_Reversed:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->minterlacedreversedscaledCS3DV : mHackerDeviceDM->minterlacedreversedscaledCS;
+						break;
+					case Checkerboard:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardscaledCS3DV : mHackerDeviceDM->mcheckerboardscaledCS;
+						break;
+					case Checkerboard_Reversed:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mcheckerboardreversedscaledCS3DV : mHackerDeviceDM->mcheckerboardreversedscaledCS;
+						break;
+					case TAB_Reversed:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbreversedscaledCS3DV : mHackerDeviceDM->mtnbreversedscaledCS;
+						break;
+					default:
+						pCSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mtnbscaledCS3DV : mHackerDeviceDM->mtnbscaledCS;
+					}
+					LogDebug("mUAV - 1, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
+					ID3D11RenderTargetView* rtvs[1] = { nullptr };
+					ID3D11SamplerState* savedSampler = nullptr;
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetSamplers(15, 1, &savedSampler);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, rtvs, nullptr);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &mHackerDeviceDM->mComputeShaderSampler);
 
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView, nullptr);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(pCSShader, nullptr, 0);
+
+					if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+					{
+						ID3D11ShaderResourceView* savedSRVRight = nullptr;//
+						mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShaderResources(126, 1, &savedSRVRight);
+						ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight, mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft };
+						mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(126, 2, srvs);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
+
+						mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(126, 1, &savedSRVRight);
+						if (savedSRVRight)
+							savedSRVRight->Release();
+					}
+					else {
+						mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShaderResources(127, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->Dispatch((UINT)ceil((float)mActualBBWidth / 16.0f), (UINT)ceil((float)mActualBBHeight / 16.0f), 1);
+					}
+
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &savedSampler);
+					if (savedSampler)
+						savedSampler->Release();
+				}
+				else
+				{
+					LogDebug("mUAV - 0, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
+
+					ID3D11PixelShader* pPSShader = nullptr;
+					switch (G->gDirectMode)
+					{
+					case SBS:
+					case Spatial_Labs:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSPS3DV : mHackerDeviceDM->mScaleFromArraySBSPS;
+						break;
+					case SBS_Reversed:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSReversedPS3DV : mHackerDeviceDM->mScaleFromArraySBSReversedPS;
+						break;
+					case Interlaced:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedPS;
+						break;
+					case Interlaced_Reversed:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS3DV : mHackerDeviceDM->mScaleFromArrayInterlacedReversedPS;
+						break;
+					case Checkerboard:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardPS;
+						break;
+					case Checkerboard_Reversed:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS3DV : mHackerDeviceDM->mScaleFromArrayCheckerboardReversedPS;
+						break;
+					case TAB_Reversed:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBReversedPS3DV : mHackerDeviceDM->mScaleFromArrayTNBReversedPS;
+						break;
+					default:
+						pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArrayTNBPS3DV : mHackerDeviceDM->mScaleFromArrayTNBPS;
+					}
+
+					ID3D11ShaderResourceView* saved_tex_right = nullptr;
+
+					D3D11_VIEWPORT viewport;
+					viewport.Height = mActualBBHeight;
+					viewport.TopLeftX = 0;
+					viewport.TopLeftY = 0;
+					viewport.MinDepth = 0;
+					viewport.MaxDepth = 1;
+
+					if (G->gDirectMode == Spatial_Labs && GetRTV != nullptr)
+					{
+						ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
+						GetRTV(&pSpatialLabsRTV);
+						viewport.Width = mActualBBWidth * 2;
+						mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
+						//pSpatialLabsRTV->Release();
+					}
+					else // x32 or missing SpatialLabs3D.dll
+					{
+						//viewport.Width = mActualBBWidth;
+						//mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
+					}
+
+					mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(pPSShader, nullptr, 0);
+
+					if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+					{
+						mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
+						ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft, mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight };
+						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+
+						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(101, 1, &saved_tex_right);
+						if (saved_tex_right)
+							saved_tex_right->Release();
+					}
+					else {
+						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+					}
+
+					if (G->gDirectMode == Spatial_Labs && Render != nullptr)
+					{
+						bool draw_overlay = mOverlay && !G->suppress_overlay;
+						if (draw_overlay)
+							mOverlay->DrawOverlay();
+						G->suppress_overlay = false;
+
+						viewport.Width = mActualBBWidth;
+						mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+						mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);						
+						Render();
+						//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+						//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
+						//pSpatialLabsRTV->Release();
+					}
+				}
+			}
 		if (!G->dm_auto_convergence_post_present)
 			Autoconvergence();
 		else if (mHackerDeviceDM->depth_buffer && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame)
-			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext());
+			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext(), &HackerContextDirectMode::ResolveTex2DIgnoreState);
 		//if (G->dm_hud_detection > 0 && mHackerDeviceDM->matrix_buffer_copied_this_frame)
 		//{
 		//	D3D11_MAPPED_SUBRESOURCE mapped;
@@ -1732,7 +1622,6 @@ void HackerSwapChainDirectMode::FrameActions()
 		//	float _far_dist = sqrt((far_dist * far_dist) + (dif_far.z * dif_far.z));
 		//	LogDebug("mHackerDeviceDM->matrix_near_plane - %f , far_plane - %f \n", mHackerDeviceDM->matrix_near_plane, _far_dist);
 		//}
-		restore_om_state(mHackerContextDM->GetActualPassThroughOrigContext1(), &state);
 		if (mHackerDeviceDM->sliEnabled && G->dm_auto_convergence_afr_specific)
 		{
 			NvAPI_Status status;
@@ -1751,7 +1640,6 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerDeviceDM->afrSpecific = false;
 			}
 		}
-
 		//get_tls()->upscaling_hooks_armed = true;
 }
 void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext)
@@ -1788,17 +1676,21 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 	try {
 		// Create Overlay class that will be responsible for drawing any text
 		// info over the game. Using the Hacker Device and Context we gave the game.
-		switch (G->overlay)
-		{
-		case 1:
-			mOverlay = new OverlayDM<Overlay>(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
-			break;
-		case 2:
-			mOverlay = new OverlayDM<OverlayIMGUI>(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
-			break;
-		default:
-			mOverlay = NULL;
-			break;
+		if (G->gDirectMode == DirectMode::Spatial_Labs)
+			mOverlay = new OverlayDMIMGUITruGame(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+		else {
+			switch (G->overlay)
+			{
+			case 1:
+				mOverlay = new OverlayDM1(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+				break;
+			case 2:
+				mOverlay = new OverlayDMIMGUI(mHackerDeviceDM, mHackerContextDM, mOrigSwapChain);
+				break;
+			default:
+				mOverlay = NULL;
+				break;
+			}
 		}
 	}
 	catch (...) {
@@ -1808,6 +1700,9 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 
 	start_of_frame_final_sep = G->dm_final_separation;
 	start_of_frame_conv = G->dm_convergence;
+	mUAVWasStillDrawingCount = 0;
+	mUAVUpdateThisFrame = false;
+	mPrevConvDirty = false;
 
 #ifdef SPATIAL_LABS
 	if (G->gDirectMode == Spatial_Labs)
@@ -1844,6 +1739,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
+	, state(State(pHackerContextDM->UAVSlotCount))
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1925,6 +1821,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
+	, state(State(pHackerContextDM->UAVSlotCount))
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -2005,7 +1902,8 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
     DXGI_SWAP_CHAIN_DESC*    pDesc,
     UINT                     width,
     UINT                     height)
-    : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height)
+    : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height), 
+	state(State(pHackerContextDM->UAVSlotCount))
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 
@@ -2017,8 +1915,124 @@ void HackerSwapChainDirectMode::DrawOverlay()
 {
 	mOverlay->DrawOverlay();
 }
+void HackerSwapChainDirectMode::SaveState()
+{
+	save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state.om_state);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSGetViewports(&state.num_viewports, state.viewports);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSGetScissorRects(&state.num_scissor_rects, state.scissor_rects);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMGetBlendState(&state.blend_state, state.blend_factor, &state.sample_mask);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMGetDepthStencilState(&state.ds_state, &state.stencil_ref);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->IAGetPrimitiveTopology(&state.topology);
+
+	mHackerDeviceDM->GetPassThroughOrigContext1()->VSGetShader(&state.vertex_shader, state.vertex_class_instances, &state.vertex_num_class_instances);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->PSGetShader(&state.pixel_shader, state.pixel_class_instances, &state.pixel_num_class_instances);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetShader(&state.compute_shader, state.compute_class_instances, &state.compute_num_class_instances);
+
+	mHackerDeviceDM->GetPassThroughOrigContext1()->PSGetShaderResources(100, 1, &state.pst100);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetShaderResources(127, 1, &state.cst127);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &state.u7);
+
+	D3D11_VIEWPORT vp;
+	vp.TopLeftX = 0;
+	vp.TopLeftY = 0;
+	vp.Width = mActualBBWidth;
+	vp.Height = mActualBBHeight;
+	vp.MinDepth = 0.0f;
+	vp.MaxDepth = 1.0f;
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetViewports(1, &vp);
+	D3D11_RECT scissor;
+	scissor.left = 0;
+	scissor.top = 0;
+	scissor.right = mActualBBWidth;
+	scissor.bottom = mActualBBHeight;
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetScissorRects(1, &scissor);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetState(nullptr);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetDepthStencilState(nullptr, 0);
+}
+
+void HackerSwapChainDirectMode::RestoreState()
+{
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetViewports(state.num_viewports, state.viewports);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetScissorRects(state.num_scissor_rects, state.scissor_rects);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->IASetPrimitiveTopology(state.topology);
+
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetBlendState(state.blend_state, state.blend_factor, state.sample_mask);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetDepthStencilState(state.ds_state, state.stencil_ref);
+	ID3D11RasterizerState* savedRSState = nullptr;
+	if (mHackerContextDM->mHackerRasterizerState)
+		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSSetState(savedRSState);
 
 
+	mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(state.vertex_shader, state.vertex_class_instances, state.vertex_num_class_instances);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(state.pixel_shader, state.pixel_class_instances, state.pixel_num_class_instances);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShader(state.compute_shader, state.compute_class_instances, state.compute_num_class_instances);
+
+	mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &state.pst100);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShaderResources(127, 1, &state.cst127);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &state.u7, (UINT*)mHackerContextDM->uav_initial_counts.data());
+
+	restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state.om_state);
+
+	if (state.pst100) {
+		state.pst100->Release();
+		state.pst100 = nullptr;
+	}
+
+	if (state.cst127) {
+		state.cst127->Release();
+		state.cst127 = nullptr;
+	}
+	if (state.u7) {
+		state.u7->Release();
+		state.u7 = nullptr;
+	}
+	if (state.blend_state) {
+		state.blend_state->Release();
+		state.blend_state = nullptr;
+	}
+	if (state.ds_state) {
+		state.ds_state->Release();
+		state.ds_state = nullptr;
+	}
+
+	if (state.vertex_shader) {
+		state.vertex_shader->Release();
+		state.vertex_shader = nullptr;
+	}
+
+	if (state.pixel_shader) {
+		state.pixel_shader->Release();
+		state.pixel_shader = nullptr;
+	}
+
+	if (state.compute_shader) {
+		state.compute_shader->Release();
+		state.compute_shader = nullptr;
+	}
+
+	for (int x = 0; x < state.vertex_num_class_instances; x++)
+	{
+		if (state.vertex_class_instances[x])
+			state.vertex_class_instances[x]->Release();
+	}
+	state.vertex_num_class_instances = 0;
+	for (int x = 0; x < state.pixel_num_class_instances; x++)
+	{
+		if (state.pixel_class_instances[x])
+			state.pixel_class_instances[x]->Release();
+	}
+	state.pixel_num_class_instances = 0;
+	for (int x = 0; x < state.compute_num_class_instances; x++)
+	{
+		if (state.compute_class_instances[x])
+			state.compute_class_instances[x]->Release();
+	}
+	state.compute_num_class_instances = 0;
+}
 ULONG __stdcall HackerSwapChainDirectMode::Release(void)
 {
 	ULONG ulRef = mOrigSwapChain->Release();
@@ -2105,7 +2119,6 @@ HRESULT __stdcall HackerSwapChainDirectMode::GetDevice(REFIID riid, void** ppDev
 	LogDebug("  returns result = %x, handle = %p\n", hr, *ppDevice);
 	return hr;
 }
-
 STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	/* [in] */ UINT SyncInterval,
 	/* [in] */ UINT Flags)
@@ -2120,7 +2133,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 	bool depth_buffer_detect_run;
 	bool depth_buffer_changed;
     HRESULT hr;
-
+	
 	if (!(Flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		profiling = Profiling::mode == Profiling::Mode::SUMMARY;
@@ -2131,8 +2144,8 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			mHackerDeviceDM->DetectDepthBuffer(&depth_buffer_detect_run, &depth_buffer_changed);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
+		SaveState();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>(G->gDirectMode != DirectMode::Spatial_Labs || !GetRTV);
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2153,15 +2166,10 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state = OMState(mHackerContextDM->UAVSlotCount);
-			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
-		    {
-		        Autoconvergence();
-		    }
-		    restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
+			Autoconvergence();
 		}
 		else if (mHackerDeviceDM->depth_buffer && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame)
-			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext());
+			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext(), &HackerContextDirectMode::ResolveTex2DIgnoreState);
 		UpdateStereoParams();
 
 		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
@@ -2192,8 +2200,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 		//	//float rgba[4] = { 0, 0, 0, 0 };
 		//	//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(mHackerDeviceDM->mBackBufferRenderTargetView, rgba);
 		//}
-		//if (mOverlay)
-		//	mOverlay->NewFrame();
+		RestoreState();
 		
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
@@ -2462,7 +2469,8 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
 
-		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>();
+		SaveState();
+		RunFrameActions<HackerDeviceDirectMode, HackerContextDirectMode, HackerSwapChainDirectMode>(G->gDirectMode != DirectMode::Spatial_Labs || !GetRTV);
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2486,10 +2494,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		// shaders get the new values for the current frame:
 		if (G->dm_auto_convergence_post_present)
 		{
-			OMState state = OMState(mHackerContextDM->UAVSlotCount);
-			save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 			Autoconvergence();
-			restore_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state);
 		}
 		UpdateStereoParams();
 
@@ -2516,9 +2521,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		}
 		HudDetectionTex();
 
-		//if (mOverlay)
-		//	mOverlay->NewFrame();
-
+		RestoreState();
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -2567,6 +2570,8 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 				}
 			}
 
+			UpdateStereoParamsShader();
+			mHackerDeviceDM->mDMMappedStereoEnabled = G->dm_stereo_enabled;
 			mHackerDeviceDM->mDMMappedConvergence = G->dm_convergence;
 			mHackerDeviceDM->mDMMappedNearestW = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->mDMMappedSeparation = G->dm_separation;
@@ -2620,7 +2625,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		}*/
 
-		if ((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedPrevConvergence != G->dm_prev_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w) || (mHackerDeviceDM->mDMMappedHudOffset != mHackerDeviceDM->hud_offset))
+		if (((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) && G->dm_stereo_enabled) || (G->dm_stereo_enabled != mHackerDeviceDM->mDMMappedStereoEnabled) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedPrevConvergence != G->dm_prev_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w) || (mHackerDeviceDM->mDMMappedHudOffset != mHackerDeviceDM->hud_offset))
 		{
 			mHackerDeviceDM->mono_cb_dirty = true;
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
@@ -2636,6 +2641,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 				}
 			}
 
+			mHackerDeviceDM->mDMMappedStereoEnabled = G->dm_stereo_enabled;
 			mHackerDeviceDM->mDMMappedConvergence = G->dm_convergence;
 			mHackerDeviceDM->mDMMappedNearestW = mHackerDeviceDM->nearest_w;
 			mHackerDeviceDM->mDMMappedSeparation = G->dm_separation;
@@ -2645,14 +2651,14 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 			//float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - (G->dm_auto_convergence > 0 ? mHackerDeviceDM->new_convergence : G->dm_convergence)) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
 
-			mHackerDeviceDM->leftData.separation = -G->dm_final_separation;
+			mHackerDeviceDM->leftData.separation = G->dm_stereo_enabled ? -G->dm_final_separation : 0.0f;
 			mHackerDeviceDM->leftData.convergence = G->dm_convergence;
 			//mHackerDeviceDM->leftData.eye = 0;
 			//mHackerDeviceDM->leftData.transform = 1.0f;
 			mHackerDeviceDM->leftData.hud_offset = -mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->leftData.nearest_w = mHackerDeviceDM->nearest_w;
-			mHackerDeviceDM->leftData.rawSeparation = -G->dm_separation * 0.01f;
-			mHackerDeviceDM->leftData.prev_final_separation = -G->dm_prev_final_separation;
+			mHackerDeviceDM->leftData.rawSeparation = G->dm_stereo_enabled ? -G->dm_separation * 0.01f : 0.0f;
+			mHackerDeviceDM->leftData.prev_final_separation = G->dm_stereo_enabled ? -G->dm_prev_final_separation : 0.0f;
 			mHackerDeviceDM->leftData.prev_convergence = G->dm_prev_convergence;
 			/*left._separation = G->dm_final_separation;
 			left._convergence = G->dm_convergence;
@@ -2661,14 +2667,14 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			left._nearest = nearest;
 			left._rawSeparation = G->dm_separation * 0.01f;*/
 
-			mHackerDeviceDM->rightData.separation = G->dm_final_separation;
+			mHackerDeviceDM->rightData.separation = G->dm_stereo_enabled ? G->dm_final_separation : 0.0f;
 			mHackerDeviceDM->rightData.convergence = G->dm_convergence;
 			//mHackerDeviceDM->rightData.eye = 1;
 			//mHackerDeviceDM->rightData.transform = 1.0f;
 			mHackerDeviceDM->rightData.hud_offset = mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->rightData.nearest_w = mHackerDeviceDM->nearest_w;
-			mHackerDeviceDM->rightData.rawSeparation = G->dm_separation * 0.01f;
-			mHackerDeviceDM->rightData.prev_final_separation = G->dm_prev_final_separation;
+			mHackerDeviceDM->rightData.rawSeparation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+			mHackerDeviceDM->rightData.prev_final_separation = G->dm_stereo_enabled ? G->dm_prev_final_separation : 0.0f;
 			mHackerDeviceDM->rightData.prev_convergence = G->dm_prev_convergence;
 			/*right._separation = -G->dm_final_separation;
 			right._convergence = G->dm_convergence;
@@ -2677,14 +2683,14 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			right._nearest = -nearest;
 			right._rawSeparation = -G->dm_separation * 0.01f;*/
 
-			mHackerDeviceDM->leftMonoData.separation = -G->dm_final_separation;
+			mHackerDeviceDM->leftMonoData.separation = G->dm_stereo_enabled ? -G->dm_final_separation : 0.0f;
 			mHackerDeviceDM->leftMonoData.convergence = G->dm_convergence;
 			//mHackerDeviceDM->leftMonoData.eye = 0;
 			//mHackerDeviceDM->leftMonoData.transform = 0.0f;
 			mHackerDeviceDM->leftMonoData.hud_offset = -mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->leftMonoData.nearest_w = mHackerDeviceDM->nearest_w;
-			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_separation * 0.01f;
-			mHackerDeviceDM->leftMonoData.prev_final_separation = -G->dm_prev_final_separation;
+			mHackerDeviceDM->leftMonoData.rawSeparation = G->dm_stereo_enabled ? -G->dm_separation * 0.01f : 0.0f;
+			mHackerDeviceDM->leftMonoData.prev_final_separation = G->dm_stereo_enabled ? -G->dm_prev_final_separation : 0.0f;
 			mHackerDeviceDM->leftMonoData.prev_convergence = G->dm_prev_convergence;
 			/*left_mono._separation = G->dm_final_separation;
 			left_mono._convergence = G->dm_convergence;
@@ -2693,14 +2699,14 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 			left_mono._nearest = nearest;
 			left_mono._rawSeparation = G->dm_separation * 0.01f;*/
 
-			mHackerDeviceDM->rightMonoData.separation = G->dm_final_separation;
+			mHackerDeviceDM->rightMonoData.separation = G->dm_stereo_enabled ? G->dm_final_separation : 0.0f;
 			mHackerDeviceDM->rightMonoData.convergence = G->dm_convergence;
 			//mHackerDeviceDM->rightMonoData.eye = 1;
 			//mHackerDeviceDM->rightMonoData.transform = 0.0f;
 			mHackerDeviceDM->rightMonoData.hud_offset = mHackerDeviceDM->hud_offset;
 			mHackerDeviceDM->rightMonoData.nearest_w = mHackerDeviceDM->nearest_w;
-			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_separation * 0.01f;
-			mHackerDeviceDM->rightMonoData.prev_final_separation = G->dm_prev_final_separation;
+			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+			mHackerDeviceDM->rightMonoData.prev_final_separation = G->dm_stereo_enabled ? G->dm_prev_final_separation : 0.0f;
 			mHackerDeviceDM->rightMonoData.prev_convergence = G->dm_prev_convergence;
 			/*right_mono._separation = -G->dm_final_separation;
 			right_mono._convergence = G->dm_convergence;
@@ -2784,7 +2790,7 @@ void HackerSwapChain::UpdateStereoParams()
 		}
 }
 template<class HackerDevice, class HackerContext, class SwapChain>
-void HackerSwapChain::RunFrameActions()
+void HackerSwapChain::RunFrameActions(bool draw_overlay)
 {
 	LogDebug("Running frame actions.  Device: %p\n", mHackerDevice);
 
@@ -2841,9 +2847,12 @@ void HackerSwapChain::RunFrameActions()
 	// messages, before final Present. We now do this after the shader and
 	// config reloads, so if they have any notices we will see them this
 	// frame (just in case we crash next frame or something).
-	if (mOverlay && !G->suppress_overlay)
-		mOverlay->DrawOverlay();
-	G->suppress_overlay = false;
+	if (draw_overlay)
+	{
+		if (mOverlay && !G->suppress_overlay)
+			mOverlay->DrawOverlay();
+		G->suppress_overlay = false;
+	}
 
 	reinterpret_cast<SwapChain*>(this)->FrameActions();
 
@@ -2886,29 +2895,11 @@ void HackerSwapChain::RunFrameActions()
 void HackerSwapChainDirectMode::NearestW()
 {
 	ID3D11ShaderResourceView *save_tex = nullptr;
-	ID3D11VertexShader *save_vertex = nullptr;
-	ID3D11PixelShader *save_pixel = nullptr;
-	UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-	D3D11_PRIMITIVE_TOPOLOGY save_topology;
-	ID3D11BlendState *pSavedBS;
-	float savedBlendFactor[4];
-	UINT savedSampleMask;
 	ID3D11Buffer* savedBuffers[3];
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetConstantBuffers(11, 3, savedBuffers);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(110, 1, &save_tex);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&save_vertex, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&save_pixel, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
 	
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
-
 	depth_info_params params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
@@ -2922,7 +2913,7 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mAutoConvergenceDownscale, nullptr, 0);
 
 	ID3D11ShaderResourceView *depth_buffer_srv = nullptr;
-	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv);
+	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv, &HackerContextDirectMode::ResolveTex2DIgnoreState);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &depth_buffer_srv);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->auto_convergence_downscale128_rtv, nullptr);
@@ -3044,17 +3035,7 @@ void HackerSwapChainDirectMode::NearestW()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->CopyResource(mHackerDeviceDM->auto_convergence_staging_buf, mHackerDeviceDM->auto_convergence_buf);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &save_tex);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(save_vertex, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(save_pixel, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(11, 3, savedBuffers);
-
-	ID3D11RasterizerState* savedRSState = nullptr;
-	if (mHackerContextDM->mHackerRasterizerState)
-		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
@@ -3064,16 +3045,6 @@ void HackerSwapChainDirectMode::NearestW()
 
 	if (savedBuffers[2])
 		savedBuffers[2]->Release();
-
-	if (save_vertex)
-		save_vertex->Release();
-
-	if (save_pixel)
-		save_pixel->Release();
-
-	if (pSavedBS)
-		pSavedBS->Release();
-
 	if (save_tex)
 		save_tex->Release();
 }
@@ -3084,14 +3055,20 @@ void HackerSwapChainDirectMode::Autoconvergence()
 	{
 		if (G->dm_auto_convergence_uav_buffer_updates)
 		{
+			mUAVUpdateThisFrame = false;
 			if (G->dm_auto_convergence > 0)
 			{
+				mPrevConvDirty = false;
 				D3D11_MAPPED_SUBRESOURCE mapping;
 				LogDebug("  Auto Convergence ...\n");
 				HRESULT hr = mHackerContextDM->GetActualPassThroughOrigContext1()->Map(mHackerDeviceDM->auto_convergence_uav_staging_buf, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapping);
 				if (FAILED(hr)) {
-					if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
+					if (hr == DXGI_ERROR_WAS_STILL_DRAWING) {
 						LogDebug("  Auto Convergence Transfer in progress...\n");
+						mUAVWasStillDrawingCount++;
+						if (mUAVWasStillDrawingCount == 1 && G->dm_prev_convergence != G->dm_convergence)
+							mPrevConvDirty = true;
+					}
 					else
 						LogDebug("  Auto Convergence Mapping Unknown error : 0x%x\n", hr);
 					if (mHackerDeviceDM->depth_buffer != nullptr && mHackerDeviceDM->matrix_copied_buffer != nullptr && (!mHackerDeviceDM->preserve_depth_buffers || mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame || mHackerDeviceDM->clear_index == 0))
@@ -3236,6 +3213,129 @@ void HackerSwapChainDirectMode::Autoconvergence()
 				mHackerDeviceDM->prev_time = time;
 				//mHackerDeviceDM->skip_next_copied_matrix_vs_hash = 0;
 			}
+		}
+	}
+}
+
+void HackerSwapChainDirectMode::UpdateStereoParamsShader()
+{
+	if (mUAVUpdateThisFrame)
+		return;
+	if (G->dm_auto_convergence > 0)
+	{
+		if (((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) && G->dm_stereo_enabled) || (G->dm_stereo_enabled != mHackerDeviceDM->mDMMappedStereoEnabled) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || mPrevConvDirty)
+		{
+			if (mHackerDeviceDM->lastUpdatedBuf == mHackerDeviceDM->buffers_staging)
+				mHackerDeviceDM->GetPassThroughOrigContext1()->CopyResource(mHackerDeviceDM->auto_convergence_uav_buf, mHackerDeviceDM->buffers_staging);
+			update_stereo_data stereo_data = {};
+			stereo_data.final_separation = G->dm_stereo_enabled ? G->dm_eye_separation * G->dm_separation * 0.01f : 0.0f;;
+			stereo_data.raw_separation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+			//stereo_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+			//stereo_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
+			stereo_data.prev_final_separation = G->dm_stereo_enabled ? start_of_frame_final_sep : 0.0f;
+
+			D3D11_MAPPED_SUBRESOURCE mapping;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Map(mHackerDeviceDM->update_stereoparams_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping);
+			memcpy(mapping.pData, &stereo_data, sizeof(update_stereo_data));
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Unmap(mHackerDeviceDM->update_stereoparams_buf, 0);
+
+			ID3D11Buffer* pSavedCB = nullptr;
+			ID3D11UnorderedAccessView* savedUAVs[2];
+			ID3D11UnorderedAccessView* UAVs[2] = { mHackerDeviceDM->auto_convergence_uav_gpu_uav, mHackerDeviceDM->auto_convergence_uav };
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetConstantBuffers(13, 1, &pSavedCB);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(6, 2, savedUAVs);
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mUpdateStereoParams, nullptr, 0);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &mHackerDeviceDM->update_stereoparams_buf);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(6, 2, UAVs, nullptr);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Dispatch(1, 1, 1);
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &pSavedCB);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(6, 2, savedUAVs, (UINT*)mHackerContextDM->uav_initial_counts.data());
+
+			if (pSavedCB)
+				pSavedCB->Release();
+			if (savedUAVs[0])
+				savedUAVs[0]->Release();
+			if (savedUAVs[1])
+				savedUAVs[1]->Release();
+			D3D11_BOX src;
+			src.left = 0;
+			src.right = sizeof(stereoParams);
+			src.top = 0;
+			src.bottom = 1;
+			src.front = 0;
+			src.back = 1;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->left, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 2;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->right, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 3;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->mono_left, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 4;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->mono_right, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
+		}
+	}
+	else if (G->dm_nearest_w)
+	{
+		if (((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) && G->dm_stereo_enabled) || (G->dm_stereo_enabled != mHackerDeviceDM->mDMMappedStereoEnabled) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedPrevConvergence != G->dm_prev_convergence))
+		{
+			if (mHackerDeviceDM->lastUpdatedBuf == mHackerDeviceDM->buffers_staging)
+				mHackerDeviceDM->GetPassThroughOrigContext1()->CopyResource(mHackerDeviceDM->auto_convergence_uav_buf, mHackerDeviceDM->buffers_staging);
+			update_stereo_data_nearestw stereo_data = {};
+			stereo_data.final_separation = G->dm_stereo_enabled ? G->dm_eye_separation * G->dm_separation * 0.01f : 0.0f;;
+			stereo_data.raw_separation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+			//stereo_data.auto_hud_offset_min = G->dm_auto_hud_offset_min;
+			//stereo_data.auto_hud_offset_max = G->dm_auto_hud_offset_max;
+			stereo_data.prev_final_separation = G->dm_stereo_enabled ? start_of_frame_final_sep : 0.0f;
+			stereo_data.convergence = G->dm_convergence;
+			stereo_data.prev_convergence = G->dm_prev_convergence;
+
+			D3D11_MAPPED_SUBRESOURCE mapping;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Map(mHackerDeviceDM->update_stereoparams_nearestw_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping);
+			memcpy(mapping.pData, &stereo_data, sizeof(update_stereo_data_nearestw));
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Unmap(mHackerDeviceDM->update_stereoparams_nearestw_buf, 0);
+
+			ID3D11Buffer* pSavedCB = nullptr;
+			ID3D11UnorderedAccessView* savedUAV = nullptr;
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetConstantBuffers(13, 1, &pSavedCB);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &savedUAV);
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mUpdateStereoParams, nullptr, 0);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &mHackerDeviceDM->update_stereoparams_nearestw_buf);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, nullptr);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->Dispatch(1, 1, 1);
+
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &pSavedCB);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &savedUAV, (UINT*)mHackerContextDM->uav_initial_counts.data());
+
+			if (pSavedCB)
+				pSavedCB->Release();
+			if (savedUAV)
+				savedUAV->Release();
+			D3D11_BOX src;
+			src.left = 0;
+			src.right = sizeof(stereoParams);
+			src.top = 0;
+			src.bottom = 1;
+			src.front = 0;
+			src.back = 1;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->left, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 2;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->right, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 3;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->mono_left, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			src.left = src.right;
+			src.right = sizeof(stereoParams) * 4;
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->mono_right, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
+			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
 		}
 	}
 }
@@ -3500,49 +3600,23 @@ HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Wi
 
 void HackerSwapChainDirectMode::AutoconvergenceUAV()
 {
+	mUAVWasStillDrawingCount = 0;
+	mUAVUpdateThisFrame = true;
 	ID3D11ShaderResourceView* save_tex = nullptr;
-	ID3D11VertexShader* save_vertex = nullptr;
-	ID3D11PixelShader* save_pixel = nullptr;
-	UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-	D3D11_PRIMITIVE_TOPOLOGY save_topology;
-	ID3D11BlendState* pSavedBS;
-	float savedBlendFactor[4];
-	UINT savedSampleMask;
 	ID3D11Buffer* savedBuffers[3];
-
-	ID3D11ComputeShader* saved_compute = nullptr;
-	ID3D11UnorderedAccessView* saved_uav_cs = nullptr;
-
-	ID3D11ClassInstance* instances[256];
-	UINT numInstances = 0;
 	if (G->dm_auto_conv_state_dirty)
 		mHackerDeviceDM->UpdateAutoConvParams();
 
-	if (G->dm_auto_convergence_compute)
-	{
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&saved_compute, instances, &numInstances);
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_uav_cs);
-	}
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetConstantBuffers(10, 3, savedBuffers);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(110, 1, &save_tex);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&save_vertex, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&save_pixel, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
-
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
-
+	
 	auto_convergence_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
-	params.raw_separation = G->dm_separation * 0.01f;
-	params.final_separation = params.raw_separation * G->dm_eye_separation;
-	params.prev_final_separation = start_of_frame_final_sep;
+	params.raw_separation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+	params.final_separation = G->dm_stereo_enabled ? params.raw_separation * G->dm_eye_separation : 0.0f;
+	params.prev_final_separation = G->dm_stereo_enabled ? start_of_frame_final_sep : 0.0f;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
 
 	D3D11_MAPPED_SUBRESOURCE mapping;
@@ -3554,7 +3628,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mAutoConvergenceDownscale, nullptr, 0);
 
 	ID3D11ShaderResourceView* depth_buffer_srv = nullptr;
-	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv);
+	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv, &HackerContextDirectMode::ResolveTex2DIgnoreState);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &depth_buffer_srv);
 	if (G->dm_auto_convergence_compute)
@@ -3608,19 +3682,8 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 		//	mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mAutoConvergenceUAVMinCS, nullptr, 0);
 		
 
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(saved_compute, instances, numInstances);
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_uav_cs, (UINT*)mHackerContextDM->uav_initial_counts.data());
-
-		//mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_downscale128_srv);
-
-		if (saved_compute)
-			saved_compute->Release();
-		if (saved_uav_cs)
-			saved_uav_cs->Release();
-		for (UINT i = 0; i < numInstances; i++) {
-			if (instances[i])
-				instances[i]->Release();
-		}
+	ID3D11UnorderedAccessView* pUAV = nullptr;
+	mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pUAV, nullptr);
 
 		mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_cs_srv);
 	}	
@@ -3767,18 +3830,7 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	//mHackerContextDM->GetActualPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->auto_convergence_uav_staging_buf, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &save_tex);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(save_vertex, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(save_pixel, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(10, 3, savedBuffers);
-
-	ID3D11RasterizerState* savedRSState = nullptr;
-	if (mHackerContextDM->mHackerRasterizerState)
-		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
-
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
 
@@ -3788,44 +3840,16 @@ void HackerSwapChainDirectMode::AutoconvergenceUAV()
 	if (savedBuffers[2])
 		savedBuffers[2]->Release();
 
-	if (save_vertex)
-		save_vertex->Release();
-
-	if (save_pixel)
-		save_pixel->Release();
-
-	if (pSavedBS)
-		pSavedBS->Release();
-
 	if (save_tex)
 		save_tex->Release();
 }
 
 void HackerSwapChainDirectMode::NearestWUAV()
 {
+	mUAVUpdateThisFrame = true;
 	ID3D11ShaderResourceView* save_tex = nullptr;
 	ID3D11ShaderResourceView* save_tex125 = nullptr;
-	ID3D11VertexShader* save_vertex = nullptr;
-	ID3D11PixelShader* save_pixel = nullptr;
-	UINT num_saved_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-	D3D11_PRIMITIVE_TOPOLOGY save_topology;
-	ID3D11BlendState* pSavedBS;
-	float savedBlendFactor[4];
-	UINT savedSampleMask;
 	ID3D11Buffer* savedBuffers[3];
-
-	ID3D11ComputeShader* saved_compute = nullptr;
-	ID3D11UnorderedAccessView* saved_uav_cs = nullptr;
-
-	ID3D11ClassInstance* instances[256];
-	UINT numInstances = 0;
-	if (G->dm_auto_convergence_compute)
-	{
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetShader(&saved_compute, instances, &numInstances);
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &saved_uav_cs);
-	}
-
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetConstantBuffers(10, 3, savedBuffers);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(110, 1, &save_tex);
 	if (G->StereoParamsReg != 125)
@@ -3833,26 +3857,16 @@ void HackerSwapChainDirectMode::NearestWUAV()
 		mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(125, 1, &save_tex125);
 		mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(125, 1, &mHackerDeviceDM->leftSRV);
 	}
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSGetViewports(&num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSGetShader(&save_vertex, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShader(&save_pixel, nullptr, nullptr);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IAGetPrimitiveTopology(&save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMGetBlendState(&pSavedBS, savedBlendFactor, &savedSampleMask);
-
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 
 	nearest_w_uav_cpu params;
 	mHackerDeviceDM->_depthFunc = mHackerDeviceDM->depth_buffer->depth_func();
 	params.depth_buffer_func = mHackerDeviceDM->_depthFunc;
-	params.raw_separation = G->dm_separation * 0.01f;
-	params.final_separation = params.raw_separation * G->dm_eye_separation;
-	params.prev_final_separation = start_of_frame_final_sep;
+	params.raw_separation = G->dm_stereo_enabled ? G->dm_separation * 0.01f : 0.0f;
+	params.final_separation = G->dm_stereo_enabled ? params.raw_separation * G->dm_eye_separation : 0.0f;
+	params.prev_final_separation = G->dm_stereo_enabled ? start_of_frame_final_sep : 0.0f;
 	params.prev_convergence = start_of_frame_conv;
 	params.convergence = G->dm_convergence;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
-
 	D3D11_MAPPED_SUBRESOURCE mapping;
 	mHackerContextDM->GetActualPassThroughOrigContext1()->Map(mHackerDeviceDM->nearest_w_uav_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapping);
 	memcpy(mapping.pData, &params, sizeof(nearest_w_uav_cpu));
@@ -3862,7 +3876,7 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mAutoConvergenceDownscale, nullptr, 0);
 
 	ID3D11ShaderResourceView* depth_buffer_srv = nullptr;
-	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv);
+	mHackerDeviceDM->depth_buffer->GetDepthBufferSRV(&depth_buffer_srv, &HackerContextDirectMode::ResolveTex2DIgnoreState);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &depth_buffer_srv);
 	if (G->dm_auto_convergence_compute)
@@ -3914,22 +3928,8 @@ void HackerSwapChainDirectMode::NearestWUAV()
 		}
 		//	else
 			//	mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mAutoConvergenceUAVMinCS, nullptr, 0);
-
-
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(saved_compute, instances, numInstances);
-		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &saved_uav_cs, (UINT*)mHackerContextDM->uav_initial_counts.data());
-
-		//mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_downscale128_srv);
-
-		if (saved_compute)
-			saved_compute->Release();
-		if (saved_uav_cs)
-			saved_uav_cs->Release();
-		for (UINT i = 0; i < numInstances; i++) {
-			if (instances[i])
-				instances[i]->Release();
-		}
-
+		ID3D11UnorderedAccessView* pUAV = nullptr;
+		mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &pUAV, nullptr);
 		mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &mHackerDeviceDM->auto_convergence_cs_srv);
 	}
 	else {
@@ -4053,17 +4053,7 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	//mHackerContextDM->GetActualPassThroughOrigContext1()->CopySubresourceRegion(mHackerDeviceDM->auto_convergence_uav_staging_buf, 0, 0, 0, 0, mHackerDeviceDM->auto_convergence_uav_buf, 0, &src);
 
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(110, 1, &save_tex);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->VSSetShader(save_vertex, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShader(save_pixel, nullptr, 0);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(num_saved_viewports, saved_viewports);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(save_topology);
-	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(pSavedBS, savedBlendFactor, savedSampleMask);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetConstantBuffers(10, 3, savedBuffers);
-
-	ID3D11RasterizerState* savedRSState = nullptr;
-	if (mHackerContextDM->mHackerRasterizerState)
-		savedRSState = mHackerContextDM->mHackerRasterizerState->mOrigRasterizerState;
-	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(savedRSState);
 
 	if (savedBuffers[0])
 		savedBuffers[0]->Release();
@@ -4074,15 +4064,7 @@ void HackerSwapChainDirectMode::NearestWUAV()
 	if (savedBuffers[2])
 		savedBuffers[2]->Release();
 
-	if (save_vertex)
-		save_vertex->Release();
-
-	if (save_pixel)
-		save_pixel->Release();
-
-	if (pSavedBS)
-		pSavedBS->Release();
-
+	
 	if (save_tex)
 		save_tex->Release();
 
@@ -4229,15 +4211,15 @@ void HackerSwapChainDirectMode::ReleaseFakeBackBufferResources()
 		mHackerDeviceDM->mFakeBackBufferShaderResourceView = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
-	if (mHackerDeviceDM->mFakeBackBufferRTVLeft)
+	if (mHackerDeviceDM->mOverlayRTVLeft)
 	{
-		mHackerDeviceDM->mFakeBackBufferRTVLeft->Release();
-		mHackerDeviceDM->mFakeBackBufferRTVLeft = nullptr;
+		mHackerDeviceDM->mOverlayRTVLeft->Release();
+		mHackerDeviceDM->mOverlayRTVLeft = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
-	if (mHackerDeviceDM->mFakeBackBufferRTVRight) {
-		mHackerDeviceDM->mFakeBackBufferRTVRight->Release();
-		mHackerDeviceDM->mFakeBackBufferRTVRight = nullptr;
+	if (mHackerDeviceDM->mOverlayRTVRight) {
+		mHackerDeviceDM->mOverlayRTVRight->Release();
+		mHackerDeviceDM->mOverlayRTVRight = nullptr;
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 	for (UINT i = 0; i < mHackerBackBuffers.size(); i++)
@@ -4538,7 +4520,7 @@ STDMETHODIMP HackerSwapChain::Present(THIS_
 			Profiling::start(&profiling_state);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>();
+		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>(true);
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
@@ -4845,7 +4827,7 @@ STDMETHODIMP HackerSwapChain::Present1(THIS_
 			Profiling::start(&profiling_state);
 		// Every presented frame, we want to take some CPU time to run our actions,
 		// which enables hunting, and snapshots, and aiming overrides and other inputs
-		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>();
+		RunFrameActions<HackerDevice, HackerContext, HackerSwapChain>(true);
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}

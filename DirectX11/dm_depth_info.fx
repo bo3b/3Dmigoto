@@ -33,6 +33,8 @@ float _auto_hud_depth(float new_offset, float offset_difference, float time)
 {
 	//if (new_depth < 0.0f)
 		//return state[0].current_hud_depth;
+	if (final_separation == 0.0f)
+		return 0.0f;
 
 	float _slow_threshold_near = state[0].auto_hud_offset_slow_threshold_near;
 	float _slow_threshold_far = state[0].auto_hud_offset_slow_threshold_far;
@@ -58,6 +60,8 @@ float auto_hud_depth(float w, float convergence, float time)
 		return _auto_hud_depth(state[0].new_auto_hud_offset, state[0].new_auto_hud_offset - state[0].current_hud_offset, time);
 	else
 	{
+		if (final_separation == 0.0f)
+			return 0.0f;
 		float target_hud_offset, hud_offset_difference;
 		target_hud_offset = max(min((final_separation * (w - convergence) / w), state[0].auto_hud_offset_max), state[0].auto_hud_offset_min);
 

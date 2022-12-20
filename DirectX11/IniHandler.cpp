@@ -993,31 +993,31 @@ float GetIniFloat(const wchar_t* section, const wchar_t* key, float def, bool* f
 }
 void GetIniFloatGlobal(const wchar_t *section, const wchar_t *key, float def, bool *found, float *global)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniFloat(section, key, def, pFound);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniFloat(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 static void GetIniFloatAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniFloat(section, key, def, pFound);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniFloat(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniFloatAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global, float* absolute)
 //{
@@ -1035,17 +1035,17 @@ static void GetIniFloatAutoConv(const wchar_t* section, const wchar_t* key, floa
 //}
 static void GetIniFloatAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniFloat(section, key, def, pFound);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniFloat(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniFloatAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global, float* absolute)
 //{
@@ -1087,31 +1087,31 @@ int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, 
 }
 void GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, bool warn = true)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniInt(section, key, def, pFound, warn);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniInt(section, key, def, found, warn);
+	//if (*pFound)
+//	{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
 {
-	bool _found = false;
+	/*bool _found = false;
 	bool* pFound = found;
 	if (!pFound)
-		pFound = &_found;
-	*global = GetIniInt(section, key, def, pFound);
-	if (*pFound)
-	{
+		pFound = &_found;*/
+	*global = GetIniInt(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniIntAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
 //{
@@ -1129,17 +1129,17 @@ static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float 
 //}
 static void GetIniIntAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniInt(section, key, def, pFound);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniInt(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniIntAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
 //{
@@ -1185,31 +1185,31 @@ bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *foun
 }
 static void GetIniBoolGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool warn = true)
 {
-	bool _found = false;
+	/*bool _found = false;
 	bool* pFound = found;
 	if (!pFound)
-		pFound = &_found;
-	*global = GetIniBool(section, key, def, pFound, warn);
-	if (*pFound)
-	{
+		pFound = &_found;*/
+	*global = GetIniBool(section, key, def, found, warn);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
 {
-	bool _found = false;
+	/*bool _found = false;
 	bool* pFound = found;
 	if (!pFound)
-		pFound = &_found;
-	*global = GetIniBool(section, key, def, pFound);
-	if (*pFound)
-	{
+		pFound = &_found;*/
+	*global = GetIniBool(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniBoolAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
 //{
@@ -1227,17 +1227,17 @@ static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float
 //}
 static void GetIniBoolAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
 {
-	bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;
-	*global = GetIniBool(section, key, def, pFound);
-	if (*pFound)
-	{
+	//bool _found = false;
+	//bool* pFound = found;
+	//if (!pFound)
+	//	pFound = &_found;
+	*global = GetIniBool(section, key, def, found);
+	//if (*pFound)
+	//{
 		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
 			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
 		}
-	}
+	//}
 }
 //static void GetIniBoolAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
 //{
@@ -4524,7 +4524,6 @@ void LoadConfigFile()
 	G->load_library_redirect = GetIniInt(L"System", L"load_library_redirect", 2, NULL);
 
 	G->epic_games_overlay = GetIniInt(L"System", L"epic_games_overlay", -1, NULL);
-	G->overlay = GetIniInt(L"System", L"overlay", 2, NULL);
 
 	if (GetIniStringAndLog(L"System", L"hook", L"none", setting, MAX_PATH))
 	{
@@ -4630,6 +4629,7 @@ void LoadConfigFile()
 	G->shader_regex_thread_pool_num = GetIniInt(L"Device", L"shader_regex_thread_pool_num", 0, NULL);
 	G->fake_back_buffer_mode = GetIniInt(L"Device", L"fake_back_buffer_mode", 1, NULL);
 
+	G->overlay = GetIniInt(L"Device", L"overlay", 2, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
@@ -4650,6 +4650,14 @@ void LoadConfigFile()
 	GetIniBoolGlobal(L"Stereo", L"dm_stereo_enabled", true, NULL, &G->dm_stereo_enabled);
 	GetIniFloatGlobal(L"Stereo", L"dm_convergence", 4.0f, NULL, &G->dm_convergence);
 	GetIniFloatGlobal(L"Stereo", L"dm_separation", 15.0f, NULL, &G->dm_separation);
+
+	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_min", -0.05f, NULL, &G->popout_ac_bias_min);
+	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_max", 0.4f, NULL, &G->popout_ac_bias_max);
+	G->popout_ac_bias_step = (G->popout_ac_bias_max - G->popout_ac_bias_min) / 100.0f;
+	GetIniFloatGlobal(L"Stereo", L"popout_conv_min", 0.1f, NULL, &G->popout_conv_min);
+	GetIniFloatGlobal(L"Stereo", L"popout_conv_max", 10.2f, NULL, &G->popout_conv_max);
+	GetIniFloatGlobal(L"Stereo", L"popout_conv_scale", -1.0f, NULL, &G->popout_conv_scale);
+
 	G->dm_convergence_persisted = G->dm_convergence;
 	G->dm_separation_persisted = G->dm_separation;
 	G->dm_prev_convergence = G->dm_convergence;

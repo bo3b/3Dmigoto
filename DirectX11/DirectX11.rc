@@ -155,6 +155,10 @@ IDR_CSO15               CSO                     "dm_depth_info_nearest_w_uav.cso
 
 IDR_CSO16               CSO                     "dm_depth_info_nearest_w_auto_hud_uav.cso"
 
+IDR_CSO19               CSO                     "dm_update_stereoparams.cso"
+
+IDR_CSO20               CSO                     "dm_update_stereoparams_nearestw.cso"
+
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -184,6 +188,20 @@ IDR_COURIERBOLD_TTF     TTF                     "..\\courbd.ttf"
 IDR_COURIER_TTF         TTF                     "..\\cour.ttf"
 
 IDR_ARIAL_TTF           TTF                     "..\\arial.ttf"
+
+IDR_SEGOEUI_TTF         TTF                     "..\\segoeui.ttf"
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// PNG
+//
+
+IDB_SPATIALLABS         PNG                     "..\\SpatialLabs Logo-TM_H.png"
+
+IDB_SPATIALLABSW400     PNG                     "..\\SpatialLabs Logo-TM_H_W400.png"
+
+IDB_SPATIALLABSW500     PNG                     "..\\SpatialLabs Logo-TM_H_W500.png"
 
 #endif    // English (United Kingdom) resources
 /////////////////////////////////////////////////////////////////////////////

@@ -61,23 +61,23 @@ cbuffer update_sep_data : register(b13)
 {
 	float final_separation;
 	float raw_separation;
-	float auto_hud_offset_min;
-	float auto_hud_offset_max;
-	uint auto_conv;
+	//float auto_hud_offset_min;
+	//float auto_hud_offset_max;
+	//uint auto_conv;
 };
 [numthreads(4, 1, 1)]
 void update_sep( uint3 DTid : SV_DispatchThreadID )
 {
-	float hud_offset = max(min((final_separation * (stereo_buffers[3].nearest_w - (auto_conv ? state[0].new_convergence : stereo_buffers[3].convergence)) / stereo_buffers[3].nearest_w), auto_hud_offset_max), auto_hud_offset_min);
+	//float hud_offset = max(min((final_separation * (stereo_buffers[3].nearest_w - (auto_conv ? state[0].new_convergence : stereo_buffers[3].convergence)) / stereo_buffers[3].nearest_w), auto_hud_offset_max), auto_hud_offset_min);
 	if (DTid.x % 2 == 0)
 	{
 		stereo_buffers[DTid.x].separation = -final_separation;
 		stereo_buffers[DTid.x].raw_separation = -raw_separation;
-		stereo_buffers[DTid.x].hud_offset = -hud_offset;
+		//stereo_buffers[DTid.x].hud_offset = -hud_offset;
 	}
 	else {
 		stereo_buffers[DTid.x].separation = final_separation;
 		stereo_buffers[DTid.x].raw_separation = raw_separation;
-		stereo_buffers[DTid.x].hud_offset = hud_offset;
+		//stereo_buffers[DTid.x].hud_offset = hud_offset;
 	}
 }
