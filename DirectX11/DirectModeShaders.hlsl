@@ -1,3 +1,4 @@
+SamplerState c_sampler : register(s15);
 void FullscreenQuadVS(
 	out float4 pos : SV_Position0,
 	out float4 spos : TEXCOORD0,
@@ -27,15 +28,15 @@ void FullscreenQuadVS(
 };
 
 Texture2D<float4> t100 : register(t100);
-SamplerState s_linear_clamp_sampler
-{
-	Filter = MIN_MAG_MIP_LINEAR;
-	AddressU = Clamp;
-	AddressV = Clamp;
-};
+//SamplerState s_linear_clamp_sampler
+//{
+//	Filter = MIN_MAG_MIP_LINEAR;
+//	AddressU = Clamp;
+//	AddressV = Clamp;
+//};
 float4 Bilinear(float2 UV)
 {
-	return t100.Sample(s_linear_clamp_sampler, UV);
+	return t100.Sample(c_sampler, UV);
 };
 void SamplePS(
 float4 pos : SV_Position0,
@@ -194,14 +195,14 @@ RWTexture2DArray<float4> output_array : register(u0);
 RWTexture2DArray<float4> scale_output_array : register(u7);
 float4 Bilinear(float3 UV)
 {
-	return t100Array.Sample(s_linear_clamp_sampler, UV);
+	return t100Array.Sample(c_sampler, UV);
 };
 float4 Bilinear3DV(float3 UV)
 {
 	if (UV.z == 0)
-		return t100Array.Sample(s_linear_clamp_sampler, UV);
+		return t100Array.Sample(c_sampler, UV);
 	else
-		return t101Array.Sample(s_linear_clamp_sampler, float3(UV.x, UV.y, 0));
+		return t101Array.Sample(c_sampler, float3(UV.x, UV.y, 0));
 };
 //[numthreads(16, 16, 2)]
 //void ScaleCS(uint3 dispatchThreadId : SV_DispatchThreadID)
@@ -373,7 +374,6 @@ Texture2DMSArray<float4> rendertargetMSRight : register(t101);
 RWTexture2D<float4> output : register(u7);
 Texture2DArray<float4> inputArray : register(t127);
 Texture2DArray<float4> inputArrayRight : register(t126);
-SamplerState c_sampler : register(s15);
 float4 BilinearCS(float3 UV)
 {
 	return inputArray.SampleLevel(c_sampler, UV, 0);

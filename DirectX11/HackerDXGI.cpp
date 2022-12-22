@@ -1153,6 +1153,7 @@ void HackerSwapChainDirectMode::FrameActions()
 	mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetState(nullptr);
 	mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+	ID3D11SamplerState* savedSampler = nullptr;
 			if (G->gDirectMode == DirectMode::Nvidia_DX9)
 			{
 				// Now done as part of HackerSwapChainD3D9::Present
@@ -1160,6 +1161,10 @@ void HackerSwapChainDirectMode::FrameActions()
 			else if (G->gDirectMode == DirectMode::Nvidia_DX11)
 			{
 				LogDebug("gDirectMode nvidia_dx11\n");
+
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetSamplers(15, 1, &savedSampler);
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetSamplers(15, 1, &mHackerDeviceDM->mLinearSampler);
+
 				D3D11_VIEWPORT viewport;
 				viewport.Width = mActualBBWidth;// mHackerBackBuffers[0]->new_desc.Width;
 				viewport.Height = mActualBBHeight;// mHackerBackBuffers[0]->new_desc.Height;
@@ -1186,6 +1191,10 @@ void HackerSwapChainDirectMode::FrameActions()
 					LogInfo("NvAPI_Stereo_SetActiveEye right failed: %d\n", nvret);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight);
 				mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+
+				mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetSamplers(15, 1, &savedSampler);
+				if (savedSampler)
+					savedSampler->Release();
 			}
 			else // Not nvidia DM output
 			{
@@ -1220,10 +1229,9 @@ void HackerSwapChainDirectMode::FrameActions()
 					}
 					LogDebug("mUAV - 1, mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 					ID3D11RenderTargetView* rtvs[1] = { nullptr };
-					ID3D11SamplerState* savedSampler = nullptr;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->CSGetSamplers(15, 1, &savedSampler);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, rtvs, nullptr);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &mHackerDeviceDM->mComputeShaderSampler);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetSamplers(15, 1, &mHackerDeviceDM->mLinearSampler);
 
 					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->mRealBackBufferUnorderedAccessView, nullptr);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->CSSetShader(pCSShader, nullptr, 0);
@@ -1291,6 +1299,9 @@ void HackerSwapChainDirectMode::FrameActions()
 					viewport.MinDepth = 0;
 					viewport.MaxDepth = 1;
 
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetSamplers(15, 1, &savedSampler);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetSamplers(15, 1, &mHackerDeviceDM->mLinearSampler);
+
 					if (G->gDirectMode == Spatial_Labs && GetRTV != nullptr)
 					{
 						ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
@@ -1302,8 +1313,8 @@ void HackerSwapChainDirectMode::FrameActions()
 					}
 					else // x32 or missing SpatialLabs3D.dll
 					{
-						//viewport.Width = mActualBBWidth;
-						//mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
+						viewport.Width = mActualBBWidth;
+						mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 						mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					}
 
@@ -1341,6 +1352,10 @@ void HackerSwapChainDirectMode::FrameActions()
 						//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 						//pSpatialLabsRTV->Release();
 					}
+
+					mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetSamplers(15, 1, &savedSampler);
+					if (savedSampler)
+						savedSampler->Release();
 				}
 			}
 		if (!G->dm_auto_convergence_post_present)

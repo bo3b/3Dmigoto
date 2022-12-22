@@ -847,7 +847,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mRealBackBufferUnorderedAccessView(nullptr),
 	mOverlayRTVLeft(nullptr),
 	mOverlayRTVRight(nullptr),
-	mComputeShaderSampler(nullptr),
+	mLinearSampler(nullptr),
 	mRealBackBuffer(nullptr),
 	mFullscreenQuadVS(nullptr),
 	mResolveShaderMax(nullptr),
@@ -1990,9 +1990,9 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 		sDesc.MinLOD = 0;
 		sDesc.MaxLOD = 0;
 
-		HRESULT hr = GetPassThroughOrigDevice1()->CreateSamplerState(&sDesc, &mComputeShaderSampler);
+		HRESULT hr = GetPassThroughOrigDevice1()->CreateSamplerState(&sDesc, &mLinearSampler);
 		if (FAILED(hr))
-			LogDebug(" error creating mComputeShaderSampler : %i \n", hr);
+			LogDebug(" error creating mLinearSampler : %i \n", hr);
 		else
 			migotoResourceCount++;
 
@@ -9691,11 +9691,11 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mRealBackBufferUnorderedAccessView = 0;
 			LogInfo("  releasing mRealBackBufferUnorderedAccessView, result = %d\n", result);
 		}
-		if (mComputeShaderSampler)
+		if (mLinearSampler)
 		{
-			long result = mComputeShaderSampler->Release();
-			mComputeShaderSampler = 0;
-			LogInfo("  releasing mComputeShaderSampler, result = %d\n", result);
+			long result = mLinearSampler->Release();
+			mLinearSampler = 0;
+			LogInfo("  releasing mLinearSampler, result = %d\n", result);
 		}
 		if (mFakeBackBufferShaderResourceViewLeft)
 		{

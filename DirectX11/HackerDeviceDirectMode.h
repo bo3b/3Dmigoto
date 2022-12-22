@@ -598,7 +598,7 @@ public:
 	ID3D11RenderTargetView *mOverlayRTVLeft;
 	ID3D11RenderTargetView* mOverlayRTVRight;
 	ID3D11UnorderedAccessView *mRealBackBufferUnorderedAccessView;
-	ID3D11SamplerState *mComputeShaderSampler;
+	ID3D11SamplerState *mLinearSampler;
 
 	ID3D11Texture2D *mRealBackBuffer;
 

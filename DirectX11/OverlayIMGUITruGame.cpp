@@ -117,9 +117,9 @@ void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow)
 		ImGui::GetWindowDrawList()->AddRectFilled(OffsetCoords(ImVec2(50.0f, 50.0f)), OffsetCoords(ImVec2(646.0f, 196.0f)), IM_COL32_WHITE);
 		ImGui::GetWindowDrawList()->AddImage((void*)mSpatialLabsLogo, OffsetCoords(ImVec2(50.0f, 50.0f)), OffsetCoords(ImVec2(646.0f, 196.0f)));// , ImVec2(0, 0), ImVec2(1, 1), ImColor(1, 1, 1, 1));
 
-		strSize = mFont->CalcTextSizeA(mFontTruGames->FontSize / scale, FLT_MAX, 0.0f, "TruGames");
+		strSize = mFont->CalcTextSizeA(mFontTruGames->FontSize / scale, FLT_MAX, 0.0f, "TrueGame");
 		textPosition = ImVec2(50.0f + ((600.0f - strSize.x) / 2), 196.0f + ((196.0f - 50.0f) - strSize.y) / 2);
-		ImGui::GetWindowDrawList()->AddText(mFontTruGames.get(), mFontTruGames->FontSize, OffsetCoords(textPosition), ImGui::Colors::TruGameLightBlue, "TruGame");
+		ImGui::GetWindowDrawList()->AddText(mFontTruGames.get(), mFontTruGames->FontSize, OffsetCoords(textPosition), ImGui::Colors::TruGameLightBlue, "TrueGame");
 		y = 196.0f + (196.0f - 50.0f);
 		ImGui::GetWindowDrawList()->AddLine(OffsetCoords(ImVec2(70.f, y)), OffsetCoords(ImVec2(50.0f + 580.0f, y)), ImGui::Colors::TruGameLightBlue, 8.0f);
 		y += 100.0f;
