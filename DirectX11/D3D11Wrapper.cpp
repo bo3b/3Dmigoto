@@ -129,6 +129,9 @@ static bool InitializeDLL()
 			G->popout_conv_step = ((G->popout_conv_max - G->popout_conv_min) / 100.0f);
 			G->dm_prev_convergence = G->dm_convergence;
 			G->dm_prev_final_separation = G->dm_separation;
+
+			G->dm_convergence_persisted = G->dm_convergence;
+			G->dm_separation_persisted = G->dm_separation;
 		}
 	}
 

@@ -5,6 +5,7 @@
 #include "util_min.h"
 #include "globals.h"
 //#include "OldNvAPI.h"
+#include "IniHandler.h"
 HINSTANCE migoto_handle;
 
 // ----------------------------------------------------------------------------
@@ -921,6 +922,7 @@ BOOL WINAPI DllMain(
 		case DLL_THREAD_DETACH:
 			// Do thread-specific cleanup.
 			delete TlsGetValue(tls_idx);
+			SavePersistentSettings();
 			break;
 	}
 

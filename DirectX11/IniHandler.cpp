@@ -1560,6 +1560,7 @@ static void RegisterPresetKeyBindings()
 	KeyOverrideType type;
 	shared_ptr<KeyOverrideBase> preset;
 	int delay, release_delay;
+	bool wndproc_bypass = true;
 	IniSections::iterator lower, upper, i;
 	vector<wstring> keys;
 	vector<wstring> back;
@@ -1583,13 +1584,14 @@ static void RegisterPresetKeyBindings()
 
 		delay = GetIniInt(id, L"delay", 0, NULL);
 		release_delay = GetIniInt(id, L"release_delay", 0, NULL);
+		wndproc_bypass = GetIniBool(id, L"wndproc_bypass", true, NULL);
 
 		if (type == KeyOverrideType::CYCLE) {
 			shared_ptr<KeyOverrideCycle> cycle_preset = make_shared<KeyOverrideCycle>();
 			shared_ptr<KeyOverrideCycleBack> cycle_back = make_shared<KeyOverrideCycleBack>(cycle_preset);
 			preset = cycle_preset;
 			for (wstring key : back)
-				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay);
+				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay, wndproc_bypass);
 		} else {
 			preset = make_shared<KeyOverride>(type);
 		}
@@ -1597,7 +1599,7 @@ static void RegisterPresetKeyBindings()
 		preset->ParseIniSection(id);
 
 		for (wstring key : keys)
-			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay);
+			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay, wndproc_bypass);
 	}
 }
 
@@ -4630,6 +4632,7 @@ void LoadConfigFile()
 	G->fake_back_buffer_mode = GetIniInt(L"Device", L"fake_back_buffer_mode", 1, NULL);
 
 	G->overlay = GetIniInt(L"Device", L"overlay", 2, NULL);
+	G->wndproc_bypass_ini_keys = GetIniBool(L"Device", L"wndproc_bypass_ini_keys", true, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
@@ -5098,6 +5101,8 @@ void LoadConfigFile()
 
 	if ((G->hide_cursor || G->SCREEN_UPSCALING) && !G->force_disable_cursor_hooking)
 		InstallMouseHooks(G->hide_cursor);
+	else
+		InstallGetSetWindowLongHooks();
 
 	emit_ini_warning_tone();
 }
@@ -5194,13 +5199,13 @@ void SavePersistentSettings()
 	      "[Constants]\n", f);
 
 	if (G->dm_separation_persist)
-		fprintf_s(f, "pre separation = %.9g\n", G->dm_separation_persisted);
+		fprintf_s(f, "pre persist separation = %.9g\n", G->dm_separation_persisted);
 
 	if (G->dm_convergence_persist)
-		fprintf_s(f, "pre convergence = %.9g\n", G->dm_convergence_persisted);
+		fprintf_s(f, "pre persist convergence = %.9g\n", G->dm_convergence_persisted);
 
 	for (auto global : persistent_ini_global_variables)
-		fprintf_s(f, "pre %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
+		fprintf_s(f, "pre persist %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
 
 	for (auto global : persistent_variables)
 		fprintf_s(f, "%S = %.9g\n", global->name.c_str(), *(global->get_pval()));

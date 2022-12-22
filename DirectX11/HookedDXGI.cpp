@@ -352,18 +352,24 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
         //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
         SetWindowRgn(G->hWnd, NULL, TRUE);
         //get_tls()->bypass_orig_wndproc = false;
-        SetWndProc(fProxyWndProc);
+        SetWndProc(fProxyUpscalingWndProc);
         // We install this hook on demand to avoid any possible
         // issues with hooking the call when we don't need it:
         // Unconfirmed, but possibly related to:
         // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
         InstallWindowPosHooks();
-    }
-    else if (G->SCREEN_FULLSCREEN == 2)
-    {
-        InstallWindowPosHooks();
-    }
+	}
+	else
+	{
+		if (!fOrigWndProc)
+			fOrigWndProc = GetWndProc();
+		SetWndProc(fProxyWndProc);
+		if (G->SCREEN_FULLSCREEN == 2)
+		{
+			InstallWindowPosHooks();
+		}
+	}
 
 	if (G->DXGI_FORMAT != -1)
 	{
@@ -460,7 +466,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
         //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
         SetWindowRgn(G->hWnd, NULL, TRUE);
         //get_tls()->bypass_orig_wndproc = false;
-        SetWndProc(fProxyWndProc);
+        SetWndProc(fProxyUpscalingWndProc);
         // We install this hook on demand to avoid any possible
         // issues with hooking the call when we don't need it:
         // Unconfirmed, but possibly related to:
@@ -468,11 +474,16 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
         // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
         InstallWindowPosHooks();
-    }
-    else if (G->SCREEN_FULLSCREEN == 2)
-    {
-        InstallWindowPosHooks();
-    }
+	}
+	else {
+		if (!fOrigWndProc)
+			fOrigWndProc = GetWndProc();
+		SetWndProc(fProxyWndProc);
+		if (G->SCREEN_FULLSCREEN == 2)
+		{
+			InstallWindowPosHooks();
+		}
+	} 
 
 	if (pDesc)
 	{
@@ -822,7 +833,7 @@ HackerSwapChain* wrap_swap_chain(
             // Other games like The Witcher 3 need the call to ensure entering the full screen on start
             // (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
             pSwapChain->SetFullscreenState(TRUE, nullptr);
-            SetWndProc(fProxyWndProc);
+            SetWndProc(fProxyUpscalingWndProc);
         }
     }
 
@@ -884,7 +895,7 @@ HackerSwapChainDirectMode* wrap_swap_chain(
         // (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
         pSwapChain->SetFullscreenState(TRUE, nullptr);
         pSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-        SetWndProc(fProxyWndProc);
+        SetWndProc(fProxyUpscalingWndProc);
         if (G->gDirectMode == DirectMode::Nvidia_DX11)
         {
             NvAPIOverride();
@@ -948,7 +959,7 @@ static void wrap_factory2_swap_chain(
 			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
 			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 			origSwapChain->SetFullscreenState(TRUE, nullptr);
-			SetWndProc(fProxyWndProc);
+			SetWndProc(fProxyUpscalingWndProc);
 		}
 	}
 	
@@ -1012,7 +1023,7 @@ static void wrap_factory2_swap_chain(
 		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
 		origSwapChain->SetFullscreenState(TRUE, nullptr);
 		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-		SetWndProc(fProxyWndProc);
+		SetWndProc(fProxyUpscalingWndProc);
 		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
 			NvAPIOverride();
 			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))

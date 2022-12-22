@@ -2,7 +2,7 @@
 
 #include "globals.h"
 #include "Overlay.h"
-
+#include "IniHandler.h"
 //////////////////////////// HARDWARE MOUSE CURSOR SUPPRESSION //////////////////////////
 // To suppress the hardware mouse cursor you would think we just have to call
 // ShowCursor(FALSE) somewhere to decrement the count by one, but doing so from
@@ -380,7 +380,7 @@ static int WINAPI Hooked_GetWindowRgn(_In_ HWND hWnd, _In_ HRGN hRgn)
 }
 WNDPROC fOrigWndProc = NULL;
 WNDPROC fPrevOrigWndProc = DefWindowProc;
-static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrAUpscaling(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongPtrA \n");
 	if (G->hWnd == hWnd)
@@ -417,7 +417,22 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG
 	}
 	return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong);
 }
-static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrA(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+{
+	LogDebug("Hooked_SetWindowLongPtrA \n");
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == GWLP_WNDPROC && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			fPrevOrigWndProc = fOrigWndProc;
+			fOrigWndProc = (WNDPROC)dwNewLong;
+			return (LONG_PTR)fPrevOrigWndProc;
+		}
+	}
+	return trampoline_SetWindowLongPtrA(hWnd, nIndex, dwNewLong);
+}
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrWUpscaling(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongPtrW \n");
 	if (G->hWnd == hWnd)
@@ -453,7 +468,22 @@ static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG
 	}
 	return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong);
 }
-static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
+static LONG_PTR WINAPI Hooked_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong)
+{
+	LogDebug("Hooked_SetWindowLongPtrW \n");
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == GWLP_WNDPROC && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			fPrevOrigWndProc = fOrigWndProc;
+			fOrigWndProc = (WNDPROC)dwNewLong;
+			return (LONG_PTR)fPrevOrigWndProc;
+		}
+	}
+	return trampoline_SetWindowLongPtrW(hWnd, nIndex, dwNewLong);
+}
+static LONG WINAPI Hooked_SetWindowLongAUpscaling(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongA \n");
 	if (G->hWnd == hWnd)
@@ -490,7 +520,22 @@ static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewL
 	}
 	return trampoline_SetWindowLongA(hWnd, nIndex, dwNewLong);
 }
-static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
+static LONG WINAPI Hooked_SetWindowLongA(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
+{
+	LogDebug("Hooked_SetWindowLongA \n");
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == -4 && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			fPrevOrigWndProc = fOrigWndProc;
+			fOrigWndProc = (WNDPROC)dwNewLong;
+			return (LONG)fPrevOrigWndProc;
+		}
+	}
+	return trampoline_SetWindowLongA(hWnd, nIndex, dwNewLong);
+}
+static LONG WINAPI Hooked_SetWindowLongWUpscaling(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
 {
 	LogDebug("Hooked_SetWindowLongW \n");
 	if (G->hWnd == hWnd)
@@ -527,7 +572,22 @@ static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewL
 	}
 	return trampoline_SetWindowLongW(hWnd, nIndex, dwNewLong);
 }
-static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
+static LONG WINAPI Hooked_SetWindowLongW(_In_ HWND hWnd, int nIndex, LONG dwNewLong)
+{
+	LogDebug("Hooked_SetWindowLongW \n");
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == -4 && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			fPrevOrigWndProc = fOrigWndProc;
+			fOrigWndProc = (WNDPROC)dwNewLong;
+			return (LONG)fPrevOrigWndProc;
+		}
+	}
+	return trampoline_SetWindowLongW(hWnd, nIndex, dwNewLong);
+}
+static LONG_PTR WINAPI Hooked_GetWindowLongPtrAUpscaling(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongPtrA \n");
 	LONG_PTR ret = trampoline_GetWindowLongPtrA(hWnd, nIndex);
@@ -550,7 +610,21 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
 	}
 	return ret;
 }
-static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
+static LONG_PTR WINAPI Hooked_GetWindowLongPtrA(_In_ HWND hWnd, int nIndex)
+{
+	LogDebug("Hooked_GetWindowLongPtrA \n");
+	LONG_PTR ret = trampoline_GetWindowLongPtrA(hWnd, nIndex);
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == GWLP_WNDPROC && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			return (LONG_PTR)fOrigWndProc;
+		}
+	}
+	return ret;
+}
+static LONG_PTR WINAPI Hooked_GetWindowLongPtrWUpscaling(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongPtrW \n");
 	LONG_PTR ret = trampoline_GetWindowLongPtrW(hWnd, nIndex);
@@ -574,10 +648,62 @@ static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
 	}
 	return ret;
 }
+static LONG_PTR WINAPI Hooked_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex)
+{
+	LogDebug("Hooked_GetWindowLongPtrW \n");
+	LONG_PTR ret = trampoline_GetWindowLongPtrW(hWnd, nIndex);
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == GWLP_WNDPROC && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			return (LONG_PTR)fOrigWndProc;
+		}
+	}
+	return ret;
+}
+static LONG WINAPI Hooked_GetWindowLongAUpscaling(_In_ HWND hWnd, int nIndex)
+{
+	LogDebug("Hooked_GetWindowLongA \n");
+	LONG ret = trampoline_GetWindowLongA(hWnd, nIndex);
+	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	{
+		if (nIndex == -4 && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			return (LONG)fOrigWndProc;
+		}
+		else if (G->GAME_WINDOW_STYLE_MASK != 0 && nIndex == GWL_STYLE)
+		{
+			LogDebug("GWL_STYLE \n");
+			ret |= G->GAME_WINDOW_STYLE_MASK;
+		}
+		else if (G->GAME_WINDOW_STYLEEX_MASK != 0 && nIndex == GWL_EXSTYLE)
+		{
+			LogDebug("GWL_EXSTYLE \n");
+			ret |= G->GAME_WINDOW_STYLEEX_MASK;
+		}
+	}
+	return ret;
+}
 static LONG WINAPI Hooked_GetWindowLongA(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongA \n");
 	LONG ret = trampoline_GetWindowLongA(hWnd, nIndex);
+	if (G->hWnd == hWnd)
+	{
+		if (nIndex == -4 && fOrigWndProc)
+		{
+			LogDebug("GWL_WNDPROC \n");
+			return (LONG)fOrigWndProc;
+		}
+	}
+	return ret;
+}
+static LONG WINAPI Hooked_GetWindowLongWUpscaling(_In_ HWND hWnd, int nIndex)
+{
+	LogDebug("Hooked_GetWindowLongW \n");
+	LONG ret = trampoline_GetWindowLongW(hWnd, nIndex);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
 	{
 		if (nIndex == -4 && fOrigWndProc)
@@ -602,22 +728,12 @@ static LONG WINAPI Hooked_GetWindowLongW(_In_ HWND hWnd, int nIndex)
 {
 	LogDebug("Hooked_GetWindowLongW \n");
 	LONG ret = trampoline_GetWindowLongW(hWnd, nIndex);
-	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && G->hWnd == hWnd)
+	if (G->hWnd == hWnd)
 	{
 		if (nIndex == -4 && fOrigWndProc)
 		{
 			LogDebug("GWL_WNDPROC \n");
 			return (LONG)fOrigWndProc;
-		}
-		else if (G->GAME_WINDOW_STYLE_MASK != 0 && nIndex == GWL_STYLE)
-		{
-			LogDebug("GWL_STYLE \n");
-			ret |= G->GAME_WINDOW_STYLE_MASK;
-		}
-		else if (G->GAME_WINDOW_STYLEEX_MASK != 0 && nIndex == GWL_EXSTYLE)
-		{
-			LogDebug("GWL_EXSTYLE \n");
-			ret |= G->GAME_WINDOW_STYLEEX_MASK;
 		}
 	}
 	return ret;
@@ -807,7 +923,7 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 								lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 								SetStyle(lStyle);
 								//real_SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
-								SetWndProc(fProxyWndProc);
+								SetWndProc(fProxyUpscalingWndProc);
 								//real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 							}
 						}
@@ -822,7 +938,7 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 								lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 								SetExStyle(lExStyle);
 								//real_SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
-								SetWndProc(fProxyWndProc);
+								SetWndProc(fProxyUpscalingWndProc);
 								//real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
 							}
 						}
@@ -1024,7 +1140,58 @@ void SetExStyle(DWORD exstyle)
 //{
 //	return trampoline_DefWindowProcW(G->hWnd, umessage, wparam, lparam);
 //}
+std::unordered_map<int, std::unordered_set<int>> key_bypass;
+static std::vector<BYTE> lpb;
+static UINT lpbSize = 0;
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
+{
+	LogInfo(" fProxyWndProc message - %i \n", umessage);
+	if (hwnd == G->hWnd)
+	{
+		std::unordered_map<int, std::unordered_set<int>>::iterator i;
+		LRESULT ret;
+		if (lpb.size() == 0 && umessage == WM_INPUT)
+		{
+			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		}
+		switch (umessage)
+		{
+		case WM_DESTROY:
+			SavePersistentSettings();
+			break;
+		case WM_INPUT:
+			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+			if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+			{
+				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+				if (i != key_bypass.end()) {
+					for (auto key : i->second) {
+						if (GetAsyncKeyState(key))
+						{
+							return DefWindowProc(hwnd, umessage, wparam, lparam);
+						}
+					}
+				}
+			}
+			break;
+		};
+		if (umessage >= WM_KEYFIRST && umessage <= WM_KEYLAST)
+		{
+			i = key_bypass.find(wparam);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (GetAsyncKeyState(key))
+					{
+						return DefWindowProc(hwnd, umessage, wparam, lparam);
+					}
+				}
+			}
+		}
+	}
+	return CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, lparam);
+}
+LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 {
 	if (G->hWnd && hwnd == G->hWnd)
 	{
@@ -1041,8 +1208,33 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 		NCCALCSIZE_PARAMS* pParams = nullptr;
 		UINT l = 0;
 		UINT h = 0;
+		std::unordered_map<int, std::unordered_set<int>>::iterator i;
+		LRESULT ret;
+		if (lpb.size() == 0 && umessage == WM_INPUT)
+		{
+			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		}
 		switch (umessage)
 		{
+		case WM_DESTROY:
+			SavePersistentSettings();
+			break;
+		case WM_INPUT:
+			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+			if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+			{
+ 				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+				if (i != key_bypass.end()) {
+					for (auto key : i->second) {
+						if (GetAsyncKeyState(key))
+						{
+							return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+						}
+					}
+				}
+			}
+			break;
 		case WM_NCCALCSIZE:
 			if (wparam == TRUE)
 			{
@@ -1110,7 +1302,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 									//real_SetWindowLongPtrW(G->hWnd, GWL_STYLE, lStyle);
 									SetStyle(lStyle);
 									//real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-									SetWndProc(fProxyWndProc);
+									SetWndProc(fProxyUpscalingWndProc);
 								}
 							}
 							if (G->GAME_WINDOW_STYLEEX_MASK == 0)
@@ -1125,7 +1317,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 									//real_SetWindowLongPtrW(G->hWnd, GWL_EXSTYLE, lExStyle);
 									SetExStyle(lExStyle);
 									//real_SetWindowLongPtrW(G->hWnd, GWLP_WNDPROC, (LONG_PTR)fProxyWndProc);
-									SetWndProc(fProxyWndProc);
+									SetWndProc(fProxyUpscalingWndProc);
 								}
 							}
 						}
@@ -1519,6 +1711,18 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			get_tls()->def_wndproc_called = def_wndproc_called;
 			return res;
 		}
+		if (umessage >= WM_KEYFIRST && umessage <= WM_KEYLAST)
+		{
+			i = key_bypass.find(wparam);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (GetAsyncKeyState(key))
+					{
+						return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+					}
+				}
+			}
+		}
 		upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
 		calling_orig_wndproc = get_tls()->calling_orig_wndproc;
 		get_tls()->upscaling_hooks_armed = true;
@@ -1808,7 +2012,7 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	_In_		  UINT  wRemoveMsg)
 {
 	LogDebug("Hooked_PeekMessageW \n");
-	BOOL ret = trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
+	BOOL ret = trampoline_PeekMessageW(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 	{
 		//screen coordinates
@@ -1898,18 +2102,18 @@ void InstallMouseHooks(bool hide)
 	fail |= InstallHookLate(hUser32, "GetWindowInfo", (void**)&trampoline_GetWindowInfo, Hooked_GetWindowInfo);
 	fail |= InstallHookLate(hUser32, "GetWindowRgn", (void**)&trampoline_GetWindowRgn, Hooked_GetWindowRgn);
 	
-	fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongA);
-	fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongW);
+	fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongAUpscaling);
+	fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongWUpscaling);
 
-	fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongA);
-	fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongW);
+	fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongAUpscaling);
+	fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongWUpscaling);
 
 #ifdef _WIN64
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrAUpscaling);
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrWUpscaling);
 
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrAUpscaling);
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrWUpscaling);
 #endif
 
 	//fail |= InstallHookLate(hUser32, "ShowWindow", (void**)&trampoline_ShowWindow, Hooked_ShowWindow);
@@ -1940,6 +2144,40 @@ void InstallMouseHooks(bool hide)
 	}
 
 	LogInfo("Successfully hooked mouse cursor functions for hide_cursor\n");
+}
+
+void InstallGetSetWindowLongHooks()
+{
+	HINSTANCE hUser32;
+	static bool hook_installed = false;
+	int fail = 0;
+
+	// Only attempt to hook it once:
+	if (hook_installed)
+		return;
+	hook_installed = true;
+
+	hUser32 = NktHookLibHelpers::GetModuleBaseAddress(L"User32.dll");
+
+	fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongA);
+	fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongW);
+
+	fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongA);
+	fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongW);
+
+#ifdef _WIN64
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
+	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
+
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
+	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
+#endif
+	if (fail) {
+		LogOverlay(LOG_DIRE, "Failed to hook get/set window long functions \n");
+		return;
+	}
+
+	LogInfo("Successfully hooked get/set window long functions\n");
 }
 
 void InternalDimensionsSet()

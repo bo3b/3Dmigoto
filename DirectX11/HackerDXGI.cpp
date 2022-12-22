@@ -3301,23 +3301,26 @@ void HackerSwapChainDirectMode::UpdateStereoParamsShader()
 			mHackerDeviceDM->GetPassThroughOrigContext1()->Unmap(mHackerDeviceDM->update_stereoparams_nearestw_buf, 0);
 
 			ID3D11Buffer* pSavedCB = nullptr;
-			ID3D11UnorderedAccessView* savedUAV = nullptr;
+			ID3D11UnorderedAccessView* savedUAVs[2];
+			ID3D11UnorderedAccessView* UAVs[2] = { mHackerDeviceDM->auto_convergence_uav_gpu_uav, mHackerDeviceDM->auto_convergence_uav };
 
 			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetConstantBuffers(13, 1, &pSavedCB);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(7, 1, &savedUAV);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSGetUnorderedAccessViews(6, 2, savedUAVs);
 
-			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mUpdateStereoParams, nullptr, 0);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetShader(mHackerDeviceDM->mUpdateStereoParamsNearestW, nullptr, 0);
 			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &mHackerDeviceDM->update_stereoparams_nearestw_buf);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &mHackerDeviceDM->auto_convergence_uav, nullptr);
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(6, 2, UAVs, nullptr);
 			mHackerDeviceDM->GetPassThroughOrigContext1()->Dispatch(1, 1, 1);
 
 			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetConstantBuffers(13, 1, &pSavedCB);
-			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(7, 1, &savedUAV, (UINT*)mHackerContextDM->uav_initial_counts.data());
+			mHackerDeviceDM->GetPassThroughOrigContext1()->CSSetUnorderedAccessViews(6, 2, savedUAVs, (UINT*)mHackerContextDM->uav_initial_counts.data());
 
 			if (pSavedCB)
 				pSavedCB->Release();
-			if (savedUAV)
-				savedUAV->Release();
+			if (savedUAVs[0])
+				savedUAVs[0]->Release();
+			if (savedUAVs[1])
+				savedUAVs[1]->Release();
 			D3D11_BOX src;
 			src.left = 0;
 			src.right = sizeof(stereoParams);
@@ -5452,7 +5455,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 						LONG_PTR lStyle = wi.dwStyle;
 						lStyle &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 						SetStyle(lStyle);
-						SetWndProc(fProxyWndProc);
+						SetWndProc(fProxyUpscalingWndProc);
 					}
 				}
 				if (G->GAME_WINDOW_STYLEEX_MASK == 0)
@@ -5464,7 +5467,7 @@ STDMETHODIMP HackerUpscalingSwapChain::SetFullscreenState(THIS_
 						LONG_PTR lExStyle = wi.dwExStyle;
 						lExStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 						SetExStyle(lExStyle);
-						SetWndProc(fProxyWndProc);
+						SetWndProc(fProxyUpscalingWndProc);
 					}
 				}
 			}

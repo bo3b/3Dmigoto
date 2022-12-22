@@ -788,6 +788,8 @@ struct Globals
 	int shader_regex_thread_pool_num;
 	int fake_back_buffer_mode;
 	bool raster_transform_every_ret;
+
+	bool wndproc_bypass_ini_keys;
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
@@ -1079,6 +1081,7 @@ struct Globals
 			, dm_convergence_persist(false)
 			, epic_games_overlay(-1)
 			, overlay(0)
+			, wndproc_bypass_ini_keys(true)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)

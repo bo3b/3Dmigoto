@@ -1,8 +1,11 @@
 #pragma once
 
 #include <windows.h>
+#include <unordered_map>
+#include <unordered_set>
 extern WNDPROC fOrigWndProc;
 //LRESULT CALLBACK fPassthroughWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
+LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi);
@@ -16,6 +19,7 @@ BOOL WINAPI CursorUpscalingBypass_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint
 
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook);
 void InstallMouseHooks(bool hide);
+void InstallGetSetWindowLongHooks();
 void InternalDimensionsSet();
 void Clip(bool fullscreen);
 void Clip();
@@ -27,3 +31,4 @@ void SetWndProc(WNDPROC wndproc);
 void SetStyle(DWORD style);
 void SetExStyle(DWORD exstyle);
 //void UpdateWindowRect();
+extern std::unordered_map<int, std::unordered_set<int>> key_bypass;

@@ -226,7 +226,7 @@ protected:
 	virtual ImVec2 ScaleCoords(ImVec2 pos);
 	virtual ImVec2 OffsetCoords(ImVec2 pos);
 	float scale;
-	void CreateFonts();
+	void CreateDeviceObjects();
 private:
 	bool osd(char* type, UINT64 selectedShader, float* y, bool shader, char* osdString);
 public:

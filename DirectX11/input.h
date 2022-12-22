@@ -106,7 +106,7 @@ class InputButtonList : public InputButton {
 	void clear();
 
 public:
-	InputButtonList(const wchar_t *keyName);
+	InputButtonList(const wchar_t *keyName, bool wndproc_bypass);
 	~InputButtonList();
 	bool CheckState() override;
 };
@@ -167,7 +167,7 @@ public:
 
 void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
-		int up_delay);
+		int up_delay, bool wndproc_bypass);
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
 		InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, int auto_repeat,
 		void *private_data);

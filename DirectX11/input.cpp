@@ -449,10 +449,11 @@ bool XInputButton::CheckState()
 	return false;
 }
 
-InputButtonList::InputButtonList(const wchar_t *keyName)
+InputButtonList::InputButtonList(const wchar_t *keyName, bool wndproc_bypass)
 {
 	const wchar_t *ptr = keyName, *cur = NULL;
 	wstring cur_key;
+	std::vector<int> keys;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -482,7 +483,10 @@ InputButtonList::InputButtonList(const wchar_t *keyName)
 			buttons.push_back(new VKInputButton(L"NO_RWIN"));
 		} else {
 			try {
-				buttons.push_back(new VKInputButton(cur_key.c_str()));
+				VKInputButton* vk = new VKInputButton(cur_key.c_str());
+				buttons.push_back(vk);
+				if (wndproc_bypass)
+					keys.emplace_back(vk->vkey);
 			} catch (KeyParseError) {
 				try {
 					buttons.push_back(new XInputButton(cur_key.c_str()));
@@ -495,6 +499,16 @@ InputButtonList::InputButtonList(const wchar_t *keyName)
 
 	if (buttons.empty())
 		throw keyParseError;
+
+	if (keys.size() > 1)
+	{
+		for (auto key : keys)
+		{
+			for (auto _key : keys)
+				if (key != _key)
+					key_bypass[key].emplace(_key);
+		}
+	}
 
 	return;
 fail:
@@ -533,7 +547,7 @@ static std::vector<class InputAction *> actions;
 
 void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
-		int up_delay)
+		int up_delay, bool wndproc_bypass)
 {
 	class InputAction *action;
 	class InputButton *button;
@@ -549,7 +563,7 @@ void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 			button = new XInputButton(keyName);
 		} catch (KeyParseError) {
 			try {
-				button = new InputButtonList(keyName);
+				button = new InputButtonList(keyName, wndproc_bypass);
 			} catch (KeyParseError) {
 				LogOverlayW(LOG_WARNING, L"WARNING: UNABLE TO PARSE KEY BINDING %s=%s\n",
 						iniKey, keyName);
@@ -579,7 +593,7 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
 		return false;
 
-	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0);
+	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0, G->wndproc_bypass_ini_keys);
 	return true;
 }
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
@@ -592,7 +606,7 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
 		return false;
 
-	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0);
+	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0, G->wndproc_bypass_ini_keys);
 	return true;
 }
 // Format a key binding from the ini file into a user friendly manner, intended

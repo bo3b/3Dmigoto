@@ -74,6 +74,7 @@ void update_stereoparams( uint3 DTid : SV_DispatchThreadID )
 		stereo_buffers[DTid.x].separation = -final_separation;
 		stereo_buffers[DTid.x].raw_separation = -raw_separation;
 		//stereo_buffers[DTid.x].hud_offset = -hud_offset;
+		stereo_buffers[DTid.x].hud_offset = final_separation == 0.0f ? 0.0f : -state[0].current_hud_offset;
 
 		stereo_buffers[DTid.x].prev_convergence = stereo_buffers[DTid.x].convergence;
 		stereo_buffers[DTid.x].prev_final_separation = -prev_final_separation;
@@ -82,6 +83,7 @@ void update_stereoparams( uint3 DTid : SV_DispatchThreadID )
 		stereo_buffers[DTid.x].separation = final_separation;
 		stereo_buffers[DTid.x].raw_separation = raw_separation;
 		//stereo_buffers[DTid.x].hud_offset = hud_offset;
+		stereo_buffers[DTid.x].hud_offset = final_separation == 0.0f ? 0.0f : state[0].current_hud_offset;
 
 		stereo_buffers[DTid.x].prev_convergence = stereo_buffers[DTid.x].convergence;
 		stereo_buffers[DTid.x].prev_final_separation = prev_final_separation;

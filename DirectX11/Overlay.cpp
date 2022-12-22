@@ -378,7 +378,7 @@ void OverlayIMGUI::DrawOverlay(void)
 		if (scale != mOutputDimensions.y / 2160.0f) {
 			scale = mOutputDimensions.y / 2160.0f;
 			ImGui_ImplDX11_InvalidateDeviceObjects();
-			reinterpret_cast<Overlay*>(this)->CreateFonts();
+			reinterpret_cast<Overlay*>(this)->CreateDeviceObjects();
 			ImGui_ImplDX11_CreateDeviceObjects();
 		}
 
@@ -1324,16 +1324,21 @@ ImVec2 OverlayIMGUI::OffsetCoords(ImVec2 pos)
 	return ImVec2(ceil(pos.x* scale), ceil(pos.y* scale));
 }
 
-void OverlayIMGUI::CreateFonts()
+void OverlayIMGUI::CreateDeviceObjects()
 {
-	if (mFont)
+	if (mFont) {
 		mFont.release();
-	if (mFontNotifications)
+		mFont = nullptr;
+	}
+	if (mFontNotifications) {
 		mFontNotifications.release();
-	if (mFontProfiling)
+		mFontNotifications = nullptr;
+	}
+	if (mFontProfiling) {
 		mFontProfiling.release();
+		mFontProfiling = nullptr;
+	}
 	ImGuiIO& io = ImGui::GetIO();
-
 	HMODULE handle = NULL;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1398,7 +1403,7 @@ OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectM
 
 OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain, ImColor primaryColour)
 	: BaseOverlay(pDevice, pContext, pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1(), pSwapChain)//, state(_state(pContext->UAVSlotCount))
-	, primaryColour(primaryColour)
+	, primaryColour(primaryColour), mFont(nullptr), mFontNotifications(nullptr), mFontProfiling(nullptr)
 {
 }
 
@@ -1556,11 +1561,16 @@ void OverlayIMGUI::LayoutOverlay()
 static bool imgui_init = false;
 OverlayIMGUI::~OverlayIMGUI()
 {
+	if (mFont)
+		mFont.release();
+	if (mFontProfiling)
+		mFontProfiling.release();
+	if (mFontNotifications)
+		mFontNotifications.release();
 	ImGui::PopStyleColor();
 	ImGui_ImplDX11_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
-	imgui_init = false;
 }
 void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
 {

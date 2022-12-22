@@ -4,42 +4,19 @@
 #include "FPSMonitor.h"
 #include <WICTextureLoader.h>
 OverlayIMGUITruGame::OverlayIMGUITruGame(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
-	: OverlayIMGUI(pDevice, pContext, pSwapChain, ImGui::Colors::TruGameLightBlue)
+	: OverlayIMGUI(pDevice, pContext, pSwapChain, ImGui::Colors::TruGameLightBlue), mSpatialLabsLogo(nullptr), mFontTruGames(nullptr), mFontStereoParams(nullptr)
 {
 	Init(pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1());
-
-	ImGuiIO& io = ImGui::GetIO();
-
-	HMODULE handle = NULL;
-	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
-		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-		(LPCWSTR)LogOverlay, &handle);
-	HRSRC rc = FindResource(handle, MAKEINTRESOURCE(140), L"PNG");
-	HGLOBAL rcData = LoadResource(handle, rc);
-	size_t pngSize = (size_t)SizeofResource(handle, rc);
-	uint8_t const* pngBlob = static_cast<const uint8_t*>(LockResource(rcData));
-
-	ID3D11Resource* pRes = nullptr;
-	ID3D11Device* pDev = mOrigDevice;
-	HRESULT hr = DirectX::CreateWICTextureFromMemory(mOrigDevice, pngBlob, pngSize, &pRes, &mSpatialLabsLogo);// , (size_t)0);
-	if (!FAILED(hr) && pRes) {
-
-		D3D11_TEXTURE2D_DESC desc;
-		ID3D11Texture2D* pTex = nullptr;
-		hr = pRes->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&pTex);
-		if (!FAILED(hr) && pTex)
-		{
-			pTex->GetDesc(&desc);
-			pTex->Release();
-		}
-		pRes->Release();
-	}
 }
 
 OverlayIMGUITruGame::~OverlayIMGUITruGame()
 {
 	if (mSpatialLabsLogo)
 		mSpatialLabsLogo->Release();
+	if (mFontStereoParams)
+		mFontStereoParams.release();
+	if (mFontTruGames)
+		mFontTruGames.release();
 }
 
 ImColor OverlayIMGUITruGame::logColour(LogColour colour)
@@ -67,8 +44,49 @@ ImFont* OverlayIMGUITruGame::logFont(LogFont font)
 		return mFontProfiling.get();
 	}
 }
-
 void OverlayIMGUITruGame::LayoutOverlay()
+{
+	if (G->show_stereo_params && !mSpatialLabsLogo)
+	{
+		ImGuiIO& io = ImGui::GetIO();
+		HMODULE handle = NULL;
+		GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+			| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			(LPCWSTR)LogOverlay, &handle);
+		HRSRC rc = FindResource(handle, MAKEINTRESOURCE(140), L"PNG");
+		HGLOBAL rcData = LoadResource(handle, rc);
+		size_t pngSize = (size_t)SizeofResource(handle, rc);
+		uint8_t const* pngBlob = static_cast<const uint8_t*>(LockResource(rcData));
+
+		ID3D11Resource* pRes = nullptr;
+		HRESULT hr = DirectX::CreateWICTextureFromMemory(mOrigDevice, pngBlob, pngSize, &pRes, &mSpatialLabsLogo);
+		if (!FAILED(hr) && pRes)
+		{
+			/*if (gLogDebug)
+			{
+				D3D11_TEXTURE2D_DESC desc;
+				ID3D11Texture2D* pTex = nullptr;
+				hr = pRes->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&pTex);
+				if (!FAILED(hr) && pTex)
+				{
+					pTex->GetDesc(&desc);
+					LogDebug("Created spatial labs logo - width - %i, height - %i \n", desc.Width, desc.Height);
+					pTex->Release();
+				}
+			}*/
+			pRes->Release();
+		}
+		else {
+			LogDebug("Failed to create spatial labs logo - %i,  pngSize - %i \n", hr, pngSize);
+			mSpatialLabsLogo = nullptr;
+		}
+	}
+	coord_x_offset = 0.0f;
+	LayoutEye("TruGameLeft");
+	coord_x_offset = mOutputDimensions.x;
+	LayoutEye("TruGameRight");
+}
+void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow)
 {
 	char osdString[maxstring];
 	ImVec2 strSize;
@@ -84,16 +102,13 @@ void OverlayIMGUITruGame::LayoutOverlay()
 		y += strSize.y;
 
 		DrawShaderInfoLines<OverlayIMGUI>(&y);
-	}	
+	}
 	if (G->show_stereo_params)
 	{
 		ImGui::PopStyleColor();
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 8.0f);
 		ImGui::PushStyleColor(ImGuiCol_Border, ImGui::Colors::TruGameLightBlue.Value);
-		if (coord_x_offset == 0.0f)
-			ImGui::Begin("StereoParamsLeft", reinterpret_cast<bool*>(true), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
-		else
-			ImGui::Begin("StereoParamsRight", reinterpret_cast<bool*>(true), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
+		ImGui::Begin(truGameWindow.c_str(), reinterpret_cast<bool*>(true), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
 
 		float y = 50.0f;
 
@@ -101,7 +116,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 
 		ImGui::GetWindowDrawList()->AddRectFilled(OffsetCoords(ImVec2(50.0f, 50.0f)), OffsetCoords(ImVec2(646.0f, 196.0f)), IM_COL32_WHITE);
 		ImGui::GetWindowDrawList()->AddImage((void*)mSpatialLabsLogo, OffsetCoords(ImVec2(50.0f, 50.0f)), OffsetCoords(ImVec2(646.0f, 196.0f)));// , ImVec2(0, 0), ImVec2(1, 1), ImColor(1, 1, 1, 1));
-		
+
 		strSize = mFont->CalcTextSizeA(mFontTruGames->FontSize / scale, FLT_MAX, 0.0f, "TruGames");
 		textPosition = ImVec2(50.0f + ((600.0f - strSize.x) / 2), 196.0f + ((196.0f - 50.0f) - strSize.y) / 2);
 		ImGui::GetWindowDrawList()->AddText(mFontTruGames.get(), mFontTruGames->FontSize, OffsetCoords(textPosition), ImGui::Colors::TruGameLightBlue, "TruGame");
@@ -112,7 +127,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 			ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(100.0f, y)), ImGui::Colors::TruGameLightGrey, "3D Mode: [ON]");
 		else
 			ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(100.0f, y)), ImGui::Colors::TruGameLightGrey, "3D Mode: [OFF]");
-		
+
 		y += 62.0f;
 		strSize = mFont->CalcTextSizeA(mFontStereoParams->FontSize / scale, FLT_MAX, 0.0f, "CTRL + T");
 		ImVec2 circleCenter = ImVec2(125.0f, y + (strSize.y / 2));
@@ -131,7 +146,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 
 		ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(100.0f, y)), ImGui::Colors::TruGameLightGrey, osdString);
 		y += 62.0f;
-		strSize = mFont->CalcTextSizeA(mFontStereoParams->FontSize  / scale, FLT_MAX, 0.0f, "CTRL + F3/F4");
+		strSize = mFont->CalcTextSizeA(mFontStereoParams->FontSize / scale, FLT_MAX, 0.0f, "CTRL + F3/F4");
 		circleCenter = ImVec2(125.0f, y + (strSize.y / 2));
 		ImGui::GetWindowDrawList()->AddCircleFilled(OffsetCoords(circleCenter), 10.0f, ImGui::Colors::TruGameLightBlue);
 		ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(200.0f, y)), ImGui::Colors::TruGameLightGrey, "CTRL + F3/F4");
@@ -151,7 +166,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 		y += strSize.y + 100.0f;
 
 		ImGui::SetWindowSize(ScaleCoords(ImVec2(600, y - 50.0f)), ImGuiCond_Always);
-		
+
 		ImGui::End();
 		ImGui::PopStyleVar();
 		ImGui::PopStyleColor();
@@ -168,13 +183,6 @@ void OverlayIMGUITruGame::LayoutOverlay()
 
 	if (Profiling::mode != Profiling::Mode::NONE)
 		DrawProfiling(&y);
-
-	if (coord_x_offset == 0.0f)
-	{
-		coord_x_offset = mOutputDimensions.x;
-		OverlayIMGUITruGame::LayoutOverlay();
-		coord_x_offset = 0.0f;
-	}
 }
 void OverlayIMGUITruGame::DrawFPS(float *y)
 {
@@ -215,18 +223,29 @@ ImVec2 OverlayIMGUITruGame::OffsetCoords(ImVec2 pos)
 {
 	return ImVec2(ceil(coord_x_offset + (pos.x * scale)), ceil(pos.y * scale));
 }
-void OverlayIMGUITruGame::CreateFonts()
+void OverlayIMGUITruGame::CreateDeviceObjects()
 {
-	if (mFont)
+	if (mFont) {
 		mFont.release();
-	if (mFontNotifications)
+		mFont = nullptr;
+	}
+	if (mFontNotifications) {
 		mFontNotifications.release();
-	if (mFontProfiling)
+		mFontNotifications = nullptr;
+	}
+	if (mFontProfiling) {
 		mFontProfiling.release();
-	if (mFontTruGames)
+		mFontProfiling = nullptr;
+	}
+	if (mFontTruGames) {
 		mFontTruGames.release();
-	if (mFontStereoParams)
+		mFontTruGames = nullptr;
+	}
+	if (mFontStereoParams) {
 		mFontStereoParams.release();
+		mFontStereoParams = nullptr;
+	}
+
 	ImGuiIO& io = ImGui::GetIO();
 	HMODULE handle = NULL;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
