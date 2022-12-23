@@ -152,11 +152,15 @@ void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow)
 		ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(200.0f, y)), ImGui::Colors::TruGameLightGrey, "CTRL + F3/F4");
 
 		y += 75.0f;
-		if (G->dm_auto_convergence > 0)
-			sprintf_s(osdString, maxstring, "Popout: [%.0f%%]", (max((G->dm_popout_bias - G->popout_ac_bias_min), 0.0f) / G->popout_ac_bias_step));
-		else
-			sprintf_s(osdString, maxstring, "Popout: [%.0f%%]", (max((G->dm_convergence - G->popout_conv_min), 0.0f) / G->popout_conv_step));
-
+		if (G->popout_override >= 0.0f)
+			sprintf_s(osdString, maxstring, "Popout: [%.0f%%]", G->popout_override);
+		else {
+			if (G->dm_auto_convergence > 0)
+				sprintf_s(osdString, maxstring, "Popout: [%.0f%%]", (max((G->dm_popout_bias - G->popout_ac_bias_min), 0.0f) / G->popout_ac_bias_step));
+			else
+				sprintf_s(osdString, maxstring, "Popout: [%.0f%%]", (max((G->dm_convergence - G->popout_conv_min), 0.0f) / G->popout_conv_step));
+		}
+		
 		ImGui::GetWindowDrawList()->AddText(mFontStereoParams.get(), mFontStereoParams->FontSize, OffsetCoords(ImVec2(100.0f, y)), ImGui::Colors::TruGameLightGrey, osdString);
 		y += 62.0f;
 		strSize = mFont->CalcTextSizeA(mFontStereoParams->FontSize / scale, FLT_MAX, 0.0f, "CTRL + F5/F6");

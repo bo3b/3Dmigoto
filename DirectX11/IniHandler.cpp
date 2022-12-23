@@ -4661,6 +4661,8 @@ void LoadConfigFile()
 	GetIniFloatGlobal(L"Stereo", L"popout_conv_max", 10.2f, NULL, &G->popout_conv_max);
 	GetIniFloatGlobal(L"Stereo", L"popout_conv_scale", -1.0f, NULL, &G->popout_conv_scale);
 
+	GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
+
 	G->dm_convergence_persisted = G->dm_convergence;
 	G->dm_separation_persisted = G->dm_separation;
 	G->dm_prev_convergence = G->dm_convergence;

@@ -714,6 +714,8 @@ struct Globals
 	float popout_ac_bias_min;
 	float popout_ac_bias_max;
 	float popout_ac_bias_step;
+
+	float popout_override;
 	
 	bool dm_stereo_enabled;
 	float dm_convergence;
@@ -1082,6 +1084,7 @@ struct Globals
 			, epic_games_overlay(-1)
 			, overlay(0)
 			, wndproc_bypass_ini_keys(true)
+			, popout_override(-1.0f)
 //			, dm_patch_geometry_shaders(true)
 			//, dm_game_3dvision_fix_stereo_param_hash(0)
 		//dm_auto_scissor_always_defer_create(true)
