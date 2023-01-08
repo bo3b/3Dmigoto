@@ -244,8 +244,9 @@ STDMETHODIMP_(ULONG) HackerBuffer::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerBuffer::Release(THIS)
 {
+	INT _geo11Ref = geo11Ref;
 	ULONG ref = mOrigBuffer->Release();
-	INT adjusted = (INT)ref - geo11Ref;
+	INT adjusted = (INT)ref - _geo11Ref;
 	//if (ref == 0 && geo11Ref == 0)
 		//Delete();
 	return adjusted >= 0 ? (ULONG)adjusted : 0;
