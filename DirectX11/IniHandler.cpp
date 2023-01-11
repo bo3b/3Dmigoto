@@ -24,6 +24,9 @@
 #include "shellscalingapi.h"
 
 #include <filesystem>
+#include "D3D11Wrapper.h"
+
+#include "ThreadPool.h"
 
 #define INI_FILENAME L"d3dx.ini"
 #define INI_FILENAME_DM L"d3dxdm.ini"
@@ -583,8 +586,8 @@ static void ParseIniStream(istream *stream, const wstring *_ini_namespace)
 		wline = wstring(aline.begin(), aline.end());
 
 		// Strip preceding and trailing whitespace:
-		first = wline.find_first_not_of(L" \t");
-		last = wline.find_last_not_of(L" \t");
+		first = wline.find_first_not_of(L" \t\r\n");
+		last = wline.find_last_not_of(L" \t\r\n");
 
 		if (first == wline.npos)
 			continue;
@@ -769,7 +772,95 @@ static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patt
 
 	return false;
 }
+static bool matches_globbing_vector(const std::string* filename, vector<pcre2_code*>& patterns) {
+	pcre2_match_data* md;
+	int rc;
 
+	for (pcre2_code* regex : patterns) {
+		md = pcre2_match_data_create_from_pattern(regex, NULL);
+		rc = pcre2_match(regex, (PCRE2_SPTR)filename->c_str(), PCRE2_ZERO_TERMINATED, 0, 0, md, NULL);
+		pcre2_match_data_free(md);
+		if (rc > 0)
+			return true;
+	}
+
+	return false;
+}
+static void ParseIniFilesRecursive(const wstring& rel_path, vector<pcre2_code*>& exclude)
+{
+	std::wstring ini_namespace;
+	std::experimental::filesystem::path fs_rel_path = rel_path;
+	bool relPath = false;
+	for (auto it : G->GP.GPDecryptedFiles)
+	{
+		if (it.first.rfind(fs_rel_path.string(), 0) == 0)
+		{
+			relPath = true;
+			if (matches_globbing_vector(&it.first, exclude)) {
+				LogInfo("    Excluding \"%s\"\n", it.first.c_str());
+				continue;
+			}
+			if (!strcmp(it.first.c_str() + strlen(it.first.c_str()) - 4, ".ini")) {
+				ini_namespace = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(it.first);
+				LogInfo("    Processing \"%s\"\n", it.first.c_str());
+				istringstream f((const char*)it.second.data());
+				ParseIniStream(&f, &ini_namespace);
+			}
+			else {
+				LogDebug("    Not a directory or ini file: \"%s\"\n", it.first.c_str());
+			}
+		}
+	}
+	const Geo11::File* file = nullptr;
+	for (int i = 0; i < G->GP.GP->binary_files()->size(); i++)
+	{
+		file = G->GP.GP->binary_files()->Get(i);
+		if (file->name()->str().rfind(fs_rel_path.string(), 0) == 0)
+		{
+			relPath = true;
+			if (matches_globbing_vector(&file->name()->str(), exclude)) {
+				LogInfo("    Excluding \"%s\"\n", file->name()->c_str());
+				continue;
+			}
+			if (!strcmp(file->name()->c_str() + strlen(file->name()->c_str()) - 4, ".ini")) {
+				ini_namespace = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(file->name()->str());
+				LogInfo("    Processing \"%s\"\n", file->name()->c_str());
+				istringstream f((const char*)file->bytes()->data());
+				ParseIniStream(&f, &ini_namespace);
+			}
+			else {
+				LogDebug("    Not a directory or ini file: \"%s\"\n", file->name()->c_str());
+			}
+		}
+	}
+	/*if (G->GP.GPLocalSF)
+	{
+		const Geo11Local::File* local_file = nullptr;
+		for (int i = 0; i < G->GP.GPLocalSF->binary_files()->size(); i++)
+		{
+			local_file = G->GP.GPLocalSF->binary_files()->Get(i);
+			if (local_file->name()->str().rfind(fs_rel_path.string(), 0) == 0)
+			{
+				relPath = true;
+				if (matches_globbing_vector(&local_file->name()->str(), exclude)) {
+					LogInfo("    Excluding \"%s\"\n", local_file->name()->c_str());
+					continue;
+				}
+				if (!strcmp(local_file->name()->c_str() + strlen(local_file->name()->c_str()) - 4, ".ini")) {
+					ini_namespace = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(local_file->name()->str());
+					LogInfo("    Processing \"%s\"\n", local_file->name()->c_str());
+					istringstream f((const char*)local_file->bytes()->data());
+					ParseIniStream(&f, &ini_namespace);
+				}
+				else {
+					LogDebug("    Not a directory or ini file: \"%s\"\n", local_file->name()->c_str());
+				}
+			}
+		}
+	}*/
+	if (!relPath)
+		LogInfo("    Recursive include path \"%S\" not found\n", rel_path.c_str());
+}
 static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
 {
 	std::set<wstring, WStringInsensitiveLess> ini_files, directories;
@@ -1087,31 +1178,17 @@ int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, 
 }
 void GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, bool warn = true)
 {
-	//bool _found = false;
-	//bool* pFound = found;
-	//if (!pFound)
-	//	pFound = &_found;
 	*global = GetIniInt(section, key, def, found, warn);
-	//if (*pFound)
-//	{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobalType<int>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
 {
-	/*bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;*/
 	*global = GetIniInt(section, key, def, found);
-	//if (*pFound)
-	//{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariableType<int>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 //static void GetIniIntAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
 //{
@@ -1129,17 +1206,10 @@ static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float 
 //}
 static void GetIniIntAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
 {
-	//bool _found = false;
-	//bool* pFound = found;
-	//if (!pFound)
-	//	pFound = &_found;
 	*global = GetIniInt(section, key, def, found);
-	//if (*pFound)
-	//{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariableType<int>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 //static void GetIniIntAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, int* absolute)
 //{
@@ -1185,31 +1255,17 @@ bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *foun
 }
 static void GetIniBoolGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool warn = true)
 {
-	/*bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;*/
 	*global = GetIniBool(section, key, def, found, warn);
-	//if (*pFound)
-	//{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobal>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobalType<bool>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
 {
-	/*bool _found = false;
-	bool* pFound = found;
-	if (!pFound)
-		pFound = &_found;*/
 	*global = GetIniBool(section, key, def, found);
-	//if (*pFound)
-	//{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<AutoConvVariableType<bool>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 //static void GetIniBoolAutoConvScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
 //{
@@ -1227,17 +1283,10 @@ static void GetIniBoolAutoConv(const wchar_t* section, const wchar_t* key, float
 //}
 static void GetIniBoolAutoHud(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global)
 {
-	//bool _found = false;
-	//bool* pFound = found;
-	//if (!pFound)
-	//	pFound = &_found;
 	*global = GetIniBool(section, key, def, found);
-	//if (*pFound)
-	//{
-		if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariable>(key, (float*)global, VariableFlags::GLOBAL)).second) {
-			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-		}
-	//}
+	if (!command_list_ini_globals.emplace(key, std::make_unique<AutoHudVariableType<bool>>(key, global, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+	}
 }
 //static void GetIniBoolAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, bool* global, bool* absolute)
 //{
@@ -1463,7 +1512,7 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 	else
 		G->user_config = rel_path;
 }
-static void ParseIncludedIniFiles(std::wstring ini_namespace)
+static void ParseIncludedIniFiles(std::wstring ini_namespace, wchar_t *migoto_path)
 {
 	IniSections include_sections;
 	IniSections::iterator lower, upper, i;
@@ -1473,16 +1522,8 @@ static void ParseIncludedIniFiles(std::wstring ini_namespace)
 	wstring* key, * val;
 	std::unordered_set<wstring> seen;
 	wstring namespace_path, rel_path, ini_path;
-	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
 	DWORD attrib;
-
-	GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
-	wcsrchr(migoto_path, L'\\')[1] = 0;
-
-	// Grab the user_config path before the below code removes it from the
-	// ini_sections data structure:
-	GetUserConfigPath(migoto_path);
 
 	std::wstring _include = L"Include";
 	if (ini_namespace != L"")
@@ -1528,11 +1569,39 @@ static void ParseIncludedIniFiles(std::wstring ini_namespace)
 				seen.insert(rel_path);
 
 				if (!wcscmp(key->c_str(), L"include")) {
-					ini_path = wstring(migoto_path) + rel_path;
-					ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
+					if (G->GP.GP && G->GP.GPShaderFixesDM)
+					{
+						std::experimental::filesystem::path fs_rel_path = rel_path;
+						auto it = G->GP.GPDecryptedFiles.find(fs_rel_path.string());
+						if (it != G->GP.GPDecryptedFiles.end())
+						{
+							istringstream f((const char*)it->second.data());
+							ParseIniStream(&f, &rel_path);
+						}
+						else
+						{
+							const Geo11::File* file = G->GP.GP->binary_files()->LookupByKey(fs_rel_path.string().c_str());
+							if (file)
+							{
+								istringstream f((const char*)file->bytes()->data());
+								ParseIniStream(&f, &rel_path);
+							}
+						}
+					}
+					else {
+						ini_path = wstring(migoto_path) + rel_path;
+						ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
+					}
 				}
 				else if (!wcscmp(key->c_str(), L"include_recursive")) {
-					ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+					if (G->GP.GP && G->GP.GPShaderFixesDM)
+					{
+						ParseIniFilesRecursive(rel_path, exclude);
+					}
+					else
+					{
+						ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+					}
 				}
 				else if (!wcscmp(key->c_str(), L"exclude_recursive")) {
 					// Handled above
@@ -1995,18 +2064,55 @@ static void ParseResourceSections()
 			// first, then try relative to the 3DMigoto directory:
 			get_namespaced_section_path(i->first.c_str(), &namespace_path);
 			found = false;
-			if (!namespace_path.empty()) {
-				GetModuleFileName(migoto_handle, path, MAX_PATH);
-				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, namespace_path.c_str());
-				wcscat(path, setting);
-				if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES)
+
+			if (G->GP.GP && G->GP.GP->binary_files())
+			{
+				std::experimental::filesystem::path _namespace_path, _filename;
+				std::wstring file;
+				_filename = setting;
+				if (!_filename.empty())
+					file = _filename.filename().wstring();
+				else
+					file = setting;
+
+				_namespace_path = namespace_path.c_str();
+				if (!_namespace_path.empty())
+					_namespace_path += file.c_str();
+				else
+					_namespace_path = setting;
+
+				wcscpy(path, _namespace_path.c_str());
+				custom_resource->filename = path;
+				custom_resource->file = G->GP.GP->binary_files()->LookupByKey(_namespace_path.string().c_str());
+				if (custom_resource->file)
 					found = true;
 			}
-			if (!found) {
-				GetModuleFileName(migoto_handle, path, MAX_PATH);
-				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, setting);
+			else {
+				if (!namespace_path.empty()) {
+					if (G->BASE_PATH_OVERRIDE[0] != 0)
+					{
+						wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+					}
+					else {
+						GetModuleFileName(migoto_handle, path, MAX_PATH);
+						wcsrchr(path, L'\\')[1] = 0;
+					}
+					wcscat(path, namespace_path.c_str());
+					wcscat(path, setting);
+					if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES)
+						found = true;
+				}
+				if (!found) {
+					if (G->BASE_PATH_OVERRIDE[0] != 0)
+					{
+						wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+					}
+					else {
+						GetModuleFileName(migoto_handle, path, MAX_PATH);
+						wcsrchr(path, L'\\')[1] = 0;
+					}
+					wcscat(path, setting);
+				}
 			}
 			custom_resource->filename = path;
 		}
@@ -4105,67 +4211,24 @@ static void ParseCustomShaderSections()
 		}
 
 		get_namespaced_section_path(i->first.c_str(), &namespace_path);
-		std::experimental::filesystem::path shaderPathDM = (G->SHADER_PATH_DM);
 		if (GetIniString(shader_id->c_str(), L"vs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('v', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->vs_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->vs_filename = filePath.filename().c_str();
-			}
 		}
 		if (GetIniString(shader_id->c_str(), L"hs", 0, setting, MAX_PATH))
 		{
 			failed |= custom_shader->compile('h', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->hs_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->hs_filename = filePath.filename().c_str();
-			}
 		}
 		if (GetIniString(shader_id->c_str(), L"ds", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('d', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->ds_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->ds_filename = filePath.filename().c_str();
-			}
 		}
 		if (GetIniString(shader_id->c_str(), L"gs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('g', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->gs_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->gs_filename = filePath.filename().c_str();
-			}
 		}
 		if (GetIniString(shader_id->c_str(), L"ps", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('p', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->ps_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->ps_filename = filePath.filename().c_str();
-			}
 		}
 		if (GetIniString(shader_id->c_str(), L"cs", 0, setting, MAX_PATH)) {
 			failed |= custom_shader->compile('c', setting, shader_id, &namespace_path);
-			if (!failed)
-			{
-				if (shaderPathDM.filename().append(L"\\") != namespace_path)
-					custom_shader->cs_patch = true;
-				std::experimental::filesystem::path filePath = setting;
-				custom_shader->cs_filename = filePath.filename().c_str();
-			}
 		}
 
 		if (failed) {
@@ -4341,7 +4404,7 @@ static void ForceFullScreen(HackerDevice *device, void *private_data)
 	swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 }
 
-static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
+void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 {
 	wchar_t exe_ini_path[MAX_PATH];
 	DWORD attrib;
@@ -4414,45 +4477,77 @@ void ParseAspectRatios()
 		}
 	}
 }
-void LoadConfigFile()
+void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 {
-	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
 	wchar_t iniFileDM[MAX_PATH];
-	G->gInitialized = true;
-
-	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
-		DoubleBeepExit();
-	wcsrchr(iniFile, L'\\')[1] = 0;
-	wcscpy(logFilename, iniFile);
-	wcscat(iniFile, INI_FILENAME);
-	wcscat(logFilename, L"d3d11_log.txt");
-	warn_of_conflicting_d3dx(iniFile);
-
-	// Log all settings that are _enabled_, in order, 
-	// so that there is no question what settings we are using.
-
-	// [Logging]
-	// Not using the helper function for this one since logging isn't enabled yet
-	if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+	wstring iniOverrideNameSpace;
+	if (G->GP.GP && G->GP.GP->d3dx() && G->GP.GPDecryptedD3DXini.size())
 	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
-		LogInfo("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+		ini_sections.clear();
+		istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
+		ParseIniStream(&f, nullptr);
 
-		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
-		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(NULL, exe_path, MAX_PATH);
-		LogInfo("Game path: %S\n"
-			"3DMigoto path: %S\n\n",
-			exe_path, our_path);
+		DWORD attrib = GetFileAttributes(iniFile);
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			// Log all settings that are _enabled_, in order, 
+			// so that there is no question what settings we are using.
 
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			// [Logging]
+			// Not using the helper function for this one since logging isn't enabled yet
+			if (GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile))
+			{
+				if (!LogFile)
+					LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+				LogInfo("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+				wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+				GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+				GetModuleFileName(NULL, exe_path, MAX_PATH);
+				LogInfo("Game path: %S\n"
+					"3DMigoto path: %S\n\n",
+					exe_path, our_path);
+
+				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			}
+			LogInfo("[Logging]\n");
+			LogInfo("  calls=1\n");
+			iniOverrideNameSpace = L"IniFileOverride";
+			ParseNamespacedIniFile(iniFile, &iniOverrideNameSpace);
+		}
 	}
-	LogInfo("[Logging]\n");
-	LogInfo("  calls=1\n");
+	else
+	{
+		DWORD attrib = GetFileAttributes(iniFile);
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			// Log all settings that are _enabled_, in order, 
+			// so that there is no question what settings we are using.
 
-	ParseIniFile(iniFile);
+			// [Logging]
+			// Not using the helper function for this one since logging isn't enabled yet
+			if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+			{
+				if (!LogFile)
+					LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+				LogInfo("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+				wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+				GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+				GetModuleFileName(NULL, exe_path, MAX_PATH);
+				LogInfo("Game path: %S\n"
+					"3DMigoto path: %S\n\n",
+					exe_path, our_path);
+
+				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			}
+			LogInfo("[Logging]\n");
+			LogInfo("  calls=1\n");
+
+			ParseIniFile(iniFile);
+		}
+	}
 	InsertBuiltInIniSections();
 
 	G->gLogInput = GetIniBool(L"Logging", L"input", false, NULL);
@@ -4497,29 +4592,101 @@ void LoadConfigFile()
 	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
 		enable_lock_dependency_checks();
 
+	wchar_t migoto_path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(migoto_path, G->BASE_PATH_OVERRIDE);
+	}
+	else {
+		GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
+		wcsrchr(migoto_path, L'\\')[1] = 0;
+	}
+
+	// Grab the user_config path before the below code removes it from the
+	// ini_sections data structure:
+	GetUserConfigPath(migoto_path);
+
 	// [Include]
-	ParseIncludedIniFiles(L"");
+	ParseIncludedIniFiles(L"", migoto_path);
+	if (iniOverrideNameSpace.size())
+		ParseIncludedIniFiles(iniOverrideNameSpace.c_str(), migoto_path);
 
 	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
 	if (G->gForceStereo == 2)
 	{
-		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
-		wcsrchr(iniFileDM, L'\\')[1] = 0;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(iniFileDM, G->BASE_PATH_OVERRIDE);
+		}
+		else {
+			GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+			wcsrchr(iniFileDM, L'\\')[1] = 0;
+		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
-		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
-		if (f) {
+
+		if (G->GP.GP && G->GP.GP->d3dxdm() && G->GP.GPDecryptedD3DXDMini.size())
+		{
 			wstring dmNameSpace = L"DirectMode";
+			istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
 			ParseIniStream(&f, &dmNameSpace);
-			ParseIncludedIniFiles(L"DirectMode");
+			ParseIncludedIniFiles(L"DirectMode", migoto_path);
+
+			DWORD attrib = GetFileAttributes(iniFileDM);
+			if (attrib != INVALID_FILE_ATTRIBUTES)
+			{
+				ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+				if (f) {
+					wstring dmNameSpaceOverride = L"DirectModeOverride";
+					ParseIniStream(&f, &dmNameSpace);
+					ParseIncludedIniFiles(L"DirectModeOverride", migoto_path);
+				}
+			}
+		}
+		else {
+			DWORD attrib = GetFileAttributes(iniFileDM);
+			if (attrib != INVALID_FILE_ATTRIBUTES)
+			{
+				ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+				if (f) {
+					wstring dmNameSpace = L"DirectMode";
+					ParseIniStream(&f, &dmNameSpace);
+					ParseIncludedIniFiles(L"DirectMode", migoto_path);
+				}
+			}
 		}
 	}
 
 	// User config is loaded very last to allow it to override all other
 	// ini files.
-	DWORD attrib = GetFileAttributes(G->user_config.c_str());
-	if (attrib != INVALID_FILE_ATTRIBUTES)
-		ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
+	if (G->GP.GP)
+	{
+		if (G->GP.GPLocalUC && G->GP.GPLocalUC->d3dx_user())
+		{
+			istringstream f((const char*)G->GP.GPLocalUC->d3dx_user()->data());
+			ParseIniStream(&f, &G->user_config);
 
+			wstring ucOverrideNameSpace = G->user_config + L"Override";
+			DWORD attrib = GetFileAttributes(G->user_config.c_str());
+			if (attrib != INVALID_FILE_ATTRIBUTES)
+				ParseNamespacedIniFile(G->user_config.c_str(), &ucOverrideNameSpace);
+
+		}else if (G->GP.GP->d3dx_user())
+		{
+			istringstream f((const char*)G->GP.GP->d3dx_user()->data());
+			ParseIniStream(&f, &G->user_config);
+
+			wstring ucOverrideNameSpace = G->user_config + L"Override";
+			DWORD attrib = GetFileAttributes(G->user_config.c_str());
+			if (attrib != INVALID_FILE_ATTRIBUTES)
+				ParseNamespacedIniFile(G->user_config.c_str(), &ucOverrideNameSpace);
+		}
+	}
+	else {
+		DWORD attrib = GetFileAttributes(G->user_config.c_str());
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+			ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
+	}
+	
 	// [System]
 	LogInfo("[System]\n");
 	GetIniStringAndLog(L"System", L"proxy_d3d11", 0, G->CHAIN_DLL_PATH, MAX_PATH);	
@@ -4540,6 +4707,8 @@ void LoadConfigFile()
 	G->enable_platform_update = GetIniInt(L"System", L"allow_platform_update", 0, NULL);
 	// TODO: Enable this by default if wider testing goes well:
 	G->check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
+
+	G->serialize_fix_package = GetIniBool(L"System", L"serialize_fix_package", false, NULL);
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
@@ -4671,7 +4840,19 @@ void LoadConfigFile()
 	G->dm_hud_detection_stencil_tex = G->dm_hud_detection > 0;
 	if (G->dm_hud_detection_stencil_tex)
 		GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_stencil_tex", true, NULL, &G->dm_hud_detection_stencil_tex);
-	GetIniIntGlobal(L"Stereo", L"dm_auto_convergence", 0, NULL, (int*)&G->dm_auto_convergence);
+	G->dm_auto_convergence = GetIniInt(L"Stereo", L"dm_auto_convergence", 0, NULL);
+	if (G->dm_auto_convergence == 0)
+	{
+		if (!command_list_ini_globals.emplace(L"dm_auto_convergence", std::make_unique<IniGlobalTypeReadOnly<unsigned int>>(L"dm_auto_convergence", &G->dm_auto_convergence, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", L"dm_auto_convergence");
+		}
+	}
+	else
+	{
+		if (!command_list_ini_globals.emplace(L"dm_auto_convergence", std::make_unique<IniGlobalType<unsigned int>>(L"dm_auto_convergence", &G->dm_auto_convergence, VariableFlags::GLOBAL)).second) {
+			IniWarning("WARNING: Failed to insert ini global variable - %S\n", L"dm_auto_convergence");
+		}
+	}
 
 	GetIniFloatGlobal(L"Stereo", L"dm_static_hud_depth", 0.2f, NULL, &G->dm_static_hud_depth);
 	G->dm_auto_hud_depth = G->dm_hud_detection > 0;
@@ -4760,17 +4941,27 @@ void LoadConfigFile()
 
 	if (GetIniStringAndLog(L"Rendering", L"override_directory_dm", 0, G->SHADER_PATH_DM, MAX_PATH))
 	{
+		wcscpy(G->SHADERFIXESDM_SUFFIX, G->SHADER_PATH_DM);
 		while (G->SHADER_PATH_DM[wcslen(G->SHADER_PATH_DM) - 1] == L' ')
 			G->SHADER_PATH_DM[wcslen(G->SHADER_PATH_DM) - 1] = 0;
 		if (G->SHADER_PATH_DM[1] != ':' && G->SHADER_PATH_DM[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->SHADER_PATH_DM);
 			wcscpy(G->SHADER_PATH_DM, setting);
 		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_PATH_DM);
+		if (!G->GP.GP || !G->GP.GPShaderFixesDM)
+		{
+			// Create directory?
+			CreateDirectoryEnsuringAccess(G->SHADER_PATH_DM);
+		}
 	}
 
 	if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_failure_path", 0, G->DM_AUTO_PATCH_FAILURE_PATH, MAX_PATH))
@@ -4779,13 +4970,19 @@ void LoadConfigFile()
 			G->DM_AUTO_PATCH_FAILURE_PATH[wcslen(G->DM_AUTO_PATCH_FAILURE_PATH) - 1] = 0;
 		if (G->DM_AUTO_PATCH_FAILURE_PATH[1] != ':' && G->DM_AUTO_PATCH_FAILURE_PATH[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->DM_AUTO_PATCH_FAILURE_PATH);
 			wcscpy(G->DM_AUTO_PATCH_FAILURE_PATH, setting);
 		}
 		// Create directory?
-		CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_FAILURE_PATH);
+		//CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_FAILURE_PATH);
 	}
 
 	if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_path", 0, G->DM_AUTO_PATCH_CACHE_PATH, MAX_PATH))
@@ -4794,8 +4991,14 @@ void LoadConfigFile()
 			G->DM_AUTO_PATCH_CACHE_PATH[wcslen(G->DM_AUTO_PATCH_CACHE_PATH) - 1] = 0;
 		if (G->DM_AUTO_PATCH_CACHE_PATH[1] != ':' && G->DM_AUTO_PATCH_CACHE_PATH[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->DM_AUTO_PATCH_CACHE_PATH);
 			wcscpy(G->DM_AUTO_PATCH_CACHE_PATH, setting);
 
@@ -4813,72 +5016,102 @@ void LoadConfigFile()
 			{
 				wcscat(autoScissor, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH);
 				wcscpy(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH, autoScissor);
-				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH);
+				//CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH);
 			}
 			if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_auto_scissor_deferred_path", 0, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH, MAX_PATH))
 			{
 				wcscat(autoScissorDeferred, G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH);
 				wcscpy(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH, autoScissorDeferred);
-				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH);
+				//CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_DEFERRED_PATH);
 			}
 			if (GetIniStringAndLog(L"Rendering", L"dm_auto_patch_cache_hud_path", 0, G->DM_AUTO_PATCH_CACHE_HUD_PATH, MAX_PATH))
 			{
 				wcscat(hud, G->DM_AUTO_PATCH_CACHE_HUD_PATH);
 				wcscpy(G->DM_AUTO_PATCH_CACHE_HUD_PATH, hud);
-				CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_HUD_PATH);
+				//CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_HUD_PATH);
 			}
 			if (GetIniStringAndLog(L"Rendering", L"dm_shader_reflection_cache_path", 0, G->DM_SHADER_REFLECTION_CACHE_PATH, MAX_PATH))
 			{
 				wcscat(shaderReflection, G->DM_SHADER_REFLECTION_CACHE_PATH);
 				wcscpy(G->DM_SHADER_REFLECTION_CACHE_PATH, shaderReflection);
-				CreateDirectoryEnsuringAccess(G->DM_SHADER_REFLECTION_CACHE_PATH);
+				//CreateDirectoryEnsuringAccess(G->DM_SHADER_REFLECTION_CACHE_PATH);
 			}
 		}
 		// Create directory?
-		CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_PATH);
+		//CreateDirectoryEnsuringAccess(G->DM_AUTO_PATCH_CACHE_PATH);
 	}
 
 	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->SHADER_PATH, MAX_PATH))
 	{
+		wcscpy(G->SHADERFIXES_SUFFIX, G->SHADER_PATH);
 		while (G->SHADER_PATH[wcslen(G->SHADER_PATH) - 1] == L' ')
 			G->SHADER_PATH[wcslen(G->SHADER_PATH) - 1] = 0;
 		if (G->SHADER_PATH[1] != ':' && G->SHADER_PATH[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->SHADER_PATH);
 			wcscpy(G->SHADER_PATH, setting);
 		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_PATH);
+		if (!G->GP.GP || !G->GP.GPShaderFixes)
+		{
+			// Create directory?
+			CreateDirectoryEnsuringAccess(G->SHADER_PATH);
+		}
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory_dm", 0, G->SHADER_CACHE_PATH_DM, MAX_PATH))
 	{
+		wcscpy(G->SHADERCACHEDM_SUFFIX, G->SHADER_CACHE_PATH_DM);
 		while (G->SHADER_CACHE_PATH_DM[wcslen(G->SHADER_CACHE_PATH_DM) - 1] == L' ')
 			G->SHADER_CACHE_PATH_DM[wcslen(G->SHADER_CACHE_PATH_DM) - 1] = 0;
 		if (G->SHADER_CACHE_PATH_DM[1] != ':' && G->SHADER_CACHE_PATH_DM[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->SHADER_CACHE_PATH_DM);
 			wcscpy(G->SHADER_CACHE_PATH_DM, setting);
 		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH_DM);
+		if (!G->GP.GP || !G->GP.GPShaderCacheDM)
+		{
+			// Create directory?
+			CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH_DM);
+		}
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->SHADER_CACHE_PATH, MAX_PATH))
 	{
+		wcscpy(G->SHADERCACHE_SUFFIX, G->SHADER_CACHE_PATH);
 		while (G->SHADER_CACHE_PATH[wcslen(G->SHADER_CACHE_PATH) - 1] == L' ')
 			G->SHADER_CACHE_PATH[wcslen(G->SHADER_CACHE_PATH) - 1] = 0;
 		if (G->SHADER_CACHE_PATH[1] != ':' && G->SHADER_CACHE_PATH[0] != '\\')
 		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(setting, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, setting, MAX_PATH);
+				wcsrchr(setting, L'\\')[1] = 0;
+			}
 			wcscat(setting, G->SHADER_CACHE_PATH);
 			wcscpy(G->SHADER_CACHE_PATH, setting);
 		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH);
+		if (!G->GP.GP)
+		{
+			// Create directory?
+			CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH);
+		}
 	}
 
 	G->CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
@@ -5024,6 +5257,11 @@ void LoadConfigFile()
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
 		G->decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
 
+	if (!gp && G->serialize_fix_package)
+	{
+		CreateGameProfile();
+	}
+
 	// [Hunting]
 	ParseHuntingSection();
 
@@ -5126,20 +5364,30 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 	wcscpy(logFilename, iniFile);
 	wcscat(iniFile, INI_FILENAME);
 	wcscat(logFilename, L"d3d11_profile_log.txt");
-
-	// [Logging]
-	// Not using the helper function for this one since logging isn't enabled yet
-	if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+	if (G->GP.GP && G->GP.GP->d3dx() && G->GP.GPDecryptedD3DXini.size())
 	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
-		LogInfo("\n3DMigoto profile helper starting init - v %s - %s\n\n", VER_FILE_VERSION_STR, LogTime().c_str());
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+		ini_sections.clear();
+		istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
+		ParseIniStream(&f, nullptr);
 	}
-	LogInfo("[Logging]\n");
-	LogInfo("  calls=1\n");
 
-	ParseIniFile(iniFile);
+	DWORD attrib = GetFileAttributes(iniFile);
+	if (attrib != INVALID_FILE_ATTRIBUTES)
+	{
+		// [Logging]
+		// Not using the helper function for this one since logging isn't enabled yet
+		if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+		{
+			if (!LogFile)
+				LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+			LogInfo("\n3DMigoto profile helper starting init - v %s - %s\n\n", VER_FILE_VERSION_STR, LogTime().c_str());
+			LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+		}
+		LogInfo("[Logging]\n");
+		LogInfo("  calls=1\n");
+
+		ParseIniFile(iniFile);
+	}
 
 	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
 
@@ -5153,13 +5401,30 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
 	if (G->gForceStereo == 2)
 	{
-		GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
-		wcsrchr(iniFileDM, L'\\')[1] = 0;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(iniFileDM, G->BASE_PATH_OVERRIDE);
+		}
+		else {
+			GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+			wcsrchr(iniFileDM, L'\\')[1] = 0;
+		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
-		ifstream f(iniFileDM, ios::in, _SH_DENYNO);
-		if (f) {
+
+		if (G->GP.GP && G->GP.GP->d3dxdm() && G->GP.GPDecryptedD3DXDMini.size())
+		{
 			wstring dmNameSpace = L"DirectMode";
+			istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
 			ParseIniStream(&f, &dmNameSpace);
+		}
+		DWORD attrib = GetFileAttributes(iniFileDM);
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+			if (f) {
+				wstring dmNameSpace = L"DirectMode";
+				ParseIniStream(&f, &dmNameSpace);
+			}
 		}
 		bool found     = false;
 		G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
@@ -5171,7 +5436,312 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 
 	LogInfo("\n");
 }
+static bool WaitForAsyncRegex()
+{
+	bool ret = false;
+	EnterCriticalSection(&G->shader_regex_cs);
+	if (G->vs_regex_in_process.size() > 0)
+		ret = true;
+	else if (G->ps_regex_in_process.size() > 0)
+		ret = true;
+	else if (G->ds_regex_in_process.size() > 0)
+		ret = true;
+	else if (G->hs_regex_in_process.size() > 0)
+		ret = true;
+	else if (G->gs_regex_in_process.size() > 0)
+		ret = true;
+	else if (G->cs_regex_in_process.size() > 0)
+		ret = true;
+	LeaveCriticalSection(&G->shader_regex_cs);
+	return ret;
+}
+void SaveConfig()
+{
+	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
+	G->mCreateShaderCv.wait(lck, std::bind(&FinishedCreatingShaders));
+	lck.unlock();
 
+	if (WaitForAsyncRegex())
+	{
+		if (have_regex_async_pool())
+			get_regex_async_pool()->wait();
+
+	}
+
+	SavePersistentSettings();
+	if (G->GP.GP)
+	{
+		if (G->GP.GPShaderFixesDMDirty.load())
+		{
+			G->GP.builderLocalSF.Clear();
+			G->GP.GPShaderFixesDMDirty.store(false);
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> vs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> ps;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> ds;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> hs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> gs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderFix>> cs;
+			std::vector<flatbuffers::Offset<Geo11Local::File>> files;
+			if (G->GP.GPLocalSF)
+			{
+				for (int i = 0; i < G->GP.GPLocalSF->vs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->vs_shaders()->Get(i);
+					vs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->ps_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->ps_shaders()->Get(i);
+					ps.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->ds_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->ds_shaders()->Get(i);
+					ds.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->hs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->hs_shaders()->Get(i);
+					hs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->gs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->gs_shaders()->Get(i);
+					gs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->cs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderFix* fix = G->GP.GPLocalSF->cs_shaders()->Get(i);
+					cs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, fix->hash(), G->GP.builderLocalSF.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSF->binary_files()->size(); i++)
+				{
+					const Geo11Local::File* file = G->GP.GPLocalSF->binary_files()->Get(i);
+					files.emplace_back(Geo11Local::CreateFile(G->GP.builderLocalSF, G->GP.builderLocalSF.CreateString(file->name()), G->GP.builderLocalSF.CreateVector(file->bytes()->data(), file->bytes()->size())));
+				}
+			}
+
+			EnterCriticalSection(&G->GP.GPVSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPVSShaderFixes.GPShaderFixesDMNew))
+			{
+				vs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPVSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPPSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPPSShaderFixes.GPShaderFixesDMNew))
+			{
+				ps.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPPSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPDSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPDSShaderFixes.GPShaderFixesDMNew))
+			{
+				ds.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPDSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPHSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPHSShaderFixes.GPShaderFixesDMNew))
+			{
+				hs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPHSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPGSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPGSShaderFixes.GPShaderFixesDMNew))
+			{
+				gs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPGSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPCSShaderFixes.GPShaderFixesDMNewCS);
+			for (auto it : (*G->GP.GPCSShaderFixes.GPShaderFixesDMNew))
+			{
+				cs.emplace_back(Geo11Local::CreateShaderFix(G->GP.builderLocalSF, it.first, G->GP.builderLocalSF.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPCSShaderFixes.GPShaderFixesDMNewCS);
+			EnterCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+			for (auto it : (*G->GP.GPShaderFixesDMDirNew))
+			{
+				files.emplace_back(Geo11Local::CreateFile(G->GP.builderLocalSF, G->GP.builderLocalSF.CreateString(it.first), G->GP.builderLocalSF.CreateVector(it.second)));
+			}
+			LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+			flatbuffers::Offset<Geo11Local::ShaderFixes> sf = Geo11Local::CreateShaderFixes(G->GP.builderLocalSF, G->GP.builderLocalSF.CreateVectorOfSortedTables(vs.data(), vs.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(ps.data(), ps.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(ds.data(), ds.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(hs.data(), hs.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(gs.data(), gs.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(cs.data(), cs.size()), G->GP.builderLocalSF.CreateVectorOfSortedTables(files.data(), files.size()));
+			G->GP.builderLocalSF.Finish(sf);
+
+			wchar_t path[MAX_PATH];
+			FILE* fw;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+				wcscat(path, L"LocalSF.gp");
+			}
+			else {
+				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+				wcsrchr(path, L'\\')[1] = 0;
+				wcscat(path, L"LocalSF.gp");
+			}
+			wfopen_ensuring_access(&fw, path, L"wb");
+			if (fw)
+			{
+				LogInfoW(L"    storing fix package to %s\n", path);
+				fwrite((char*)G->GP.builderLocalSF.GetBufferPointer(), 1, G->GP.builderLocalSF.GetSize(), fw);
+				fclose(fw);
+			}
+			else
+			{
+				LogInfoW(L"    error storing fix package to %s\n", path);
+			}
+		}
+		if (G->GP.GPShaderCacheDMDirty.load())
+		{
+			G->GP.builderLocalSC.Clear();
+			G->GP.GPShaderCacheDMDirty.store(false);
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> vs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> ps;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> ds;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> hs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> gs;
+			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> cs;
+			if (G->GP.GPLocalSC)
+			{
+				for (int i = 0; i < G->GP.GPLocalSC->vs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->vs_shaders()->Get(i);
+					vs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSC->ps_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->ps_shaders()->Get(i);
+					ps.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSC->ds_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->ds_shaders()->Get(i);
+					ds.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSC->hs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->hs_shaders()->Get(i);
+					hs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSC->gs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->gs_shaders()->Get(i);
+					gs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPLocalSC->cs_shaders()->size(); i++)
+				{
+					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->cs_shaders()->Get(i);
+					cs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+			}
+			EnterCriticalSection(&G->GP.GPVSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPVSShaderCache.GPShaderCacheDMNew))
+			{
+				vs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPVSShaderCache.GPShaderCacheDMNewCS);
+			EnterCriticalSection(&G->GP.GPPSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPPSShaderCache.GPShaderCacheDMNew))
+			{
+				ps.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPPSShaderCache.GPShaderCacheDMNewCS);
+			EnterCriticalSection(&G->GP.GPDSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPDSShaderCache.GPShaderCacheDMNew))
+			{
+				ds.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPDSShaderCache.GPShaderCacheDMNewCS);
+			EnterCriticalSection(&G->GP.GPHSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPHSShaderCache.GPShaderCacheDMNew))
+			{
+				hs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPHSShaderCache.GPShaderCacheDMNewCS);
+			EnterCriticalSection(&G->GP.GPGSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPGSShaderCache.GPShaderCacheDMNew))
+			{
+				gs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPGSShaderCache.GPShaderCacheDMNewCS);
+			EnterCriticalSection(&G->GP.GPCSShaderCache.GPShaderCacheDMNewCS);
+			for (auto it : (*G->GP.GPCSShaderCache.GPShaderCacheDMNew))
+			{
+				cs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+			}
+			LeaveCriticalSection(&G->GP.GPCSShaderCache.GPShaderCacheDMNewCS);
+			flatbuffers::Offset<Geo11Local::ShaderCaches> sc = Geo11Local::CreateShaderCaches(G->GP.builderLocalSC, G->GP.builderLocalSC.CreateVectorOfSortedTables(vs.data(), vs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(ps.data(), ps.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(ds.data(), ds.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(hs.data(), hs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(gs.data(), gs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(cs.data(), cs.size()));
+			G->GP.builderLocalSC.Finish(sc);
+
+			wchar_t path[MAX_PATH];
+			FILE* fw;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+				wcscat(path, L"LocalSC.gp");
+
+			}
+			else {
+				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+				wcsrchr(path, L'\\')[1] = 0;
+				wcscat(path, L"LocalSC.gp");
+			}
+			wfopen_ensuring_access(&fw, path, L"wb");
+			if (fw)
+			{
+				LogInfoW(L"    storing fix package to %s\n", path);
+				fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
+				fclose(fw);
+			}
+			else
+			{
+				LogInfoW(L"    error storing fix package to %s\n", path);
+			}
+		}
+		if (G->GP.GPUserConfigDirty.load())
+		{
+			G->GP.builderLocalUC.Clear();
+			G->GP.GPUserConfigDirty.store(false);
+			flatbuffers::Offset<Geo11Local::UserConfig> uc = Geo11Local::CreateUserConfig(G->GP.builderLocalUC, G->GP.builderLocalUC.CreateVector((uint8_t*)G->GP.GPUserConfigNew.data(), G->GP.GPUserConfigNew.size()));
+			G->GP.builderLocalUC.Finish(uc);
+
+			wchar_t path[MAX_PATH];
+			FILE* fw;
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+				wcscat(path, L"LocalUC.gp");
+			}
+			else {
+				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+				wcsrchr(path, L'\\')[1] = 0;
+				wcscat(path, L"LocalUC.gp");
+			}
+			wfopen_ensuring_access(&fw, path, L"wb");
+			if (fw)
+			{
+				LogInfoW(L"    storing fix package to %s\n", path);
+				fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
+				fclose(fw);
+			}
+			else
+			{
+				LogInfoW(L"    error storing fix package to %s\n", path);
+			}
+		}
+	}
+	G->saving_config.store(false);
+}
+
+template<typename ... Args>
+std::string string_format(const std::string& format, Args ... args)
+{
+	int size_s = std::snprintf(nullptr, 0, format.c_str(), args ...) + 1; // Extra space for '\0'
+	if (size_s <= 0) { throw std::runtime_error("Error during formatting."); }
+	auto size = static_cast<size_t>(size_s);
+	std::unique_ptr<char[]> buf(new char[size]);
+	std::snprintf(buf.get(), size, format.c_str(), args ...);
+	return std::string(buf.get(), buf.get() + size - 1); // We don't want the '\0' inside
+}
 void SavePersistentSettings()
 {
 	FILE *f;
@@ -5182,7 +5752,31 @@ void SavePersistentSettings()
 
 	// TODO: Ability to update existing file rather than overwriting:
 	//wfopen_ensuring_access(&f, G->user_config.c_str(), L"r+");
-	//if (!f)
+	if (G->GP.GP)
+	{
+		LogInfo("Saving user settings to %S\n", G->user_config.c_str());
+
+		std::stringstream ss("[Constants]\n", ios_base::app | ios_base::out);
+
+		if (G->dm_separation_persist)
+			ss << string_format("pre persist separation = %.9g\n", G->dm_separation_persisted);
+
+		if (G->dm_convergence_persist)
+			ss << string_format("pre persist convergence = %.9g\n", G->dm_convergence_persisted);
+
+		for (auto global : persistent_ini_global_variables)
+			ss << string_format("pre persist %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
+
+		for (auto global : persistent_variables)
+			ss << string_format("%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
+
+		ss << '\0';
+
+		G->GP.GPUserConfigNew = ss.str();
+		G->GP.GPUserConfigDirty.store(true);
+		return;
+	}
+
 	wfopen_ensuring_access(&f, G->user_config.c_str(), L"w");
 	if (!f) {
 		LogInfo("Unable to save settings in %S\n", G->user_config.c_str());
@@ -5220,6 +5814,11 @@ static void WipeUserConfig()
 	G->gWipeUserConfig = false;
 	G->user_config_dirty = 0;
 
+	if (G->GP.GP && G->GP.GP->d3dx_user()) {
+		G->GP.GPUserConfigNew = "";
+		G->GP.GPUserConfigDirty.store(true);
+	}
+	
 	DeleteFile(G->user_config.c_str());
 }
 
@@ -5308,8 +5907,8 @@ static void UpdateResources(HackerDeviceDirectMode* device, HackerContextDirectM
 template <class HackerDevice>
 static void ReloadShaders(HackerDevice* device)
 {
-	std::unique_lock<std::mutex> lck(device->mShaderOverrideReloadMtx);
-	device->mCreateShaderCv.wait(lck, std::bind(&HackerDevice::CreatingShadersComplete, device));
+	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
+	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
 	EnterCriticalSectionPretty(&device->mHackerShadersCS);
 	ShaderOverrideMap::iterator it;
 	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
@@ -5384,14 +5983,21 @@ void _ReloadConfig(HackerDevice *device)
 
 	command_list_globals.clear();
 	command_list_ini_globals.clear();
-	LoadConfigFile();
-	update_globals_from_profile_flags();
+	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 
-	MarkAllShadersDeferredUnprocessed();
-
-	ReloadShaders(device);
-	optimise_command_lists(device);
-	
+	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
+		DoubleBeepExit();
+	wcsrchr(iniFile, L'\\')[1] = 0;
+	wcscpy(logFilename, iniFile);
+	wcscat(iniFile, INI_FILENAME);
+	wcscat(logFilename, L"d3d11_log.txt");
+	warn_of_conflicting_d3dx(iniFile);
+	if (GetPrivateProfileString(L"Rendering", L"base_path_override", 0, G->BASE_PATH_OVERRIDE, MAX_PATH, iniFile))
+	{
+		while (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] == L' ')
+			G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] = 0;
+	}
+	LoadConfigFile(G->GP.GP, iniFile, logFilename);
 	LeaveCriticalSection(&G->mCriticalSection);
 
 	UpdateResources(device, mHackerContext);

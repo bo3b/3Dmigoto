@@ -270,6 +270,16 @@ class HackerDeviceDirectMode : public HackerDevice
 {
 protected:
 	void PossibleDepthBuffer(HackerTexture2D* pHackerTex);
+	char* _ReplaceShaderFromShaderFixesDM(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp,
+		wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<byte>* pVec, bool* pHLSL = nullptr);
+	char* _ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp,
+		wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<byte>* pVec, bool* pHLSL = nullptr);
+	bool GPHlslTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t *pData, SIZE_T dataSize, std::vector<byte>* pVec);
+	bool GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec);
 private:
 	//ID3D11Device1 *mOrigDevice1;
 	//ID3D11Device1 *mRealOrigDevice1;
@@ -284,7 +294,7 @@ private:
 	template< void(HackerDeviceDirectMode::* Analysis)(
 		UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)>
 		bool convert_shader_fix_dm(UINT64 hash,
-			const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int CBNumber, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth);
+			const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int CBNumber, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth, Geo11GPShaderFixes* pShaderFixes);
 	void dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth);
 	void dm_shader_replacement_analysis_pixel(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth);
 	void dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth);
@@ -304,7 +314,7 @@ private:
 			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper),
 		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
 	HRESULT ReplaceShaderFromShaderFixes(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ID3D11ShaderWrapper **ppShaderWrapper, int CBNumber);
+		ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ID3D11ShaderWrapper **ppShaderWrapper, int CBNumber, Geo11GPShaderFixes *pShaderFixes);
 	
 	HRESULT ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerVertexShader **ppShaderWrapper);
@@ -376,7 +386,8 @@ private:
 		/* [annotation] */
 		__out_opt  ID3D11Shader **ppShader,
 		wchar_t *shaderType, 
-		int CBNumber);
+		int CBNumber, 
+		Geo11GPShaderFixes* pShaderFixes);
 
 	HackerBuffer* mStereoParamsBuf;
 	HackerShaderResourceView* mStereoParamsSRV;
@@ -486,7 +497,7 @@ public:
 
 	void DMWritePatchFailure(ID3DBlob *pBytecode, const wchar_t *fullName);
 	void DMWritePatchFailure(string* asmText, const wchar_t* fullName);
-	void writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite);
+	void writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite, Geo11GPShaderFixes *pShaderFixes);
 	void writeToShaderFixes(const wchar_t *file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType);
 	
 	bool mDMMappedStereoEnabled;
@@ -657,19 +668,12 @@ public:
 	D3D11_RENDER_TARGET_VIEW_DESC rtv_desc(const D3D11_RENDER_TARGET_VIEW_DESC *pDesc, HackerResource *pHackerRes);
 	D3D11_DEPTH_STENCIL_VIEW_DESC dsv_desc(const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc, HackerResource*pHackerRes);
 	//D3D11_UNORDERED_ACCESS_VIEW_DESC uav_desc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *pDesc, HackerResource * pHackerRes);
-	bool ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes);
-	bool ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64> *pInProcess, bool *deferred_replacement_async_posted);
-	void ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess);
-	void ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, std::vector<UINT64>* pInProcess);
-	void ShaderReplacementRegExAsyncRasterizer(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess, int maxReg, int vPosReg, bool containsRTArrayIndex, int cbNumber);
+	bool ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes, Geo11GPShaderCaches* pShaderCache);
+	bool ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64> *pInProcess,  bool *deferred_replacement_async_posted, Geo11GPShaderCaches* pShaderCache);
+	void ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess, Geo11GPShaderCaches* pShaderCache);
+	void ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, std::vector<UINT64>* pInProcess,  Geo11GPShaderCaches* pShaderCache);
+	void ShaderReplacementRegExAsyncRasterizer(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess,  int maxReg, int vPosReg, bool containsRTArrayIndex, int cbNumber, Geo11GPShaderCaches* pShaderCache);
 	//bool ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64>* pInProcess);
-
-	std::vector<UINT64> vs_regex_in_process;
-	std::vector<UINT64> ps_regex_in_process;
-	std::vector<UINT64> hs_regex_in_process;
-	std::vector<UINT64> ds_regex_in_process;
-	std::vector<UINT64> gs_regex_in_process;
-	std::vector<UINT64> cs_regex_in_process;
 
 	ID3D11Buffer* mono_right;
 	ID3D11Buffer* mono_left;

@@ -1,0 +1,50 @@
+
+namespace Geo11;
+table File
+{
+	name:string(key);
+	bytes:[ubyte];
+}
+table ShaderCache
+{
+	hash:uint(key);
+	dat:[ubyte];
+	bin:[ubyte];
+}
+table ShaderFix
+{
+	hash:uint(key);
+	bin:[ubyte];
+	hlsl_txt:[ubyte];
+	asm_txt:[ubyte];
+}
+table ShaderFixes
+{
+	vs_shaders : [ShaderFix];
+	ps_shaders : [ShaderFix];
+	ds_shaders : [ShaderFix];
+	hs_shaders : [ShaderFix];
+	gs_shaders : [ShaderFix];
+	cs_shaders : [ShaderFix];
+}
+table ShaderCaches
+{
+	vs_shaders : [ShaderCache];
+	ps_shaders : [ShaderCache];
+	ds_shaders : [ShaderCache];
+	hs_shaders : [ShaderCache];
+	gs_shaders : [ShaderCache];
+	cs_shaders : [ShaderCache];
+}
+table GameProfile
+{
+	shaderFixes : ShaderFixes;
+	shaderFixesDM : ShaderFixes;
+	shaderCacheDM : ShaderCaches;
+	binary_files : [File];
+	encrypted_files : [File];
+	d3dx : [ubyte];
+	d3dxdm : [ubyte];
+	d3dx_user : [ubyte];
+}
+root_type GameProfile;

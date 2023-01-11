@@ -75,8 +75,8 @@ private:
 	HRESULT CreateHackerComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, bool patch, const wchar_t* fileName);
 
-	char* LoadPatchedShader(const wchar_t* fileName, const wchar_t* shaderType, const void* pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T& pCodeSize);
+	//char* LoadPatchedShader(const wchar_t* fileName, const wchar_t* shaderType, const void* pShaderBytecode,
+		//SIZE_T BytecodeLength, SIZE_T& pCodeSize);
 
 public:
 	HackerDeviceDirectMode* mHackerDevice;

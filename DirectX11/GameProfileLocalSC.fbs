@@ -1,0 +1,18 @@
+
+namespace Geo11Local;
+table ShaderCache
+{
+	hash:uint(key);
+	dat:[ubyte];
+	bin:[ubyte];
+}
+table ShaderCaches
+{
+	vs_shaders : [ShaderCache];
+	ps_shaders : [ShaderCache];
+	ds_shaders : [ShaderCache];
+	hs_shaders : [ShaderCache];
+	gs_shaders : [ShaderCache];
+	cs_shaders : [ShaderCache];
+}
+root_type ShaderCaches;

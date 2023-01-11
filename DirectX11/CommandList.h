@@ -12,6 +12,7 @@
 #include "DrawCallInfo.h"
 #include "ResourceHash.h"
 
+#include "GameProfile_generated.h"
 // Used to prevent typos leading to infinite recursion (or at least overflowing
 // the real stack) due to a section running itself or a circular reference. 64
 // should be more than generous - I don't want it to be too low and stifle
@@ -133,6 +134,29 @@ public:
 	{
 	};
 };
+template<typename P>
+class IniGlobalType : public IniGlobal {
+private:
+	float fVal;
+	P* __pVal;
+public:
+	void set_fval(float fval) override 
+	{ 
+		IniGlobal::set_fval(fval);
+		*(__pVal) = (P)fval;
+	};
+	IniGlobalType<P>(wstring name, P* pVal, VariableFlags flags) : IniGlobal(name, &fVal, flags), __pVal(pVal), fVal((float)(*pVal))
+	{
+	};
+};
+template<typename P>
+class IniGlobalTypeReadOnly : public IniGlobalType<P> {
+public:
+	void set_fval(float fval) override{};
+	IniGlobalTypeReadOnly<P>(wstring name, P* pVal, VariableFlags flags) : IniGlobalType<P>(name, pVal, flags)
+	{
+	};
+};
 class CommandListVariable : public Variable {
 private:
 	float _fval;
@@ -201,6 +225,13 @@ public:
 		IniGlobal(name, pVal, flags)
 	{};
 };
+template<typename P>
+class AutoConvVariableType : public IniGlobalType<P> {
+public:
+	AutoConvVariableType<P>(wstring name, P* pVal, VariableFlags flags) :
+		IniGlobalType<P>(name, pVal, flags)
+	{};
+};
 class AutoHudVariable : public IniGlobal {
 public:
 	void set_fval(float fval) override;
@@ -210,6 +241,13 @@ public:
 	//};
 	AutoHudVariable(wstring name, float* pVal, VariableFlags flags) :
 		IniGlobal(name, pVal, flags)
+	{};
+};
+template<typename P>
+class AutoHudVariableType : public IniGlobalType<P> {
+public:
+	AutoHudVariableType<P>(wstring name, P* pVal, VariableFlags flags) :
+		IniGlobalType<P>(name, pVal, flags)
 	{};
 };
 typedef std::unordered_map<std::wstring, std::unique_ptr<Variable>> GlobalVariables;
@@ -709,6 +747,8 @@ public:
 
 	void *initial_data;
 	size_t initial_data_size;
+
+	const Geo11::File* file;
 
 	CustomResource();
 	~CustomResource();

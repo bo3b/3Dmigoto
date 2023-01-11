@@ -2001,9 +2001,16 @@ static BOOL CreateDeferredFADirectory(LPCWSTR path)
 template<class Context>void FrameAnalysisContext<Context>::get_deduped_dir(wchar_t *path, size_t size)
 {
 	if (analyse_options & FrameAnalysisOptions::SHARE_DEDUPED) {
-		if (!GetModuleFileName(migoto_handle, path, (DWORD)size))
-			return;
-		wcsrchr(path, L'\\')[1] = 0;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(path, size, G->BASE_PATH_OVERRIDE);
+		}
+		else
+		{
+			if (!GetModuleFileName(migoto_handle, path, (DWORD)size))
+				return;
+			wcsrchr(path, L'\\')[1] = 0;
+		}
 		wcscat_s(path, size, L"FrameAnalysisDeduped");
 	} else {
 		_snwprintf_s(path, size, size, L"%ls\\deduped", G->ANALYSIS_PATH);

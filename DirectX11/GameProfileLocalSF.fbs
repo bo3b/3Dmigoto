@@ -1,0 +1,22 @@
+namespace Geo11Local;
+table File
+{
+	name:string(key);
+	bytes:[ubyte];
+}
+table ShaderFix
+{
+	hash:uint(key);
+	bin:[ubyte];
+}
+table ShaderFixes
+{
+	vs_shaders : [ShaderFix];
+	ps_shaders : [ShaderFix];
+	ds_shaders : [ShaderFix];
+	hs_shaders : [ShaderFix];
+	gs_shaders : [ShaderFix];
+	cs_shaders : [ShaderFix];
+	binary_files : [File];
+}
+root_type ShaderFixes;

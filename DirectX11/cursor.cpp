@@ -3,6 +3,7 @@
 #include "globals.h"
 #include "Overlay.h"
 #include "IniHandler.h"
+#include "ThreadPool.h"
 //////////////////////////// HARDWARE MOUSE CURSOR SUPPRESSION //////////////////////////
 // To suppress the hardware mouse cursor you would think we just have to call
 // ShowCursor(FALSE) somewhere to decrement the count by one, but doing so from
@@ -1155,10 +1156,19 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 			lpb = std::vector<BYTE>(lpbSize, 0);
 		}
+
+		boost::asio::thread_pool* pool = get_save_config_pool();
 		switch (umessage)
 		{
+
 		case WM_DESTROY:
-			SavePersistentSettings();
+			if (pool)
+			{
+				boost::asio::post(*pool, []()
+					{
+						SaveConfig();
+					});
+			}
 			break;
 		case WM_INPUT:
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
@@ -1215,10 +1225,17 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 			lpb = std::vector<BYTE>(lpbSize, 0);
 		}
+		boost::asio::thread_pool* pool = get_save_config_pool();
 		switch (umessage)
 		{
 		case WM_DESTROY:
-			SavePersistentSettings();
+			if (pool)
+			{
+				boost::asio::post(*pool, []()
+					{
+						SaveConfig();
+					});
+			}
 			break;
 		case WM_INPUT:
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));

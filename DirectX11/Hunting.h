@@ -7,6 +7,7 @@
 // Custom #include handler used to track which shaders need to be reloaded after an included file is modified
 class MigotoIncludeHandler : public ID3DInclude
 {
+protected:
 	std::vector<std::string> dir_stack;
 
 	void push_dir(const char *path);
@@ -15,6 +16,14 @@ public:
 
 	STDMETHOD(Open)(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID *ppData, UINT *pBytes);
 	STDMETHOD(Close)(LPCVOID pData);
+};
+
+class Geo11GameProfileIncludeHandler : public MigotoIncludeHandler
+{
+public:
+	Geo11GameProfileIncludeHandler(const char* path);
+
+	STDMETHOD(Open)(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID* ppData, UINT* pBytes);
 };
 
 void TimeoutHuntingBuffers();

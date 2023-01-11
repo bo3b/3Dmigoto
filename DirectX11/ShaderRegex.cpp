@@ -1200,13 +1200,130 @@ struct ShaderRegexCacheHeader {
 	uint32_t num_matches;
 };
 
-ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path)
+ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
-	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path);
+	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path, pShaderCache);
 }
-
-ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path)
+static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t* shader_type, vector<byte>* bytecode, std::wstring* tagline, Geo11GPShaderCaches* pShaderCache)
 {
+	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
+	ShaderRegexCacheHeader* header;
+	ShaderRegexGroup* group;
+	wchar_t path[MAX_PATH];
+	uint32_t* match_ids;
+	uint32_t i;
+
+	std::vector<uint8_t> newDat;
+	std::vector<uint8_t> newBin;
+	const Geo11::ShaderCache* pCache = pShaderCache->GPShaderCacheDM->LookupByKey(shaderHash);
+	const uint8_t* dat_data = nullptr;
+	const uint8_t* bin_data = nullptr;
+	DWORD dat_size = 0, bin_size = 0;
+	if (pCache)
+	{
+		if (pCache->dat())
+		{
+			dat_size = pCache->dat()->size();
+			dat_data = pCache->dat()->data();
+		}
+		if (pCache->bin()) {
+			bin_size = pCache->bin()->size();
+			bin_data = pCache->bin()->data();
+		}
+	}
+	else {
+		if (pShaderCache->GPShaderCacheDMLocal)
+		{
+			const Geo11Local::ShaderCache* pCacheLocal = pShaderCache->GPShaderCacheDMLocal->LookupByKey(shaderHash);
+			if (pCacheLocal)
+			{
+				if (pCacheLocal->dat())
+				{
+					dat_size = pCacheLocal->dat()->size();
+					dat_data = pCacheLocal->dat()->data();
+				}
+				if (pCacheLocal->bin()) {
+					bin_size = pCacheLocal->bin()->size();
+					bin_data = pCacheLocal->bin()->data();
+				}
+			}
+		}
+		if (dat_size == 0)
+		{
+			EnterCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+			auto it = pShaderCache->GPShaderCacheDMNew->find(shaderHash);
+			if (it != pShaderCache->GPShaderCacheDMNew->end())
+			{
+				newDat = std::vector<uint8_t>(it->second.dat.data(), it->second.dat.data() + it->second.dat.size());
+				newBin = std::vector<uint8_t>(it->second.bin.data(), it->second.bin.data() + it->second.bin.size());
+
+				dat_size = it->second.dat.size();
+				bin_size = it->second.bin.size();
+
+				dat_data = newDat.data();
+				bin_data = newBin.data();
+			}
+			LeaveCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+		}
+	}
+
+	if (dat_size < sizeof(ShaderRegexCacheHeader))
+		goto out;
+
+	header = (ShaderRegexCacheHeader*)dat_data;
+	match_ids = (uint32_t*)(dat_data + sizeof(ShaderRegexCacheHeader));
+
+	if (header->version != SHADER_REGEX_CACHE_VERSION
+		|| header->shader_regex_hash != shader_regex_hash)
+		goto out;
+
+	if (dat_size != sizeof(ShaderRegexCacheHeader) + header->num_matches * sizeof(uint32_t))
+		goto out;
+
+	// num_matches may be 0, which means the ShaderRegex didn't match the
+	// shader, but we cache it anyway to skip processing the shader again.
+	// We don't really need any special handling for this case, since
+	// returning MATCH will already skip that handling in the caller, but
+	// we return a special value so the caller can log it appropriately.
+	if (header->num_matches == 0) {
+		ret = ShaderRegexCache::NO_MATCH;
+		goto out;
+	}
+
+	for (i = 0; i < header->num_matches; i++) {
+		// The ShaderRegex groups are sorted and since the cached hash
+		// already matched the map should be identical to when the
+		// cache was made, so we can use that to find the matching
+		// groups without having to do an expensive lookup by name:
+		if (match_ids[i] >= shader_regex_group_index.size())
+			goto out;
+		group = shader_regex_group_index[match_ids[i]];
+
+		LogInfo("ShaderRegexCache: %S %016I64x matches [%S]\n", shader_type, shaderHash, group->ini_section.c_str());
+
+		if (header->patched && tagline)
+			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
+
+		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
+	}
+
+	if (header->patched) {
+		bytecode->resize(bin_size);
+		if (!bin_size)
+			goto out;
+		memcpy_s(bytecode->data(), bytecode->size(), bin_data, bin_size);
+		ret = ShaderRegexCache::PATCH;
+	}
+	else
+		ret = ShaderRegexCache::MATCH;
+
+out:
+	return ret;
+}
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
+{
+	if (pShaderCache->GPShaderCacheDM)
+		return load_shader_regex_cache(shaderHash, ppShaderOverride, shader_type, bytecode, tagline, pShaderCache);
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	HANDLE meta_f = INVALID_HANDLE_VALUE;
 	HANDLE bin_f = INVALID_HANDLE_VALUE;
@@ -1294,8 +1411,88 @@ out:
 		CloseHandle(meta_f);
 	return ret;
 }
+static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t* shader_type, vector<uint32_t>* match_ids,
+	bool patched, std::string* asm_text, std::wstring* tagline, Geo11GPShaderCaches* pShaderCache)
+{
+	ShaderRegexCacheHeader header;
+	if ((!G->CACHE_SHADERS && G->shader_regex_patch_mode < 2 && !G->EXPORT_FIXED))
+		return;
 
+	if (G->CACHE_SHADERS || G->shader_regex_patch_mode > 1) {
+		// TODO: When we have a condition field in ShaderRegex: The evaluations
+		// of *all* valid conditions (not just those matched) must qualify the
+		// cache, either by encoding them in the filename or extending the
+		// metadata format.
 
+		// Make sure there isn't an old stale .bin file *before* writing the
+		// new metadata to make sure it can't be loaded by mistake. If we can't
+		// remove it (e.g. another thread is currently reading it or permission
+		// issues) it's better not to update the cache at all:
+		header.version = SHADER_REGEX_CACHE_VERSION;
+		header.shader_regex_hash = shader_regex_hash;
+		header.patched = patched;
+		header.num_matches = (uint32_t)match_ids->size();
+
+		std::vector<uint8_t> data = std::vector<uint8_t>(sizeof(ShaderRegexCacheHeader) + (header.num_matches * sizeof(uint32_t)), 0);
+		memcpy_s(data.data(), sizeof(ShaderRegexCacheHeader), &header, sizeof(ShaderRegexCacheHeader));
+		memcpy_s(data.data() + sizeof(ShaderRegexCacheHeader), (header.num_matches * sizeof(uint32_t)), match_ids->data(), (header.num_matches * sizeof(uint32_t)));
+
+		EnterCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+		G->GP.GPShaderCacheDMDirty.store(true);
+		(*pShaderCache->GPShaderCacheDMNew)[hash].dat = data;
+		LeaveCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+	}
+}
+static bool apply_shader_regex_groups(std::string* asm_text, const wchar_t* shader_type, std::string* shader_model, UINT64 shaderHash, ShaderOverride** ppShaderOverride, std::wstring* tagline, Geo11GPShaderCaches* pShaderCache, bool* all_dm)
+{
+	ShaderRegexGroups::iterator i;
+	ShaderRegexGroup* group;
+	bool patched = false;
+	bool match, patch;
+	vector<uint32_t> match_ids;
+	uint32_t j;
+
+	if (*shader_model == std::string("bin")) {
+		// This will update the data structure, because we may as well
+		// - it will save effort if we have to redo this again later.
+		if (!get_shader_model(asm_text, shader_model))
+			return false;
+	}
+
+	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
+		group = &i->second;
+		// FIXME: Don't even disassemble if the shader model isn't in
+		// any of the regex groups and we aren't applying any other
+		// forms of deferred patches
+		if (!group->shader_models.count(*shader_model))
+			continue;
+
+		group->apply_regex_patterns(asm_text, &match, &patch, shaderHash, shader_type);
+		if (!match)
+			continue;
+
+		if (!group->direct_mode)
+			*all_dm = false;
+
+		LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), shaderHash, group->ini_section.c_str());
+		patched = patched || patch;
+		match_ids.push_back(j);
+
+		if (patch && tagline)
+			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
+
+		if (ppShaderOverride)
+			group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
+	}
+
+	// We save the cache metadata even if we didn't match anything. That
+	// way we can skip checking for a match next time when we know there
+	// won't be any. This only saves the metadata - the caller will use
+	// save_shader_regex_cache_bin to save the assembled binary.
+	save_shader_regex_cache_meta(shaderHash, shader_type, &match_ids, patched, asm_text, tagline, pShaderCache);
+
+	return patched;
+}
 static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
 		bool patched, std::string *asm_text, std::wstring *tagline, wchar_t *shader_cache_path)
 {
@@ -1376,9 +1573,19 @@ void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, const 
 	fclose(f);
 }
 
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, HackerShader *pShader, std::wstring *tagline, wchar_t *shader_cache_path, bool *all_dm)
+void save_shader_regex_cache_bin(UINT64 hash, const wchar_t* shader_type, const void* bytecode, SIZE_T bytecode_size, Geo11GPShaderCaches* pShaderCache)
 {
-	return apply_shader_regex_groups(asm_text, shader_type, shader_model, pShader->mHash, &pShader->mShaderOverride, tagline, shader_cache_path, all_dm);
+	if ((!G->CACHE_SHADERS && G->shader_regex_patch_mode < 2))
+		return;
+	EnterCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+	G->GP.GPShaderCacheDMDirty.store(true);
+	(*pShaderCache->GPShaderCacheDMNew)[hash].bin = std::vector<uint8_t>((uint8_t*)bytecode, (uint8_t*)bytecode + bytecode_size);
+	LeaveCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+}
+
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, HackerShader *pShader, std::wstring *tagline, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache, bool *all_dm)
+{
+	return apply_shader_regex_groups(asm_text, shader_type, shader_model, pShader->mHash, &pShader->mShaderOverride, tagline, shader_cache_path, pShaderCache, all_dm);
 }
 struct to_patch
 {
@@ -1389,8 +1596,10 @@ struct to_patch
 	ShaderRegexTemps *temp_regs;
 };
 
-bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride **ppShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, bool * all_dm)
+bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride **ppShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache, bool * all_dm)
 {
+	if (pShaderCache->GPShaderCacheDM)
+		return apply_shader_regex_groups(asm_text, shader_type, shader_model, shaderHash, ppShaderOverride, tagline, pShaderCache, all_dm);
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
 	bool patched = false;

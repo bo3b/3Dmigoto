@@ -4,11 +4,13 @@
 
 NvAPI_Status CheckStereo();
 void FlagConfigReload(HackerDevice *device, void *private_data);
-void LoadConfigFile();
+void LoadConfigFile(bool gp, wchar_t *iniFile, wchar_t *logFilename);
 void ReloadConfig(HackerDevice *device);
 void ReloadConfig(HackerDeviceDirectMode* device);
 void LoadProfileManagerConfig(const wchar_t *config_dir);
+void SaveConfig();
 void SavePersistentSettings();
+void warn_of_conflicting_d3dx(wchar_t* dll_ini_path);
 
 struct IniLine {
 	// Same syntax as std::pair, whitespace stripped around each:

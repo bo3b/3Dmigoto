@@ -3,7 +3,7 @@
 #include <Windows.h>
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
-//#include "EOS-SDK/Include/eos_init.h"
+#include <vector>
 
 void InitD311();
 void DestroyDLL();
@@ -181,3 +181,7 @@ extern "C" PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN _D3D11CreateDeviceAndSwapChain
 
 extern "C" PFN_D3D11ON12_CREATE_DEVICE _D3D11On12CreateDevice;
 #endif
+
+bool GameProfile();
+bool CreateGameProfile();
+std::vector<uint8_t> EncryptDecryptGP(const uint8_t* input, uint32_t size);

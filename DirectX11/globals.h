@@ -22,6 +22,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <condition_variable>
+#include "GameProfile.h"
 
 class HackerShader;
 extern HINSTANCE migoto_handle;
@@ -460,6 +462,7 @@ enum class SquareSurfaceStereoMode
 };
 struct Globals
 {
+public:
 	bool gInitialized;
 	bool gReloadConfigPending;
 	bool gWipeUserConfig;
@@ -468,6 +471,12 @@ struct Globals
 	bool debugger_break_on_d3d_error;
 	bool debugger_prevent_threading_optimizations;
 	DWORD ticks_at_launch;
+
+	wchar_t SHADERFIXES_SUFFIX[MAX_PATH];
+	wchar_t SHADERFIXESDM_SUFFIX[MAX_PATH];
+
+	wchar_t SHADERCACHE_SUFFIX[MAX_PATH];
+	wchar_t SHADERCACHEDM_SUFFIX[MAX_PATH];
 
 	wchar_t SHADER_PATH_DM[MAX_PATH];
 	wchar_t SHADER_CACHE_PATH_DM[MAX_PATH];
@@ -478,13 +487,15 @@ struct Globals
 	wchar_t DM_SHADER_REFLECTION_CACHE_PATH[MAX_PATH];
 	wchar_t DM_AUTO_PATCH_CACHE_HUD_PATH[MAX_PATH];
 
+	wchar_t BASE_PATH_OVERRIDE[MAX_PATH];
+
 	wchar_t SHADER_PATH[MAX_PATH];
 	wchar_t SHADER_CACHE_PATH[MAX_PATH];
 	wchar_t CHAIN_DLL_PATH[MAX_PATH];
 	int load_library_redirect;
 
 	std::wstring user_config;
-	int user_config_dirty;
+	std::atomic<int> user_config_dirty;
 
 	EnableHooks enable_hooks;
 	
@@ -792,6 +803,26 @@ struct Globals
 	bool raster_transform_every_ret;
 
 	bool wndproc_bypass_ini_keys;
+	bool serialize_fix_package;	
+
+	std::vector<UINT64> vs_regex_in_process;
+	std::vector<UINT64> ps_regex_in_process;
+	std::vector<UINT64> hs_regex_in_process;
+	std::vector<UINT64> ds_regex_in_process;
+	std::vector<UINT64> gs_regex_in_process;
+	std::vector<UINT64> cs_regex_in_process;
+
+	std::atomic<UINT> mCreateShaderCount;
+	std::atomic<bool> mShaderOverrideReload;
+	std::mutex mShaderOverrideReloadMtx;
+	std::condition_variable mShaderOverrideReloadCv;
+	std::condition_variable mCreateShaderCv;
+
+	Geo11GameProfile GP;
+	void InitGP(const Geo11::GameProfile* gp, const Geo11Local::ShaderFixes* gpsf, const Geo11Local::ShaderCaches* gpsc, const Geo11Local::UserConfig* gpuc)
+	{
+		GP.InitGP(gp, gpsf, gpsc, gpuc);
+	}
 	//bool dm_patch_geometry_shaders;
 	//uint32_t dm_game_3dvision_fix_stereo_param_hash;
 
@@ -849,6 +880,7 @@ struct Globals
 	std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 	std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
 
+	std::atomic<bool> saving_config;
     Globals() :
 //#undef max
 		mSelectedRenderTargetSnapshot(0),
@@ -1085,11 +1117,17 @@ struct Globals
 			, overlay(0)
 			, wndproc_bypass_ini_keys(true)
 			, popout_override(-1.0f)
-//			, dm_patch_geometry_shaders(true)
-			//, dm_game_3dvision_fix_stereo_param_hash(0)
-		//dm_auto_scissor_always_defer_create(true)
+			, serialize_fix_package(false)
+			, mCreateShaderCount(0)
+			, mShaderOverrideReload(false)
+			, saving_config(false)
 	{
 		int i;
+
+		SHADERFIXES_SUFFIX[0] = 0;
+		SHADERFIXESDM_SUFFIX[0] = 0;
+		SHADERCACHE_SUFFIX[0] = 0;
+		SHADERCACHEDM_SUFFIX[0] = 0;
 
 		SHADER_PATH_DM[0] = 0;
 		DM_AUTO_PATCH_FAILURE_PATH[0];
@@ -1104,6 +1142,8 @@ struct Globals
 		CHAIN_DLL_PATH[0] = 0;
 
 		ANALYSIS_PATH[0] = 0;
+
+		BASE_PATH_OVERRIDE[0] = 0;
 
 		for (i = 0; i < 4; i++)
 			gTuneValue[i] = 1.0f;
@@ -1211,4 +1251,31 @@ static inline ResourceMap::iterator lookup_resource_handle_info(ID3D11Resource *
 static inline TextureOverrideMap::iterator lookup_textureoverride(uint32_t hash)
 {
 	return Profiling::lookup_map(G->mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
+}
+
+static bool FinishedCreatingShaders()
+{
+	if (G->mCreateShaderCount == 0)
+	{
+		return true;
+	}
+	return false;
+}
+static bool CreatingShadersComplete()
+{
+	if (G->mCreateShaderCount == 0)
+	{
+		G->mShaderOverrideReload = true;
+		return true;
+	}
+	return false;
+}
+
+static bool ShaderOverridesReloadingComplete()
+{
+	if (!G->mShaderOverrideReload) {
+		G->mCreateShaderCount++;
+		return true;
+	}
+	return false;
 }

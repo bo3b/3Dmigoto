@@ -1572,6 +1572,8 @@ OverlayIMGUI::~OverlayIMGUI()
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
 }
+
+static char iniFilename[MAX_PATH];
 void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
 {
 	if (imgui_init)
@@ -1585,6 +1587,13 @@ void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigC
 
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
+
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcstombs(iniFilename, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcat(iniFilename, "imgui.ini");
+		io.IniFilename = iniFilename;
+	}
 	//io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	// Initialize Platform + Renderer backends (here: using imgui_impl_win32.cpp + imgui_impl_dx11.cpp)
 	ImGui_ImplWin32_Init(G->hWnd);

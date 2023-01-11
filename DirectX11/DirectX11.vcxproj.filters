@@ -141,6 +141,10 @@
     <None Include="ttf1.bin" />
     <None Include="dm_update_stereoparams.cso" />
     <None Include="dm_update_stereoparams_nearestw.cso" />
+    <None Include="GameProfile.fbs" />
+    <None Include="GameProfileLocalSC.fbs" />
+    <None Include="GameProfileLocalSF.fbs" />
+    <None Include="GameProfileLocalUC.fbs" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -222,6 +226,11 @@
     <ClInclude Include="HackerDeviceDirectMode3DV.h" />
     <ClInclude Include="HackerContextDirectMode3DV.h" />
     <ClInclude Include="OverlayIMGUITruGame.h" />
+    <ClInclude Include="GameProfile_generated.h" />
+    <ClInclude Include="GameProfileLocalSC_generated.h" />
+    <ClInclude Include="GameProfileLocalSF_generated.h" />
+    <ClInclude Include="GameProfileLocalUC_generated.h" />
+    <ClInclude Include="GameProfile.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />

@@ -23,6 +23,7 @@
 //#include "Override.h"
 //#include "HackerDevice.h"
 //#include "HackerContext.h"
+#include "ThreadPool.h"
 
 // The Log file and the Globals are both used globally, and these are the actual
 // definitions of the variables.  All other uses will be via the extern in the 
@@ -58,8 +59,27 @@ static bool InitializeDLL()
 	if (G->gInitialized)
 		return true;
 
-	LoadConfigFile();
+	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
+	G->gInitialized = true;
 
+	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
+		DoubleBeepExit();
+	wcsrchr(iniFile, L'\\')[1] = 0;
+	wcscpy(logFilename, iniFile);
+	wcscat(iniFile, INI_FILENAME);
+	wcscat(logFilename, L"d3d11_log.txt");
+	warn_of_conflicting_d3dx(iniFile);
+	if (GetPrivateProfileString(L"Rendering", L"base_path_override", 0, G->BASE_PATH_OVERRIDE, MAX_PATH, iniFile))
+	{
+		while (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] == L' ')
+			G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] = 0;
+
+		if (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] != L'\\')
+			wcscat(G->BASE_PATH_OVERRIDE, L"\\");
+	}
+
+	bool gp = GameProfile();
+	LoadConfigFile(gp, iniFile, logFilename);
 
 	// Preload OUR nvapi before we call init because we need some of our calls.
 #if(_WIN64)
@@ -70,10 +90,18 @@ static bool InitializeDLL()
 
 	// Load our nvapi wrapper from the same directory as our DLL, for injection cases
 	wchar_t nvapi_path[MAX_PATH];
-	if (GetModuleFileName(migoto_handle, nvapi_path, MAX_PATH)) {
-		wcsrchr(nvapi_path, L'\\')[1] = '\0';
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(nvapi_path, G->BASE_PATH_OVERRIDE);
 		wcscat(nvapi_path, NVAPI_DLL);
 		LoadLibrary(nvapi_path);
+	}
+	else {
+		if (GetModuleFileName(migoto_handle, nvapi_path, MAX_PATH)) {
+			wcsrchr(nvapi_path, L'\\')[1] = '\0';
+			wcscat(nvapi_path, NVAPI_DLL);
+			LoadLibrary(nvapi_path);
+		}
 	}
 
 	NvAPI_ShortString errorMessage;
@@ -229,7 +257,17 @@ static bool InitializeDLL()
 
 void DestroyDLL()
 {
-	SavePersistentSettings();
+	boost::asio::thread_pool* pool = get_save_config_pool();
+	if (pool)
+	{
+		boost::asio::post(*pool, []()
+			{
+				SaveConfig();
+			});
+	}
+	else
+		SavePersistentSettings();
+
 	if (LogFile)
 	{
 		LogInfo("Destroying DLL...\n");
@@ -507,11 +545,18 @@ void InitD311()
 		G->load_library_redirect = 0;
 
 		wchar_t sysDir[MAX_PATH] = {0};
-		if (!GetModuleFileName(migoto_handle, sysDir, MAX_PATH)) {
-			LogInfo("GetModuleFileName failed\n");
-			DoubleBeepExit();
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(sysDir, G->BASE_PATH_OVERRIDE);
 		}
-		wcsrchr(sysDir, L'\\')[1] = 0;
+		else
+		{
+			if (!GetModuleFileName(migoto_handle, sysDir, MAX_PATH)) {
+				LogInfo("GetModuleFileName failed\n");
+				DoubleBeepExit();
+			}
+			wcsrchr(sysDir, L'\\')[1] = 0;
+		}
 		wcscat(sysDir, G->CHAIN_DLL_PATH);
 		if (LogFile)
 		{
@@ -1560,18 +1605,31 @@ static HMODULE ReplaceOnMatch(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags
 		// attempting the LoadLibrary by the abolute path will fail. So,
 		// try by the absolute path first, then fall back to just the
 		// library name.
-		if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
-			wcsrchr(fullPath, L'\\')[1] = '\0';
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(fullPath, G->BASE_PATH_OVERRIDE);
 			wcscat(fullPath, library);
 
 			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
-					lpLibFileName, fullPath);
+				lpLibFileName, fullPath);
 
 			HMODULE ret = fnOrigLoadLibraryExW(fullPath, hFile, dwFlags);
 			if (ret)
 				return ret;
 		}
+		else {
+			if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
+				wcsrchr(fullPath, L'\\')[1] = '\0';
+				wcscat(fullPath, library);
 
+				LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+					lpLibFileName, fullPath);
+
+				HMODULE ret = fnOrigLoadLibraryExW(fullPath, hFile, dwFlags);
+				if (ret)
+					return ret;
+			}
+		}
 		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryExW(library, hFile, dwFlags);
@@ -1620,8 +1678,9 @@ static HMODULE ReplaceOnMatch(LPCWSTR lpLibFileName,
 		// attempting the LoadLibrary by the abolute path will fail. So,
 		// try by the absolute path first, then fall back to just the
 		// library name.
-		if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
-			wcsrchr(fullPath, L'\\')[1] = '\0';
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(fullPath, G->BASE_PATH_OVERRIDE);
 			wcscat(fullPath, library);
 
 			LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
@@ -1631,7 +1690,19 @@ static HMODULE ReplaceOnMatch(LPCWSTR lpLibFileName,
 			if (ret)
 				return ret;
 		}
+		else {
+			if (GetModuleFileName(migoto_handle, fullPath, MAX_PATH)) {
+				wcsrchr(fullPath, L'\\')[1] = '\0';
+				wcscat(fullPath, library);
 
+				LogInfoW(L"Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+					lpLibFileName, fullPath);
+
+				HMODULE ret = fnOrigLoadLibraryW(fullPath);
+				if (ret)
+					return ret;
+			}
+		}
 		LogInfoW(L"Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryW(library);
@@ -1680,8 +1751,11 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
 		// attempting the LoadLibrary by the abolute path will fail. So,
 		// try by the absolute path first, then fall back to just the
 		// library name.
-		if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
-			strrchr(fullPath, '\\')[1] = '\0';
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			char path_override[MAX_PATH];
+			wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+			strcpy_s(fullPath, path_override);
 			strcat(fullPath, library);
 
 			LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
@@ -1691,7 +1765,20 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags,
 			if (ret)
 				return ret;
 		}
+		else {
+			if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
+				strrchr(fullPath, '\\')[1] = '\0';
+				strcat(fullPath, library);
 
+				LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+					lpLibFileName, fullPath);
+
+				HMODULE ret = fnOrigLoadLibraryExA(fullPath, hFile, dwFlags);
+				if (ret)
+					return ret;
+			}
+		}
+	
 		LogInfo("Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryExA(library, hFile, dwFlags);
@@ -1740,8 +1827,11 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
 		// attempting the LoadLibrary by the abolute path will fail. So,
 		// try by the absolute path first, then fall back to just the
 		// library name.
-		if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
-			strrchr(fullPath, L'\\')[1] = '\0';
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			char path_override[MAX_PATH];
+			wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+			strcpy_s(fullPath, path_override);
 			strcat(fullPath, library);
 
 			LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
@@ -1751,7 +1841,19 @@ static HMODULE ReplaceOnMatch(LPCSTR lpLibFileName,
 			if (ret)
 				return ret;
 		}
+		else {
+			if (GetModuleFileNameA(migoto_handle, fullPath, MAX_PATH)) {
+				strrchr(fullPath, L'\\')[1] = '\0';
+				strcat(fullPath, library);
 
+				LogInfo("Replaced Hooked_LoadLibraryExW for: %s to %s.\n",
+					lpLibFileName, fullPath);
+
+				HMODULE ret = fnOrigLoadLibraryA(fullPath);
+				if (ret)
+					return ret;
+			}
+		}
 		LogInfo("Replaced Hooked_LoadLibraryExW fallback for: %s to %s.\n", lpLibFileName, library);
 
 		return fnOrigLoadLibraryA(library);
@@ -2152,4 +2254,1005 @@ DWORD_PTR* __stdcall Hooked_EOS_Platform_Create(const EOS_Platform_Options* Opti
 LRESULT CALLBACK CBTProc(_In_ int nCode, _In_ WPARAM wParam, _In_ LPARAM lParam)
 {
 	return CallNextHookEx(0, nCode, wParam, lParam);
+}
+template<typename T>
+void EncryptDecryptGP(std::vector<T>* data)
+{
+	char key[11] = "aIfEorFoTB";
+	for (int x = 0; x < data->size(); x += 10)
+	{
+		for (int y = 0; y < 10; y++)
+		{
+			if (x + y >= data->size())
+				break;
+			(*data)[x + y] = (*data)[x + y] ^ key[y];
+		}
+	}
+}
+std::vector<uint8_t> EncryptDecryptGP(const uint8_t* input, uint32_t size)
+{
+	std::vector<uint8_t> output = std::vector<uint8_t>(input, input + size);
+	EncryptDecryptGP(&output);
+	return output;
+}
+static bool LoadGameProfileFile(char *fileDirectory, char *fileName, std::vector<uint8_t> *pData)
+{
+	char path[MAX_PATH];
+	strcpy_s(path, MAX_PATH, fileDirectory);
+	strcat(path, "\\");
+	strcat(path, fileName);
+	HANDLE f;
+	DWORD codeSize, readSize;
+
+	f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return false;
+
+	codeSize = GetFileSize(f, 0);
+	*pData = std::vector<uint8_t>(codeSize);
+	if (!ReadFile(f, pData->data(), codeSize, &readSize, 0)
+		|| codeSize != readSize)
+	{
+		LogInfo("    Error reading file.\n");
+		goto bail_close_handle;
+	}
+
+	LogInfo("    File loaded. Size = %Iu\n", codeSize);
+	CloseHandle(f);
+
+	return true;
+
+bail_close_handle:
+	CloseHandle(f);
+	return false;
+}
+static std::vector<char> buffer;
+static bool LoadGameProfile(__out const Geo11::GameProfile*& pGameProfile)
+{
+	wchar_t path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		wcscat(path, L"Main.gp");
+	}
+	else {
+		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcsrchr(path, L'\\')[1] = 0;
+		wcscat(path, L"Main.gp");
+	}
+	HANDLE f;
+	DWORD codeSize, readSize;
+
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return false;
+
+	codeSize = GetFileSize(f, 0);
+	buffer = std::vector<char>(codeSize);
+	if (!ReadFile(f, buffer.data(), codeSize, &readSize, 0)
+		|| codeSize != readSize)
+	{
+		LogInfo("    Error reading flat buffer file.\n");
+		goto bail_close_handle;
+	}
+	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
+	CloseHandle(f);
+
+	pGameProfile = Geo11::GetGameProfile(buffer.data());
+	if (!pGameProfile)
+		return false;
+
+	return true;
+
+bail_close_handle:
+	CloseHandle(f);
+	return false;
+}
+static std::vector<char> buffer_lsf;
+static bool LoadGameProfileLocalSF(__out const Geo11Local::ShaderFixes*& pGameProfileLocalSF)
+{
+	wchar_t path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		wcscat(path, L"LocalSF.gp");
+	}
+	else {
+		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcsrchr(path, L'\\')[1] = 0;
+		wcscat(path, L"LocalSF.gp");
+	}
+	HANDLE f;
+	DWORD codeSize, readSize;
+
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return false;
+
+	codeSize = GetFileSize(f, 0);
+	buffer_lsf = std::vector<char>(codeSize);
+	if (!ReadFile(f, buffer_lsf.data(), codeSize, &readSize, 0)
+		|| codeSize != readSize)
+	{
+		LogInfo("    Error reading flat buffer file.\n");
+		goto bail_close_handle;
+	}
+	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
+	CloseHandle(f);
+
+	pGameProfileLocalSF = Geo11Local::GetShaderFixes(buffer_lsf.data());
+	if (!pGameProfileLocalSF)
+		return false;
+
+	return true;
+
+bail_close_handle:
+	CloseHandle(f);
+	return false;
+}
+static std::vector<char> buffer_lsc;
+static bool LoadGameProfileLocalSC(__out const Geo11Local::ShaderCaches*& pGameProfileLocalSC)
+{
+	wchar_t path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		wcscat(path, L"LocalSC.gp");
+	}
+	else {
+		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcsrchr(path, L'\\')[1] = 0;
+		wcscat(path, L"LocalSC.gp");
+	}
+	HANDLE f;
+	DWORD codeSize, readSize;
+
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return false;
+
+	codeSize = GetFileSize(f, 0);
+	buffer_lsc = std::vector<char>(codeSize);
+	if (!ReadFile(f, buffer_lsc.data(), codeSize, &readSize, 0)
+		|| codeSize != readSize)
+	{
+		LogInfo("    Error reading flat buffer file.\n");
+		goto bail_close_handle;
+	}
+	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
+	CloseHandle(f);
+
+	pGameProfileLocalSC = Geo11Local::GetShaderCaches(buffer_lsc.data());
+	if (!pGameProfileLocalSC)
+		return false;
+
+	return true;
+
+bail_close_handle:
+	CloseHandle(f);
+	return false;
+}
+static std::vector<char> buffer_luc;
+static bool LoadGameProfileLocalUC(__out const Geo11Local::UserConfig*& pGameProfileLocalUC)
+{
+	wchar_t path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		wcscat(path, L"LocalUC.gp");
+	}
+	else {
+		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcsrchr(path, L'\\')[1] = 0;
+		wcscat(path, L"LocalUC.gp");
+	}
+	HANDLE f;
+	DWORD codeSize, readSize;
+
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return false;
+
+	codeSize = GetFileSize(f, 0);
+	buffer_luc = std::vector<char>(codeSize);
+	if (!ReadFile(f, buffer_luc.data(), codeSize, &readSize, 0)
+		|| codeSize != readSize)
+	{
+		LogInfo("    Error reading flat buffer file.\n");
+		goto bail_close_handle;
+	}
+	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
+	CloseHandle(f);
+
+	pGameProfileLocalUC = Geo11Local::GetUserConfig(buffer_luc.data());
+	if (!pGameProfileLocalUC)
+		return false;
+
+	return true;
+
+bail_close_handle:
+	CloseHandle(f);
+	return false;
+}
+int strEndWith(char* str, const char* suffix)
+{
+	size_t strLen = strlen(str);
+	size_t suffixLen = strlen(suffix);
+	if (suffixLen <= strLen) {
+		return strncmp(str + strLen - suffixLen, suffix, suffixLen) == 0;
+	}
+	return 0;
+}
+bool LoadGameProfileDirectory(flatbuffers::FlatBufferBuilder* pBuilder, char* name, std::vector<flatbuffers::Offset<Geo11::File>>* pFiles, std::vector<flatbuffers::Offset<Geo11::File>>* pEncryptedFiles)
+{
+	WIN32_FIND_DATAA ffd;
+	LARGE_INTEGER filesize;
+	TCHAR szDir[MAX_PATH];
+	size_t length_of_arg;
+	HANDLE hFind = INVALID_HANDLE_VALUE;
+	DWORD dwError = 0;
+
+	char dirpath[MAX_PATH];
+	char searchpath[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		char path_override[MAX_PATH];
+		wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcpy_s(dirpath, path_override);
+	}
+	else
+	{
+		GetModuleFileNameA(migoto_handle, dirpath, MAX_PATH);
+	}
+	strrchr(dirpath, '\\')[1] = 0;
+	strcat(dirpath, name);
+	strcpy_s(searchpath, MAX_PATH, dirpath);
+	strcat(searchpath, "\\*");
+
+	hFind = FindFirstFileA(searchpath, &ffd);
+
+	if (INVALID_HANDLE_VALUE == hFind)
+	{
+		return dwError;
+	}
+
+	do
+	{
+		if (strncmp(ffd.cFileName, ".", 1) && strncmp(ffd.cFileName, "..", 2))
+		{
+			if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			{
+				_tprintf(TEXT("  %s   <DIR>\n"), ffd.cFileName);
+				char folderPath[MAX_PATH];
+				strcpy_s(folderPath, name);
+				strcat(folderPath, "\\");
+				strcat(folderPath, ffd.cFileName);
+				LoadGameProfileDirectory(pBuilder, folderPath, pFiles, pEncryptedFiles);
+			}
+			else
+			{
+				filesize.LowPart = ffd.nFileSizeLow;
+				filesize.HighPart = ffd.nFileSizeHigh;
+				_tprintf(TEXT("  %s   %ld bytes\n"), ffd.cFileName, filesize.QuadPart);
+				std::vector<uint8_t> data;
+				if (LoadGameProfileFile(dirpath, ffd.cFileName, &data))
+				{
+					char filePath[MAX_PATH];
+					strcpy_s(filePath, name);
+					strcat(filePath, "\\");
+					strcat(filePath, ffd.cFileName);
+					char* ext = strrchr(ffd.cFileName, '.');
+					auto name = pBuilder->CreateString(filePath);
+					if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
+						if (strcmp(ext, ".ini") == 0)
+							data.emplace_back('\0');
+						auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
+						auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+						pEncryptedFiles->emplace_back(file);
+						G->GP.GPDecryptedFiles[filePath] = data;
+					}else
+					{
+						auto fileData = pBuilder->CreateVector(data);
+						auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+						pFiles->emplace_back(file);
+					}
+				}
+			}
+		}
+	} while (FindNextFileA(hFind, &ffd) != 0);
+
+	dwError = GetLastError();
+	if (dwError != ERROR_NO_MORE_FILES)
+	{
+		//DisplayErrorBox(TEXT("FindFirstFile"));
+	}
+
+	FindClose(hFind);
+	return dwError;
+}
+struct Fix
+{
+	std::vector<uint8_t> hlsl_bin;
+	std::vector<uint8_t> asm_bin;
+	std::vector<uint8_t> hlsl_txt;
+	std::vector<uint8_t> asm_txt;
+};
+bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* name, std::vector<flatbuffers::Offset<Geo11::File>>* pFiles, std::vector<flatbuffers::Offset<Geo11::File>>* pEncryptedFiles, flatbuffers::Offset<Geo11::ShaderFixes>* pShaderFixes)
+{
+	WIN32_FIND_DATAA ffd;
+	LARGE_INTEGER filesize;
+	TCHAR szDir[MAX_PATH];
+	size_t length_of_arg;
+	HANDLE hFind = INVALID_HANDLE_VALUE;
+	DWORD dwError = 0;
+
+	char dirpath[MAX_PATH];
+	char searchpath[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		char path_override[MAX_PATH];
+		wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcpy_s(dirpath, path_override);
+	}
+	else
+	{
+		GetModuleFileNameA(migoto_handle, dirpath, MAX_PATH);
+	}
+	strrchr(dirpath, '\\')[1] = 0;
+	strcat(dirpath, name);
+	strcpy_s(searchpath, MAX_PATH, dirpath);
+	strcat(searchpath, "\\*");
+
+	hFind = FindFirstFileA(searchpath, &ffd);
+
+	if (INVALID_HANDLE_VALUE == hFind)
+	{
+		return dwError;
+	}
+
+	// List all the files in the directory with some info about them.
+	std::unordered_map<UINT64, Fix> vs_shader_fixes;
+	std::unordered_map<UINT64, Fix> ps_shader_fixes;
+	std::unordered_map<UINT64, Fix> ds_shader_fixes;
+	std::unordered_map<UINT64, Fix> hs_shader_fixes;
+	std::unordered_map<UINT64, Fix> gs_shader_fixes;
+	std::unordered_map<UINT64, Fix> cs_shader_fixes;
+	do
+	{
+		if (strncmp(ffd.cFileName, ".", 1) && strncmp(ffd.cFileName, "..", 2))
+		{
+			if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			{
+				_tprintf(TEXT("  %s   <DIR>\n"), ffd.cFileName);
+				char folderPath[MAX_PATH];
+				strcpy_s(folderPath, name);
+				strcat(folderPath, "\\");
+				strcat(folderPath, ffd.cFileName);
+				LoadGameProfileDirectory(pBuilder, folderPath, pFiles, pEncryptedFiles);
+			}
+			else
+			{
+				filesize.LowPart = ffd.nFileSizeLow;
+				filesize.HighPart = ffd.nFileSizeHigh;
+				_tprintf(TEXT("  %s   %ld bytes\n"), ffd.cFileName, filesize.QuadPart);
+				std::vector<uint8_t> data;
+				if (LoadGameProfileFile(dirpath, ffd.cFileName, &data))
+				{
+					size_t length = strlen(ffd.cFileName);
+					int ret;
+					UINT64 shader_hash;
+					char shader_type[MAX_PATH];
+					char ext[MAX_PATH];
+					ret = sscanf_s(ffd.cFileName, "%016llx-%[^'.'].%s\n", &shader_hash, shader_type, _countof(shader_type), ext, _countof(ext));
+					if (ret == 3)
+					{
+						std::unordered_map<UINT64, Fix>* pShaderFixes = nullptr;
+						switch (shader_type[0])
+						{
+						case 'v':
+							pShaderFixes = &vs_shader_fixes;
+							break;
+						case 'p':
+							pShaderFixes = &ps_shader_fixes;
+							break;
+						case 'h':
+							pShaderFixes = &hs_shader_fixes;
+							break;
+						case 'd':
+							pShaderFixes = &ds_shader_fixes;
+							break;
+						case 'g':
+							pShaderFixes = &gs_shader_fixes;
+							break;
+						case 'c':
+							pShaderFixes = &cs_shader_fixes;
+							break;
+
+						}
+						if (pShaderFixes)
+						{
+							if (strlen(shader_type) == 10 && strncmp(&shader_type[2], "_replace", 8) == 0)
+							{
+								if (strcmp(ext, "bin") == 0)
+									(*pShaderFixes)[shader_hash].hlsl_bin = data; 
+								else if (strcmp(ext, "txt") == 0)
+									(*pShaderFixes)[shader_hash].hlsl_txt = data;
+							}
+							else if (strlen(shader_type) == 2)
+							{
+								if (strcmp(ext, "bin") == 0) 
+									(*pShaderFixes)[shader_hash].asm_bin = data;
+								else if (strcmp(ext, "txt") == 0) 
+									(*pShaderFixes)[shader_hash].asm_txt = data;
+							}
+						}
+					}
+					else
+					{
+						char filePath[MAX_PATH];
+						strcpy_s(filePath, name);
+						strcat(filePath, "\\");
+						strcat(filePath, ffd.cFileName);
+						char* ext = strrchr(ffd.cFileName, '.');
+						auto name = pBuilder->CreateString(filePath);
+						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
+							if (strcmp(ext, ".ini") == 0)
+								data.emplace_back('\0');
+							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pEncryptedFiles->emplace_back(file);
+							G->GP.GPDecryptedFiles[filePath] = data;
+						}
+						else
+						{
+							auto fileData = pBuilder->CreateVector(data);
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pFiles->emplace_back(file);
+						}
+					}
+				}
+			}
+		}
+	} while (FindNextFileA(hFind, &ffd) != 0);
+
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> vs_fixes;
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> ps_fixes;
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> ds_fixes;
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> hs_fixes;
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> gs_fixes;
+	std::vector<flatbuffers::Offset<Geo11::ShaderFix>> cs_fixes;
+	for (auto fix : vs_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	for (auto fix : ps_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	for (auto fix : ds_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	for (auto fix : hs_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	for (auto fix : gs_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	for (auto fix : cs_shader_fixes)
+	{
+		if (fix.second.hlsl_bin.size() > 0)
+		{
+			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.hlsl_bin)));
+		}
+		else if (fix.second.asm_bin.size() > 0)
+		{
+			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, pBuilder->CreateVector(fix.second.asm_bin)));
+		}
+		else if (fix.second.hlsl_txt.size() > 0)
+		{
+			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+		}
+		else if (fix.second.asm_txt.size() > 0)
+		{
+			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+		}
+	}
+	*pShaderFixes = CreateShaderFixes(*pBuilder, pBuilder->CreateVectorOfSortedTables(vs_fixes.data(), vs_fixes.size()), pBuilder->CreateVectorOfSortedTables(ps_fixes.data(), ps_fixes.size()), pBuilder->CreateVectorOfSortedTables(ds_fixes.data(), ds_fixes.size()), pBuilder->CreateVectorOfSortedTables(hs_fixes.data(), hs_fixes.size()), pBuilder->CreateVectorOfSortedTables(gs_fixes.data(), gs_fixes.size()), pBuilder->CreateVectorOfSortedTables(cs_fixes.data(), cs_fixes.size()));
+
+	dwError = GetLastError();
+	if (dwError != ERROR_NO_MORE_FILES)
+	{
+		//DisplayErrorBox(TEXT("FindFirstFile"));
+	}
+
+	FindClose(hFind);
+	return dwError;
+}
+struct Cache
+{
+	flatbuffers::Offset<flatbuffers::Vector<uint8_t>> bin;
+	flatbuffers::Offset<flatbuffers::Vector<uint8_t>> dat;
+};
+bool LoadGameProfileShaderCacheDM(flatbuffers::FlatBufferBuilder* pBuilder, char* name, std::vector<flatbuffers::Offset<Geo11::File>>* pFiles, std::vector<flatbuffers::Offset<Geo11::File>>* pEncryptedFiles, flatbuffers::Offset<Geo11::ShaderCaches>* pShaderCaches)
+{
+
+	WIN32_FIND_DATAA ffd;
+	LARGE_INTEGER filesize;
+	TCHAR szDir[MAX_PATH];
+	size_t length_of_arg;
+	HANDLE hFind = INVALID_HANDLE_VALUE;
+	DWORD dwError = 0;
+
+	char dirpath[MAX_PATH];
+	char searchpath[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		char path_override[MAX_PATH];
+		wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcpy_s(dirpath, path_override);
+	}
+	else
+	{
+		GetModuleFileNameA(migoto_handle, dirpath, MAX_PATH);
+	}
+	strrchr(dirpath, '\\')[1] = 0;
+	strcat(dirpath, name);
+	strcpy_s(searchpath, MAX_PATH, dirpath);
+	strcat(searchpath, "\\*");
+
+	hFind = FindFirstFileA(searchpath, &ffd);
+
+	if (INVALID_HANDLE_VALUE == hFind)
+	{
+		return dwError;
+	}
+
+	// List all the files in the directory with some info about them.
+
+	std::unordered_map<UINT64, Cache> vs_shader_cache;
+	std::unordered_map<UINT64, Cache> ps_shader_cache;
+	std::unordered_map<UINT64, Cache> ds_shader_cache;
+	std::unordered_map<UINT64, Cache> hs_shader_cache;
+	std::unordered_map<UINT64, Cache> gs_shader_cache;
+	std::unordered_map<UINT64, Cache> cs_shader_cache;
+	do
+	{
+		if (strncmp(ffd.cFileName, ".", 1) && strncmp(ffd.cFileName, "..", 2))
+		{
+			if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			{
+				_tprintf(TEXT("  %s   <DIR>\n"), ffd.cFileName);
+				char folderPath[MAX_PATH];
+				strcpy_s(folderPath, name);
+				strcat(folderPath, "\\");
+				strcat(folderPath, ffd.cFileName);
+				LoadGameProfileDirectory(pBuilder, folderPath, pFiles, pEncryptedFiles);
+			}
+			else
+			{
+				filesize.LowPart = ffd.nFileSizeLow;
+				filesize.HighPart = ffd.nFileSizeHigh;
+				_tprintf(TEXT("  %s   %ld bytes\n"), ffd.cFileName, filesize.QuadPart);
+				std::vector<uint8_t> data;
+				if (LoadGameProfileFile(dirpath, ffd.cFileName, &data))
+				{
+					size_t length = strlen(ffd.cFileName);
+					int ret;
+					UINT64 shader_hash;
+					char shader_type[MAX_PATH];
+					char ext[MAX_PATH];
+					ret = sscanf_s(ffd.cFileName, "%016llx-%[^'_']_regex.%s\n", &shader_hash, shader_type, _countof(shader_type), ext, _countof(ext));
+					if (ret == 3)
+					{
+						std::unordered_map<UINT64, Cache>* pShaderCache = nullptr;
+						switch (shader_type[0])
+						{
+						case 'v':
+							pShaderCache = &vs_shader_cache;
+							break;
+						case 'p':
+							pShaderCache = &ps_shader_cache;
+							break;
+						case 'h':
+							pShaderCache = &hs_shader_cache;
+							break;
+						case 'd':
+							pShaderCache = &ds_shader_cache;
+							break;
+						case 'g':
+							pShaderCache = &gs_shader_cache;
+							break;
+						case 'c':
+							pShaderCache = &cs_shader_cache;
+							break;
+
+						}
+						if (pShaderCache)
+						{
+							if (strcmp(ext, "bin") == 0)
+								(*pShaderCache)[shader_hash].bin = pBuilder->CreateVector(data);
+							else if (strcmp(ext, "dat") == 0) 
+								(*pShaderCache)[shader_hash].dat = pBuilder->CreateVector(data);
+						}
+					}else
+					{
+						char filePath[MAX_PATH];
+						strcpy_s(filePath, name);
+						strcat(filePath, "\\");
+						strcat(filePath, ffd.cFileName);
+						char* ext = strrchr(ffd.cFileName, '.');
+						auto name = pBuilder->CreateString(filePath);
+						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
+							if (strcmp(ext, ".ini") == 0)
+								data.emplace_back('\0');
+							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pEncryptedFiles->emplace_back(file);
+							G->GP.GPDecryptedFiles[filePath] = data;
+						}
+						else
+						{
+							auto fileData = pBuilder->CreateVector(data);
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pFiles->emplace_back(file);
+						}
+					}
+				}
+			}
+		}
+	} while (FindNextFileA(hFind, &ffd) != 0);
+
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> vs_cache;
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> ps_cache;
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> ds_cache;
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> hs_cache;
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> gs_cache;
+	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> cs_cache;
+	for (auto cache : vs_shader_cache)
+	{
+		vs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+	for (auto cache : ps_shader_cache)
+	{
+		ps_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+	for (auto cache : ds_shader_cache)
+	{
+		ds_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+	for (auto cache : hs_shader_cache)
+	{
+		hs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+	for (auto cache : gs_shader_cache)
+	{
+		gs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+	for (auto cache : cs_shader_cache)
+	{
+		cs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+	}
+
+	*pShaderCaches = CreateShaderCaches(*pBuilder, pBuilder->CreateVectorOfSortedTables(vs_cache.data(), vs_cache.size()), pBuilder->CreateVectorOfSortedTables(ps_cache.data(), ps_cache.size()), pBuilder->CreateVectorOfSortedTables(ds_cache.data(), ds_cache.size()), pBuilder->CreateVectorOfSortedTables(hs_cache.data(), hs_cache.size()), pBuilder->CreateVectorOfSortedTables(gs_cache.data(), gs_cache.size()), pBuilder->CreateVectorOfSortedTables(cs_cache.data(), cs_cache.size()));
+
+	dwError = GetLastError();
+	if (dwError != ERROR_NO_MORE_FILES)
+	{
+		//DisplayErrorBox(TEXT("FindFirstFile"));
+	}
+
+	FindClose(hFind);
+	return dwError;
+}
+bool LoadGameProfileShaderCache(flatbuffers::FlatBufferBuilder* pBuilder, char* name, std::vector<flatbuffers::Offset<Geo11::File>>* pFiles, std::vector<flatbuffers::Offset<Geo11::File>>* pEncryptedFiles)
+{
+
+	WIN32_FIND_DATAA ffd;
+	LARGE_INTEGER filesize;
+	TCHAR szDir[MAX_PATH];
+	size_t length_of_arg;
+	HANDLE hFind = INVALID_HANDLE_VALUE;
+	DWORD dwError = 0;
+
+	char dirpath[MAX_PATH];
+	char searchpath[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		char path_override[MAX_PATH];
+		wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcpy_s(dirpath, path_override);
+	}
+	else
+	{
+		GetModuleFileNameA(migoto_handle, dirpath, MAX_PATH);
+	}
+	strrchr(dirpath, '\\')[1] = 0;
+	strcat(dirpath, name);
+	strcpy_s(searchpath, MAX_PATH, dirpath);
+	strcat(searchpath, "\\*");
+
+	hFind = FindFirstFileA(searchpath, &ffd);
+
+	if (INVALID_HANDLE_VALUE == hFind)
+	{
+		return dwError;
+	}
+
+	// List all the files in the directory with some info about them.
+
+	do
+	{
+		if (strncmp(ffd.cFileName, ".", 1) && strncmp(ffd.cFileName, "..", 2))
+		{
+			if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			{
+				_tprintf(TEXT("  %s   <DIR>\n"), ffd.cFileName);
+				char folderPath[MAX_PATH];
+				strcpy_s(folderPath, name);
+				strcat(folderPath, "\\");
+				strcat(folderPath, ffd.cFileName);
+				LoadGameProfileDirectory(pBuilder, folderPath, pFiles, pEncryptedFiles);
+			}
+			else
+			{
+				filesize.LowPart = ffd.nFileSizeLow;
+				filesize.HighPart = ffd.nFileSizeHigh;
+				_tprintf(TEXT("  %s   %ld bytes\n"), ffd.cFileName, filesize.QuadPart);
+				std::vector<uint8_t> data;
+				if (LoadGameProfileFile(dirpath, ffd.cFileName, &data))
+				{
+					size_t length = strlen(ffd.cFileName);
+					int ret;
+					UINT64 shader_hash;
+					char shader_type[MAX_PATH];
+					char ext[MAX_PATH];
+					ret = sscanf_s(ffd.cFileName, "%016llx-%[^'_']_regex.%s\n", &shader_hash, shader_type, _countof(shader_type), ext, _countof(ext));
+					if (ret == 3)
+					{
+			
+					}
+					else
+					{
+						char filePath[MAX_PATH];
+						strcpy_s(filePath, name);
+						strcat(filePath, "\\");
+						strcat(filePath, ffd.cFileName);
+						char* ext = strrchr(ffd.cFileName, '.');
+						auto name = pBuilder->CreateString(filePath);
+						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
+							if (strcmp(ext, ".ini") == 0)
+								data.emplace_back('\0');
+							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pEncryptedFiles->emplace_back(file);
+							G->GP.GPDecryptedFiles[filePath] = data;
+						}
+						else
+						{
+							auto fileData = pBuilder->CreateVector(data);
+							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
+							pFiles->emplace_back(file);
+						} 
+					}
+				}
+			}
+		}
+	} while (FindNextFileA(hFind, &ffd) != 0);
+
+	dwError = GetLastError();
+	if (dwError != ERROR_NO_MORE_FILES)
+	{
+		//DisplayErrorBox(TEXT("FindFirstFile"));
+	}
+
+	FindClose(hFind);
+	return dwError;
+}
+static const Geo11::GameProfile* gameProfile = nullptr;
+static const Geo11Local::ShaderFixes* gameProfileLocalSF = nullptr;
+static const Geo11Local::ShaderCaches* gameProfileLocalSC = nullptr;
+static const Geo11Local::UserConfig* gameProfileLocalUC = nullptr;
+bool GameProfile()
+{
+	if (LoadGameProfileLocalSF(gameProfileLocalSF))
+	{
+
+	}
+	if (LoadGameProfileLocalSC(gameProfileLocalSC))
+	{
+
+	}
+	if(LoadGameProfileLocalUC(gameProfileLocalUC))
+	{
+
+	}
+	if (LoadGameProfile(gameProfile))
+	{
+		G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
+		const Geo11::File* file = nullptr;
+		for (int i = 0; i < gameProfile->encrypted_files()->size(); i++)
+		{
+			file = gameProfile->encrypted_files()->Get(i);
+			G->GP.GPDecryptedFiles[file->name()->c_str()] = EncryptDecryptGP(file->bytes()->data(), file->bytes()->size());
+		}
+		G->GP.GPDecryptedD3DXini = EncryptDecryptGP(G->GP.GP->d3dx()->data(), G->GP.GP->d3dx()->size());
+		G->GP.GPDecryptedD3DXDMini = EncryptDecryptGP(G->GP.GP->d3dxdm()->data(), G->GP.GP->d3dxdm()->size());
+
+		return true;
+	}
+	return false;
+}
+
+bool CreateGameProfile()
+{
+	std::vector<flatbuffers::Offset<Geo11::File>> files;
+	std::vector<flatbuffers::Offset<Geo11::File>> encrypted_files;
+	flatbuffers::Offset<Geo11::ShaderFixes> shaderFixes;
+	flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM;
+	flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM;
+
+	char SFPath[MAX_PATH];
+	char SFDMPath[MAX_PATH];
+	char SCPath[MAX_PATH];
+	char SCDMPath[MAX_PATH];
+	wcstombs(SFPath, G->SHADERFIXES_SUFFIX, MAX_PATH);
+	wcstombs(SCPath, G->SHADERCACHE_SUFFIX, MAX_PATH);
+	wcstombs(SFDMPath, G->SHADERFIXESDM_SUFFIX, MAX_PATH);
+	wcstombs(SCDMPath, G->SHADERCACHEDM_SUFFIX, MAX_PATH);
+	if (LoadGameProfileShaderFixes(&G->GP.builder, SFPath, &files, &encrypted_files, &shaderFixes))
+	{
+
+	}
+	if (LoadGameProfileShaderFixes(&G->GP.builder, SFDMPath, &files, &encrypted_files, &shaderFixesDM))
+	{
+
+	}
+	if (LoadGameProfileShaderCache(&G->GP.builder, SCPath, &files, &encrypted_files))
+	{
+
+	}
+	if (LoadGameProfileShaderCacheDM(&G->GP.builder, SCDMPath, &files, &encrypted_files, &shaderCacheDM))
+	{
+
+	}
+
+	char dirpath[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		char path_override[MAX_PATH];
+		wcstombs(path_override, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcpy_s(dirpath, path_override);
+	}
+	else
+	{
+		GetModuleFileNameA(migoto_handle, dirpath, MAX_PATH);
+	}
+	strrchr(dirpath, '\\')[1] = 0;
+	strrchr(dirpath, '\\')[0] = 0;
+	std::vector<uint8_t> d3dxini;
+	if (LoadGameProfileFile(dirpath, "d3dx.ini", &d3dxini))
+	{
+		d3dxini.emplace_back('\0');
+	}
+	std::vector<uint8_t> d3dxdmini;
+	if (LoadGameProfileFile(dirpath, "d3dxdm.ini", &d3dxdmini))
+	{
+		d3dxdmini.emplace_back('\0');
+	}
+
+	std::vector<uint8_t> d3dxuser;
+	if (LoadGameProfileFile(dirpath, "d3dx_user.ini", &d3dxuser))
+	{
+		d3dxuser.emplace_back('\0');
+	}
+
+	flatbuffers::Offset <Geo11::GameProfile> gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxini.data(), d3dxini.size())), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxdmini.data(), d3dxdmini.size())), G->GP.builder.CreateVector(d3dxuser));
+
+	G->GP.builder.Finish(gp);
+	gameProfile = Geo11::GetGameProfile(G->GP.builder.GetBufferPointer());
+
+	G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
+
+	wchar_t path[MAX_PATH];
+	FILE* fw;
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		wcscat(path, L"Main.gp");
+	}
+	else {
+		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcsrchr(path, L'\\')[1] = 0;
+		wcscat(path, L"Main.gp");
+	}
+	wfopen_ensuring_access(&fw, path, L"wb");
+	if (fw)
+	{
+		LogInfoW(L"    storing fix package to %s\n", path);
+		fwrite((char*)G->GP.builder.GetBufferPointer(), 1, G->GP.builder.GetSize(), fw);
+		fclose(fw);
+	}
+	else
+	{
+		LogInfoW(L"    error storing fix package to %s\n", path);
+	}
+	return true;
 }

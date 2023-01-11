@@ -249,9 +249,15 @@ void DumpUsage(wchar_t *dir)
 		wcscpy(path, dir);
 		wcscat(path, L"\\");
 	} else {
-		if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
-			return;
-		wcsrchr(path, L'\\')[1] = 0;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+		}
+		else {
+			if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
+				return;
+			wcsrchr(path, L'\\')[1] = 0;
+		}
 	}
 	wcscat(path, L"ShaderUsage.txt");
 	HANDLE f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -1219,7 +1225,7 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 				wstring tagline(L"// MANUALLY DUMPED ");
 				bool patched = false;
 				try {
-					patched = apply_shader_regex_groups(&asmText, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->gForceStereo == 2 ? G->SHADER_CACHE_PATH_DM : G->SHADER_CACHE_PATH, &all_dm);
+					patched = apply_shader_regex_groups(&asmText, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->gForceStereo == 2 ? G->SHADER_CACHE_PATH_DM : G->SHADER_CACHE_PATH, nullptr, &all_dm);
 				}
 				catch (...) {
 					LogOverlay(LOG_WARNING, "Exception while patching shader\n");
@@ -1708,9 +1714,9 @@ static void _AnalyseFrameStop()
 	LogOverlay(LOG_INFO, "Frame analysis saved to %S\n", G->ANALYSIS_PATH);
 }
 template<class Context>
-static void AnalyseFrame(HackerDevice *device, void *private_data)
+static void AnalyseFrame(HackerDevice* device, void* private_data)
 {
-	FrameAnalysisContext<Context>*factx = NULL;
+	FrameAnalysisContext<Context>* factx = NULL;
 	wchar_t path[MAX_PATH], subdir[MAX_PATH];
 	time_t ltime;
 	struct tm tm;
@@ -1735,10 +1741,15 @@ static void AnalyseFrame(HackerDevice *device, void *private_data)
 	time(&ltime);
 	_localtime64_s(&tm, &ltime);
 	wcsftime(subdir, MAX_PATH, L"FrameAnalysis-%Y-%m-%d-%H%M%S", &tm);
-
-	if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
-		return;
-	wcsrchr(path, L'\\')[1] = 0;
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+	}
+	else{
+		if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
+			return;
+		wcsrchr(path, L'\\')[1] = 0;
+	}
 	wcscat_s(path, MAX_PATH, subdir);
 
 	LogInfoW(L"Frame analysis directory: %s\n", path);
@@ -2489,3 +2500,79 @@ void ParseHuntingSection()
 
 	G->verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, NULL);
 }
+
+Geo11GameProfileIncludeHandler::Geo11GameProfileIncludeHandler(const char* path) : MigotoIncludeHandler(path)
+{
+
+}
+
+STDMETHODIMP_(HRESULT __stdcall) Geo11GameProfileIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID* ppData, UINT* pBytes)
+{
+	string apath;
+
+	LogDebug("      MigotoIncludeHandler::Open(%p, %u, %s, %p)\n", this, IncludeType, pFileName, pParentData);
+
+	// For backwards compatibility with D3D_COMPILE_STANDARD_FILE_INCLUDE
+	// we only search for shaders relative to the *initial* source file by
+	// default. This is a bit silly, so we have a configuration option to
+	// search from the current source file instead. We can't simply default
+	// to the sensible behaviour, because there are some contrived
+	// scenarios where it might change behaviour, e.g.
+	//
+	// a: #include "b/c"
+	// b/c: #include "d"
+	// Where d exists in both the root and b.
+	//
+	// Sensibly we would want to include "b/d", but the standard include
+	// handler would include "d" from the root instead. This might be
+	// contrived enough to ignore it and drop the option, but its safer to
+	// include the option.
+	if (G->recursive_include)
+		apath = dir_stack.back() + pFileName;
+	else
+		apath = dir_stack.front() + pFileName;
+
+	auto it = G->GP.GPDecryptedFiles.find(apath);
+	if (it == G->GP.GPDecryptedFiles.end() && !G->recursive_include)
+	{
+		apath = pFileName;
+		auto _it = G->GP.GPDecryptedFiles.find(apath);
+		if (_it != G->GP.GPDecryptedFiles.end())
+		{
+			*pBytes = _it->second.size();
+			*ppData = _it->second.data();
+			push_dir(apath.c_str());
+			LogDebug("       -> %p\n", *ppData);
+		}
+	}
+	else
+	{
+		*pBytes = it->second.size();
+		*ppData = it->second.data();
+		push_dir(apath.c_str());
+		LogDebug("       -> %p\n", *ppData);
+	}
+
+	if (*pBytes == 0) {
+		LogInfo("      Error opening included file: %s\n", apath.c_str());
+		return E_FAIL;
+	}
+
+	// standard include handler doesn't seem to care which are used, so for
+	// compatibility neither do we. If we ever add internal/generated
+	// headers we might consider requiring they use the system form, e.g.
+	// #include <3dmigoto.h>
+	switch (IncludeType) {
+	case D3D_INCLUDE_LOCAL:
+		LogInfo("      #include \"%s\"\n", apath.c_str());
+		break;
+	case D3D_INCLUDE_SYSTEM:
+	default:
+		LogInfo("      #include <%s>\n", apath.c_str());
+		break;
+	}
+
+	return S_OK;
+}
+
+

@@ -23,6 +23,8 @@
 #include "HackerShader.h"
 #include "HackerRasterizerState.h"
 #include "HackerDXGI.h"
+#include <codecvt>
+#include <filesystem>
 CustomResources customResources;
 CustomShaders customShaders;
 ExplicitCommandListSections explicitCommandListSections;
@@ -2280,7 +2282,38 @@ err_close:
 	CloseHandle(f_cache);
 	return false;
 }
+static bool load_cached_shader(wchar_t* cache_path, ID3DBlob** ppBytecode)
+{
+	HANDLE f_cache;
+	DWORD filesize, readsize;
 
+	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f_cache == INVALID_HANDLE_VALUE)
+		return false;
+
+	filesize = GetFileSize(f_cache, 0);
+	if (FAILED(D3DCreateBlob(filesize, ppBytecode))) {
+		LogInfo("    D3DCreateBlob failed\n");
+		goto err_close;
+	}
+
+	if (!ReadFile(f_cache, (*ppBytecode)->GetBufferPointer(), (DWORD)(*ppBytecode)->GetBufferSize(), &readsize, 0)
+		|| readsize != filesize) {
+		LogInfo("    Error reading cached shader\n");
+		goto err_free;
+	}
+
+	LogInfo("    Loaded cached shader: %S\n", cache_path);
+	CloseHandle(f_cache);
+	return true;
+
+err_free:
+	(*ppBytecode)->Release();
+	*ppBytecode = NULL;
+err_close:
+	CloseHandle(f_cache);
+	return false;
+}
 static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", NULL, NULL };
 static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", NULL, NULL };
 static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", NULL, NULL };
@@ -2292,7 +2325,7 @@ static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL }
 // get it's own function for now - TODO: Refactor out the common code
 bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, const wstring *namespace_path)
 {
-	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH];
+	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH], override_cache_path[MAX_PATH];
 	char apath[MAX_PATH];
 	HANDLE f;
 	DWORD srcDataSize, readSize;
@@ -2304,6 +2337,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	const D3D_SHADER_MACRO *macros = NULL;
 	bool found = false;
 	FILETIME timestamp;
+	bool* patch = nullptr;
+	std::wstring* file = nullptr;
+	std::experimental::filesystem::path _namespace_path, _filename;
 
 	LogInfo("  %cs=%S\n", type, filename);
 
@@ -2312,31 +2348,43 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			ppBytecode = &vs_bytecode;
 			macros = vs_macros;
 			vs_override = true;
+			patch = &vs_patch;
+			file = &vs_filename;
 			break;
 		case 'h':
 			ppBytecode = &hs_bytecode;
 			macros = hs_macros;
 			hs_override = true;
+			patch = &hs_patch;
+			file = &hs_filename;
 			break;
 		case 'd':
 			ppBytecode = &ds_bytecode;
 			macros = ds_macros;
 			ds_override = true;
+			patch = &ds_patch;
+			file = &ds_filename;
 			break;
 		case 'g':
 			ppBytecode = &gs_bytecode;
 			macros = gs_macros;
 			gs_override = true;
+			patch = &gs_patch;
+			file = &gs_filename;
 			break;
 		case 'p':
 			ppBytecode = &ps_bytecode;
 			macros = ps_macros;
 			ps_override = true;
+			patch = &ps_patch;
+			file = &ps_filename;
 			break;
 		case 'c':
 			ppBytecode = &cs_bytecode;
 			macros = cs_macros;
 			cs_override = true;
+			patch = &cs_patch;
+			file = &cs_filename;
 			break;
 		default:
 			// Should not happen
@@ -2352,107 +2400,341 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// for a file relative to the config it came from
 	// first, then try relative to the 3DMigoto directory:
 	found = false;
-	if (!namespace_path->empty()) {
-		GetModuleFileName(migoto_handle, wpath, MAX_PATH);
-		wcsrchr(wpath, L'\\')[1] = 0;
-		wcscat(wpath, namespace_path->c_str());
-		wcscat(wpath, filename);
-		if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
-			found = true;
+	*patch = false;
+
+	bool overridePath = false;
+	if (G->gForceStereo == 2)
+	{
+		if (!namespace_path->empty()) {
+			if (wcsncmp(namespace_path->c_str(), G->SHADERFIXESDM_SUFFIX, wcslen(G->SHADERFIXESDM_SUFFIX)))
+				overridePath = true;
+		}
+		else {
+			if (wcsncmp(filename, G->SHADERFIXESDM_SUFFIX, wcslen(G->SHADERFIXESDM_SUFFIX)))
+				overridePath = true;
+		}
 	}
-	if (!found) {
-		if (!GetModuleFileName(migoto_handle, wpath, MAX_PATH)) {
-			LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
+	_filename = filename;
+	if (!_filename.empty())
+		*file = _filename.filename().wstring();
+	else
+		*file = filename;
+	MigotoIncludeHandler *include_handler = nullptr;
+	char _filePath[MAX_PATH];
+	if (G->GP.GP && G->GP.GPShaderFixesDM)
+	{
+		_namespace_path = namespace_path->c_str();
+		if (!_namespace_path.empty()) {
+			_namespace_path += file->c_str();
+		}
+		else
+			_namespace_path = filename;
+
+		wcscpy(wpath, _namespace_path.c_str());
+
+		char filepath[MAX_PATH];
+		if (overridePath)
+		{
+			swprintf_s(override_cache_path, MAX_PATH, L"%ls\\%ls-%cs.bin", G->SHADERFIXESDM_SUFFIX, file->c_str(), type);
+			wcstombs(filepath, override_cache_path, MAX_PATH);
+		}
+		else {
+	
+			// Currently always using shader model 5, could allow this to be
+			// overridden in the future:
+			_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
+			// XXX: If we allow the compilation to be customised further (e.g. with
+			// addition preprocessor defines), make the cache filename unique for
+			// each possible combination
+			wchar_t* ext = wcsrchr(wpath, L'.');
+			if (ext > wcsrchr(wpath, L'\\'))
+				swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
+			else
+				swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
+			wcstombs(filepath, cache_path, MAX_PATH);
+		}
+		
+		const Geo11::File* cached_file = G->GP.GP->binary_files()->LookupByKey(filepath);
+		if (cached_file)
+		{
+			if (!FAILED(D3DCreateBlob(cached_file->bytes()->size(), ppBytecode))) {
+				memcpy_s((*ppBytecode)->GetBufferPointer(), (*ppBytecode)->GetBufferSize(), cached_file->bytes()->data(), cached_file->bytes()->size());
+				return false;
+			}
+			else {
+				LogInfo("    D3DCreateBlob failed\n");
+				goto err;
+			}
+		}
+		if (overridePath)
+		{
+			if (G->GP.GPLocalSF)
+			{
+				const Geo11Local::File* local_cached_file = G->GP.GPLocalSF->binary_files()->LookupByKey(filepath);
+				if (local_cached_file)
+				{
+					if (!FAILED(D3DCreateBlob(local_cached_file->bytes()->size(), ppBytecode))) {
+						memcpy_s((*ppBytecode)->GetBufferPointer(), (*ppBytecode)->GetBufferSize(), local_cached_file->bytes()->data(), local_cached_file->bytes()->size());
+						return false;
+					}
+					else {
+						LogInfo("    D3DCreateBlob failed\n");
+						goto err;
+					}
+				}
+			}
+			if (G->GP.GPShaderFixesDMDirNew)
+			{
+				EnterCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+				auto it = G->GP.GPShaderFixesDMDirNew->find(filepath);
+				if (it != G->GP.GPShaderFixesDMDirNew->end())
+				{
+					if (!FAILED(D3DCreateBlob(it->second.size(), ppBytecode))) {
+						memcpy_s((*ppBytecode)->GetBufferPointer(), (*ppBytecode)->GetBufferSize(), it->second.data(), it->second.size());
+						LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+						return false;
+					}
+					else {
+						LogInfo("    D3DCreateBlob failed\n");
+						LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+						goto err;
+					}
+				}
+				LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+			}
+			wcstombs(apath, wpath, MAX_PATH);
+			// Currently always using shader model 5, could allow this to be
+			// overridden in the future:
+			_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
+			// XXX: If we allow the compilation to be customised further (e.g. with
+			// addition preprocessor defines), make the cache filename unique for
+			// each possible combination
+			wchar_t* ext = wcsrchr(wpath, L'.');
+			if (ext > wcsrchr(wpath, L'\\'))
+				swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
+			else
+				swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
+			wcstombs(_filePath, cache_path, MAX_PATH);
+			const Geo11::File* shaderFixFile = G->GP.GP->binary_files()->LookupByKey(_filePath);
+			if (shaderFixFile)
+			{
+				if (!FAILED(D3DCreateBlob(shaderFixFile->bytes()->size(), ppBytecode))) {
+					memcpy_s((*ppBytecode)->GetBufferPointer(), (*ppBytecode)->GetBufferSize(), shaderFixFile->bytes()->data(), shaderFixFile->bytes()->size());
+					*patch = true;
+					return false;
+				}
+				else {
+					LogInfo("    D3DCreateBlob failed\n");
+					goto err;
+				}
+			}
+			if (G->GP.GPLocalSF)
+			{
+				const Geo11Local::File* localShaderFixFile = G->GP.GPLocalSF->binary_files()->LookupByKey(_filePath);
+				if (localShaderFixFile)
+				{
+					if (!FAILED(D3DCreateBlob(localShaderFixFile->bytes()->size(), ppBytecode))) {
+						memcpy_s((*ppBytecode)->GetBufferPointer(), (*ppBytecode)->GetBufferSize(), localShaderFixFile->bytes()->data(), localShaderFixFile->bytes()->size());
+						*patch = true;
+						return false;
+					}
+					else {
+						LogInfo("    D3DCreateBlob failed\n");
+						goto err;
+					}
+				}
+			}
+			auto it = G->GP.GPDecryptedFiles.find(apath);
+			if (it != G->GP.GPDecryptedFiles.end())
+			{
+				found = true;
+				*patch = true;
+				srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
+				srcDataSize = it->second.size();
+				include_handler = new Geo11GameProfileIncludeHandler(apath);
+			}
+			else {
+				LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+				goto err;
+			}
+		}
+		else
+		{
+			auto it = G->GP.GPDecryptedFiles.find(apath);
+			if (it != G->GP.GPDecryptedFiles.end())
+			{
+				found = true;
+				srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
+				srcDataSize = it->second.size();
+				include_handler = new Geo11GameProfileIncludeHandler(apath);
+			}
+			else
+			{
+
+				LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+				goto err;
+			}
+		}
+	}
+	else
+	{
+		if (overridePath)
+		{
+			if (G->BASE_PATH_OVERRIDE[0] != 0)
+			{
+				wcscpy_s(cache_path, G->BASE_PATH_OVERRIDE);
+			}
+			else {
+				GetModuleFileName(migoto_handle, cache_path, MAX_PATH);
+				wcsrchr(cache_path, L'\\')[1] = 0;
+			}
+			swprintf_s(cache_path, MAX_PATH, L"%ls%ls\\%ls-%cs.bin", cache_path, G->SHADERFIXESDM_SUFFIX, file->c_str(), type);
+			if (GetFileAttributes(cache_path) != INVALID_FILE_ATTRIBUTES)
+			{
+				if (load_cached_shader(cache_path, ppBytecode)) {
+					return false;
+				}
+			}
+			wcscpy_s(wpath, cache_path);
+			wcsrchr(wpath, L'.')[1] = 0;
+			wcscat(wpath, L"txt");
+			if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
+				found = true;
+			else
+				*patch = true;
+		}
+		if (!found)
+		{
+			if (!namespace_path->empty()) {
+				if (G->BASE_PATH_OVERRIDE[0] != 0)
+				{
+					wcscpy_s(wpath, G->BASE_PATH_OVERRIDE);
+				}
+				else {
+					GetModuleFileName(migoto_handle, wpath, MAX_PATH);
+					wcsrchr(wpath, L'\\')[1] = 0;
+				}
+				wcscat(wpath, namespace_path->c_str());
+				wcscat(wpath, filename);
+				if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
+					found = true;
+			}
+			if (!found)
+			{
+				if (G->BASE_PATH_OVERRIDE[0] != 0)
+				{
+					wcscpy_s(wpath, G->BASE_PATH_OVERRIDE);
+				}
+				else {
+					if (!GetModuleFileName(migoto_handle, wpath, MAX_PATH)) {
+						LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
+						goto err;
+					}
+					wcsrchr(wpath, L'\\')[1] = 0;
+				}
+				wcscat(wpath, filename);
+			}
+		}
+		f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (f == INVALID_HANDLE_VALUE) {
+			LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
 			goto err;
 		}
-		wcsrchr(wpath, L'\\')[1] = 0;
-		wcscat(wpath, filename);
-	}
+		// Currently always using shader model 5, could allow this to be
+		// overridden in the future:
+		_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
+		if ((*patch) || !overridePath)
+		{
+			// XXX: If we allow the compilation to be customised further (e.g. with
+			// addition preprocessor defines), make the cache filename unique for
+			// each possible combination
+			wchar_t* ext = wcsrchr(wpath, L'.');
+			if (ext > wcsrchr(wpath, L'\\'))
+				swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
+			else
+				swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
 
-	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (f == INVALID_HANDLE_VALUE) {
-		LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
-		goto err;
-	}
+			GetFileTime(f, NULL, NULL, &timestamp);
+			if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
+				CloseHandle(f);
+				return false;
+			}
+		}
 
-	// Currently always using shader model 5, could allow this to be
-	// overridden in the future:
-	_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
+		srcDataSize = GetFileSize(f, 0);
+		srcData.resize(srcDataSize);
 
-	// XXX: If we allow the compilation to be customised further (e.g. with
-	// addition preprocessor defines), make the cache filename unique for
-	// each possible combination
-	wchar_t *ext = wcsrchr(wpath, L'.');
-	if (ext > wcsrchr(wpath, L'\\'))
-		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
-	else
-		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
-
-	GetFileTime(f, NULL, NULL, &timestamp);
-	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
-		CloseHandle(f);
-		return false;
-	}
-
-	srcDataSize = GetFileSize(f, 0);
-	srcData.resize(srcDataSize);
-
-	if (!ReadFile(f, srcData.data(), srcDataSize, &readSize, 0)
+		if (!ReadFile(f, srcData.data(), srcDataSize, &readSize, 0)
 			|| srcDataSize != readSize) {
-		LogInfo("    Error reading HLSL file\n");
-		goto err_close;
-	}
-	CloseHandle(f);
+			LogInfo("    Error reading HLSL file\n");
+			goto err_close;
+		}
+		CloseHandle(f);
 
-	// TODO: Add #defines for StereoParams and IniParams. Define a macro
-	// for the type of shader, and maybe allow more defines to be specified
-	// in the ini
 
-	// Pass the real filename and use the standard include handler so that
-	// #include will work with a relative path from the shader itself.
-	// Later we could add a custom include handler to track dependencies so
-	// that we can make reloading work better when using includes:
-	wcstombs(apath, wpath, MAX_PATH);
-	{
-		MigotoIncludeHandler include_handler(apath);
-		hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
-			G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
-			"main", shaderModel, (UINT)compile_flags, 0, ppBytecode, &pErrorMsgs);
+		// TODO: Add #defines for StereoParams and IniParams. Define a macro
+		// for the type of shader, and maybe allow more defines to be specified
+		// in the ini
+
+		// Pass the real filename and use the standard include handler so that
+		// #include will work with a relative path from the shader itself.
+		// Later we could add a custom include handler to track dependencies so
+		// that we can make reloading work better when using includes:
+		wcstombs(apath, wpath, MAX_PATH);
+
+		include_handler = new MigotoIncludeHandler(apath);
 	}
 
-	if (pErrorMsgs) {
-		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
-		SIZE_T errSize = pErrorMsgs->GetBufferSize();
-		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
-		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
-		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
-		pErrorMsgs->Release();
-	}
+		{
+			hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
+				G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : include_handler,
+				"main", shaderModel, (UINT)compile_flags, 0, ppBytecode, &pErrorMsgs);
 
-	if (FAILED(hr)) {
-		LogOverlay(LOG_WARNING, "Error compiling custom shader\n");
-		goto err;
-	}
+			delete include_handler;
+		}
+		if (pErrorMsgs) {
+			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+			LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+			pErrorMsgs->Release();
+		}
 
-	if (G->CACHE_SHADERS) {
-		FILE *fw;
+		if (FAILED(hr)) {
+			LogOverlay(LOG_WARNING, "Error compiling custom shader\n");
+			goto err;
+		}
 
-		wfopen_ensuring_access(&fw, cache_path, L"wb");
-		if (fw) {
-			LogInfo("    Storing compiled shader to %S\n", cache_path);
-			fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
-			fclose(fw);
+		if (G->CACHE_SHADERS) {
+			if (G->GP.GP && G->GP.GPShaderFixesDM && G->GP.GPShaderFixesDMDirNew)
+			{
+					EnterCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+					G->GP.GPShaderFixesDMDirty.store(true);
+					(*G->GP.GPShaderFixesDMDirNew)[_filePath] = std::vector<uint8_t>((uint8_t*)(*ppBytecode)->GetBufferPointer(), (uint8_t*)(*ppBytecode)->GetBufferPointer() + (*ppBytecode)->GetBufferSize());
+					LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+					return false;
+				
+			}
+			FILE* fw;
 
-			set_file_last_write_time(cache_path, &timestamp);
-		} else
-			LogInfo("    Error writing compiled shader to %S\n", cache_path);
-	}
+			wfopen_ensuring_access(&fw, cache_path, L"wb");
+			if (fw) {
+				LogInfo("    Storing compiled shader to %S\n", cache_path);
+				fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
+				fclose(fw);
 
-	return false;
-err_close:
-	CloseHandle(f);
-err:
-	return true;
+				set_file_last_write_time(cache_path, &timestamp);
+			}
+			else
+				LogInfo("    Error writing compiled shader to %S\n", cache_path);
+		}
+
+		return false;
+	err_close:
+		CloseHandle(f);
+	err:
+		return true;
 }
 
 void CustomShader::_substantiate(HackerDevice* pHackerDevice, ID3D11Device1* pOrigDevice)
@@ -5911,7 +6193,8 @@ CustomResource::CustomResource() :
 	width_multiply(1.0f),
 	height_multiply(1.0f),
 	initial_data(NULL),
-	initial_data_size(0)
+	initial_data_size(0), 
+	file(nullptr)
 {}
 
 CustomResource::~CustomResource()
@@ -6033,24 +6316,29 @@ void CustomResource::LoadBufferFromFile(CommandListState<HackerDevice, HackerCon
 	void *buf = NULL;
 	HANDLE f;
 
-	f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (f == INVALID_HANDLE_VALUE) {
-		LogOverlay(LOG_WARNING, "Failed to load custom buffer resource %S: %d\n", filename.c_str(), GetLastError());
-		return;
+	if (file)
+	{
+		buf = (void*)file->bytes()->data();
 	}
+	else {
+		f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (f == INVALID_HANDLE_VALUE) {
+			LogOverlay(LOG_WARNING, "Failed to load custom buffer resource %S: %d\n", filename.c_str(), GetLastError());
+			return;
+		}
 
-	size = GetFileSize(f, 0);
-	buf = malloc(size); // malloc to allow realloc to resize it if the user overrode the size
-	if (!buf) {
-		LogOverlay(LOG_DIRE, "Out of memory loading %S\n", filename.c_str());
-		goto out_close;
+		size = GetFileSize(f, 0);
+		buf = malloc(size); // malloc to allow realloc to resize it if the user overrode the size
+		if (!buf) {
+			LogOverlay(LOG_DIRE, "Out of memory loading %S\n", filename.c_str());
+			goto out_close;
+		}
+
+		if (!ReadFile(f, buf, size, &read_size, 0) || size != read_size) {
+			LogOverlay(LOG_WARNING, "Error reading custom buffer from file %S\n", filename.c_str());
+			goto out_delete;
+		}
 	}
-
-	if (!ReadFile(f, buf, size, &read_size, 0) || size != read_size) {
-		LogOverlay(LOG_WARNING, "Error reading custom buffer from file %S\n", filename.c_str());
-		goto out_delete;
-	}
-
 	SubstantiateBuffer(state, &buf, size);
 
 out_delete:
@@ -6097,16 +6385,34 @@ void CustomResource::LoadFromFile(CommandListState<HackerDevice, HackerContext> 
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateDDSTextureFromFileEx(state->mOrigDevice1,
+		if (file)
+		{
+			hr = DirectX::CreateDDSTextureFromMemoryEx(state->mOrigDevice1,
+				file->bytes()->data(), file->bytes()->size(), 0,
+				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+				false, &resource, NULL, NULL);
+		}
+		else {
+			hr = DirectX::CreateDDSTextureFromFileEx(state->mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 				false, &resource, NULL, NULL);
+		}
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateWICTextureFromFileEx(state->mOrigDevice1,
+		if (file)
+		{
+			hr = DirectX::CreateDDSTextureFromMemoryEx(state->mOrigDevice1,
+				file->bytes()->data(), file->bytes()->size(), 0,
+				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+				false, &resource, NULL);
+		}
+		else {
+			hr = DirectX::CreateWICTextureFromFileEx(state->mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 				false, &resource, NULL);
+		}
 	}
 	if (SUCCEEDED(hr)) {
 		hacker_device = state->mHackerDevice;

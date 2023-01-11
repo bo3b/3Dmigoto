@@ -819,96 +819,208 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 	*ppShader = new HackerComputeShaderProxy(mHackerDevice, pRealShader, &boundResources, &uavs, contains2DUAV);
 	return hr;
 }
-char* HackerDeviceDirectModeProxy::LoadPatchedShader(const wchar_t* fileName, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize)
-{
-	char* pCode = 0;
-	string shaderModel;
-	FILETIME ftWrite;
-	wchar_t path[MAX_PATH];
-	swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADER_PATH_DM, fileName, shaderType);
-	if (!LoadCachedShader(path, shaderType, pCode, pCodeSize, shaderModel, ftWrite))
-	{
-		HANDLE f;
-		swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.txt", G->SHADER_PATH_DM, fileName, shaderType);
-		f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-		if (f != INVALID_HANDLE_VALUE)
-		{
-			LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
-			WarnIfConflictingShaderExists(path, end_user_conflicting_shader_msg);
-
-			DWORD srcDataSize = GetFileSize(f, 0);
-			vector<char> asmTextBytes(srcDataSize);
-			DWORD readSize;
-			FILETIME ftWrite;
-			if (!ReadFile(f, asmTextBytes.data(), srcDataSize, &readSize, 0)
-				|| !GetFileTime(f, NULL, NULL, &ftWrite)
-				|| srcDataSize != readSize)
-				LogInfo("    Error reading file.\n");
-			CloseHandle(f);
-			LogInfo("    Asm source code loaded. Size = %d\n", srcDataSize);
-
-			vector<byte> byteCode(BytecodeLength);
-			memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
-
-			// Re-assemble the ASM text back to binary
-			try
-			{
-				vector<AssemblerParseError> parse_errors;
-				byteCode = AssembleFluganWithOptionalSignatureParsing(&asmTextBytes, G->assemble_signature_comments, &byteCode, &parse_errors);
-
-				// Assuming the re-assembly worked, let's make it the active shader code.
-				pCodeSize = byteCode.size();
-				pCode = new char[pCodeSize];
-				memcpy(pCode, byteCode.data(), pCodeSize);
-
-				// Cache binary replacement.
-				if (parse_errors.empty()) {
-					if (G->CACHE_SHADERS && pCode && parse_errors.empty())
-					{
-						// Write reassembled binary output as a cached shader.
-						FILE* fw;
-						swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADER_PATH_DM, fileName, shaderType);
-						wfopen_ensuring_access(&fw, path, L"wb");
-						if (fw)
-						{
-							LogInfoW(L"    storing reassembled binary to %s\n", path);
-							fwrite(byteCode.data(), 1, byteCode.size(), fw);
-							fclose(fw);
-
-							// Set the last modified timestamp on the cached shader to match the
-							// .txt file it is created from, so we can later check its validity:
-							set_file_last_write_time(path, &ftWrite);
-						}
-						else
-						{
-							LogInfoW(L"    error storing reassembled binary to %s\n", path);
-						}
-					}
-				}
-				else {
-					// Parse errors are currently being treated as non-fatal on
-					// creation time replacement and ShaderRegex for backwards
-					// compatibility (live shader reload is fatal).
-					for (auto& parse_error : parse_errors)
-						LogOverlay(LOG_NOTICE, "%S: %s\n", path, parse_error.what());
-
-					// Do not record the timestamp so that F10 will reload the
-					// shader even if not touched in the meantime allowing the
-					// shaderhackers to see their bugs. For much the same
-					// reason we disable caching these shaders above (though
-					// that is not retrospective if a cache already existed).
-					//timeStamp = { 0 };
-				}
-			}
-			catch (const exception& e)
-			{
-				LogOverlay(LOG_WARNING, "Error assembling %S: %s\n",
-					path, e.what());
-			}
-		}
-	}
-	return pCode;
-}
+//char* HackerDeviceDirectModeProxy::LoadPatchedShader(const wchar_t* fileName, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize)
+//{
+//	char* pCode = 0;
+//	string shaderModel;
+//	if (G->GP.GP && G->GP.GPShaderFixesDM)
+//	{
+//		wchar_t bin_path[MAX_PATH];
+//		swprintf_s(bin_path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADERFIXESDM_SUFFIX, fileName, shaderType);
+//		//vector<char> asmTextBytes;
+//		//if (asmTextBytes.size() == 0)
+//		// 
+//		//{
+//		char _bin_path[MAX_PATH];
+//		wcstombs(_bin_path, bin_path, MAX_PATH);
+//			const Geo11::File* file = G->GP.GP->binary_files()->LookupByKey(_bin_path);
+//			if (file)
+//			{
+//				pCodeSize = file->bytes()->size();
+//				pCode = new char[pCodeSize];
+//				LogInfo("    Bytecode loaded. Size = %Iu\n", pCodeSize);
+//
+//				shaderModel = "bin";		// tag it as reload candidate, but needing disassemble
+//				return pCode;
+//			}
+//			//if (G->GP.GPLocalSF)
+//			//{
+//			//	const Geo11Local::File* file = G->GP.GPLocalSF->files()->LookupByKey(bin_path);
+//			//	if (file)
+//			//	{
+//			//		pCodeSize = file->bytes()->size();
+//			//		pCode = new char[pCodeSize];
+//			//		LogInfo("    Bytecode loaded. Size = %Iu\n", pCodeSize);
+//
+//			//		shaderModel = "bin";		// tag it as reload candidate, but needing disassemble
+//			//		return pCode;
+//			//	}
+//			//}
+//			//if (G->GP.GPShaderFixesDMDirNew)
+//			//{
+//			//	std::unordered_map<std::string, std::vector<uint8_t>>::iterator it = G->GP.GPShaderFixesDMDirNew->find(bin_path);
+//			//	if (it != G->GP.GPShaderFixesDMDirNew->end())
+//			//	{
+//			//		pCodeSize = it->second.size();
+//			//		pCode = new char[pCodeSize];
+//			//		LogInfo("    Bytecode loaded. Size = %Iu\n", pCodeSize);
+//			//		shaderModel = "bin";		// tag it as reload candidate, but needing disassemble
+//			//		return pCode;
+//			//	}
+//			//	/*it = G->GP.GPShaderFixesDMDirNew->find(txt_path);
+//			//	if (it != G->GP.GPShaderFixesDMDirNew->end())
+//			//	{
+//			//		LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
+//			//		asmTextBytes = vector<char>(it->second.size());
+//			//		LogInfo("    Asm source code loaded. Size = %d\n", it->second.size());
+//			//	}*/
+//			//}
+//			/*else {
+//				const Geo11::File* file = G->GP.GPShaderFixesDMDir->files()->LookupByKey(txt_path);
+//				if (file)
+//				{
+//					LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
+//					asmTextBytes = vector<char>(file->bytes()->size());
+//					LogInfo("    Asm source code loaded. Size = %d\n", file->bytes()->size());
+//				}
+//			}*/
+//		//}
+//
+//		//if (asmTextBytes.size() > 0)
+//		//{
+//		//	vector<byte> byteCode(BytecodeLength);
+//		//	memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
+//
+//		//	// Re-assemble the ASM text back to binary
+//		//	try
+//		//	{
+//		//		vector<AssemblerParseError> parse_errors;
+//		//		byteCode = AssembleFluganWithOptionalSignatureParsing(&asmTextBytes, G->assemble_signature_comments, &byteCode, &parse_errors);
+//
+//		//		// Assuming the re-assembly worked, let's make it the active shader code.
+//		//		pCodeSize = byteCode.size();
+//		//		pCode = new char[pCodeSize];
+//		//		memcpy(pCode, byteCode.data(), pCodeSize);
+//
+//		//		// Cache binary replacement.
+//		//		if (parse_errors.empty()) {
+//		//			if (G->CACHE_SHADERS && pCode && parse_errors.empty() && G->GP.GPShaderFixesDMDirNew)
+//		//			{
+//		//				EnterCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+//		//				G->GP.GPShaderFixesDMDirty = true;
+//		//				(*G->GP.GPShaderFixesDMDirNew)[bin_path] = std::vector<uint8_t>(pCode, pCode + pCodeSize);
+//		//				LeaveCriticalSection(&G->GP.GPShaderFixesDMDirNewCS);
+//		//			}
+//		//		}
+//		//		else {
+//		//			// Parse errors are currently being treated as non-fatal on
+//		//			// creation time replacement and ShaderRegex for backwards
+//		//			// compatibility (live shader reload is fatal).
+//		//			for (auto& parse_error : parse_errors)
+//		//				LogOverlay(LOG_NOTICE, "%S: %s\n", txt_path, parse_error.what());
+//
+//		//			// Do not record the timestamp so that F10 will reload the
+//		//			// shader even if not touched in the meantime allowing the
+//		//			// shaderhackers to see their bugs. For much the same
+//		//			// reason we disable caching these shaders above (though
+//		//			// that is not retrospective if a cache already existed).
+//		//			//timeStamp = { 0 };
+//		//		}
+//		//	}
+//		//	catch (const exception& e)
+//		//	{
+//		//		LogOverlay(LOG_WARNING, "Error assembling %S: %s\n",
+//		//			txt_path, e.what());
+//		//	}
+//		//}
+//		return pCode;
+//	}
+//	FILETIME ftWrite;
+//	wchar_t path[MAX_PATH];
+//	swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADER_PATH_DM, fileName, shaderType);
+//	if (!LoadCachedShader(path, shaderType, pCode, pCodeSize, shaderModel, ftWrite))
+//	{
+//		HANDLE f;
+//		swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.txt", G->SHADER_PATH_DM, fileName, shaderType);
+//		f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+//		if (f != INVALID_HANDLE_VALUE)
+//		{
+//			LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
+//			WarnIfConflictingShaderExists(path, end_user_conflicting_shader_msg);
+//
+//			DWORD srcDataSize = GetFileSize(f, 0);
+//			vector<char> asmTextBytes(srcDataSize);
+//			DWORD readSize;
+//			FILETIME ftWrite;
+//			if (!ReadFile(f, asmTextBytes.data(), srcDataSize, &readSize, 0)
+//				|| !GetFileTime(f, NULL, NULL, &ftWrite)
+//				|| srcDataSize != readSize)
+//				LogInfo("    Error reading file.\n");
+//			CloseHandle(f);
+//			LogInfo("    Asm source code loaded. Size = %d\n", srcDataSize);
+//
+//			vector<byte> byteCode(BytecodeLength);
+//			memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
+//
+//			// Re-assemble the ASM text back to binary
+//			try
+//			{
+//				vector<AssemblerParseError> parse_errors;
+//				byteCode = AssembleFluganWithOptionalSignatureParsing(&asmTextBytes, G->assemble_signature_comments, &byteCode, &parse_errors);
+//
+//				// Assuming the re-assembly worked, let's make it the active shader code.
+//				pCodeSize = byteCode.size();
+//				pCode = new char[pCodeSize];
+//				memcpy(pCode, byteCode.data(), pCodeSize);
+//
+//				// Cache binary replacement.
+//				if (parse_errors.empty()) {
+//					if (G->CACHE_SHADERS && pCode && parse_errors.empty())
+//					{
+//						// Write reassembled binary output as a cached shader.
+//						FILE* fw;
+//						swprintf_s(path, MAX_PATH, L"%ls\\%ls-%ls.bin", G->SHADER_PATH_DM, fileName, shaderType);
+//						wfopen_ensuring_access(&fw, path, L"wb");
+//						if (fw)
+//						{
+//							LogInfoW(L"    storing reassembled binary to %s\n", path);
+//							fwrite(byteCode.data(), 1, byteCode.size(), fw);
+//							fclose(fw);
+//
+//							// Set the last modified timestamp on the cached shader to match the
+//							// .txt file it is created from, so we can later check its validity:
+//							set_file_last_write_time(path, &ftWrite);
+//						}
+//						else
+//						{
+//							LogInfoW(L"    error storing reassembled binary to %s\n", path);
+//						}
+//					}
+//				}
+//				else {
+//					// Parse errors are currently being treated as non-fatal on
+//					// creation time replacement and ShaderRegex for backwards
+//					// compatibility (live shader reload is fatal).
+//					for (auto& parse_error : parse_errors)
+//						LogOverlay(LOG_NOTICE, "%S: %s\n", path, parse_error.what());
+//
+//					// Do not record the timestamp so that F10 will reload the
+//					// shader even if not touched in the meantime allowing the
+//					// shaderhackers to see their bugs. For much the same
+//					// reason we disable caching these shaders above (though
+//					// that is not retrospective if a cache already existed).
+//					//timeStamp = { 0 };
+//				}
+//			}
+//			catch (const exception& e)
+//			{
+//				LogOverlay(LOG_WARNING, "Error assembling %S: %s\n",
+//					path, e.what());
+//			}
+//		}
+//	}
+//	return pCode;
+//}
 
 // -----------------------------------------------------------------------------------------------
 /*** IUnknown methods ***/
@@ -1385,15 +1497,7 @@ HRESULT HackerDeviceDirectModeProxy::ProcessShader(
 		// Let DX worry about the error code
 		return (mOrigDevice1->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 	}
-	SIZE_T shaderSize = 0;
-	char* shader = LoadPatchedShader(fileName, shaderType, pShaderBytecode, BytecodeLength, shaderSize);
-	if (shader) {
-		LogDebug("Loading patched shader- %ls", fileName);
-		hr = (this->*CreateHackerShader)(shader, shaderSize, pClassLinkage, ppShader, false, fileName);
-		delete shader;
-	}
-	else
-		hr = (this->*CreateHackerShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader, patch, fileName);
+	hr = (this->*CreateHackerShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader, patch, fileName);
 	return hr;
 }
 

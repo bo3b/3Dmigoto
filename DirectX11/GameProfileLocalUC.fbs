@@ -1,0 +1,7 @@
+
+namespace Geo11Local;
+table UserConfig
+{
+	d3dx_user : [ubyte];
+}
+root_type UserConfig;

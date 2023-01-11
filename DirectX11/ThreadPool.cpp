@@ -4,6 +4,7 @@
 
 static boost::asio::thread_pool* regex_async_pool = nullptr;
 static boost::asio::thread_pool* regex_compile_pool = nullptr;
+static boost::asio::thread_pool* save_config_pool = nullptr;
 
 size_t get_num_threads()
 {
@@ -43,4 +44,25 @@ void delete_regex_compile_pool()
 		delete regex_compile_pool;
 		regex_compile_pool = nullptr;
 	}
+}
+
+bool have_regex_async_pool()
+{
+	return regex_async_pool;
+}
+
+bool have_regex_compile_pool()
+{
+	return regex_compile_pool;
+}
+
+void create_save_config_pool()
+{
+	save_config_pool = new boost::asio::thread_pool(1);;
+}
+
+
+boost::asio::thread_pool* get_save_config_pool()
+{
+	return save_config_pool;
 }

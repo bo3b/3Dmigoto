@@ -108,6 +108,7 @@
 #include "SpatialLabs3D/DataTypes.h"
 
 #include "OverlayIMGUITruGame.h"
+#include "ThreadPool.h"
 //#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
@@ -2880,6 +2881,9 @@ void HackerSwapChain::RunFrameActions(bool draw_overlay)
 	// moment, but let's do it last, because logically it makes sense to be
 	// incremented when we call the original present call:
 	G->frame_no++;
+
+	if (!get_save_config_pool())
+		create_save_config_pool();
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.

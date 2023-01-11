@@ -215,7 +215,7 @@ private:
 		void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView* const* ppShaderResourceViews)>
-		ID3D11Shader* DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo);
+		ID3D11Shader* DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo, Geo11GPShaderCaches* pShaderCache);
 
 	template <class ID3D11Shader, class HackerShader,
 		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
@@ -226,7 +226,7 @@ private:
 		void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView* const* ppShaderResourceViews)>
-		ID3D11Shader* DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64> *pInProcess);
+		ID3D11Shader* DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64> *pInProcess,  Geo11GPShaderCaches* pShaderCache);
 
 	template <class ID3D11Shader, class HackerShader,
 		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
@@ -235,7 +235,7 @@ private:
 			__in_opt ID3D11ClassLinkage* pClassLinkage,
 			__out_opt ID3D11Shader** ppShader)
 	>
-		ID3D11Shader* ShaderReplacementRegEx(HackerShader* shader);
+		ID3D11Shader* ShaderReplacementRegEx(HackerShader* shader, Geo11GPShaderCaches* pShaderCache);
 
 	template <class ID3D11Shader, class HackerShader,
 		HRESULT(__stdcall ID3D11Device::* CreateShader)(THIS_
@@ -244,7 +244,7 @@ private:
 			__in_opt ID3D11ClassLinkage* pClassLinkage,
 			__out_opt ID3D11Shader** ppShader)
 	>
-		ID3D11Shader* ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess);
+		ID3D11Shader* ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess,  Geo11GPShaderCaches* pShaderCache);
 
 	template <void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(THIS_
 		UINT StartSlot,

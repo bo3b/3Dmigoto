@@ -5061,7 +5061,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		ID3D11VertexShader* pPatchedVS = DeferredShaderReplacement<ID3D11VertexShader, HackerVertexShader,
 			&ID3D11Device::CreateVertexShader,
 			&ID3D11DeviceContext::VSSetShaderResources>
-			(mSetVertexShader, &defer_BindStereoVertex);
+			(mSetVertexShader, &defer_BindStereoVertex, &G->GP.GPVSShaderCache);
 		if (pPatchedVS) {
 			if (!mSetVertexShader->mHudShader && !mSetVertexShader->mAutoScissorShader && mSetVertexShader->mVPosReg < 0) {
 				DeferredShaderReplacementSetVS(pPatchedVS);
@@ -5079,7 +5079,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		ID3D11PixelShader* pPatchedPS = DeferredShaderReplacement<ID3D11PixelShader, HackerPixelShader,
 			&ID3D11Device::CreatePixelShader,
 			&ID3D11DeviceContext::PSSetShaderResources>
-			(mSetPixelShader, &defer_BindStereoPixel);
+			(mSetPixelShader, &defer_BindStereoPixel, &G->GP.GPPSShaderCache);
 		if (pPatchedPS){
 			mSetPixelShader->mShaderFix = true;
 			DeferredShaderReplacementSetPS(pPatchedPS);
@@ -5090,7 +5090,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		ID3D11GeometryShader* pPatchedGS = DeferredShaderReplacement<ID3D11GeometryShader, HackerGeometryShader,
 			&ID3D11Device::CreateGeometryShader,
 			&ID3D11DeviceContext::GSSetShaderResources>
-			(mSetGeometryShader, &defer_BindStereoGeometry);
+			(mSetGeometryShader, &defer_BindStereoGeometry, &G->GP.GPGSShaderCache);
 		if (pPatchedGS){
 			mSetGeometryShader->mShaderFix = true;
 			DeferredShaderReplacementSetGS(pPatchedGS);
@@ -5101,7 +5101,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		ID3D11HullShader* pPatchedHS = DeferredShaderReplacement<ID3D11HullShader, HackerHullShader,
 			&ID3D11Device::CreateHullShader,
 			&ID3D11DeviceContext::HSSetShaderResources>
-			(mSetHullShader, &defer_BindStereoHull);
+			(mSetHullShader, &defer_BindStereoHull, &G->GP.GPHSShaderCache);
 		if (pPatchedHS){
 			mSetHullShader->mShaderFix = true;
 			DeferredShaderReplacementSetHS(pPatchedHS);
@@ -5112,7 +5112,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDraw()
 		ID3D11DomainShader* pPatchedDS = DeferredShaderReplacement<ID3D11DomainShader, HackerDomainShader,
 			&ID3D11Device::CreateDomainShader,
 			&ID3D11DeviceContext::DSSetShaderResources>
-			(mSetDomainShader, &defer_BindStereoDomain);
+			(mSetDomainShader, &defer_BindStereoDomain, &G->GP.GPDSShaderCache);
 		if (pPatchedDS) {
 			if (mSetDomainShader->mVPosReg < 0) {
 				DeferredShaderReplacementSetDS(pPatchedDS);
@@ -5144,7 +5144,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
 		ID3D11VertexShader* pPatchedVS = DeferredShaderReplacementAsync<ID3D11VertexShader, HackerVertexShader,
 			&ID3D11Device::CreateVertexShader,
 			&ID3D11DeviceContext::VSSetShaderResources>
-			(mSetVertexShader, &defer_BindStereoVertex, &mHackerDeviceDM->vs_regex_in_process);
+			(mSetVertexShader, &defer_BindStereoVertex, &G->vs_regex_in_process, &G->GP.GPVSShaderCache);
 		if (pPatchedVS) {
 			if (!mSetVertexShader->mHudShader && !mSetVertexShader->mAutoScissorShader && mSetVertexShader->mVPosReg < 0) {
 				DeferredShaderReplacementSetVS(pPatchedVS);
@@ -5162,7 +5162,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
 		ID3D11PixelShader* pPatchedPS = DeferredShaderReplacementAsync<ID3D11PixelShader, HackerPixelShader,
 			&ID3D11Device::CreatePixelShader,
 			&ID3D11DeviceContext::PSSetShaderResources>
-			(mSetPixelShader, &defer_BindStereoPixel, &mHackerDeviceDM->ps_regex_in_process);
+			(mSetPixelShader, &defer_BindStereoPixel, &G->ps_regex_in_process, &G->GP.GPPSShaderCache);
 		if (pPatchedPS) {
 			mSetPixelShader->mShaderFix = true;
 			DeferredShaderReplacementSetPS(pPatchedPS);
@@ -5173,7 +5173,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
 		ID3D11GeometryShader* pPatchedGS = DeferredShaderReplacementAsync<ID3D11GeometryShader, HackerGeometryShader,
 			&ID3D11Device::CreateGeometryShader,
 			&ID3D11DeviceContext::GSSetShaderResources>
-			(mSetGeometryShader, &defer_BindStereoGeometry, &mHackerDeviceDM->gs_regex_in_process);
+			(mSetGeometryShader, &defer_BindStereoGeometry, &G->gs_regex_in_process, &G->GP.GPGSShaderCache);
 		if (pPatchedGS) {
 			mSetGeometryShader->mShaderFix = true;
 			DeferredShaderReplacementSetGS(pPatchedGS);
@@ -5184,7 +5184,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
 		ID3D11HullShader* pPatchedHS = DeferredShaderReplacementAsync<ID3D11HullShader, HackerHullShader,
 			&ID3D11Device::CreateHullShader,
 			&ID3D11DeviceContext::HSSetShaderResources>
-			(mSetHullShader, &defer_BindStereoHull, &mHackerDeviceDM->hs_regex_in_process);
+			(mSetHullShader, &defer_BindStereoHull, &G->hs_regex_in_process, &G->GP.GPHSShaderCache);
 		if (pPatchedHS) {
 			mSetHullShader->mShaderFix = true;
 			DeferredShaderReplacementSetHS(pPatchedHS);
@@ -5195,7 +5195,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDrawAsync()
 		ID3D11DomainShader* pPatchedDS = DeferredShaderReplacementAsync<ID3D11DomainShader, HackerDomainShader,
 			&ID3D11Device::CreateDomainShader,
 			&ID3D11DeviceContext::DSSetShaderResources>
-			(mSetDomainShader, &defer_BindStereoDomain, &mHackerDeviceDM->ds_regex_in_process);
+			(mSetDomainShader, &defer_BindStereoDomain, &G->ds_regex_in_process, &G->GP.GPDSShaderCache);
 		if (pPatchedDS) {
 			if (mSetDomainShader->mVPosReg < 0) {
 				DeferredShaderReplacementSetDS(pPatchedDS);
@@ -5220,7 +5220,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDispatch()
 
 	if (!mSetComputeShader)
 		return;
-	ID3D11ComputeShader* patchedShader = ShaderReplacementRegEx<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader);
+	ID3D11ComputeShader* patchedShader = ShaderReplacementRegEx<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader, &G->GP.GPCSShaderCache);
 	if (patchedShader)
 	{
 		mSetComputeShader->mShaderFix = true;
@@ -5238,7 +5238,7 @@ void HackerContextDirectMode::DeferredShaderReplacementBeforeDispatchAsync()
 
 	if (!mSetComputeShader)
 		return;
-	ID3D11ComputeShader* patchedShader = ShaderReplacementRegExAsync<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader, &mHackerDeviceDM->cs_regex_in_process);
+	ID3D11ComputeShader* patchedShader = ShaderReplacementRegExAsync<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(mSetComputeShader, &G->cs_regex_in_process, &G->GP.GPCSShaderCache);
 	if (patchedShader)
 	{
 		mSetComputeShader->mShaderFix = true;
@@ -5335,9 +5335,9 @@ template <class ID3D11Shader, class HackerShader,
 		UINT NumViews,
 		ID3D11ShaderResourceView* const* ppShaderResourceViews)
 >
-ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo)
+ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacement(HackerShader* shader, bool* pDefer_BindStereo, Geo11GPShaderCaches* pShaderCache)
 {
-	ID3D11Shader* patchedShader = ShaderReplacementRegEx<ID3D11Shader, HackerShader, CreateShader>(shader);
+	ID3D11Shader* patchedShader = ShaderReplacementRegEx<ID3D11Shader, HackerShader, CreateShader>(shader, pShaderCache);
 	if (patchedShader)
 	{
 		shader->mScissorRectShaderPermitted = false;
@@ -5349,9 +5349,9 @@ ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacement(HackerShader* s
 	return patchedShader;
 }
 template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader), void(__stdcall ID3D11DeviceContext::* OrigSetShaderResources)(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews)>
-ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64>* pInProcess)
+ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacementAsync(HackerShader* shader, bool* pDefer_BindStereo, std::vector<UINT64>* pInProcess,  Geo11GPShaderCaches* pShaderCache)
 {
-	ID3D11Shader* patchedShader = ShaderReplacementRegExAsync<ID3D11Shader, HackerShader, CreateShader>(shader, pInProcess);
+	ID3D11Shader* patchedShader = ShaderReplacementRegExAsync<ID3D11Shader, HackerShader, CreateShader>(shader, pInProcess,  pShaderCache);
 	if (patchedShader)
 	{
 		shader->mScissorRectShaderPermitted = false;
@@ -5363,7 +5363,7 @@ ID3D11Shader* HackerContextDirectMode::DeferredShaderReplacementAsync(HackerShad
 	return patchedShader;
 }
 template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
-ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shader)
+ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shader, Geo11GPShaderCaches *pShaderCache)
 {
 	//	ID3D11Shader *orig_shader = NULL, *patched_shader = NULL;
 	ID3D11Shader* patched_shader = NULL;
@@ -5400,7 +5400,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		goto out_drop;
@@ -5422,7 +5422,10 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 			{
 				bytecode = bytecodeOut.data();
 				bytecode_size = bytecodeSize;
-				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+				if (pShaderCache->GPShaderCacheDM)
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
+				else
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
 			}
 		}
 		break;
@@ -5443,7 +5446,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 			goto out_drop;
 
 		try {
-			patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->SHADER_CACHE_PATH_DM, &all_dm);
+			patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader->shaderModel, shader, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache, &all_dm);
 		}
 		catch (...) {
 			LogInfo("    *** Exception while patching shader\n");
@@ -5494,7 +5497,10 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 			bytecode = bytecodeOut.data();
 			bytecode_size = bytecodeSize;
 		}
-		save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+		if (pShaderCache->GPShaderCacheDM)
+			save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
+		else
+			save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
 	}
 
 	hr = (mHackerDeviceDM->GetPassThroughOrigDevice1()->*CreateShader)(bytecode, bytecode_size,
@@ -5530,7 +5536,7 @@ out_drop:
 	return nullptr;
 }
 template<class ID3D11Shader, class HackerShader, HRESULT(__stdcall ID3D11Device::* CreateShader)(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
-ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess)
+ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader* shader, std::vector<UINT64>* pInProcess,  Geo11GPShaderCaches* pShaderCache)
 {
 	ID3D11Shader* patched_shader = NULL;
 	string asm_text;
@@ -5567,7 +5573,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		shader->deferred_replacement_processed = true;
@@ -5593,7 +5599,10 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 			{
 				bytecode = bytecodeOut.data();
 				bytecode_size = bytecodeSize;
-				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+				if (pShaderCache->GPShaderCacheDM)
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
+				else
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
 			}
 		}
 		break;
@@ -5606,7 +5615,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 		}
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
 		pInProcess->emplace_back(shader->mHash);
-		boost::asio::post(*(get_regex_async_pool()), [shader, pInProcess, this]()
+		boost::asio::post(*(get_regex_async_pool()), [shader, pInProcess,  this, pShaderCache]()
 		{
 				bool patch_regex = false;
 				HRESULT hr;
@@ -5635,7 +5644,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 				bool error = false;
 
 				try {
-					patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader_model, shader->mHash, nullptr, &tagline, G->SHADER_CACHE_PATH_DM, &all_dm);
+					patch_regex = apply_shader_regex_groups(&asm_text, shader->mShaderType.c_str(), &shader_model, shader->mHash, nullptr, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache, &all_dm);
 				}
 				catch (...) {
 					LogInfo("    *** Exception while patching shader\n");
@@ -5688,7 +5697,10 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 					bytecode = bytecodeOut.data();
 					bytecode_size = bytecodeSize;
 				}
-				save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
+				if (pShaderCache->GPShaderCacheDM)
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
+				else
+					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
 			out_drop:
 				if (error)
 				{

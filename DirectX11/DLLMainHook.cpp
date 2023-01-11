@@ -6,6 +6,7 @@
 #include "globals.h"
 //#include "OldNvAPI.h"
 #include "IniHandler.h"
+#include "ThreadPool.h"
 HINSTANCE migoto_handle;
 
 // ----------------------------------------------------------------------------
@@ -880,11 +881,6 @@ BOOL WINAPI DllMain(
 			HookEOS();
 
 
-			//if (FAILED(HooknvSCPAPI()))
-			//	return false;
-			//if (FAILED(HooknvSCPAPI64()))
-				//return false;
-
 			tls_idx = TlsAlloc();
 			if (tls_idx == TLS_OUT_OF_INDEXES)
 				return false;
@@ -920,9 +916,21 @@ BOOL WINAPI DllMain(
 			break;
 
 		case DLL_THREAD_DETACH:
+			if (!G->saving_config.load())
+			{
+				boost::asio::thread_pool* pool = get_save_config_pool();
+				if (pool)
+				{
+					G->saving_config.store(true);
+					boost::asio::post(*pool, []()
+						{
+							SaveConfig();
+						});
+				}
+			}
+
 			// Do thread-specific cleanup.
 			delete TlsGetValue(tls_idx);
-			SavePersistentSettings();
 			break;
 	}
 
