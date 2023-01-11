@@ -2570,6 +2570,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w))
 		{
+			G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
 			mHackerDeviceDM->mono_cb_dirty = true;
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
 			if (G->dm_game_3dvision_fix)
@@ -2585,7 +2586,6 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 					NvAPI_Stereo_SetConvergence(mHackerDeviceDM->mStereoHandle, G->dm_convergence);
 				}
 			}
-
 			UpdateStereoParamsShader();
 			mHackerDeviceDM->mDMMappedStereoEnabled = G->dm_stereo_enabled;
 			mHackerDeviceDM->mDMMappedConvergence = G->dm_convergence;
@@ -2643,6 +2643,7 @@ void HackerSwapChainDirectMode::UpdateStereoParams()
 
 		if (((mHackerDeviceDM->mDMMappedSeparation != G->dm_separation) && G->dm_stereo_enabled) || (G->dm_stereo_enabled != mHackerDeviceDM->mDMMappedStereoEnabled) || (mHackerDeviceDM->mDMMappedPrevSeparation != G->dm_prev_final_separation) || (mHackerDeviceDM->mDMMappedConvergence != G->dm_convergence) || (mHackerDeviceDM->mDMMappedPrevConvergence != G->dm_prev_convergence) || (mHackerDeviceDM->mDMMappedNearestW != mHackerDeviceDM->nearest_w) || (mHackerDeviceDM->mDMMappedHudOffset != mHackerDeviceDM->hud_offset))
 		{
+			G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
 			mHackerDeviceDM->mono_cb_dirty = true;
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
 			if (G->dm_game_3dvision_fix)
