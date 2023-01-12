@@ -2532,25 +2532,49 @@ STDMETHODIMP_(HRESULT __stdcall) Geo11GameProfileIncludeHandler::Open(D3D_INCLUD
 	else
 		apath = dir_stack.front() + pFileName;
 
-	auto it = G->GP.GPDecryptedFiles.find(apath);
-	if (it == G->GP.GPDecryptedFiles.end() && !G->recursive_include)
+	if (!G->encrypt_entire_gp_file)
 	{
-		apath = pFileName;
-		auto _it = G->GP.GPDecryptedFiles.find(apath);
-		if (_it != G->GP.GPDecryptedFiles.end())
+		auto it = G->GP.GPDecryptedFiles.find(apath);
+		if (it == G->GP.GPDecryptedFiles.end() && !G->recursive_include)
 		{
-			*pBytes = _it->second.size();
-			*ppData = _it->second.data();
+			apath = pFileName;
+			auto _it = G->GP.GPDecryptedFiles.find(apath);
+			if (_it != G->GP.GPDecryptedFiles.end())
+			{
+				*pBytes = _it->second.size();
+				*ppData = _it->second.data();
+				push_dir(apath.c_str());
+				LogDebug("       -> %p\n", *ppData);
+			}
+		}
+		else
+		{
+			*pBytes = it->second.size();
+			*ppData = it->second.data();
 			push_dir(apath.c_str());
 			LogDebug("       -> %p\n", *ppData);
 		}
 	}
-	else
-	{
-		*pBytes = it->second.size();
-		*ppData = it->second.data();
-		push_dir(apath.c_str());
-		LogDebug("       -> %p\n", *ppData);
+	else {
+		const Geo11::File *file = G->GP.GP->files()->LookupByKey(apath.c_str());
+		if (!file && !G->recursive_include)
+		{
+			apath = pFileName;
+			file = G->GP.GP->files()->LookupByKey(apath.c_str());
+			if (file)
+			{
+				*pBytes = file->bytes()->size();
+				*ppData = file->bytes()->data();
+				push_dir(apath.c_str());
+				LogDebug("       -> %p\n", *ppData);
+			}
+		}
+		else {
+			*pBytes = file->bytes()->size();
+			*ppData = file->bytes()->data();
+			push_dir(apath.c_str());
+			LogDebug("       -> %p\n", *ppData);
+		}
 	}
 
 	if (*pBytes == 0) {

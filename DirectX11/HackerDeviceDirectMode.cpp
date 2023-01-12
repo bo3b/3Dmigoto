@@ -5795,13 +5795,21 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(UINT64 hash, const w
 		}*/
 		else if (pShaderFix->hlsl_txt())
 		{
-			std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size());
-			GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
+			if (!G->encrypt_entire_gp_file) {
+				std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size());
+				GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
+			}
+			else
+				GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size(), pVec);
+			
 		}
 		else if (pShaderFix->asm_txt())
 		{
-			std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size());
-			GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
+			if (!G->encrypt_entire_gp_file) {
+				std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size());
+				GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
+			}else
+				GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size(), pVec);
 		}
 	}
 	return pCode;
@@ -5852,8 +5860,8 @@ bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, c
 		// Later we could add a custom include handler to track dependencies so
 		// that we can make reloading work better when using includes:
 		//wcstombs(apath, path, MAX_PATH);
-		Geo11GameProfileIncludeHandler include_handler(apath);
-		HRESULT ret = D3DCompile(pData, dataSize, apath, 0,
+		Geo11GameProfileIncludeHandler include_handler(path);
+		HRESULT ret = D3DCompile(pData, dataSize, path, 0,
 			G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
 		bool _ret = false;

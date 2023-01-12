@@ -545,7 +545,7 @@ struct GameProfile FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
     VT_SHADERFIXES = 4,
     VT_SHADERFIXESDM = 6,
     VT_SHADERCACHEDM = 8,
-    VT_BINARY_FILES = 10,
+    VT_FILES = 10,
     VT_ENCRYPTED_FILES = 12,
     VT_D3DX = 14,
     VT_D3DXDM = 16,
@@ -560,8 +560,8 @@ struct GameProfile FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   const Geo11::ShaderCaches *shaderCacheDM() const {
     return GetPointer<const Geo11::ShaderCaches *>(VT_SHADERCACHEDM);
   }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *binary_files() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *>(VT_BINARY_FILES);
+  const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *files() const {
+    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *>(VT_FILES);
   }
   const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *encrypted_files() const {
     return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *>(VT_ENCRYPTED_FILES);
@@ -583,9 +583,9 @@ struct GameProfile FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
            verifier.VerifyTable(shaderFixesDM()) &&
            VerifyOffset(verifier, VT_SHADERCACHEDM) &&
            verifier.VerifyTable(shaderCacheDM()) &&
-           VerifyOffset(verifier, VT_BINARY_FILES) &&
-           verifier.VerifyVector(binary_files()) &&
-           verifier.VerifyVectorOfTables(binary_files()) &&
+           VerifyOffset(verifier, VT_FILES) &&
+           verifier.VerifyVector(files()) &&
+           verifier.VerifyVectorOfTables(files()) &&
            VerifyOffset(verifier, VT_ENCRYPTED_FILES) &&
            verifier.VerifyVector(encrypted_files()) &&
            verifier.VerifyVectorOfTables(encrypted_files()) &&
@@ -612,8 +612,8 @@ struct GameProfileBuilder {
   void add_shaderCacheDM(flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM) {
     fbb_.AddOffset(GameProfile::VT_SHADERCACHEDM, shaderCacheDM);
   }
-  void add_binary_files(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> binary_files) {
-    fbb_.AddOffset(GameProfile::VT_BINARY_FILES, binary_files);
+  void add_files(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> files) {
+    fbb_.AddOffset(GameProfile::VT_FILES, files);
   }
   void add_encrypted_files(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> encrypted_files) {
     fbb_.AddOffset(GameProfile::VT_ENCRYPTED_FILES, encrypted_files);
@@ -643,7 +643,7 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfile(
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixes = 0,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM = 0,
     flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> binary_files = 0,
+    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> files = 0,
     flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> encrypted_files = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint8_t>> d3dx = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint8_t>> d3dxdm = 0,
@@ -653,7 +653,7 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfile(
   builder_.add_d3dxdm(d3dxdm);
   builder_.add_d3dx(d3dx);
   builder_.add_encrypted_files(encrypted_files);
-  builder_.add_binary_files(binary_files);
+  builder_.add_files(files);
   builder_.add_shaderCacheDM(shaderCacheDM);
   builder_.add_shaderFixesDM(shaderFixesDM);
   builder_.add_shaderFixes(shaderFixes);
@@ -665,12 +665,12 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfileDirect(
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixes = 0,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM = 0,
     flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM = 0,
-    std::vector<flatbuffers::Offset<Geo11::File>> *binary_files = nullptr,
+    std::vector<flatbuffers::Offset<Geo11::File>> *files = nullptr,
     std::vector<flatbuffers::Offset<Geo11::File>> *encrypted_files = nullptr,
     const std::vector<uint8_t> *d3dx = nullptr,
     const std::vector<uint8_t> *d3dxdm = nullptr,
     const std::vector<uint8_t> *d3dx_user = nullptr) {
-  auto binary_files__ = binary_files ? _fbb.CreateVectorOfSortedTables<Geo11::File>(binary_files) : 0;
+  auto files__ = files ? _fbb.CreateVectorOfSortedTables<Geo11::File>(files) : 0;
   auto encrypted_files__ = encrypted_files ? _fbb.CreateVectorOfSortedTables<Geo11::File>(encrypted_files) : 0;
   auto d3dx__ = d3dx ? _fbb.CreateVector<uint8_t>(*d3dx) : 0;
   auto d3dxdm__ = d3dxdm ? _fbb.CreateVector<uint8_t>(*d3dxdm) : 0;
@@ -680,7 +680,7 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfileDirect(
       shaderFixes,
       shaderFixesDM,
       shaderCacheDM,
-      binary_files__,
+      files__,
       encrypted_files__,
       d3dx__,
       d3dxdm__,

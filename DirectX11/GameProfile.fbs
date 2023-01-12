@@ -41,7 +41,7 @@ table GameProfile
 	shaderFixes : ShaderFixes;
 	shaderFixesDM : ShaderFixes;
 	shaderCacheDM : ShaderCaches;
-	binary_files : [File];
+	files : [File];
 	encrypted_files : [File];
 	d3dx : [ubyte];
 	d3dxdm : [ubyte];

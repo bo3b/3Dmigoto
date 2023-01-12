@@ -805,6 +805,8 @@ public:
 	bool wndproc_bypass_ini_keys;
 	bool serialize_fix_package;	
 
+	bool encrypt_entire_gp_file;
+
 	std::vector<UINT64> vs_regex_in_process;
 	std::vector<UINT64> ps_regex_in_process;
 	std::vector<UINT64> hs_regex_in_process;
@@ -1121,6 +1123,7 @@ public:
 			, mCreateShaderCount(0)
 			, mShaderOverrideReload(false)
 			, saving_config(false)
+			, encrypt_entire_gp_file(false)
 	{
 		int i;
 

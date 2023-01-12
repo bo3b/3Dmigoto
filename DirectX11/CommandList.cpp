@@ -2454,7 +2454,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			wcstombs(filepath, cache_path, MAX_PATH);
 		}
 		
-		const Geo11::File* cached_file = G->GP.GP->binary_files()->LookupByKey(filepath);
+		const Geo11::File* cached_file = G->GP.GP->files()->LookupByKey(filepath);
 		if (cached_file)
 		{
 			if (!FAILED(D3DCreateBlob(cached_file->bytes()->size(), ppBytecode))) {
@@ -2515,7 +2515,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			else
 				swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
 			wcstombs(_filePath, cache_path, MAX_PATH);
-			const Geo11::File* shaderFixFile = G->GP.GP->binary_files()->LookupByKey(_filePath);
+			const Geo11::File* shaderFixFile = G->GP.GP->files()->LookupByKey(_filePath);
 			if (shaderFixFile)
 			{
 				if (!FAILED(D3DCreateBlob(shaderFixFile->bytes()->size(), ppBytecode))) {
@@ -2544,35 +2544,71 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 					}
 				}
 			}
-			auto it = G->GP.GPDecryptedFiles.find(apath);
-			if (it != G->GP.GPDecryptedFiles.end())
+			if (!G->encrypt_entire_gp_file)
 			{
-				found = true;
-				*patch = true;
-				srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
-				srcDataSize = it->second.size();
-				include_handler = new Geo11GameProfileIncludeHandler(apath);
+				auto it = G->GP.GPDecryptedFiles.find(apath);
+				if (it != G->GP.GPDecryptedFiles.end())
+				{
+					found = true;
+					*patch = true;
+					srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
+					srcDataSize = it->second.size();
+					include_handler = new Geo11GameProfileIncludeHandler(apath);
+				}
+				else {
+					LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+					goto err;
+				}
 			}
 			else {
-				LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
-				goto err;
+				shaderFixFile = G->GP.GP->files()->LookupByKey(apath);
+				if (shaderFixFile)
+				{
+					found = true;
+					*patch = true;
+					srcData = std::vector<char>(shaderFixFile->bytes()->data(), shaderFixFile->bytes()->data() + shaderFixFile->bytes()->size());
+					srcDataSize = shaderFixFile->bytes()->size();
+					include_handler = new Geo11GameProfileIncludeHandler(apath);
+				}
+				else {
+					LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+					goto err;
+				}
 			}
+			
 		}
 		else
 		{
-			auto it = G->GP.GPDecryptedFiles.find(apath);
-			if (it != G->GP.GPDecryptedFiles.end())
+			if (!G->encrypt_entire_gp_file)
 			{
-				found = true;
-				srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
-				srcDataSize = it->second.size();
-				include_handler = new Geo11GameProfileIncludeHandler(apath);
-			}
-			else
-			{
+				auto it = G->GP.GPDecryptedFiles.find(apath);
+				if (it != G->GP.GPDecryptedFiles.end())
+				{
+					found = true;
+					srcData = *(reinterpret_cast<std::vector<char>*>(&it->second));
+					srcDataSize = it->second.size();
+					include_handler = new Geo11GameProfileIncludeHandler(apath);
+				}
+				else
+				{
 
-				LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
-				goto err;
+					LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+					goto err;
+				}
+			}
+			else {
+				const Geo11::File* shaderFixFile = G->GP.GP->files()->LookupByKey(apath);
+				if (shaderFixFile)
+				{
+					found = true;
+					srcData = std::vector<char>(shaderFixFile->bytes()->data(), shaderFixFile->bytes()->data() + shaderFixFile->bytes()->size());
+					srcDataSize = shaderFixFile->bytes()->size();
+					include_handler = new Geo11GameProfileIncludeHandler(apath);
+				}
+				else {
+					LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
+					goto err;
+				}
 			}
 		}
 	}

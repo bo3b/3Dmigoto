@@ -791,30 +791,33 @@ static void ParseIniFilesRecursive(const wstring& rel_path, vector<pcre2_code*>&
 	std::wstring ini_namespace;
 	std::experimental::filesystem::path fs_rel_path = rel_path;
 	bool relPath = false;
-	for (auto it : G->GP.GPDecryptedFiles)
+	if (!G->encrypt_entire_gp_file)
 	{
-		if (it.first.rfind(fs_rel_path.string(), 0) == 0)
+		for (auto it : G->GP.GPDecryptedFiles)
 		{
-			relPath = true;
-			if (matches_globbing_vector(&it.first, exclude)) {
-				LogInfo("    Excluding \"%s\"\n", it.first.c_str());
-				continue;
-			}
-			if (!strcmp(it.first.c_str() + strlen(it.first.c_str()) - 4, ".ini")) {
-				ini_namespace = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(it.first);
-				LogInfo("    Processing \"%s\"\n", it.first.c_str());
-				istringstream f((const char*)it.second.data());
-				ParseIniStream(&f, &ini_namespace);
-			}
-			else {
-				LogDebug("    Not a directory or ini file: \"%s\"\n", it.first.c_str());
+			if (it.first.rfind(fs_rel_path.string(), 0) == 0)
+			{
+				relPath = true;
+				if (matches_globbing_vector(&it.first, exclude)) {
+					LogInfo("    Excluding \"%s\"\n", it.first.c_str());
+					continue;
+				}
+				if (!strcmp(it.first.c_str() + strlen(it.first.c_str()) - 4, ".ini")) {
+					ini_namespace = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(it.first);
+					LogInfo("    Processing \"%s\"\n", it.first.c_str());
+					istringstream f((const char*)it.second.data());
+					ParseIniStream(&f, &ini_namespace);
+				}
+				else {
+					LogDebug("    Not a directory or ini file: \"%s\"\n", it.first.c_str());
+				}
 			}
 		}
 	}
 	const Geo11::File* file = nullptr;
-	for (int i = 0; i < G->GP.GP->binary_files()->size(); i++)
+	for (int i = 0; i < G->GP.GP->files()->size(); i++)
 	{
-		file = G->GP.GP->binary_files()->Get(i);
+		file = G->GP.GP->files()->Get(i);
 		if (file->name()->str().rfind(fs_rel_path.string(), 0) == 0)
 		{
 			relPath = true;
@@ -1572,15 +1575,26 @@ static void ParseIncludedIniFiles(std::wstring ini_namespace, wchar_t *migoto_pa
 					if (G->GP.GP && G->GP.GPShaderFixesDM)
 					{
 						std::experimental::filesystem::path fs_rel_path = rel_path;
-						auto it = G->GP.GPDecryptedFiles.find(fs_rel_path.string());
-						if (it != G->GP.GPDecryptedFiles.end())
+						if (!G->encrypt_entire_gp_file)
 						{
-							istringstream f((const char*)it->second.data());
-							ParseIniStream(&f, &rel_path);
+							auto it = G->GP.GPDecryptedFiles.find(fs_rel_path.string());
+							if (it != G->GP.GPDecryptedFiles.end())
+							{
+								istringstream f((const char*)it->second.data());
+								ParseIniStream(&f, &rel_path);
+							}
+							else
+							{
+								const Geo11::File* file = G->GP.GP->files()->LookupByKey(fs_rel_path.string().c_str());
+								if (file)
+								{
+									istringstream f((const char*)file->bytes()->data());
+									ParseIniStream(&f, &rel_path);
+								}
+							}
 						}
-						else
-						{
-							const Geo11::File* file = G->GP.GP->binary_files()->LookupByKey(fs_rel_path.string().c_str());
+						else {
+							const Geo11::File* file = G->GP.GP->files()->LookupByKey(fs_rel_path.string().c_str());
 							if (file)
 							{
 								istringstream f((const char*)file->bytes()->data());
@@ -2065,7 +2079,7 @@ static void ParseResourceSections()
 			get_namespaced_section_path(i->first.c_str(), &namespace_path);
 			found = false;
 
-			if (G->GP.GP && G->GP.GP->binary_files())
+			if (G->GP.GP && G->GP.GP->files())
 			{
 				std::experimental::filesystem::path _namespace_path, _filename;
 				std::wstring file;
@@ -2083,7 +2097,7 @@ static void ParseResourceSections()
 
 				wcscpy(path, _namespace_path.c_str());
 				custom_resource->filename = path;
-				custom_resource->file = G->GP.GP->binary_files()->LookupByKey(_namespace_path.string().c_str());
+				custom_resource->file = G->GP.GP->files()->LookupByKey(_namespace_path.string().c_str());
 				if (custom_resource->file)
 					found = true;
 			}
@@ -4482,11 +4496,17 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	wchar_t setting[MAX_PATH];
 	wchar_t iniFileDM[MAX_PATH];
 	wstring iniOverrideNameSpace;
-	if (G->GP.GP && G->GP.GP->d3dx() && G->GP.GPDecryptedD3DXini.size())
+	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
-		istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
-		ParseIniStream(&f, nullptr);
+		if (!G->encrypt_entire_gp_file) {
+			istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
+			ParseIniStream(&f, nullptr);
+		}
+		else {
+			istringstream f((const char*)G->GP.GP->d3dx()->data());
+			ParseIniStream(&f, nullptr);
+		}
 
 		DWORD attrib = GetFileAttributes(iniFile);
 		if (attrib != INVALID_FILE_ATTRIBUTES)
@@ -4624,11 +4644,18 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
 
-		if (G->GP.GP && G->GP.GP->d3dxdm() && G->GP.GPDecryptedD3DXDMini.size())
+		if (G->GP.GP && G->GP.GP->d3dxdm() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXDMini.size()))
 		{
 			wstring dmNameSpace = L"DirectMode";
-			istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
-			ParseIniStream(&f, &dmNameSpace);
+			if (!G->encrypt_entire_gp_file)
+			{
+				istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
+				ParseIniStream(&f, &dmNameSpace);
+			}
+			else {
+				istringstream f((const char*)G->GP.GP->d3dxdm()->data());
+				ParseIniStream(&f, &dmNameSpace);
+			}
 			ParseIncludedIniFiles(L"DirectMode", migoto_path);
 
 			DWORD attrib = GetFileAttributes(iniFileDM);
@@ -4709,6 +4736,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
 
 	G->serialize_fix_package = GetIniBool(L"System", L"serialize_fix_package", false, NULL);
+	G->encrypt_entire_gp_file = GetIniBool(L"System", L"encrypt_entire_gp_file", false, NULL);
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
@@ -5364,11 +5392,18 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 	wcscpy(logFilename, iniFile);
 	wcscat(iniFile, INI_FILENAME);
 	wcscat(logFilename, L"d3d11_profile_log.txt");
-	if (G->GP.GP && G->GP.GP->d3dx() && G->GP.GPDecryptedD3DXini.size())
+	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
-		istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
-		ParseIniStream(&f, nullptr);
+		if (!G->encrypt_entire_gp_file) {
+			istringstream f((const char*)G->GP.GPDecryptedD3DXini.data());
+			ParseIniStream(&f, nullptr);
+		}
+		else
+		{
+			istringstream f((const char*)G->GP.GP->d3dx()->data());
+			ParseIniStream(&f, nullptr);
+		}
 	}
 
 	DWORD attrib = GetFileAttributes(iniFile);
@@ -5411,11 +5446,18 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
 
-		if (G->GP.GP && G->GP.GP->d3dxdm() && G->GP.GPDecryptedD3DXDMini.size())
+		if (G->GP.GP && G->GP.GP->d3dxdm() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXDMini.size()))
 		{
 			wstring dmNameSpace = L"DirectMode";
-			istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
-			ParseIniStream(&f, &dmNameSpace);
+			if (!G->encrypt_entire_gp_file) {
+				istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
+				ParseIniStream(&f, &dmNameSpace);
+			}
+			else
+			{
+				istringstream f((const char*)G->GP.GP->d3dxdm()->data());
+				ParseIniStream(&f, &dmNameSpace);
+			}
 		}
 		DWORD attrib = GetFileAttributes(iniFileDM);
 		if (attrib != INVALID_FILE_ATTRIBUTES)
@@ -5582,7 +5624,13 @@ void SaveConfig()
 			if (fw)
 			{
 				LogInfoW(L"    storing fix package to %s\n", path);
-				fwrite((char*)G->GP.builderLocalSF.GetBufferPointer(), 1, G->GP.builderLocalSF.GetSize(), fw);
+				if (!G->encrypt_entire_gp_file)
+					fwrite((char*)G->GP.builderLocalSF.GetBufferPointer(), 1, G->GP.builderLocalSF.GetSize(), fw);
+				else
+				{
+					std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderLocalSF.GetBufferPointer(), G->GP.builderLocalSF.GetSize());
+					fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+				}
 				fclose(fw);
 			}
 			else
@@ -5689,7 +5737,14 @@ void SaveConfig()
 			if (fw)
 			{
 				LogInfoW(L"    storing fix package to %s\n", path);
-				fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
+				//fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
+				if (!G->encrypt_entire_gp_file)
+					fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
+				else
+				{
+					std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderLocalSC.GetBufferPointer(), G->GP.builderLocalSC.GetSize());
+					fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+				}
 				fclose(fw);
 			}
 			else
@@ -5720,7 +5775,14 @@ void SaveConfig()
 			if (fw)
 			{
 				LogInfoW(L"    storing fix package to %s\n", path);
-				fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
+				//fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
+				if (!G->encrypt_entire_gp_file)
+					fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
+				else
+				{
+					std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderLocalUC.GetBufferPointer(), G->GP.builderLocalUC.GetSize());
+					fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+				}
 				fclose(fw);
 			}
 			else

@@ -77,7 +77,11 @@ static bool InitializeDLL()
 		if (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] != L'\\')
 			wcscat(G->BASE_PATH_OVERRIDE, L"\\");
 	}
-
+	//do
+	//{
+	//	Sleep(250);
+	//} while (!IsDebuggerPresent());
+	//	__debugbreak();
 	bool gp = GameProfile();
 	LoadConfigFile(gp, iniFile, logFilename);
 
@@ -2310,22 +2314,34 @@ static std::vector<char> buffer;
 static bool LoadGameProfile(__out const Geo11::GameProfile*& pGameProfile)
 {
 	wchar_t path[MAX_PATH];
+	wchar_t path_e[MAX_PATH];
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
 		wcscat(path, L"Main.gp");
+
+		wcscpy_s(path_e, G->BASE_PATH_OVERRIDE);
+		wcscat(path_e, L"Main_e.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+		wcscpy_s(path_e, path);
 		wcsrchr(path, L'\\')[1] = 0;
 		wcscat(path, L"Main.gp");
+
+		wcsrchr(path_e, L'\\')[1] = 0;
+		wcscat(path_e, L"Main_e.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
 
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (f == INVALID_HANDLE_VALUE)
-		return false;
+	if (f == INVALID_HANDLE_VALUE) {
+		f = CreateFile(path_e, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (f == INVALID_HANDLE_VALUE)
+			return false;
+		G->encrypt_entire_gp_file = true;
+	}
 
 	codeSize = GetFileSize(f, 0);
 	buffer = std::vector<char>(codeSize);
@@ -2338,7 +2354,11 @@ static bool LoadGameProfile(__out const Geo11::GameProfile*& pGameProfile)
 	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
 	CloseHandle(f);
 
+	if (G->encrypt_entire_gp_file)
+		EncryptDecryptGP(&buffer);
+
 	pGameProfile = Geo11::GetGameProfile(buffer.data());
+
 	if (!pGameProfile)
 		return false;
 
@@ -2380,7 +2400,11 @@ static bool LoadGameProfileLocalSF(__out const Geo11Local::ShaderFixes*& pGamePr
 	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
 	CloseHandle(f);
 
+	if (G->encrypt_entire_gp_file)
+		EncryptDecryptGP(&buffer_lsf);
+	
 	pGameProfileLocalSF = Geo11Local::GetShaderFixes(buffer_lsf.data());
+
 	if (!pGameProfileLocalSF)
 		return false;
 
@@ -2422,7 +2446,11 @@ static bool LoadGameProfileLocalSC(__out const Geo11Local::ShaderCaches*& pGameP
 	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
 	CloseHandle(f);
 
+	if (G->encrypt_entire_gp_file)
+		EncryptDecryptGP(&buffer_lsc);
+
 	pGameProfileLocalSC = Geo11Local::GetShaderCaches(buffer_lsc.data());
+
 	if (!pGameProfileLocalSC)
 		return false;
 
@@ -2464,7 +2492,11 @@ static bool LoadGameProfileLocalUC(__out const Geo11Local::UserConfig*& pGamePro
 	LogInfo("    Flat buffer loaded. Size = %Iu\n", codeSize);
 	CloseHandle(f);
 
+	if (G->encrypt_entire_gp_file)
+		EncryptDecryptGP(&buffer_luc);
+	
 	pGameProfileLocalUC = Geo11Local::GetUserConfig(buffer_luc.data());
+	
 	if (!pGameProfileLocalUC)
 		return false;
 
@@ -2543,9 +2575,9 @@ bool LoadGameProfileDirectory(flatbuffers::FlatBufferBuilder* pBuilder, char* na
 					strcat(filePath, ffd.cFileName);
 					char* ext = strrchr(ffd.cFileName, '.');
 					auto name = pBuilder->CreateString(filePath);
-					if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
-						if (strcmp(ext, ".ini") == 0)
-							data.emplace_back('\0');
+					if (ext && strcmp(ext, ".ini") == 0)
+						data.emplace_back('\0');
+					if (!G->encrypt_entire_gp_file && ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
 						auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
 						auto file = Geo11::CreateFile(*pBuilder, name, fileData);
 						pEncryptedFiles->emplace_back(file);
@@ -2695,9 +2727,9 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 						strcat(filePath, ffd.cFileName);
 						char* ext = strrchr(ffd.cFileName, '.');
 						auto name = pBuilder->CreateString(filePath);
-						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
-							if (strcmp(ext, ".ini") == 0)
-								data.emplace_back('\0');
+						if (ext && strcmp(ext, ".ini") == 0)
+							data.emplace_back('\0');
+						if (!G->encrypt_entire_gp_file && ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
 							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
 							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
 							pEncryptedFiles->emplace_back(file);
@@ -2733,11 +2765,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				vs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	for (auto fix : ps_shader_fixes)
@@ -2752,11 +2790,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				ps_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	for (auto fix : ds_shader_fixes)
@@ -2771,11 +2815,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				ds_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	for (auto fix : hs_shader_fixes)
@@ -2790,11 +2840,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				hs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	for (auto fix : gs_shader_fixes)
@@ -2809,11 +2865,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				gs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	for (auto fix : cs_shader_fixes)
@@ -2828,11 +2890,17 @@ bool LoadGameProfileShaderFixes(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 		}
 		else if (fix.second.hlsl_txt.size() > 0)
 		{
-			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.hlsl_txt.data(), fix.second.hlsl_txt.size()))));
+			else
+				cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, pBuilder->CreateVector(fix.second.hlsl_txt)));
 		}
 		else if (fix.second.asm_txt.size() > 0)
 		{
-			cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			if (!G->encrypt_entire_gp_file)
+				cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(EncryptDecryptGP(fix.second.asm_txt.data(), fix.second.asm_txt.size()))));
+			else
+				cs_fixes.emplace_back(Geo11::CreateShaderFix(*pBuilder, fix.first, 0, 0, pBuilder->CreateVector(fix.second.asm_txt)));
 		}
 	}
 	*pShaderFixes = CreateShaderFixes(*pBuilder, pBuilder->CreateVectorOfSortedTables(vs_fixes.data(), vs_fixes.size()), pBuilder->CreateVectorOfSortedTables(ps_fixes.data(), ps_fixes.size()), pBuilder->CreateVectorOfSortedTables(ds_fixes.data(), ds_fixes.size()), pBuilder->CreateVectorOfSortedTables(hs_fixes.data(), hs_fixes.size()), pBuilder->CreateVectorOfSortedTables(gs_fixes.data(), gs_fixes.size()), pBuilder->CreateVectorOfSortedTables(cs_fixes.data(), cs_fixes.size()));
@@ -2960,9 +3028,9 @@ bool LoadGameProfileShaderCacheDM(flatbuffers::FlatBufferBuilder* pBuilder, char
 						strcat(filePath, ffd.cFileName);
 						char* ext = strrchr(ffd.cFileName, '.');
 						auto name = pBuilder->CreateString(filePath);
-						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
-							if (strcmp(ext, ".ini") == 0)
-								data.emplace_back('\0');
+						if (ext && strcmp(ext, ".ini") == 0)
+							data.emplace_back('\0');
+						if (!G->encrypt_entire_gp_file && ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
 							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
 							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
 							pEncryptedFiles->emplace_back(file);
@@ -3097,9 +3165,9 @@ bool LoadGameProfileShaderCache(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 						strcat(filePath, ffd.cFileName);
 						char* ext = strrchr(ffd.cFileName, '.');
 						auto name = pBuilder->CreateString(filePath);
-						if (ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
-							if (strcmp(ext, ".ini") == 0)
-								data.emplace_back('\0');
+						if (ext && strcmp(ext, ".ini") == 0)
+							data.emplace_back('\0');
+						if (!G->encrypt_entire_gp_file && ext && (strcmp(ext, ".ini") == 0 || strcmp(ext, ".txt") == 0 || strcmp(ext, ".hlsl") == 0)) {
 							auto fileData = pBuilder->CreateVector(EncryptDecryptGP(data.data(), data.size()));
 							auto file = Geo11::CreateFile(*pBuilder, name, fileData);
 							pEncryptedFiles->emplace_back(file);
@@ -3132,30 +3200,33 @@ static const Geo11Local::ShaderCaches* gameProfileLocalSC = nullptr;
 static const Geo11Local::UserConfig* gameProfileLocalUC = nullptr;
 bool GameProfile()
 {
-	if (LoadGameProfileLocalSF(gameProfileLocalSF))
-	{
-
-	}
-	if (LoadGameProfileLocalSC(gameProfileLocalSC))
-	{
-
-	}
-	if(LoadGameProfileLocalUC(gameProfileLocalUC))
-	{
-
-	}
 	if (LoadGameProfile(gameProfile))
 	{
-		G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
-		const Geo11::File* file = nullptr;
-		for (int i = 0; i < gameProfile->encrypted_files()->size(); i++)
+		if (LoadGameProfileLocalSF(gameProfileLocalSF))
 		{
-			file = gameProfile->encrypted_files()->Get(i);
-			G->GP.GPDecryptedFiles[file->name()->c_str()] = EncryptDecryptGP(file->bytes()->data(), file->bytes()->size());
-		}
-		G->GP.GPDecryptedD3DXini = EncryptDecryptGP(G->GP.GP->d3dx()->data(), G->GP.GP->d3dx()->size());
-		G->GP.GPDecryptedD3DXDMini = EncryptDecryptGP(G->GP.GP->d3dxdm()->data(), G->GP.GP->d3dxdm()->size());
 
+		}
+		if (LoadGameProfileLocalSC(gameProfileLocalSC))
+		{
+
+		}
+		if (LoadGameProfileLocalUC(gameProfileLocalUC))
+		{
+
+		}
+		G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
+		if (!G->encrypt_entire_gp_file)
+		{
+			const Geo11::File* file = nullptr;
+			for (int i = 0; i < gameProfile->encrypted_files()->size(); i++)
+			{
+				file = gameProfile->encrypted_files()->Get(i);
+				G->GP.GPDecryptedFiles[file->name()->c_str()] = EncryptDecryptGP(file->bytes()->data(), file->bytes()->size());
+			}
+			G->GP.GPDecryptedD3DXini = EncryptDecryptGP(G->GP.GP->d3dx()->data(), G->GP.GP->d3dx()->size());
+			G->GP.GPDecryptedD3DXDMini = EncryptDecryptGP(G->GP.GP->d3dxdm()->data(), G->GP.GP->d3dxdm()->size());
+
+		}
 		return true;
 	}
 	return false;
@@ -3223,9 +3294,11 @@ bool CreateGameProfile()
 	{
 		d3dxuser.emplace_back('\0');
 	}
-
-	flatbuffers::Offset <Geo11::GameProfile> gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxini.data(), d3dxini.size())), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxdmini.data(), d3dxdmini.size())), G->GP.builder.CreateVector(d3dxuser));
-
+	flatbuffers::Offset <Geo11::GameProfile> gp;
+	if (!G->encrypt_entire_gp_file)
+		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxini.data(), d3dxini.size())), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxdmini.data(), d3dxdmini.size())), G->GP.builder.CreateVector(d3dxuser));
+	else
+		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(d3dxini), G->GP.builder.CreateVector(d3dxdmini), G->GP.builder.CreateVector(d3dxuser));
 	G->GP.builder.Finish(gp);
 	gameProfile = Geo11::GetGameProfile(G->GP.builder.GetBufferPointer());
 
@@ -3236,18 +3309,29 @@ bool CreateGameProfile()
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"Main.gp");
+		if (!G->encrypt_entire_gp_file)
+			wcscat(path, L"Main.gp");
+		else
+			wcscat(path, L"Main_e.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"Main.gp");
+		if (!G->encrypt_entire_gp_file)
+			wcscat(path, L"Main.gp");
+		else
+			wcscat(path, L"Main_e.gp");
 	}
 	wfopen_ensuring_access(&fw, path, L"wb");
 	if (fw)
 	{
 		LogInfoW(L"    storing fix package to %s\n", path);
-		fwrite((char*)G->GP.builder.GetBufferPointer(), 1, G->GP.builder.GetSize(), fw);
+		if (!G->encrypt_entire_gp_file)
+			fwrite((char*)G->GP.builder.GetBufferPointer(), 1, G->GP.builder.GetSize(), fw);
+		else {
+			std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builder.GetBufferPointer(), G->GP.builder.GetSize());
+			fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+		}
 		fclose(fw);
 	}
 	else
