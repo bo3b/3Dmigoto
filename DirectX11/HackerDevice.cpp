@@ -513,8 +513,6 @@ void HackerDevice::Create3DMigotoResources()
 
 void HackerDevice::SetHackerContext(HackerContext *pHackerContext)
 {
-	if (pHackerContext)
-		pHackerContext->GetActualPassThroughOrigContext1()->AddRef();
 	mHackerContext = pHackerContext;
 }
 
@@ -1403,8 +1401,6 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const voi
 }
 void HackerDevice::Delete()
 {
-	if (mHackerContext)
-		mHackerContext->Release();
 	unregister_hacker_device(this);
 	if (mIniResourceView)
 	{
