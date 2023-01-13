@@ -1380,9 +1380,9 @@ bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader,
 			return false;
 
 		if (G->verbose_overlay)
-			sprintf_s(osdString, maxstring, "%S %016llx:", type, selectedShader);
+			sprintf_s(osdString, maxstring, "%s %016llx:", type, selectedShader);
 		else
-			sprintf_s(osdString, maxstring, "%S:", type);
+			sprintf_s(osdString, maxstring, "%s:", type);
 
 		if (!FindInfoText(osdString, selectedShader) && !G->verbose_overlay)
 			return false;
@@ -1391,7 +1391,7 @@ bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader,
 		if (selectedShader == 0xffffffff || !G->verbose_overlay)
 			return false;
 
-		sprintf_s(osdString, maxstring, "%S %08llx", type, selectedShader);
+		sprintf_s(osdString, maxstring, "%s %08llx", type, selectedShader);
 	}
 	return true;
 }
