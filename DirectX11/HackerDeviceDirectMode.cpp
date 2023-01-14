@@ -819,6 +819,7 @@ bail_close_handle:
 }
 HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount) :
 	HackerDevice(pDevice1, pContext1, UAVSlotCount),
+	mHackerSwapChainDM(nullptr),
 	nearest_w(G->dm_convergence),
 	matrix_copied_buffer(nullptr),
 	//last_working_matrix_copied_buffer(nullptr),
