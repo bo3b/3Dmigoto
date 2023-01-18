@@ -334,6 +334,7 @@ class HackerUpscalingSwapChain : public HackerSwapChain
 protected:
     ID3D11Texture2D* mFakeBackBuffer;
     DXGI_FORMAT      mActualBBFormat;
+	std::atomic<bool> initializedUpscaling;
     //DWORD GAME_WINDOW_STYLE;
     //DWORD GAME_WINDOW_STYLEEX;
 
@@ -355,6 +356,7 @@ public:
 		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc,
 		UINT newWidth, UINT newHeight);
 
+	void InitUpscaling();
 	//~HackerUpscalingSwapChain();
 
 private:
@@ -407,6 +409,7 @@ protected:
 	void ProcessResolution(UINT Width, UINT Height);
 	void Delete();
 	void HudDetectionTex();
+	int mUpscaling;
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
 	bool mOrigUAV;
@@ -449,10 +452,10 @@ public:
 //	void ReleaseScaledResources();
 
 	
-	HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc);
-    HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc);
+	HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, int upscaling);
+    HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc, int upscaling);
 
-    HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height);
+    HackerSwapChainDirectMode(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, UINT width, UINT height, int upscaling);
 
 	void DrawOverlay();
 

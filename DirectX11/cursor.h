@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <unordered_map>
 #include <unordered_set>
+#define WM_Geo11Upscaling WM_USER + 101
 extern WNDPROC fOrigWndProc;
 //LRESULT CALLBACK fPassthroughWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);

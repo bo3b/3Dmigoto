@@ -345,20 +345,20 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
     {
         if (!fOrigWndProc)
             fOrigWndProc = GetWndProc();
-        SetWndProc(DefWindowProc);
-        //get_tls()->bypass_orig_wndproc = true;
         GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-        MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-        //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-        SetWindowRgn(G->hWnd, NULL, TRUE);
-        //get_tls()->bypass_orig_wndproc = false;
+		if (GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
+		{
+			SetWndProc(DefWindowProc);
+			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+			SetWindowRgn(G->hWnd, NULL, TRUE);
+		}
         SetWndProc(fProxyUpscalingWndProc);
-        // We install this hook on demand to avoid any possible
-        // issues with hooking the call when we don't need it:
-        // Unconfirmed, but possibly related to:
-        // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+ //       // We install this hook on demand to avoid any possible
+ //       // issues with hooking the call when we don't need it:
+ //       // Unconfirmed, but possibly related to:
+ //       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
-        InstallWindowPosHooks();
+ //       InstallWindowPosHooks();
 	}
 	else
 	{
@@ -459,21 +459,21 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
     {
         if (!fOrigWndProc)
             fOrigWndProc = GetWndProc();
-        SetWndProc(DefWindowProc);
-        //get_tls()->bypass_orig_wndproc = true;
         GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-        MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-        //SetWindowPos(G->hWnd, NULL, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-        SetWindowRgn(G->hWnd, NULL, TRUE);
-        //get_tls()->bypass_orig_wndproc = false;
+		if (GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
+		{
+			SetWndProc(DefWindowProc);
+			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+			SetWindowRgn(G->hWnd, NULL, TRUE);
+		}
         SetWndProc(fProxyUpscalingWndProc);
-        // We install this hook on demand to avoid any possible
-        // issues with hooking the call when we don't need it:
-        // Unconfirmed, but possibly related to:
+ //       // We install this hook on demand to avoid any possible
+ //       // issues with hooking the call when we don't need it:
+ //       // Unconfirmed, but possibly related to:
 
-        // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+ //       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
-        InstallWindowPosHooks();
+ //       InstallWindowPosHooks();
 	}
 	else {
 		if (!fOrigWndProc)
@@ -620,9 +620,10 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //}
 void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm, bool upscaling)
 {
-	get_tls()->upscaling_hooks_armed = false;
 	if (pDesc == nullptr)
 		return;
+
+	get_tls()->upscaling_hooks_armed = false;
 
 	// Save window handle so we can translate mouse coordinates to the window:
 	G->hWnd = pDesc->OutputWindow;
@@ -702,6 +703,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	}
 
 	ForceDisplayParams(pDesc, upscaling);
+	get_tls()->upscaling_hooks_armed = true;
 }
 
 static void override_factory2_swap_chain(
@@ -790,6 +792,7 @@ static void override_factory2_swap_chain(
 		ForceDisplayParams1(pOverrideDesc, fullscreenCopy, upscaling);
 		//*ppDesc = descCopy;
 	}
+	get_tls()->upscaling_hooks_armed = true;
 }
 
 // This is the version for non-DM mode, regular 3Dmigoto use
@@ -804,6 +807,8 @@ HackerSwapChain* wrap_swap_chain(
 
     if (!hackerDevice || !pSwapChain)
         return nullptr;
+
+	get_tls()->upscaling_hooks_armed = false;
 
     hackerContext     = hackerDevice->GetHackerContext();
 
@@ -825,16 +830,13 @@ HackerSwapChain* wrap_swap_chain(
     {
         swap_chain_wrap = new HackerUpscalingSwapChain(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
         LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swap_chain_wrap, pSwapChain);
-
-        if ((G->SCREEN_UPSCALING == 2 && upscaling) || !origSwapChainDesc->Windowed)
-        {
-            SetWndProc(DefWindowProc);
-            // Some games react very strange (like render nothing) if set full screen state is called here)
-            // Other games like The Witcher 3 need the call to ensure entering the full screen on start
-            // (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-            pSwapChain->SetFullscreenState(TRUE, nullptr);
-            SetWndProc(fProxyUpscalingWndProc);
-        }
+		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
+		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+		{
+			SetWndProc(DefWindowProc);
+			pSwapChain->SetFullscreenState(TRUE, NULL);
+			SetWndProc(fProxyUpscalingWndProc);
+		}
     }
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -864,6 +866,8 @@ HackerSwapChainDirectMode* wrap_swap_chain(
     if (!hackerDevice || !pSwapChain)
         return nullptr;
 
+	get_tls()->upscaling_hooks_armed = false;
+
     hackerContext     = hackerDevice->GetHackerContext();
 
     UINT actualWidth  = origSwapChainDesc->BufferDesc.Width;
@@ -879,30 +883,18 @@ HackerSwapChainDirectMode* wrap_swap_chain(
 
     // Original swapchain has been successfully created. Now we want to
     // wrap the returned swapchain as HackerSwapChainDirectMode.
-    swap_chain_wrap = new HackerSwapChainDirectMode(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc);
+    swap_chain_wrap = new HackerSwapChainDirectMode(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc, upscaling && G->SCREEN_UPSCALING > 0);
     LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swap_chain_wrap, pSwapChain);
-    if (upscaling && (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && !origSwapChainDesc->Windowed)))
-    {
-        if (G->gDirectMode == DirectMode::Nvidia_DX11)
-        {
-            NvAPIOverride();
-            if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-                LogInfo("    failed to force stereo creation mode for direct mode.\n");
-        }
-        SetWndProc(DefWindowProc);
-        // Some games react very strange (like render nothing) if set full screen state is called here)
-        // Other games like The Witcher 3 need the call to ensure entering the full screen on start
-        // (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-        pSwapChain->SetFullscreenState(TRUE, nullptr);
-        pSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc->BufferDesc.Format, overrideSwapChainDesc->Flags);
-        SetWndProc(fProxyUpscalingWndProc);
-        if (G->gDirectMode == DirectMode::Nvidia_DX11)
-        {
-            NvAPIOverride();
-            if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-                LogInfo("    failed to force mono creation mode for direct mode.\n");
-        }
-    }
+	if (upscaling && G->SCREEN_UPSCALING > 0)
+	{
+		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
+		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
+		{
+			SetWndProc(DefWindowProc);
+			pSwapChain->SetFullscreenState(TRUE, NULL);
+			SetWndProc(fProxyUpscalingWndProc);
+		}
+	}
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
     if (overrideSwapChainDesc && !overrideSwapChainDesc->Windowed)
@@ -931,6 +923,8 @@ static void wrap_factory2_swap_chain(
 	if (!hackerDevice)
 		return;
 
+	get_tls()->upscaling_hooks_armed = false;
+
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
 
@@ -951,20 +945,15 @@ static void wrap_factory2_swap_chain(
 		hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
 			origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
-
-		if ((G->SCREEN_UPSCALING == 2 && upscaling) || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
+		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		{
 			SetWndProc(DefWindowProc);
-			// Some games react very strange (like render nothing) if set full screen state is called here)
-			// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-			// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-			origSwapChain->SetFullscreenState(TRUE, nullptr);
+			origSwapChain->SetFullscreenState(TRUE, NULL);
 			SetWndProc(fProxyUpscalingWndProc);
-		}
+		}		
 	}
 	
-	
-
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
 	if (overrideSwapChainDesc && (origFullscreenDesc && !origFullscreenDesc->Windowed))
 		last_fullscreen_swap_chain = origSwapChain;
@@ -994,6 +983,8 @@ static void wrap_factory2_swap_chain(
 	if (!hackerDevice)
 		return;
 
+	get_tls()->upscaling_hooks_armed = false;
+
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
 
@@ -1007,27 +998,17 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Width = actualWidth;
 		overrideSwapChainDesc->Height = actualHeight;
 	}
-	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc);
+	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc, upscaling && G->SCREEN_UPSCALING > 0);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
-	if (upscaling && (G->SCREEN_UPSCALING == 2 || (G->SCREEN_UPSCALING > 0 && (origFullscreenDesc && !origFullscreenDesc->Windowed))))
+	if (upscaling && G->SCREEN_UPSCALING > 0)
 	{
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
-		SetWndProc(DefWindowProc);
-		// Some games react very strange (like render nothing) if set full screen state is called here)
-		// Other games like The Witcher 3 need the call to ensure entering the full screen on start
-		// (seems to be game internal stuff)  ToDo: retest if this is still necessary, lots of changes.
-		origSwapChain->SetFullscreenState(TRUE, nullptr);
-		origSwapChain->ResizeBuffers(overrideSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc->Format, overrideSwapChainDesc->Flags);
-		SetWndProc(fProxyUpscalingWndProc);
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(hackerDevice->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
+		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
+		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
+		{
+			SetWndProc(DefWindowProc);
+			origSwapChain->SetFullscreenState(TRUE, NULL);
+			SetWndProc(fProxyUpscalingWndProc);
 		}
 	}
 
@@ -1197,7 +1178,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
             {
 				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(&overrideDesc, &fullscreenCopy);
 
-			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain);
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
 
 		        // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
                 *ppSwapChain = wrapped_swap_chain;
@@ -1223,7 +1204,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			{
                 DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(const_cast<DXGI_SWAP_CHAIN_DESC1*>(pDesc), nullptr);
 
-                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain);
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
 
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;
@@ -1687,7 +1668,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 			if (retChain)
 			{
-			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain);
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
 			    if (wrapped_swap_chain == nullptr)
 			    {
 			        LogInfo("->Failed to wrap new HackerSwapChainD3D9\n\n");
@@ -1716,7 +1697,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 			if (retChain)
 			{
-                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain);
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
 
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;

@@ -37,8 +37,8 @@ struct vertex_t
 	// that only fullscreen will work, so we'll support it mainly.  As part of this,
     // we only make the DX9 swapchain fullscreen with ResetEx, leaving the DX11 as is.
 
-HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain)
-    : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height),
+HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain, int upscaling)
+    : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height, upscaling),
       mSampleLeftPS(nullptr),
       mSampleRightPS(nullptr),
       mFullScreenQuadD3D9VS(nullptr),
@@ -93,7 +93,7 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     // will be whatever the game wants, and it's surface copied over to the
     // dx9 chain, where it can be stretched to fit fullscreen of whatever
     // monitor is set to.
-    //if (G->SCREEN_UPSCALING == 0)		// Normal case
+    //if (mUpscaling == 0)		// Normal case
     //{
 
     /*mDisplayModeDesc.Format = format;
@@ -948,7 +948,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 		}
 		UpdateStereoParams();
 
-		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
+		G->bb_is_upscaling_bb = !!mUpscaling && G->upscaling_command_list_using_explicit_bb_flip;
 
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
@@ -1116,7 +1116,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 		//InternalDimensionsSet();
 	}
 	
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+	if (mUpscaling > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 		ReleaseFakeBackBufferResources();
 		CreateFakeBackBufferResources(BufferCount, Width, Height);
@@ -1377,8 +1377,8 @@ HRESULT __stdcall HackerSwapChainD3D9::Present1(UINT SyncInterval, UINT PresentF
     // HelixVision. There is no general solution for VR outside of SBS, and
     // this will be full-SBS.
 
-HackerSwapChainKatanga::HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain)
-    : HackerSwapChainDirectMode(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height)
+HackerSwapChainKatanga::HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain, int upscaling)
+    : HackerSwapChainDirectMode(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height, upscaling)
 {
     mVR = new vr_d3d11(pSwapChain);
 }

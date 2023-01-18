@@ -4,6 +4,7 @@
 #include "Overlay.h"
 #include "IniHandler.h"
 #include "ThreadPool.h"
+#include "HackerDXGI.h"
 //////////////////////////// HARDWARE MOUSE CURSOR SUPPRESSION //////////////////////////
 // To suppress the hardware mouse cursor you would think we just have to call
 // ShowCursor(FALSE) somewhere to decrement the count by one, but doing so from
@@ -1226,8 +1227,13 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			lpb = std::vector<BYTE>(lpbSize, 0);
 		}
 		boost::asio::thread_pool* pool = get_save_config_pool();
+		HackerUpscalingSwapChain* pHackerSwapChain = nullptr;
 		switch (umessage)
 		{
+		case WM_Geo11Upscaling:
+			pHackerSwapChain = (HackerUpscalingSwapChain*)lparam;
+			pHackerSwapChain->InitUpscaling();
+			return 0;
 		case WM_DESTROY:
 			if (pool)
 			{

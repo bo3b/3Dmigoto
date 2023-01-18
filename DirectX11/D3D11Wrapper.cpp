@@ -1345,7 +1345,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 		{
 			if (G->gDirectMode == Nvidia_DX9)
 			{
-				swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+				swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, G->SCREEN_UPSCALING > 0);
 				if (swapchain_wrap == nullptr)
 				{
 					LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");
@@ -1354,7 +1354,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 			}
 			else if (G->gDirectMode == DirectMode::Katanga_VR)
 			{
-				swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain);
+				swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, G->SCREEN_UPSCALING > 0);
 				if (swapchain_wrap == nullptr)
 				{
 					LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainKatanga failed\n");

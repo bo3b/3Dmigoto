@@ -53,7 +53,7 @@ public:
     //DXGI_MODE_DESC mDisplayModeDesc;
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
 
-    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
+    HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain, int upscaling);
     void                       Delete();
 
     IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
@@ -114,7 +114,7 @@ class HackerSwapChainKatanga : public HackerSwapChainDirectMode
     vr_d3d11* mVR;
 
 public:
-    HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain);
+    HackerSwapChainKatanga(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pDesc, IDXGISwapChain* pSwapChain, int upscaling);
 
 	HRESULT STDMETHODCALLTYPE Present(
 		/* [in] */ UINT SyncInterval,

@@ -788,7 +788,7 @@ void HackerSwapChain::Delete()
 	}
 }
 
-HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)
+HackerSwapChain::HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext) 
     //, UINT OrigBufferCount)
 	//: mOrigBufferCount(OrigBufferCount)//, mOrigSwapEffect(OrigSwapEffect)
 {
@@ -1750,12 +1750,13 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 }
 
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
-	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
+	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc, int upscaling)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
 	, state(State(pHackerContextDM->UAVSlotCount))
+	, mUpscaling(upscaling)
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1832,12 +1833,13 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 }
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
-	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc)
+	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc, int upscaling)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
 	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
 	, state(State(pHackerContextDM->UAVSlotCount))
+	, mUpscaling(upscaling)
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 	LogDebug(" mUAV - %i \n", mUAV);
@@ -1917,9 +1919,11 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(
     HackerContextDirectMode* pHackerContextDM,
     DXGI_SWAP_CHAIN_DESC*    pDesc,
     UINT                     width,
-    UINT                     height)
-    : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height), 
-	state(State(pHackerContextDM->UAVSlotCount))
+    UINT                     height, 
+	int upscaling)
+    : HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pDesc, width, height),
+	state(State(pHackerContextDM->UAVSlotCount)), 
+	mUpscaling(upscaling)
 {
 	Init(pHackerDeviceDM, pHackerContextDM);
 
@@ -2188,7 +2192,7 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
 			mHackerDeviceDM->depth_buffer->PreserveDepthBuffer(mHackerDeviceDM->GetHackerContext(), &HackerContextDirectMode::ResolveTex2DIgnoreState);
 		UpdateStereoParams();
 
-		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
+		G->bb_is_upscaling_bb = !!mUpscaling && G->upscaling_command_list_using_explicit_bb_flip;
 
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
@@ -2262,7 +2266,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::SetFullscreenState(B
 	LogInfo("  Fullscreen = %d\n", Fullscreen);
 	LogInfo("  Target = %p\n", pTarget);
 	HRESULT hr = S_OK;
-	if (G->SCREEN_UPSCALING)
+	if (mUpscaling)
 		hr = HackerUpscalingSwapChain::SetFullscreenState(Fullscreen, pTarget);
 	else
 		hr = HackerSwapChain::SetFullscreenState(Fullscreen, pTarget);
@@ -2288,7 +2292,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
     LogInfo("  BufferCount - %i, Width - %i, Height - %i, Format - %s, Flags - %i \n", BufferCount, Width, Height, TexFormatStr(NewFormat), SwapChainFlags);
 	//UINT currentWidth = mHackerBackBuffers[0]->orig_desc.Width;
 	//UINT currentHeight = mHackerBackBuffers[0]->orig_desc.Height;
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
+	if (mUpscaling > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
 	{
 		UINT actualWidth = Width > 0 ? Width : G->GAME_CLIENTRECT_WIDTH;
 		UINT actualHeight = Height > 0 ? Height : G->GAME_CLIENTRECT_HEIGHT;
@@ -2439,7 +2443,7 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const D
 			LogInfo("    failed to force stereo creation mode for direct mode.\n");
 	}
 	HRESULT hr;
-	if (G->SCREEN_UPSCALING > 0)
+	if (mUpscaling > 0)
 		hr = HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
 	else 
 		hr =  HackerSwapChain::ResizeTarget(pNewTargetParameters);
@@ -2514,7 +2518,7 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
 		}
 		UpdateStereoParams();
 
-		G->bb_is_upscaling_bb = !!G->SCREEN_UPSCALING && G->upscaling_command_list_using_explicit_bb_flip;
+		G->bb_is_upscaling_bb = !!mUpscaling && G->upscaling_command_list_using_explicit_bb_flip;
 
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
@@ -4604,13 +4608,13 @@ STDMETHODIMP HackerSwapChain::SetFullscreenState(THIS_
 
 	if (G->SCREEN_FULLSCREEN > 0)
 	{
-		if (G->SCREEN_FULLSCREEN == 2) {
-			// We install this hook on demand to avoid any possible
-			// issues with hooking the call when we don't need it.
-			// Unconfirmed, but possibly related to:
-			// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
-			InstallWindowPosHooks();
-		}
+		//if (G->SCREEN_FULLSCREEN == 2) {
+		//	// We install this hook on demand to avoid any possible
+		//	// issues with hooking the call when we don't need it.
+		//	// Unconfirmed, but possibly related to:
+		//	// https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+		//	InstallWindowPosHooks();
+		//}
 
 		Fullscreen = true;
 		LogInfo("->Fullscreen forced = %d\n", Fullscreen);
@@ -5107,7 +5111,7 @@ void HackerUpscalingSwapChain::Delete()
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pHackerDevice, HackerContext *pHackerContext,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
-	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0)
+	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0), initializedUpscaling(false)
 	//, GAME_WINDOW_STYLE(0)
 	//, GAME_WINDOW_STYLEEX(0)
 {
@@ -5121,7 +5125,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain *pSwapChain, H
 }
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain * pSwapChain, HackerDevice * pHackerDevice, HackerContext * pHackerContext, DXGI_SWAP_CHAIN_DESC1 * pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext),
-	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0)
+	mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), mActualBBWidth(0), mActualBBHeight(0), initializedUpscaling(false)
 {
 	CreateRenderTarget(pFakeSwapChainDesc, pFakeFullscreenDesc);
 
@@ -5134,7 +5138,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain * pSwapChain, 
 
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext)
-	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr)
+	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), initializedUpscaling(false)
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
@@ -5145,13 +5149,28 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, H
 
 HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, HackerDeviceDirectMode* pHackerDevice, HackerContextDirectMode* pHackerContext, DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc, UINT newWidth, UINT newHeight)
 	: HackerSwapChain(pSwapChain, pHackerDevice, pHackerContext)
-	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr)
+	, mFakeBackBuffer(nullptr), mFakeSwapChain1(nullptr), initializedUpscaling(false)
 {
 	mActualBBWidth = newWidth;
 	mActualBBHeight = newHeight;
     mActualBBFormat = pFakeSwapChainDesc->Format;
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
+}
+void HackerUpscalingSwapChain::InitUpscaling()
+{
+	if (initializedUpscaling)
+		return;
+	initializedUpscaling = true;
+
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
+	SetWndProc(DefWindowProc);
+	MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+	SetWindowRgn(G->hWnd, NULL, TRUE);
+	SetWndProc(fProxyUpscalingWndProc);
+	InstallWindowPosHooks();
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 }
 
 //HackerUpscalingSwapChain::~HackerUpscalingSwapChain()
