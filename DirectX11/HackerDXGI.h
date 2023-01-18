@@ -356,7 +356,7 @@ public:
 		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc,
 		UINT newWidth, UINT newHeight);
 
-	void InitUpscaling();
+	void InitUpscaling(bool fullscreen);
 	//~HackerUpscalingSwapChain();
 
 private:

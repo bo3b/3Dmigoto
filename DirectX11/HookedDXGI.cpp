@@ -830,13 +830,10 @@ HackerSwapChain* wrap_swap_chain(
     {
         swap_chain_wrap = new HackerUpscalingSwapChain(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
         LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swap_chain_wrap, pSwapChain);
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
-		{
-			SetWndProc(DefWindowProc);
-			pSwapChain->SetFullscreenState(TRUE, NULL);
-			SetWndProc(fProxyUpscalingWndProc);
-		}
+			PostMessage(G->hWnd, WM_Geo11Upscaling, TRUE, (LPARAM)swap_chain_wrap);
+		else
+			PostMessage(G->hWnd, WM_Geo11Upscaling, FALSE, (LPARAM)swap_chain_wrap);
     }
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -887,13 +884,10 @@ HackerSwapChainDirectMode* wrap_swap_chain(
     LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swap_chain_wrap, pSwapChain);
 	if (upscaling && G->SCREEN_UPSCALING > 0)
 	{
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
 		if (G->SCREEN_UPSCALING == 2 || !origSwapChainDesc->Windowed)
-		{
-			SetWndProc(DefWindowProc);
-			pSwapChain->SetFullscreenState(TRUE, NULL);
-			SetWndProc(fProxyUpscalingWndProc);
-		}
+			PostMessage(G->hWnd, WM_Geo11Upscaling, TRUE, (LPARAM)swap_chain_wrap);
+		else
+			PostMessage(G->hWnd, WM_Geo11Upscaling, FALSE, (LPARAM)swap_chain_wrap);
 	}
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -945,13 +939,10 @@ static void wrap_factory2_swap_chain(
 		hackerSwapChain = new HackerUpscalingSwapChain(origSwapChain, hackerDevice, hackerContext,
 			origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
-		{
-			SetWndProc(DefWindowProc);
-			origSwapChain->SetFullscreenState(TRUE, NULL);
-			SetWndProc(fProxyUpscalingWndProc);
-		}		
+			PostMessage(G->hWnd, WM_Geo11Upscaling, TRUE, (LPARAM)hackerSwapChain);
+		else
+			PostMessage(G->hWnd, WM_Geo11Upscaling, FALSE, (LPARAM)hackerSwapChain);
 	}
 	
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -1003,13 +994,10 @@ static void wrap_factory2_swap_chain(
 	
 	if (upscaling && G->SCREEN_UPSCALING > 0)
 	{
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
 		if (G->SCREEN_UPSCALING == 2 || (origFullscreenDesc && !origFullscreenDesc->Windowed))
-		{
-			SetWndProc(DefWindowProc);
-			origSwapChain->SetFullscreenState(TRUE, NULL);
-			SetWndProc(fProxyUpscalingWndProc);
-		}
+			PostMessage(G->hWnd, WM_Geo11Upscaling, TRUE, (LPARAM)hackerSwapChain);
+		else
+			PostMessage(G->hWnd, WM_Geo11Upscaling, FALSE, (LPARAM)hackerSwapChain);
 	}
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:

@@ -5157,7 +5157,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, H
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
-void HackerUpscalingSwapChain::InitUpscaling()
+void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
 {
 	if (initializedUpscaling)
 		return;
@@ -5166,8 +5166,22 @@ void HackerUpscalingSwapChain::InitUpscaling()
 	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
 	get_tls()->upscaling_hooks_armed = false;
 	SetWndProc(DefWindowProc);
+
+	BOOL curFullscreen = false;
+	mOrigSwapChain->GetFullscreenState(&curFullscreen, NULL);
+	if (curFullscreen)
+	{
+		mOrigSwapChain->SetFullscreenState(FALSE, NULL);
+	}
+
 	MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
 	SetWindowRgn(G->hWnd, NULL, TRUE);
+
+	if (fullscreen || curFullscreen)
+	{
+		mOrigSwapChain->SetFullscreenState(TRUE, NULL);
+	}
+
 	SetWndProc(fProxyUpscalingWndProc);
 	InstallWindowPosHooks();
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
