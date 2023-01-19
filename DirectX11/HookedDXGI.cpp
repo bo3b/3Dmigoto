@@ -358,7 +358,7 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
  //       // Unconfirmed, but possibly related to:
  //       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
- //       InstallWindowPosHooks();
+        InstallWindowPosHooks();
 	}
 	else
 	{
@@ -473,7 +473,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 
  //       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
 
- //       InstallWindowPosHooks();
+        InstallWindowPosHooks();
 	}
 	else {
 		if (!fOrigWndProc)

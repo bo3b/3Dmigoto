@@ -5183,7 +5183,6 @@ void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
 	}
 
 	SetWndProc(fProxyUpscalingWndProc);
-	InstallWindowPosHooks();
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 }
 
