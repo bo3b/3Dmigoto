@@ -5997,8 +5997,8 @@ static void ReloadShaders(HackerDevice* device)
 		}
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
-	device->mShaderOverrideReload = false;
-	device->mShaderOverrideReloadCv.notify_all();
+	G->mShaderOverrideReload = false;
+	G->mShaderOverrideReloadCv.notify_all();
 }
 template <class HackerDevice, class HackerContext>
 void _ReloadConfig(HackerDevice *device)
@@ -6060,9 +6060,11 @@ void _ReloadConfig(HackerDevice *device)
 			G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] = 0;
 	}
 	LoadConfigFile(G->GP.GP, iniFile, logFilename);
+	globals_from_profile();
 	LeaveCriticalSection(&G->mCriticalSection);
 
 	UpdateResources(device, mHackerContext);
+	ReloadShaders(device);
 
 	LogOverlayW(LOG_INFO, L"> " INI_FILENAME L" reloaded\n");
 }

@@ -593,7 +593,7 @@ bool HackerShader::CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enable
 	return false;
 }
 
-bool HackerShader::CopyToFixesFullname(bool * pSuccess, string * pErrText, bool asm_enabled, ID3DBlob * pBytecode, const wchar_t * fullname)
+bool HackerShader::CopyToFixesFullname(bool * pSuccess, string * pErrText, bool asm_enabled, ID3DBlob * pBytecode, wchar_t * fullname)
 {
 	//bool success = false;
 //	bool asm_enabled = !!(G->marking_actions & MarkingAction::ASM);

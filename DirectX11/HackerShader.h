@@ -92,7 +92,7 @@ public:
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
 	virtual bool CopyToFixes(bool* pSuccess, string* pErrText, bool asm_enabled, std::wstring *pTagline);
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, std::wstring* pTagline, const wchar_t *suffix);
-	bool CopyToFixesFullname(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, const wchar_t *fullname);
+	bool CopyToFixesFullname(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, wchar_t *fullname);
 	ShaderOverride *mShaderOverride;
 	//virtual void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext) = 0;
 	//virtual void SwitchPerEyeBuffer(HackerContext *pContext, ID3D11Buffer *pBuffer) = 0;

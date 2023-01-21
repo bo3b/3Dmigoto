@@ -4434,6 +4434,8 @@ bool HackerDeviceDirectMode::depthFunc(D3D11_COMPARISON_FUNC func)
 }
 void HackerDeviceDirectMode::DMWritePatchFailure(ID3DBlob *pBytecode, const wchar_t *fileName)
 {
+	if (G->GP.GP)
+		return;
 	LogDebug("DMWritePatchFailure - ");
 	wchar_t fullName[MAX_PATH];
 	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->DM_AUTO_PATCH_FAILURE_PATH, fileName);
@@ -5480,7 +5482,7 @@ ID3D11Shader* HackerDeviceDirectMode::KeepOriginalShader(UINT64 hash, ShaderOver
 		migotoResourceCount++;
 	return originalShader;
 }
-template<void(HackerDeviceDirectMode::* Analysis)(
+template<void(* Analysis)(
 	UINT64 hash, const void* pOrigShaderBytecode, SIZE_T OrigBytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)>
 	bool HackerDeviceDirectMode::convert_shader_fix_dm(UINT64 hash,
 		const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, string& shaderModel, FILETIME& ftWrite, wstring& headerLine, const char*& overrideShaderModel, ShaderByteCode& bytecodeOut, SIZE_T& bytecodeSizeOut, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int CBNumber, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth, Geo11GPShaderFixes *pShaderFixes)
@@ -5510,12 +5512,12 @@ template<void(HackerDeviceDirectMode::* Analysis)(
 		//int vPosReg = -1;
 		int maxReg = -1;
 		bool containsRTArrayIndex = false;
-		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pBound2DTextures, pUAVs, pContains2DUAV, pVPosReg, &maxReg, &containsRTArrayIndex, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
+		(*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, pBound2DTextures, pUAVs, pContains2DUAV, pVPosReg, &maxReg, &containsRTArrayIndex, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
 		if (PatchD3D11ShaderReplacementDirectMode(replaceShader, replaceShaderSize, G->StereoParamsReg, &bytecodeOut, &bytecodeSizeOut, shaderType, *pVPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, *pVPosReg >= 0, CBNumber, G->dm_max_transform, *pContains2DUAV, *pVPosReg, G->raster_transform_every_ret))
 		{
 			if (!pShaderFixes->GPShaderFixes)
 				delete replaceShader;
-			writeToShaderFixes(hash, &bytecodeOut, bytecodeSizeOut, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite, pShaderFixes);
+			_writeToShaderFixes(hash, &bytecodeOut, bytecodeSizeOut, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite, pShaderFixes);
 			return true;
 		}
 		if (!pShaderFixes->GPShaderFixes)
@@ -5929,16 +5931,8 @@ bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, co
 		}
 	}
 }
-void HackerDeviceDirectMode::writeToShaderFixes(UINT64 hash, ShaderByteCode *pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME *pFtWrite, Geo11GPShaderFixes* pShaderFixes)
+void _writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME* pFtWrite)
 {
-	if (pShaderFixes->GPShaderFixesDMNew)
-	{
-		EnterCriticalSection(&pShaderFixes->GPShaderFixesDMNewCS);
-		G->GP.GPShaderFixesDMDirty.store(true);
-		(*pShaderFixes->GPShaderFixesDMNew)[hash].bin = std::vector<uint8_t>((uint8_t*)pBytecode->data(), (uint8_t*)pBytecode->data() + bytecodeSize);
-		LeaveCriticalSection(&pShaderFixes->GPShaderFixesDMNewCS);
-		return;
-	}
 	string asmText, hlslText, errText;
 	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
 	if (asmText.empty())
@@ -5947,7 +5941,7 @@ void HackerDeviceDirectMode::writeToShaderFixes(UINT64 hash, ShaderByteCode *pBy
 	wchar_t fullName[MAX_PATH];
 	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", hash, shaderType);
 	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline))
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, nullptr))
 		return;
 	if (G->CACHE_SHADERS)
 	{
@@ -5974,7 +5968,52 @@ void HackerDeviceDirectMode::writeToShaderFixes(UINT64 hash, ShaderByteCode *pBy
 		}
 	}
 }
-void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType)
+void _writeToShaderFixes(UINT64 hash, ShaderByteCode *pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, std::wstring tagline, FILETIME *pFtWrite, Geo11GPShaderFixes* pShaderFixes)
+{
+	if (pShaderFixes->GPShaderFixesDMNew)
+	{
+		EnterCriticalSection(&pShaderFixes->GPShaderFixesDMNewCS);
+		G->GP.GPShaderFixesDMDirty.store(true);
+		(*pShaderFixes->GPShaderFixesDMNew)[hash].bin = std::vector<uint8_t>((uint8_t*)pBytecode->data(), (uint8_t*)pBytecode->data() + bytecodeSize);
+		LeaveCriticalSection(&pShaderFixes->GPShaderFixesDMNewCS);
+		return;
+	}
+	string asmText, hlslText, errText;
+	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
+	if (asmText.empty())
+		return;
+	wchar_t fileName[MAX_PATH];
+	wchar_t fullName[MAX_PATH];
+	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", hash, shaderType);
+	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, nullptr))
+		return;
+	if (G->CACHE_SHADERS)
+	{
+		wchar_t path[MAX_PATH];
+		// Write reassembled binary output as a cached shader.
+		FILE* fw;
+		swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH_DM, hash, shaderType);
+		wfopen_ensuring_access(&fw, path, L"wb");
+		if (fw)
+		{
+			LogInfoW(L"    storing reassembled binary to %s\n", path);
+			fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
+			fclose(fw);
+			if (pFtWrite)
+			{
+				// Set the last modified timestamp on the cached shader to match the
+			// .txt file it is created from, so we can later check its validity:
+				set_file_last_write_time(path, pFtWrite);
+			}
+		}
+		else
+		{
+			LogInfoW(L"    error storing reassembled binary to %s\n", path);
+		}
+	}
+}
+void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteCode* pBytecode, SIZE_T bytecodeSize, const wchar_t* shaderType, FILETIME* pFileTime)
 {
 	string asmText, hlslText, errText;
 	if (G->GP.GPShaderFixesDMDirNew)
@@ -5996,7 +6035,7 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 	wchar_t fullName[MAX_PATH];
 	swprintf_s(fileName, MAX_PATH, L"%ls-%ls.txt", file, shaderType);
 	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-	if (!WriteASM(&asmText, &hlslText, &errText, fullName, nullptr))
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, nullptr, pFileTime))
 		return;
 	if (G->CACHE_SHADERS)
 	{
@@ -6009,6 +6048,12 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		{
 			LogInfoW(L"    storing reassembled binary to %s\n", path);
 			fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
+			if (pFileTime)
+			{
+				// Set the last modified timestamp on the cached shader to match the
+			// .txt file it is created from, so we can later check its validity:
+				set_file_last_write_time(path, pFileTime);
+			}
 			fclose(fw);
 		}
 		else
@@ -6017,28 +6062,28 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		}
 	}
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+void dm_shader_replacement_analysis(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
 	//if (pUAVsReadWrite->size() > 0)
 		//ParseD3D11Shader(pShaderBytecode, BytecodeLength, shaderType, pUAVsRead, pUAVsWrite, pUAVsReadWrite);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+void dm_shader_replacement_analysis_vertex(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	//if (G->matrix_analyzer)
 	//	ShaderAnalyzer(pShaderBytecode, BytecodeLength, pMatrices, pMatrixDefs, pCBsPossibleMatricesRelAddress, nullptr, nullptr, pMatrixMulCount, pPosMatrix, pPosMatrixInfo, pPosMatrixDP4, pPosMatrixStandardPattern, pPosMatrixFound, pBound2DTextures, pUAVs, pContains2DUAV, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 	//else
 		DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_pixel(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+void dm_shader_replacement_analysis_pixel(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, pOutputTargetRegs, pOutputDepthReg, pUniformTarget, pUniformDepth);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+void dm_shader_replacement_analysis_rasterizer(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
 }
-void HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
+void dm_shader_replacement_analysis_geometry(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth)
 {
 	//	if (G->dm_patch_geometry_shaders)
 	DMShaderReflection(pShaderBytecode, BytecodeLength, pBound2DTextures, pUAVs, pContains2DUAV, G->StereoParamsReg, G->IniParamsReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pVPosReg, nullptr, pMaxOutputReg, pContainsRTArrayIndex);
@@ -6051,7 +6096,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 		__in SIZE_T BytecodeLength,
 		__in_opt ID3D11ClassLinkage* pClassLinkage,
 		__out_opt ID3D11Shader** ppShader),
-	void(HackerDeviceDirectMode::* Analysis)(
+	void(* Analysis)(
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 	HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
@@ -6108,6 +6153,9 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	int depthReg = -1;
 	bool uniformTargets = false;
 	bool uniformDepth = false;
+	bool hlsl = false;
+	char* replaceShader_sf = nullptr;
+	const char* overrideShaderModel_sf = NULL;
 
 	if (pShaderFixes->GPShaderFixesDM)
 	{
@@ -6134,20 +6182,55 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 			replaceShaderSize = bytecodeOutSize;
 		}
 	}
-	else {
-		(this->*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
-		if (contains2DUAV)
+	else
+	{
+		if (!pShaderFixes->GPShaderFixesDM)
 		{
-			if (PatchD3D11ShaderDirectModeUAV(replaceShader, replaceShaderSize, &bytecodeOut, &bytecodeOutSize)) {
-				writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, shaderType, headerLine, &ftWrite, pShaderFixes);
-				pReplacedShaderBytecode = bytecodeOut.data();
-				replaceShaderSize = bytecodeOutSize;
+			SIZE_T replaceShaderSize_sf;
+			string shaderModel_sf;
+			wstring headerLine_sf;
+			FILETIME ftWrite_sf;
+			replaceShader_sf = HackerDevice::_ReplaceShaderFromShaderFixes(hash, shaderType,
+				pShaderBytecode, BytecodeLength, replaceShaderSize_sf,
+				shaderModel_sf, ftWrite_sf, headerLine_sf, overrideShaderModel_sf, G->SHADER_PATH, G->SHADER_CACHE_PATH, &hlsl);
+			if (replaceShader_sf)
+			{
+				if (CompareFileTime(&ftWrite_sf, &ftWrite) == 1) {
+					int maxReg = -1;
+					bool containsRTArrayIndex = false;
+					(*Analysis)(hash, replaceShader_sf, replaceShaderSize_sf, shaderType, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
+					if (PatchD3D11ShaderReplacementDirectMode(replaceShader_sf, replaceShaderSize_sf, G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, shaderType, vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+					{
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite);
+						delete replaceShader;
+						replaceShader = replaceShader_sf;
+						overrideShaderModel = overrideShaderModel_sf;
+						shaderModel = shaderModel_sf;;
+						headerLine = headerLine_sf;
+						ftWrite = ftWrite_sf;
+
+						pReplacedShaderBytecode = bytecodeOut.data();
+						replaceShaderSize = bytecodeOutSize;
+					}
+				}
 			}
 		}
-		else
-			pReplacedShaderBytecode = replaceShader;
+		if (!pReplacedShaderBytecode)
+		{
+			(*Analysis)(hash, replaceShader, replaceShaderSize, shaderType, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
+			if (contains2DUAV)
+			{
+				if (PatchD3D11ShaderDirectModeUAV(replaceShader, replaceShaderSize, &bytecodeOut, &bytecodeOutSize)) {
+					_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, shaderType, headerLine, &ftWrite, pShaderFixes);
+					pReplacedShaderBytecode = bytecodeOut.data();
+					replaceShaderSize = bytecodeOutSize;
+				}
+			}
+			else
+				pReplacedShaderBytecode = replaceShader;
+		}
 	}
-
+	
 	if (!pReplacedShaderBytecode)
 		return E_FAIL;
 	ShaderOverrideMap::iterator i;
@@ -11363,7 +11446,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 	HRESULT(HackerDeviceDirectMode::* ProcessShader)(
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage* pClassLinkage, ShaderOverride** ppShaderOverride, ShaderByteCode* pBytecodeOut,
-		SIZE_T* pBytecodeSizeOut, bool* pDeferPatch, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), void(HackerDeviceDirectMode::* Analysis)(
+		SIZE_T* pBytecodeSizeOut, bool* pDeferPatch, std::wstring* pInfoText, ID3D11ShaderWrapper** ppShaderWrapper), void(* Analysis)(
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 	HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
 		UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
@@ -11437,7 +11520,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateVertexShader(THIS_
 {
 	LogInfo("HackerDeviceDirectMode::CreateVertexShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
 
-	return CreateShader<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex, &HackerDeviceDirectMode::dm_shader_replacement_analysis_vertex, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex, &HackerDeviceDirectMode::CreateOriginalVertexShader>
+	return CreateShader<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex, &dm_shader_replacement_analysis_vertex, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesVertex, &HackerDeviceDirectMode::CreateOriginalVertexShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, L"vs", G->DX10VSCBNumber, &G->GP.GPVSShaderFixes);
 }
 
@@ -11453,7 +11536,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShader(THIS_
 {
 	LogInfo("HackerDeviceDirectMode::CreateGeometryShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry, &HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesGeometry, &HackerDeviceDirectMode::CreateOriginalGeometryShader>
+	return CreateShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry, &dm_shader_replacement_analysis_geometry, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesGeometry, &HackerDeviceDirectMode::CreateOriginalGeometryShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, L"gs", -1, &G->GP.GPGSShaderFixes);
 }
 
@@ -11493,6 +11576,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 	*ppGeometryShader = nullptr;
 	HackerGeometryShader* pHackerShader = nullptr;
 	const char* overrideShaderModel = NULL;
+	const char* overrideShaderModel_sf = NULL;
 	SIZE_T replaceShaderSize;
 	string shaderModel;
 	wstring headerLine;
@@ -11501,6 +11585,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 
 	ShaderOverride* pShaderOverride = nullptr;
 	char* replaceShader = nullptr;
+	char* replaceShader_sf = nullptr;
 	const void* pReplacedShaderBytecode = nullptr;
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeOutSize = 0;
@@ -11526,6 +11611,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 	//bool uniformDepth = false;
 
 	ID3D11GeometryShader* pOrigShader = nullptr;
+	bool hlsl = false;
 
 	int vPosReg = -1;
 
@@ -11561,14 +11647,48 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 
 	if (!replaceShader)
 	{
-		if (convert_shader_fix_dm<&HackerDeviceDirectMode::dm_shader_replacement_analysis_geometry>(hash, pShaderBytecode, BytecodeLength, L"gs", shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &boundResources, &uavs, &contains2DUAV, &vPosReg, -1, nullptr, nullptr, nullptr, nullptr, &G->GP.GPGSShaderFixes)) {
+		if (convert_shader_fix_dm<&dm_shader_replacement_analysis_geometry>(hash, pShaderBytecode, BytecodeLength, L"gs", shaderModel, ftWrite, headerLine, overrideShaderModel, bytecodeOut, bytecodeOutSize, &boundResources, &uavs, &contains2DUAV, &vPosReg, -1, nullptr, nullptr, nullptr, nullptr, &G->GP.GPGSShaderFixes)) {
 			pReplacedShaderBytecode = bytecodeOut.data();
 			replaceShaderSize = bytecodeOutSize;
 		}
 	}
 	else {
-		pReplacedShaderBytecode = replaceShader;
-		dm_shader_replacement_analysis_geometry(hash, replaceShader, replaceShaderSize, L"gs", &boundResources, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+		if (!G->GP.GPGSShaderFixes.GPShaderFixesDM)
+		{
+			SIZE_T replaceShaderSize_sf;
+			string shaderModel_sf;
+			wstring headerLine_sf;
+			FILETIME ftWrite_sf;
+			replaceShader_sf = HackerDevice::_ReplaceShaderFromShaderFixes(hash, L"gs",
+				pShaderBytecode, BytecodeLength, replaceShaderSize_sf,
+				shaderModel_sf, ftWrite_sf, headerLine_sf, overrideShaderModel_sf, G->SHADER_PATH, G->SHADER_CACHE_PATH, &hlsl);
+			if (replaceShader_sf)
+			{
+				if (CompareFileTime(&ftWrite_sf, &ftWrite) == 1) {
+					int maxReg = -1;
+					bool containsRTArrayIndex = false;
+					dm_shader_replacement_analysis_geometry(hash, replaceShader_sf, replaceShaderSize_sf, L"gs", &boundResources, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
+					if (PatchD3D11ShaderReplacementDirectMode(replaceShader_sf, replaceShaderSize_sf, G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+					{
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite);
+						delete replaceShader;
+						replaceShader = replaceShader_sf;
+						overrideShaderModel = overrideShaderModel_sf;
+						shaderModel = shaderModel_sf;;
+						headerLine = headerLine_sf;
+						ftWrite = ftWrite_sf;
+
+						pReplacedShaderBytecode = bytecodeOut.data();
+						replaceShaderSize = bytecodeOutSize;
+					}
+				}
+			}
+		}
+		if (!pReplacedShaderBytecode)
+		{
+			pReplacedShaderBytecode = replaceShader;
+			dm_shader_replacement_analysis_geometry(hash, replaceShader, replaceShaderSize, L"gs", &boundResources, &uavs, &contains2DUAV, &vPosReg, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+		}
 	}
 	HackerGeometryShader* pShaderWrapper = nullptr;
 	if (pReplacedShaderBytecode)
@@ -12094,9 +12214,14 @@ STDMETHODIMP HackerDeviceDirectMode::CreatePixelShader(THIS_
 	__out_opt  ID3D11PixelShader **ppPixelShader)
 {
 	LogInfo("HackerDeviceDirectMode::CreatePixelShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
-
-	return CreateShader<ID3D11PixelShader, HackerPixelShader, &ID3D11Device::CreatePixelShader,&HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel, &HackerDeviceDirectMode::dm_shader_replacement_analysis, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel, &HackerDeviceDirectMode::CreateOriginalPixelShader>
+	if (G->dm_auto_convergence > 0 || G->dm_hud_detection > 0) {
+		return CreateShader<ID3D11PixelShader, HackerPixelShader, &ID3D11Device::CreatePixelShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel, &dm_shader_replacement_analysis_pixel, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel, &HackerDeviceDirectMode::CreateOriginalPixelShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, L"ps", -1, &G->GP.GPPSShaderFixes);
+	}
+	else {
+		return CreateShader<ID3D11PixelShader, HackerPixelShader, &ID3D11Device::CreatePixelShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel, &dm_shader_replacement_analysis, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesPixel, &HackerDeviceDirectMode::CreateOriginalPixelShader>
+			(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, L"ps", -1, &G->GP.GPPSShaderFixes);
+	}
 }
 
 STDMETHODIMP HackerDeviceDirectMode::CreateHullShader(THIS_
@@ -12111,7 +12236,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateHullShader(THIS_
 {
 	LogInfo("HackerDeviceDirectMode::CreateHullShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull, &HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesHull, &HackerDeviceDirectMode::CreateOriginalHullShader>
+	return CreateShader<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull, &dm_shader_replacement_analysis_rasterizer, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesHull, &HackerDeviceDirectMode::CreateOriginalHullShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, L"hs", -1, &G->GP.GPHSShaderFixes);
 }
 
@@ -12127,7 +12252,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateDomainShader(THIS_
 {
 	LogInfo("HackerDeviceDirectMode::CreateDomainShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesDomain, &HackerDeviceDirectMode::dm_shader_replacement_analysis_rasterizer, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesDomain, &HackerDeviceDirectMode::CreateOriginalDomainShader>
+	return CreateShader<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesDomain, &dm_shader_replacement_analysis_rasterizer, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesDomain, &HackerDeviceDirectMode::CreateOriginalDomainShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, L"ds", G->DX10DSCBNumber, &G->GP.GPDSShaderFixes);
 }
 
@@ -12143,7 +12268,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateComputeShader(THIS_
 {
 	LogInfo("HackerDeviceDirectMode::CreateComputeShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
-	return CreateShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute, &HackerDeviceDirectMode::dm_shader_replacement_analysis, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesCompute, &HackerDeviceDirectMode::CreateOriginalComputeShader>
+	return CreateShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader, &HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute, &dm_shader_replacement_analysis, &HackerDeviceDirectMode::ReplaceShaderFromShaderFixesCompute, &HackerDeviceDirectMode::CreateOriginalComputeShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, L"cs", G->StereoParamsCBReg, &G->GP.GPCSShaderFixes);
 }
 
@@ -12424,32 +12549,32 @@ HRESULT __stdcall HackerDeviceDirectMode::CreateTexture3D(const D3D11_TEXTURE3D_
 	return mDeviceProxy->CreateTexture3D(pDesc, pInitialData, ppTexture3D, createMode);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, patch, fileName);
+	return mDeviceProxy->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, patch, fileName, pFileTime);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, patch, fileName);
+	return mDeviceProxy->CreateGeometryShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, patch, fileName, pFileTime);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, patch, fileName);
+	return mDeviceProxy->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, patch, fileName, pFileTime);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, patch, fileName);
+	return mDeviceProxy->CreateHullShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, patch, fileName, pFileTime);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreateDomainShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, patch, fileName);
+	return mDeviceProxy->CreateDomainShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, patch, fileName, pFileTime);
 }
 
-HRESULT __stdcall HackerDeviceDirectMode::CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t* fileName)
+HRESULT __stdcall HackerDeviceDirectMode::CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
 {
-	return mDeviceProxy->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, patch, fileName);
+	return mDeviceProxy->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, patch, fileName, pFileTime);
 }

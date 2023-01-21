@@ -185,3 +185,5 @@ extern "C" PFN_D3D11ON12_CREATE_DEVICE _D3D11On12CreateDevice;
 bool GameProfile();
 bool CreateGameProfile();
 std::vector<uint8_t> EncryptDecryptGP(const uint8_t* input, uint32_t size);
+
+void globals_from_profile();

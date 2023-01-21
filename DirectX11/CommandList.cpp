@@ -2325,9 +2325,10 @@ static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL }
 // get it's own function for now - TODO: Refactor out the common code
 bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, const wstring *namespace_path)
 {
-	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH], override_cache_path[MAX_PATH];
+	wchar_t wpath[MAX_PATH], override_wpath[MAX_PATH], cache_path[MAX_PATH], override_cache_path[MAX_PATH];
 	char apath[MAX_PATH];
 	HANDLE f;
+	HANDLE sfdm_f = INVALID_HANDLE_VALUE;
 	DWORD srcDataSize, readSize;
 	vector<char> srcData;
 	HRESULT hr;
@@ -2336,7 +2337,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	ID3DBlob *pErrorMsgs = NULL;
 	const D3D_SHADER_MACRO *macros = NULL;
 	bool found = false;
-	FILETIME timestamp;
+	FILETIME* pTimestamp = nullptr;
 	bool* patch = nullptr;
 	std::wstring* file = nullptr;
 	std::experimental::filesystem::path _namespace_path, _filename;
@@ -2350,6 +2351,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			vs_override = true;
 			patch = &vs_patch;
 			file = &vs_filename;
+			pTimestamp = &vs_write;
 			break;
 		case 'h':
 			ppBytecode = &hs_bytecode;
@@ -2357,6 +2359,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			hs_override = true;
 			patch = &hs_patch;
 			file = &hs_filename;
+			pTimestamp = &hs_write;
 			break;
 		case 'd':
 			ppBytecode = &ds_bytecode;
@@ -2364,6 +2367,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			ds_override = true;
 			patch = &ds_patch;
 			file = &ds_filename;
+			pTimestamp = &ds_write;
 			break;
 		case 'g':
 			ppBytecode = &gs_bytecode;
@@ -2371,6 +2375,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			gs_override = true;
 			patch = &gs_patch;
 			file = &gs_filename;
+			pTimestamp = &gs_write;
 			break;
 		case 'p':
 			ppBytecode = &ps_bytecode;
@@ -2378,6 +2383,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			ps_override = true;
 			patch = &ps_patch;
 			file = &ps_filename;
+			pTimestamp = &ps_write;
 			break;
 		case 'c':
 			ppBytecode = &cs_bytecode;
@@ -2385,6 +2391,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			cs_override = true;
 			patch = &cs_patch;
 			file = &cs_filename;
+			pTimestamp = &cs_write;
 			break;
 		default:
 			// Should not happen
@@ -2618,29 +2625,38 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		{
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
-				wcscpy_s(cache_path, G->BASE_PATH_OVERRIDE);
+				wcscpy_s(override_cache_path, G->BASE_PATH_OVERRIDE);
 			}
 			else {
-				GetModuleFileName(migoto_handle, cache_path, MAX_PATH);
-				wcsrchr(cache_path, L'\\')[1] = 0;
+				GetModuleFileName(migoto_handle, override_cache_path, MAX_PATH);
+				wcsrchr(override_cache_path, L'\\')[1] = 0;
 			}
-			swprintf_s(cache_path, MAX_PATH, L"%ls%ls\\%ls-%cs.bin", cache_path, G->SHADERFIXESDM_SUFFIX, file->c_str(), type);
-			if (GetFileAttributes(cache_path) != INVALID_FILE_ATTRIBUTES)
+			swprintf_s(override_cache_path, MAX_PATH, L"%ls%ls\\%ls-%cs.bin", override_cache_path, G->SHADERFIXESDM_SUFFIX, file->c_str(), type);
+			wcscpy_s(override_wpath, override_cache_path);
+			wcsrchr(override_wpath, L'.')[1] = 0;
+			wcscat(override_wpath, L"txt");
+			DWORD txtFileAttributes = GetFileAttributes(override_wpath);
+			if (txtFileAttributes != INVALID_FILE_ATTRIBUTES)
 			{
-				if (load_cached_shader(cache_path, ppBytecode)) {
-					return false;
+				sfdm_f = CreateFile(override_wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+				if (sfdm_f != INVALID_HANDLE_VALUE)
+				{
+					if (GetFileTime(sfdm_f, NULL, NULL, pTimestamp)) {
+						found = true;
+						if (GetFileAttributes(override_cache_path) != INVALID_FILE_ATTRIBUTES)
+						{
+							if (load_cached_shader(*pTimestamp, override_cache_path, ppBytecode)) {
+								CloseHandle(sfdm_f);
+							}
+						}
+					}
 				}
 			}
-			wcscpy_s(wpath, cache_path);
-			wcsrchr(wpath, L'.')[1] = 0;
-			wcscat(wpath, L"txt");
-			if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
-				found = true;
-			else
+			if (!found)
 				*patch = true;
 		}
-		if (!found)
-		{
+		//if (!found)
+		//{
 			if (!namespace_path->empty()) {
 				if (G->BASE_PATH_OVERRIDE[0] != 0)
 				{
@@ -2670,12 +2686,38 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 				}
 				wcscat(wpath, filename);
 			}
-		}
+		//}
 		f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (f == INVALID_HANDLE_VALUE) {
 			LogOverlay(LOG_WARNING, "Shader not found: %S\n", wpath);
 			goto err;
 		}
+		FILETIME timestamp;
+		GetFileTime(f, NULL, NULL, &timestamp);
+		if (sfdm_f != INVALID_HANDLE_VALUE || ((*ppBytecode) && (*ppBytecode)->GetBufferSize() > 0))
+		{
+			if (CompareFileTime(&timestamp, pTimestamp) != 1)
+			{
+				CloseHandle(f);
+				if ((*ppBytecode) && (*ppBytecode)->GetBufferSize() > 0)
+					return false;
+				f = sfdm_f;
+				wcscpy(cache_path, override_cache_path);
+				wcscpy(wpath, override_wpath);
+			}
+			else {
+				(*patch) = true;
+				*pTimestamp = timestamp;
+				if ((*ppBytecode))
+				{
+					(*ppBytecode)->Release();
+					(*ppBytecode) = nullptr;
+				}
+				CloseHandle(sfdm_f);
+			}
+		}
+		else	
+			*pTimestamp = timestamp;
 		// Currently always using shader model 5, could allow this to be
 		// overridden in the future:
 		_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
@@ -2690,8 +2732,8 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			else
 				swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
 
-			GetFileTime(f, NULL, NULL, &timestamp);
-			if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
+			//GetFileTime(f, NULL, NULL, pTimestamp);
+			if (load_cached_shader(*pTimestamp, cache_path, ppBytecode)) {
 				CloseHandle(f);
 				return false;
 			}
@@ -2760,7 +2802,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 				fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
 				fclose(fw);
 
-				set_file_last_write_time(cache_path, &timestamp);
+				set_file_last_write_time(cache_path, pTimestamp);
 			}
 			else
 				LogInfo("    Error writing compiled shader to %S\n", cache_path);
@@ -2870,14 +2912,14 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 	HRESULT hr;
 	bool transformShader = false;
 	if (hs_bytecode) {
-		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch, hs_filename.c_str());
+		hr = pHackerDevice->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs, hs_patch, hs_filename.c_str(), &hs_write);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		hs_bytecode->Release();
 		hs_bytecode = NULL;
 	}
 	if (gs_bytecode) {
-		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch, gs_filename.c_str());
+		hr = pHackerDevice->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs, gs_patch, gs_filename.c_str(), &gs_write);
 		if (!FAILED(hr)) {
 			transformShader = true;
 			mHackerDevice->migotoResourceCount++;
@@ -2886,7 +2928,7 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		gs_bytecode = NULL;
 	}
 	if (ds_bytecode) {
-		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch && !transformShader, ds_filename.c_str());
+		hr = pHackerDevice->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds, ds_patch && !transformShader, ds_filename.c_str(), &ds_write);
 		if (!FAILED(hr)) {
 			mHackerDevice->migotoResourceCount++;
 			//if (reinterpret_cast<HackerDomainShader*>(ds)->mVPosReg >= 0)
@@ -2896,7 +2938,7 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		ds_bytecode = NULL;
 	}
 	if (vs_bytecode) {
-		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch && !transformShader, vs_filename.c_str());
+		hr = pHackerDevice->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs, vs_patch && !transformShader, vs_filename.c_str(), &vs_write);
 		if (!FAILED(hr)) {
 			mHackerDevice->migotoResourceCount++;
 			//if (reinterpret_cast<HackerVertexShader*>(vs)->mVPosReg >= 0)
@@ -2906,14 +2948,14 @@ void CustomShader::_substantiate(HackerDeviceDirectMode *pHackerDevice, ID3D11De
 		vs_bytecode = NULL;
 	}
 	if (ps_bytecode) {
-		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch, ps_filename.c_str());
+		hr = pHackerDevice->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps, ps_patch, ps_filename.c_str(), &ps_write);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++;
 		ps_bytecode->Release();
 		ps_bytecode = NULL;
 	}
 	if (cs_bytecode) {
-		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch, cs_filename.c_str());
+		hr = pHackerDevice->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs, cs_patch, cs_filename.c_str(), &cs_write);
 		if (!FAILED(hr))
 			mHackerDevice->migotoResourceCount++; 
 		cs_bytecode->Release();

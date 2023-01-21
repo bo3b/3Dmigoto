@@ -433,6 +433,8 @@ public:
 	bool vs_patch, hs_patch, ds_patch, gs_patch, ps_patch, cs_patch;
 	std::wstring vs_filename, hs_filename, ds_filename, gs_filename, ps_filename, cs_filename;
 
+	FILETIME vs_write, hs_write, ds_write, gs_write, ps_write, cs_write;
+
 	bool vs_override, hs_override, ds_override, gs_override, ps_override, cs_override;
 	D3DCompileFlags compile_flags;
 	ID3D11VertexShader *vs;
