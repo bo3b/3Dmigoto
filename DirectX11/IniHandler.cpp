@@ -4789,7 +4789,11 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 
 
 	bool found     = false;
+#ifdef SPATIAL_LABS
+	G->gDirectMode = DirectMode::Spatial_Labs;
+#else
 	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+#endif
 
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
 	G->decompiler_settings.gForceStereo = G->gForceStereo;
@@ -5469,7 +5473,11 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 			}
 		}
 		bool found     = false;
+#ifdef SPATIAL_LABS
+		G->gDirectMode = DirectMode::Spatial_Labs;
+#else
 		G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+#endif
 	}
 	
 
