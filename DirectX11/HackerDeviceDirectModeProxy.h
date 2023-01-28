@@ -57,23 +57,23 @@ private:
 		__out_opt ID3D11Shader** ppShader),
 		HRESULT(HackerDeviceDirectModeProxy::*CreateHackerShader)(
 			const void* pShaderBytecode, SIZE_T BytecodeLength,
-				ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime)
+				ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl)
 		>
 	HRESULT ProcessShader(const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader**ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, wchar_t* shaderType);
+		ID3D11ClassLinkage *pClassLinkage, ID3D11Shader**ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, wchar_t* shaderType, bool hlsl);
 	
 	HRESULT CreateHackerVertexShader(const void *pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ID3D11VertexShader **ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage *pClassLinkage, ID3D11VertexShader **ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 	HRESULT CreateHackerPixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 	HRESULT CreateHackerDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 	HRESULT CreateHackerHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 	HRESULT CreateHackerGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 	HRESULT CreateHackerComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 
 	//char* LoadPatchedShader(const wchar_t* fileName, const wchar_t* shaderType, const void* pShaderBytecode,
 		//SIZE_T BytecodeLength, SIZE_T& pCodeSize);
@@ -498,7 +498,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName, FILETIME *pFileTime);
+		_Out_opt_  ID3D11VertexShader** ppVertexShader, bool patch, const wchar_t* fileName, FILETIME *pFileTime, bool hlsl);
 
 	HRESULT STDMETHODCALLTYPE CreateGeometryShader(
 		/* [annotation] */
@@ -508,7 +508,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		_Out_opt_  ID3D11GeometryShader** ppGeometryShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 
 	HRESULT STDMETHODCALLTYPE CreatePixelShader(
 		/* [annotation] */
@@ -518,7 +518,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		_Out_opt_  ID3D11PixelShader** ppPixelShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 
 	HRESULT STDMETHODCALLTYPE CreateHullShader(
 		/* [annotation] */
@@ -528,7 +528,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		_Out_opt_  ID3D11HullShader** ppHullShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 
 	HRESULT STDMETHODCALLTYPE CreateDomainShader(
 		/* [annotation] */
@@ -538,7 +538,7 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		_Out_opt_  ID3D11DomainShader** ppDomainShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 
 	HRESULT STDMETHODCALLTYPE CreateComputeShader(
 		/* [annotation] */
@@ -548,5 +548,5 @@ public:
 		/* [annotation] */
 		_In_opt_  ID3D11ClassLinkage* pClassLinkage,
 		/* [annotation] */
-		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime);
+		_Out_opt_  ID3D11ComputeShader** ppComputeShader, bool patch, const wchar_t* fileName, FILETIME* pFileTime, bool hlsl);
 };

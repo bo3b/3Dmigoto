@@ -1315,7 +1315,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void
 			LogInfo("    error replacing shader.\n");
 			return hr;
 		}
-		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
+		*ppShaderWrapper = new HackerVertexShader(this, pRealShader, pOrigShader, nullptr, hash, true, false, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
 
 	return hr;
 }
@@ -1328,7 +1328,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void 
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1);
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, pOrigShader, hash, true, false, pShaderOverride, nullptr, false, nullptr, nullptr, -1);
 	
 	return hr;
 }
@@ -1349,7 +1349,7 @@ static HRESULT ReplaceShaderFromShaderFixesTemplate(HackerDevice *pHackerDevice,
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDevice, pRealShader, pOrigShader, nullptr, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new ID3D11ShaderWrapper(pHackerDevice, pRealShader, pOrigShader, nullptr, hash, true, false, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 
 }
@@ -1369,7 +1369,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const vo
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, 0);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, false, pShaderOverride, nullptr, false, nullptr, nullptr, -1, -1, 0, false, nullptr, 0);
 	return hr;
 }
 HRESULT HackerDevice::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage * pClassLinkage, ShaderOverride * pShaderOverride, ID3D11HullShader * pOrigShader, HackerHullShader ** ppShaderWrapper)
@@ -1381,7 +1381,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesHull(UINT64 hash, const void *
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, pOrigShader, hash, true, false, pShaderOverride, nullptr, false, nullptr, nullptr);
 
 	return hr;
 	//return ReplaceShaderFromShaderFixesTemplate<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, hash, pShaderBytecode, BytecodeLength, pClassLinkage, L"hs", pShaderOverride, pOrigShader, ppShaderWrapper);
@@ -1396,7 +1396,7 @@ HRESULT HackerDevice::ReplaceShaderFromShaderFixesCompute(UINT64 hash, const voi
 		LogInfo("    error replacing shader.\n");
 		return hr;
 	}
-	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, nullptr);
+	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, pOrigShader, hash, true, false, pShaderOverride, nullptr);
 	return hr;
 }
 void HackerDevice::Delete()
@@ -1781,7 +1781,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
+	*ppShaderWrapper = new HackerVertexShader(this, pRealShader, nullptr, nullptr, hash, shaderFix, false,*ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr, nullptr);
 	return hr;
 }
 template <class ID3D11Shader,
@@ -1833,7 +1833,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1);
+	*ppShaderWrapper = new HackerPixelShader(this, pRealShader, nullptr, hash, shaderFix, false, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1);
 	return hr;
 }
 template<class ID3D11Shader, class HackerShader,
@@ -1883,7 +1883,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerShader(pDevice, pRealShader, nullptr, nullptr, hash, shaderFix, false, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 }
 
@@ -1928,7 +1928,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, false, *ppShaderOverride, pInfoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 	return hr;
 }
 
@@ -1956,7 +1956,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const 
 			return hr;
 		}
 	}
-	*ppShaderWrapper = new HackerHullShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText, false, nullptr, nullptr);
+	*ppShaderWrapper = new HackerHullShader(this, pRealShader, nullptr, hash, shaderFix, false, *ppShaderOverride, pInfoText, false, nullptr, nullptr);
 	return hr;
 	//return ProcessShaderNotFoundInShaderFixesHullDomain<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, L"hs", hash, pShaderBytecode, BytecodeLength, pClassLinkage, ppShaderOverride, pBytecodeOut, pBytecodeSizeOut, pInfoText, ppShaderWrapper);
 }
@@ -1989,7 +1989,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, con
 		if (FAILED(hr))
 			return hr;
 	}
-	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, nullptr, hash, shaderFix, *ppShaderOverride, pInfoText);
+	*ppShaderWrapper = new HackerComputeShader(this, pRealShader, nullptr, hash, shaderFix, false, *ppShaderOverride, pInfoText);
 	return hr;
 }
 
@@ -3264,7 +3264,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogInfo("    error replacing shader.\n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, pOrigShader, hash, true, false, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 			LogInfo("    shader successfully replaced.\n");
 			if (G->hunting) {
 				// Hunting mode:  keep byteCode around for possible replacement or marking
@@ -3324,7 +3324,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 		if (FAILED(hr))
 			LogDebug("Failed to process shader \n");
 		else {
-			pShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
+			pShaderWrapper = new HackerGeometryShader(this, pRealShader, nullptr, hash, shaderFix, false, pShaderOverride, &infoText, false, nullptr, nullptr, -1, -1, 0, false, nullptr, nullptr);
 			if (G->hunting ) {
 				ID3DBlob* blob;
 				if (bytecodeOutSize)

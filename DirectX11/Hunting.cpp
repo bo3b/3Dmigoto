@@ -431,9 +431,33 @@ static void MarkingScreenShots(HackerDevice *device, HashType hash, char *short_
 // This is pretty heavyweight obviously, so it is only being done during Mark operations.
 // Todo: another copy/paste job, we really need some subroutines, utility library.
 
-static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
+static string Decompile(void *pShaderByteCode, string *asmText)
 {
 	LogInfo("    creating HLSL representation.\n");
+
+	bool patched = false;
+	string shaderModel;
+	bool errorOccurred = false;
+
+	ParseParameters p;
+	p.bytecode = pShaderByteCode;
+	p.decompiled = asmText->c_str();
+	p.decompiledSize = asmText->size();
+	p.ZeroOutput = false;
+	p.G = &G->decompiler_settings;
+	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
+
+	if (!decompiledCode.size())
+	{
+		LogInfo("    error while decompiling.\n");
+	}
+
+	return decompiledCode;
+}
+static string Decompile(ID3DBlob* pShaderByteCode, string* asmText)
+{
+	return Decompile(pShaderByteCode->GetBufferPointer(), asmText);
+	/*LogInfo("    creating HLSL representation.\n");
 
 	bool patched = false;
 	string shaderModel;
@@ -452,9 +476,8 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 		LogInfo("    error while decompiling.\n");
 	}
 
-	return decompiledCode;
+	return decompiledCode;*/
 }
-
 ///////////////////////////////////////////////////////////////////////////////
 // Custom #include handler used to track which shaders need to be reloaded
 // after an included file is modified. Doco for the ID3DInclude interface:
@@ -917,7 +940,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"vs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"vs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
 							(ID3D11VertexShader**)&replacement);
 					}else
@@ -947,7 +970,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ps", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ps", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ps", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
 							(ID3D11PixelShader**)&replacement);
 					}
@@ -971,7 +994,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"cs", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"cs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"cs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(bytecodeOut.data(), bytecodeOutSize, classLinkage, (ID3D11ComputeShader**)&replacement);
 					}
 					else
@@ -998,7 +1021,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(bytecodeOut.data(), bytecodeOutSize,
 							classLinkage, (ID3D11GeometryShader**)&replacement);
 					}
@@ -1026,7 +1049,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"hs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"hs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"hs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreateHullShader(bytecodeOut.data(),
 							bytecodeOutSize, classLinkage, (ID3D11HullShader**)&replacement);
 					}
@@ -1054,7 +1077,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 					SIZE_T bytecodeOutSize = 0;
 					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ds", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10DSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ds", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ds", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
 						hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(bytecodeOut.data(),
 							bytecodeOutSize, classLinkage, (ID3D11DomainShader**)&replacement);
 					}
@@ -1190,11 +1213,62 @@ bool WriteASM(string *asmText, string *hlslText, string *errText,
 //	return WriteHLSL(asmText, hlslText, errText, byteCode, fullName);
 //}
 bool WriteHLSL(string *asmText, string *hlslText, string *errText,
-	ID3DBlob* byteCode, const wchar_t *fullName)
+	ID3DBlob* byteCode, const wchar_t *fullName, wstring* tagline, FILETIME* pFWrite)
+{
+	return WriteHLSL(asmText, hlslText, errText, byteCode->GetBufferPointer(), fullName, tagline, pFWrite);
+//	//wchar_t fileName[MAX_PATH];
+//	//wchar_t fullName[MAX_PATH];
+//	FILE *fw;
+//	//bool ret;
+//
+//	// Try to decompile the current byte code into HLSL:
+//	*hlslText = Decompile(byteCode, asmText);
+//	if (hlslText->empty())
+//		return false;
+//
+//	// We no longer check if the file exists and touch it at this point -
+//	// this has been moved to the earlier shader_already_dumped() routine,
+//	// and that no longer modifies the file when touching it.
+//	/*if (suffix)
+//		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace_%ls.txt", hash, shader->shaderType.c_str(), suffix);
+//	else
+//		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shader->shaderType.c_str());*/
+////	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, fileName);
+//	wfopen_ensuring_access(&fw, fullName, L"wb");
+//	if (!fw)
+//	{
+//		LogInfoW(L"    error storing marked shader to %s\n", fullName);
+//		return false;
+//	}
+//
+//	LogInfoW(L"    storing patched shader to %s\n", fullName);
+//
+//	fwrite(hlslText->c_str(), 1, hlslText->size(), fw);
+//
+//	fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+//	fwrite(asmText->c_str(), 1, asmText->size(), fw);
+//	fprintf_s(fw, "\n//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
+//
+//	fclose(fw);
+//
+//	//// Lastly, reload the shader generated, to check for decompile errors, set it as the active
+//	//// shader code, in case there are visual errors, and make it the match the code in the file.
+//	//ret = ReloadShader(G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, fileName, device, errText);
+//
+//	//if (!ret && remove_failed) {
+//	//	LogInfo("    removing shader that failed to reload: %S\n", fullName);
+//	//	DeleteFile(fullName);
+//	//}
+//
+//	//return ret;
+//	return true;
+}
+bool WriteHLSL(string* asmText, string* hlslText, string* errText,
+	void* byteCode, const wchar_t* fullName, wstring* tagline, FILETIME* pFWrite)
 {
 	//wchar_t fileName[MAX_PATH];
 	//wchar_t fullName[MAX_PATH];
-	FILE *fw;
+	FILE* fw;
 	//bool ret;
 
 	// Try to decompile the current byte code into HLSL:
@@ -1209,7 +1283,7 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace_%ls.txt", hash, shader->shaderType.c_str(), suffix);
 	else
 		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shader->shaderType.c_str());*/
-//	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, fileName);
+		//	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH, fileName);
 	wfopen_ensuring_access(&fw, fullName, L"wb");
 	if (!fw)
 	{
@@ -1239,9 +1313,8 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	//return ret;
 	return true;
 }
-
 bool WriteHLSL(string *asmText, string *hlslText, string *errText,
-		UINT64 hash,  HackerShader *shader, ID3DBlob* byteCode, HackerDevice *device, bool remove_failed, const wchar_t *suffix)
+		UINT64 hash,  HackerShader *shader, ID3DBlob* byteCode, HackerDevice *device, bool remove_failed, wstring* tagline, FILETIME* pFWrite, const wchar_t *suffix)
 {
 	wchar_t fileName[MAX_PATH];
 	wchar_t fullName[MAX_PATH];
@@ -1277,7 +1350,7 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	fprintf_s(fw, "\n//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*///\n");
 
 	//fclose(fw);
-	if (!WriteHLSL(asmText, hlslText, errText, byteCode, fullName))
+	if (!WriteHLSL(asmText, hlslText, errText, byteCode, fullName, tagline, pFWrite))
 		return false;
 	// Lastly, reload the shader generated, to check for decompile errors, set it as the active
 	// shader code, in case there are visual errors, and make it the match the code in the file.

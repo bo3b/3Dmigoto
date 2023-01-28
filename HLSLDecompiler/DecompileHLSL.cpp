@@ -1055,6 +1055,8 @@ public:
 		}
 		for (map<int, string>::iterator i = mTextureNames.begin(); i != mTextureNames.end(); ++i)
 		{
+			if (G->gForceStereo == 2 && (i->first == G->StereoParamsReg || i->first == G->IniParamsReg))
+				continue;
 			if (mTextureNamesArraySize[i->first] == 1)
 			{
 				sprintf(buffer, "%s %s : register(t%d);\n", mTextureType[i->first].c_str(), i->second.c_str(), i->first);
@@ -3483,6 +3485,9 @@ public:
 		string form4 = string(format) + "4";	// Grim. Known to fail sometimes.
 		mTextureType[bufIndex] = texType + "<" + form4 + ">";
 
+		if (G->gForceStereo == 2 && (bufIndex == G->StereoParamsReg || bufIndex == G->IniParamsReg))
+			return;
+
 		sprintf(buffer, "%s t%d : register(t%d);\n\n", mTextureType[bufIndex].c_str(), bufIndex, bufIndex);
 		mOutput.insert(mOutput.begin(), buffer, buffer + strlen(buffer));
 		mCodeStartPos += strlen(buffer);
@@ -4329,6 +4334,24 @@ public:
 			// as the most common use case. But only for this case where the game is being hostile.
 			// It will probably require hand tuning to correct usage of those texture registers.
 			// Also unlikely to work for the (mixed,mixed,mixed,mixed) case.  <mixed4> will be wrong.
+			//else if (!strcmp(statement, "dcl_resource_texture1d"))
+			//{
+			//	if (op2[0] == 't')
+			//	{
+			//		int bufIndex = 0;
+			//		if (sscanf_s(op2 + 1, "%d", &bufIndex) != 1)
+			//		{
+			//			logDecompileError("Error parsing texture register index: " + string(op2));
+			//			return;
+			//		}
+			//		// Create if not existing.  e.g. if no ResourceBinding section in ASM.
+			//		map<int, string>::iterator i = mTextureNames.find(bufIndex);
+			//		if (i == mTextureNames.end())
+			//		{
+			//			CreateRawFormat("Texture1D", bufIndex);
+			//		}
+			//	}
+			//}
 			else if (!strcmp(statement, "dcl_resource_texture2d"))
 			{
 				if (op2[0] == 't')
