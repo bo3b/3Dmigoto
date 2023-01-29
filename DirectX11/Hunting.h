@@ -31,9 +31,9 @@ void ParseHuntingSection();
 void DumpUsage(wchar_t *dir);
 
 bool WriteHLSL(string* asmText, string* hlslText, string* errText,
-	void* byteCode, const wchar_t* fullName, wstring *tagline, FILETIME *pFWrite);
+	void* byteCode, wchar_t* fullName, wstring *tagline, FILETIME *pFWrite);
 bool WriteHLSL(string *asmText, string *hlslText, string *errText,
-	ID3DBlob* byteCode, const wchar_t *fullName, wstring* tagline, FILETIME* pFWrite);
+	ID3DBlob* byteCode, wchar_t *fullName, wstring* tagline, FILETIME* pFWrite);
 bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	UINT64 hash, HackerShader *shader, ID3DBlob* byteCode, HackerDevice *device, bool remove_failed, wstring* tagline, FILETIME* pFWrite, const wchar_t *suffix = nullptr);
 //bool WriteHLSLFile(string *asmText, string *hlslText, string *errText,
@@ -41,3 +41,5 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 bool WriteASM(string *asmText, string *hlslText, string *errText, wchar_t *fullName, wstring *tagline = nullptr, FILETIME *pFWrite = nullptr);
 bool WriteASM(string *asmText, string *hlslText, string *errText,
 	UINT64 hash, HackerShader *shader, HackerDevice *device, wstring *tagline = NULL, const wchar_t *suffix = nullptr);
+string Decompile(void* pShaderByteCode, string* asmText);
+void ReloadShaderFixes(HackerDevice* device);

@@ -807,6 +807,8 @@ public:
 
 	bool encrypt_entire_gp_file;
 
+	bool shared_reload_key;
+
 	std::vector<UINT64> vs_regex_in_process;
 	std::vector<UINT64> ps_regex_in_process;
 	std::vector<UINT64> hs_regex_in_process;
@@ -1124,6 +1126,7 @@ public:
 			, mShaderOverrideReload(false)
 			, saving_config(false)
 			, encrypt_entire_gp_file(false)
+			, shared_reload_key(false)
 	{
 		int i;
 

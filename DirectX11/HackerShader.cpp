@@ -32,7 +32,7 @@ static void _ShaderReplacementRegEx(HackerShader *shader, HackerDevice* device, 
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH, pShaderCache)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, &shader->mShaderRegexReloadPending, G->SHADER_CACHE_PATH, pShaderCache)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		goto out_drop;
@@ -152,7 +152,7 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, &shader->mShaderRegexReloadPending, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		goto out_drop;
@@ -309,7 +309,7 @@ static void _ShaderReplacementRegEx(HackerShader* shader, HackerDeviceDirectMode
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, &shader->mShaderRegexReloadPending, G->SHADER_CACHE_PATH_DM, pShaderCache)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		shader->deferred_replacement_processed = true;
@@ -647,6 +647,7 @@ HackerShader::HackerShader(HackerDevice *pHackerDevice, ID3D11DeviceChild *pShad
 	, mShaderType(shaderType)//, //mScissorRectShaderPermitted(scissorRectShaderPermitted)//, mUAVsInput(pUAVsRead ? *pUAVsRead : std::vector<UINT>()), mUAVsOutput(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
 	, infoText(pinfoText ? *pinfoText : L""), mUAVs(pUAVs ? *pUAVs : std::vector<std::pair<UINT, UAVAccess>>())//, mUAVsWrite(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
 	, shaderModel("")
+	, mShaderRegexReloadPending(false)
 	, mContains2DUAV(contains2DUAV)
 	, deferred_replacement_async_posted(false)
 	, mBoundTexturesOrig(pBoundTexturesOrig != nullptr ? *pBoundTexturesOrig : std::vector<UINT>())

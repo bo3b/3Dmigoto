@@ -5486,7 +5486,7 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 
 	LogInfo("\n");
 }
-static bool WaitForAsyncRegex()
+bool WaitForAsyncRegex()
 {
 	bool ret = false;
 	EnterCriticalSection(&G->shader_regex_cs);
@@ -5975,10 +5975,17 @@ static void UpdateResources(HackerDeviceDirectMode* device, HackerContextDirectM
 //	device->GetHackerContext()->GetActualPassThroughOrigContext1()->CopySubresourceRegion(device->auto_convergence_uav_gpu_buf, 0, 0, 0, 0, device->auto_convergence_uav_gpu_update_buf, 0, nullptr);
 }
 template <class HackerDevice>
-static void ReloadShaders(HackerDevice* device)
+static void ReloadShaderOverrides(HackerDevice* device)
 {
 	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
 	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
+
+	if (WaitForAsyncRegex())
+	{
+		if (have_regex_async_pool())
+			get_regex_async_pool()->wait();
+	}
+
 	EnterCriticalSectionPretty(&device->mHackerShadersCS);
 	ShaderOverrideMap::iterator it;
 	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
@@ -5988,20 +5995,6 @@ static void ReloadShaders(HackerDevice* device)
 		it = lookup_shaderoverride(pShader->mHash);
 		if (it != G->mShaderOverrideMap.end()) {
 			pShader->mShaderOverride = &it->second;
-			pShader->shaderModel = pShader->mShaderOverride->model;
-		}
-		if (!shader_regex_groups.empty())
-		{
-			switch (G->shader_regex_patch_mode)
-			{
-			case 1:
-				pShader->ShaderReplacementRegEx(device);
-				break;
-			case 3:
-			case 5:
-				pShader->ShaderReplacementRegExAsync(device);
-				break;
-			}
 		}
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
@@ -6072,8 +6065,12 @@ void _ReloadConfig(HackerDevice *device)
 	LeaveCriticalSection(&G->mCriticalSection);
 
 	UpdateResources(device, mHackerContext);
-	ReloadShaders(device);
 
+	if (G->shared_reload_key)
+		ReloadShaderFixes(device);
+	else
+		ReloadShaderOverrides(device);
+		
 	LogOverlayW(LOG_INFO, L"> " INI_FILENAME L" reloaded\n");
 }
 void ReloadConfig(HackerDevice* device)

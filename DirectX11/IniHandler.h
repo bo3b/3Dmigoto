@@ -11,6 +11,7 @@ void LoadProfileManagerConfig(const wchar_t *config_dir);
 void SaveConfig();
 void SavePersistentSettings();
 void warn_of_conflicting_d3dx(wchar_t* dll_ini_path);
+bool WaitForAsyncRegex();
 
 struct IniLine {
 	// Same syntax as std::pair, whitespace stripped around each:

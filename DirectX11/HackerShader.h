@@ -67,6 +67,7 @@ public:
 
 	bool mShaderFix;
 	bool mShaderFixHLSL;
+	bool mShaderRegexReloadPending;
 	ID3DBlob* dm_pre_patched_bytecode;
 
 	std::wstring mShaderType;

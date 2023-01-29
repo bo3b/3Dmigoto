@@ -5939,50 +5939,24 @@ void _writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecode
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		wchar_t fileName[MAX_PATH];
-		wchar_t fullName[MAX_PATH];
-		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shaderType);
-		swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-		if (WriteHLSL(&asmText, &hlslText, &errText, (void*)pBytecode->data(), fullName, &tagline, pFtWrite))
+		hlslText = Decompile(pBytecode->data(), &asmText);
+		if (G->patch_cb_offsets)
 		{
-			if (G->CACHE_SHADERS)
-			{
-				wchar_t path[MAX_PATH];
-				// Write reassembled binary output as a cached shader.
-				FILE* fw;
-				wcscpy_s(path, fullName);
-				wcsrchr(path, L'.')[1] = 0;
-				wcscat(path, L"bin");
-				//swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH_DM, hash, shaderType);
-				wfopen_ensuring_access(&fw, path, L"wb");
-				if (fw)
-				{
-					LogInfoW(L"    storing reassembled binary to %s\n", path);
-					fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
-					fclose(fw);
-					if (pFtWrite)
-					{
-						// Set the last modified timestamp on the cached shader to match the
-					// .txt file it is created from, so we can later check its validity:
-						set_file_last_write_time(path, pFtWrite);
-					}
-				}
-				else
-				{
-					LogInfoW(L"    error storing reassembled binary to %s\n", path);
-				}
-			}
-			return;
+			asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, true);
+			if (asmText.empty())
+				return;
 		}
 	}
-	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
-	if (asmText.empty())
-		return;
+	else {
+		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
+		if (asmText.empty())
+			return;
+	}
 	wchar_t fileName[MAX_PATH];
 	wchar_t fullName[MAX_PATH];
 	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", hash, shaderType);
 	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, nullptr))
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, pFtWrite))
 		return;
 	if (G->CACHE_SHADERS)
 	{
@@ -6025,50 +5999,24 @@ void _writeToShaderFixes(UINT64 hash, ShaderByteCode *pBytecode, SIZE_T bytecode
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		wchar_t fileName[MAX_PATH];
-		wchar_t fullName[MAX_PATH];
-		swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shaderType);
-		swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-		if (WriteHLSL(&asmText, &hlslText, &errText, (void*)pBytecode->data(), fullName, &tagline, pFtWrite))
+		hlslText = Decompile(pBytecode->data(), &asmText);
+		if (G->patch_cb_offsets)
 		{
-			if (G->CACHE_SHADERS)
-			{
-				wchar_t path[MAX_PATH];
-				// Write reassembled binary output as a cached shader.
-				FILE* fw;
-				wcscpy_s(path, fullName);
-				wcsrchr(path, L'.')[1] = 0;
-				wcscat(path, L"bin");
-				//swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH_DM, hash, shaderType);
-				wfopen_ensuring_access(&fw, path, L"wb");
-				if (fw)
-				{
-					LogInfoW(L"    storing reassembled binary to %s\n", path);
-					fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
-					fclose(fw);
-					if (pFtWrite)
-					{
-						// Set the last modified timestamp on the cached shader to match the
-					// .txt file it is created from, so we can later check its validity:
-						set_file_last_write_time(path, pFtWrite);
-					}
-				}
-				else
-				{
-					LogInfoW(L"    error storing reassembled binary to %s\n", path);
-				}
-			}
-			return;
+			asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, true);
+			if (asmText.empty())
+				return;
 		}
 	}
-	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
-	if (asmText.empty())
-		return;
+	else {
+		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
+		if (asmText.empty())
+			return;
+	}
 	wchar_t fileName[MAX_PATH];
 	wchar_t fullName[MAX_PATH];
 	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", hash, shaderType);
 	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH_DM, fileName);
-	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, nullptr))
+	if (!WriteASM(&asmText, &hlslText, &errText, fullName, &tagline, pFtWrite))
 		return;
 	if (G->CACHE_SHADERS)
 	{
@@ -6122,41 +6070,22 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		if (WriteHLSL(&asmText, &hlslText, &errText, (void*)pBytecode->data(), fullName, nullptr, pFileTime))
+		hlslText = Decompile(pBytecode->data(), &asmText);
+
+		if (G->patch_cb_offsets)
 		{
-			if (G->CACHE_SHADERS)
-			{
-				wchar_t path[MAX_PATH];
-				// Write reassembled binary output as a cached shader.
-				FILE* fw;
-				wcscpy_s(path, fullName);
-				wcsrchr(path, L'.')[1] = 0;
-				wcscat(path, L"bin");
-				//swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH_DM, hash, shaderType);
-				wfopen_ensuring_access(&fw, path, L"wb");
-				if (fw)
-				{
-					LogInfoW(L"    storing reassembled binary to %s\n", path);
-					fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
-					fclose(fw);
-					if (pFileTime)
-					{
-						// Set the last modified timestamp on the cached shader to match the
-					// .txt file it is created from, so we can later check its validity:
-						set_file_last_write_time(path, pFileTime);
-					}
-				}
-				else
-				{
-					LogInfoW(L"    error storing reassembled binary to %s\n", path);
-				}
-			}
-			return;
+			asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, true);
+			if (asmText.empty())
+				return;
 		}
 	}
-	asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
-	if (asmText.empty())
-		return;
+	else
+	{
+		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, G->patch_cb_offsets);
+		if (asmText.empty())
+			return;
+	}
+
 	if (!WriteASM(&asmText, &hlslText, &errText, fullName, nullptr, pFileTime))
 		return;
 	if (G->CACHE_SHADERS)
@@ -6170,13 +6099,13 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		{
 			LogInfoW(L"    storing reassembled binary to %s\n", path);
 			fwrite((char*)pBytecode->data(), 1, bytecodeSize, fw);
+			fclose(fw);
 			if (pFileTime)
 			{
 				// Set the last modified timestamp on the cached shader to match the
 			// .txt file it is created from, so we can later check its validity:
 				set_file_last_write_time(path, pFileTime);
 			}
-			fclose(fw);
 		}
 		else
 		{
@@ -6279,6 +6208,14 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	char* replaceShader_sf = nullptr;
 	const char* overrideShaderModel_sf = NULL;
 
+	ShaderOverrideMap::iterator i;
+	i = lookup_shaderoverride(hash);
+	if (i != G->mShaderOverrideMap.end()) {
+		pShaderOverride = &i->second;
+		if (pShaderOverride->model[0])
+			overrideShaderModel = pShaderOverride->model;
+	}
+
 	if (pShaderFixes->GPShaderFixesDM)
 	{
 		replaceShader = _ReplaceShaderFromShaderFixesDM(hash, shaderType,
@@ -6294,7 +6231,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 
 		replaceShader = HackerDevice::_ReplaceShaderFromShaderFixes(hash, shaderType,
 			pShaderBytecode, BytecodeLength, replaceShaderSize,
-			shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH_DM, G->SHADER_CACHE_PATH_DM);
+			shaderModel, ftWrite, headerLine, overrideShaderModel, G->SHADER_PATH_DM, G->SHADER_CACHE_PATH_DM, &hlsl);
 	}
 
 	if (!replaceShader)
@@ -6323,7 +6260,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 					(*Analysis)(hash, replaceShader_sf, replaceShaderSize_sf, shaderType, &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
 					if (PatchD3D11ShaderReplacementDirectMode(replaceShader_sf, replaceShaderSize_sf, G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, shaderType, vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, CBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite, hlsl);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, shaderType, L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite_sf, hlsl);
 						delete replaceShader;
 						replaceShader = replaceShader_sf;
 						overrideShaderModel = overrideShaderModel_sf;
@@ -6355,12 +6292,6 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	
 	if (!pReplacedShaderBytecode)
 		return E_FAIL;
-	ShaderOverrideMap::iterator i;
-	i = lookup_shaderoverride(hash);
-	if (i != G->mShaderOverrideMap.end()) {
-		pShaderOverride = &i->second;
-		overrideShaderModel = pShaderOverride->model;
-	}
 
 	// Create the new shader.
 	LogDebug("    HackerDeviceDirectMode::Create%lsShader.  Device: %p\n", shaderType, this);
@@ -6638,7 +6569,7 @@ bool HackerDeviceDirectMode::ShaderReplacementRegEx(const void * pBytecode, SIZE
 
 	EnterCriticalSectionPretty(&G->shader_regex_cs);
 
-	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache);
+	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, nullptr, G->SHADER_CACHE_PATH_DM, pShaderCache);
 	switch (*pCacheRes) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shaderType, hash);
@@ -6724,7 +6655,7 @@ bool HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, 
 		goto out_drop;
 	}
 
-	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH_DM, pShaderCache);
+	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, nullptr, G->SHADER_CACHE_PATH_DM, pShaderCache);
 	switch (*pCacheRes) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shaderType, hash);
@@ -11792,7 +11723,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 					dm_shader_replacement_analysis_geometry(hash, replaceShader_sf, replaceShaderSize_sf, L"gs", &boundResources, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
 					if (PatchD3D11ShaderReplacementDirectMode(replaceShader_sf, replaceShaderSize_sf, G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
 					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite, hlsl);
+						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &ftWrite_sf, hlsl);
 						delete replaceShader;
 						replaceShader = replaceShader_sf;
 						overrideShaderModel = overrideShaderModel_sf;

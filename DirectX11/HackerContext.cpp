@@ -895,7 +895,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 	SIZE_T bytecode_size = 0;
 
 
-	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, G->SHADER_CACHE_PATH, nullptr)) {
+	switch (load_shader_regex_cache(shader, shader->mShaderType.c_str(), &patched_bytecode, &tagline, &shader->mShaderRegexReloadPending, G->SHADER_CACHE_PATH, nullptr)) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		goto out_drop;

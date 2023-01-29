@@ -1666,7 +1666,7 @@ bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCod
 	wstring tagline(L"//");
 	vector<char> asm_vector;
 	EnterCriticalSectionPretty(&G->mCriticalSection);
-	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, G->SHADER_CACHE_PATH, nullptr);
+	*pCacheRes = load_shader_regex_cache(hash, ppShaderOverride, shaderType, pPatched_bytecode, &tagline, nullptr, G->SHADER_CACHE_PATH, nullptr);
 	switch (*pCacheRes) {
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shaderType, hash);

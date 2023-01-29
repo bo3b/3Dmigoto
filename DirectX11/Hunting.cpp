@@ -22,6 +22,7 @@
 #include "ShaderRegex.h"
 #include  "HackerShader.h"
 #include "HackerDXGI.h"
+#include "ThreadPool.h"
 //#include "DirectModeShaderPatch.h"
 //#define D3D_COMPILE_STANDARD_FILE_INCLUDE ((ID3DInclude*)(UINT_PTR)1)
 // bo3b: For this routine, we have a lot of warnings in x64, from converting a size_t result into the needed
@@ -431,7 +432,7 @@ static void MarkingScreenShots(HackerDevice *device, HashType hash, char *short_
 // This is pretty heavyweight obviously, so it is only being done during Mark operations.
 // Todo: another copy/paste job, we really need some subroutines, utility library.
 
-static string Decompile(void *pShaderByteCode, string *asmText)
+string Decompile(void *pShaderByteCode, string *asmText)
 {
 	LogInfo("    creating HLSL representation.\n");
 
@@ -623,7 +624,7 @@ STDMETHODIMP MigotoIncludeHandler::Close(LPCVOID pData)
 
 static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPathSecondary, wchar_t *fileName, const char *shaderModel,
 	UINT64 hash, wstring shaderType, ID3DBlob *origByteCode,
-	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText, bool *patch)
+	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText, bool *patch, bool hlsl)
 {
 	*pCode = nullptr;
 	wchar_t fullName[MAX_PATH];
@@ -641,10 +642,18 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 	}
 
 	HANDLE f_secondary = INVALID_HANDLE_VALUE;
+	wchar_t* pFile = nullptr;
+	wchar_t* pFullname = nullptr;
+	wchar_t fileName_secondary[MAX_PATH];
+	wchar_t fullName_secondary[MAX_PATH];
 	if (shaderFixPathSecondary)
 	{
-		wchar_t fullName_secondary[MAX_PATH];
-		swprintf_s(fullName_secondary, MAX_PATH, L"%s\\%s", shaderFixPathSecondary, fileName);
+		if (hlsl) {
+			swprintf_s(fileName_secondary, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shaderType.c_str());
+			swprintf_s(fullName_secondary, MAX_PATH, L"%ls\\%ls", shaderFixPathSecondary, fileName_secondary);
+		}
+		else
+			swprintf_s(fullName_secondary, MAX_PATH, L"%ls\\%ls", shaderFixPathSecondary, fileName);
 		f_secondary = CreateFile(fullName_secondary, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (f_secondary != INVALID_HANDLE_VALUE)
 		{
@@ -657,9 +666,14 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 				CloseHandle(f);
 				f = f_secondary;
 				*patch = true;
+				pFile = fileName_secondary;
+				pFullname = fullName_secondary;
 			}
-			else
+			else {
 				CloseHandle(f_secondary);
+				pFile = fileName;
+				pFullname = fullName;
+			}
 		}
 	}
 
@@ -690,9 +704,9 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 	// Now that we are sure to be reloading, let's see if it's an ASM file and assemble instead.
 	ID3DBlob* pByteCode = nullptr;
 	
-	if (wcsstr(fileName, L"_replace"))
+	if (wcsstr(pFile, L"_replace"))
 	{
-		LogInfo("   >Replacement shader found. Re-Loading replacement HLSL code from %ls\n", fileName);
+		LogInfo("   >Replacement shader found. Re-Loading replacement HLSL code from %ls\n", pFile);
 		LogInfo("    Reload source code loaded. Size = %d\n", srcDataSize);
 		LogInfo("    compiling replacement HLSL code with shader model %s\n", shaderModel);
 
@@ -703,7 +717,7 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 		// #include will work with a relative path from the shader itself.
 		// Later we could add a custom include handler to track dependencies so
 		// that we can make reloading work better when using includes:
-		wcstombs(apath, fullName, MAX_PATH);
+		wcstombs(apath, pFullname, MAX_PATH);
 		MigotoIncludeHandler include_handler(apath);
 		HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
 				G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
@@ -746,7 +760,7 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 	}
 	else
 	{
-		LogInfo("   >Replacement shader found. Re-Loading replacement ASM code from %ls\n", fileName);
+		LogInfo("   >Replacement shader found. Re-Loading replacement ASM code from %ls\n", pFile);
 		LogInfo("    Reload source code loaded. Size = %d\n", srcDataSize);
 		LogInfo("    assembling replacement ASM code with shader model %s\n", shaderModel);
 
@@ -763,7 +777,7 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 		catch (const exception &e)
 		{
 			LogOverlay(LOG_NOTICE, "Error assembling %S: %s\n",
-					fileName, e.what());
+				pFile, e.what());
 			return true;
 		}
 
@@ -909,7 +923,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
 			ID3DBlob *pShaderBytecode = NULL;
-			if (!RegenerateShader(shaderPathPrimary, shaderPathSecondary, fileName, shaderModel.c_str(), hash, shader->mShaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText, &patch))
+			if (!RegenerateShader(shaderPathPrimary, shaderPathSecondary, fileName, shaderModel.c_str(), hash, shader->mShaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText, &patch, shader->mShaderFixHLSL))
 				continue;
 
 			// If we compiled but got nothing, that's a fatal error we need to report.
@@ -1113,6 +1127,7 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 			// candidates for auto patching:
 			//G->mReloadedShaders[oldShader].
 			shader->deferred_replacement_candidate = false;
+			shader->mShaderFix = true;
 
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
@@ -1213,7 +1228,7 @@ bool WriteASM(string *asmText, string *hlslText, string *errText,
 //	return WriteHLSL(asmText, hlslText, errText, byteCode, fullName);
 //}
 bool WriteHLSL(string *asmText, string *hlslText, string *errText,
-	ID3DBlob* byteCode, const wchar_t *fullName, wstring* tagline, FILETIME* pFWrite)
+	ID3DBlob* byteCode, wchar_t *fullName, wstring* tagline, FILETIME* pFWrite)
 {
 	return WriteHLSL(asmText, hlslText, errText, byteCode->GetBufferPointer(), fullName, tagline, pFWrite);
 //	//wchar_t fileName[MAX_PATH];
@@ -1264,7 +1279,7 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 //	return true;
 }
 bool WriteHLSL(string* asmText, string* hlslText, string* errText,
-	void* byteCode, const wchar_t* fullName, wstring* tagline, FILETIME* pFWrite)
+	void* byteCode, wchar_t* fullName, wstring* tagline, FILETIME* pFWrite)
 {
 	//wchar_t fileName[MAX_PATH];
 	//wchar_t fullName[MAX_PATH];
@@ -1300,6 +1315,13 @@ bool WriteHLSL(string* asmText, string* hlslText, string* errText,
 	fprintf_s(fw, "\n//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
 
 	fclose(fw);
+
+	if (pFWrite)
+	{
+		// Set the last modified timestamp on the cached shader to match the
+	// .txt file it is created from, so we can later check its validity:
+		set_file_last_write_time(fullName, pFWrite);
+	}
 
 	//// Lastly, reload the shader generated, to check for decompile errors, set it as the active
 	//// shader code, in case there are visual errors, and make it the match the code in the file.
@@ -1866,14 +1888,33 @@ static void RevertMissingShaders()
 // be found.  Since these will use name order, the no tail asm file will come after
 // the hlsl file and replace it.  This dual file scenario is expected to be rare, so
 // not doing anything heroic here to avoid that double load.
-
-static void ReloadFixes(HackerDevice *device, void *private_data)
+void ReloadShaderFixes(HackerDevice* device)
 {
+	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
+	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
+
+	if (WaitForAsyncRegex())
+	{
+		if (have_regex_async_pool())
+			get_regex_async_pool()->wait();
+	}
+
 	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
 
+	EnterCriticalSectionPretty(&device->mHackerShadersCS);
+	ShaderOverrideMap::iterator it;
+	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
+	{
+		HackerShader* pShader = device->mHackerShaders[i];
+		pShader->mShaderOverride = nullptr;
+		it = lookup_shaderoverride(pShader->mHash);
+		if (it != G->mShaderOverrideMap.end()) {
+			pShader->mShaderOverride = &it->second;
+		}
+	}
+	bool success = true;
 	if (G->gForceStereo == 2 ? G->SHADER_PATH_DM[0] : G->SHADER_PATH[0])
 	{
-		bool success = true;
 		WIN32_FIND_DATA findFileData;
 		wchar_t fileName[MAX_PATH];
 
@@ -1899,7 +1940,7 @@ static void ReloadFixes(HackerDevice *device, void *private_data)
 		{
 			do {
 				if (G->gForceStereo == 2)
-					success = ReloadShader(G->SHADER_PATH_DM , G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
+					success = ReloadShader(G->SHADER_PATH_DM, G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
 				else
 					success = ReloadShader(G->SHADER_PATH, NULL, findFileData.cFileName, device, NULL) && success;
 			} while (FindNextFile(hFind, &findFileData));
@@ -1910,17 +1951,47 @@ static void ReloadFixes(HackerDevice *device, void *private_data)
 		// to original. We do this even if a shader failed, because we
 		// should still revert other shaders.
 		RevertMissingShaders();
-
-		if (success)
+	}
+	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
+	{
+		HackerShader* pShader = device->mHackerShaders[i];
+		if (!shader_regex_groups.empty())
 		{
-			LogOverlay(LOG_INFO, "> successfully reloaded shaders from ShaderFixes\n");
-		}
-		else
-		{
-			LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
-			BeepFailure();
+			pShader->deferred_replacement_processed = false;
+			pShader->deferred_replacement_async_posted = false;
+			pShader->mShaderRegexReloadPending = true;
+			switch (G->shader_regex_patch_mode)
+			{
+			case 1:
+				pShader->ShaderReplacementRegEx(device);
+				break;
+			case 3:
+			case 5:
+				pShader->ShaderReplacementRegExAsync(device);
+				break;
+			}
 		}
 	}
+	LeaveCriticalSection(&device->mHackerShadersCS);
+	if (success)
+	{
+		LogOverlay(LOG_INFO, "> successfully reloaded shaders from ShaderFixes\n");
+	}
+	else
+	{
+		LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
+		BeepFailure();
+	}
+	G->mShaderOverrideReload = false;
+	G->mShaderOverrideReloadCv.notify_all();
+}
+void ReloadFixes(HackerDevice *device, void *private_data)
+{
+	if (G->shared_reload_key)
+		return;
+
+	ReloadShaderFixes(device);
+	
 }
 
 static void DisableFix(HackerDevice *device, void *private_data)
@@ -2709,6 +2780,15 @@ void ParseHuntingSection()
 	RegisterIniKeyBinding(L"Hunting", L"done_hunting", DoneHunting, NULL, noRepeat, NULL);
 
 	RegisterIniKeyBinding(L"Hunting", L"reload_fixes", ReloadFixes, NULL, noRepeat, NULL);
+
+	wchar_t wipeUserconfigKeyName[MAX_PATH];
+	GetIniString(L"Hunting", L"wipe_user_config", 0, wipeUserconfigKeyName, MAX_PATH);
+	wchar_t reloadConfigKeyName[MAX_PATH];
+	GetIniString(L"Hunting", L"reload_config", 0, reloadConfigKeyName, MAX_PATH);
+	wchar_t reloadFixesKeyName[MAX_PATH];
+	GetIniString(L"Hunting", L"reload_fixes", 0, reloadFixesKeyName, MAX_PATH);
+
+	G->shared_reload_key = !wcscmp(reloadConfigKeyName, reloadFixesKeyName) || !wcscmp(wipeUserconfigKeyName, reloadFixesKeyName);
 
 	G->show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", DisableFix, EnableFix, noRepeat, NULL);
 

@@ -2427,6 +2427,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	else
 		*file = filename;
 	MigotoIncludeHandler *include_handler = nullptr;
+	bool asm_override = false;
 	char _filePath[MAX_PATH];
 	if (G->GP.GP && G->GP.GPShaderFixesDM)
 	{
@@ -2621,6 +2622,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	}
 	else
 	{
+
 		if (overridePath)
 		{
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
@@ -2634,8 +2636,15 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			swprintf_s(override_cache_path, MAX_PATH, L"%ls%ls\\%ls-%cs.bin", override_cache_path, G->SHADERFIXESDM_SUFFIX, file->c_str(), type);
 			wcscpy_s(override_wpath, override_cache_path);
 			wcsrchr(override_wpath, L'.')[1] = 0;
-			wcscat(override_wpath, L"txt");
+			wcscat(override_wpath, L"hlsl");
 			DWORD txtFileAttributes = GetFileAttributes(override_wpath);
+			if (txtFileAttributes == INVALID_FILE_ATTRIBUTES)
+			{
+				wcsrchr(override_wpath, L'.')[1] = 0;
+				wcscat(override_wpath, L"txt");
+				txtFileAttributes = GetFileAttributes(override_wpath);
+				asm_override = true;
+			}
 			if (txtFileAttributes != INVALID_FILE_ATTRIBUTES)
 			{
 				sfdm_f = CreateFile(override_wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -2647,16 +2656,20 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 						{
 							if (load_cached_shader(*pTimestamp, override_cache_path, ppBytecode)) {
 								CloseHandle(sfdm_f);
+								sfdm_f = INVALID_HANDLE_VALUE;
 							}
 						}
 					}
 				}
 			}
-			if (!found)
+			if (!found) {
 				*patch = true;
+				asm_override = false;
+			}
 		}
 		//if (!found)
 		//{
+		bool orig_found = false;
 			if (!namespace_path->empty()) {
 				if (G->BASE_PATH_OVERRIDE[0] != 0)
 				{
@@ -2669,9 +2682,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 				wcscat(wpath, namespace_path->c_str());
 				wcscat(wpath, filename);
 				if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
-					found = true;
+					orig_found = true;
 			}
-			if (!found)
+			if (!orig_found)
 			{
 				if (G->BASE_PATH_OVERRIDE[0] != 0)
 				{
@@ -2707,13 +2720,15 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			}
 			else {
 				(*patch) = true;
+				asm_override = false;
 				*pTimestamp = timestamp;
 				if ((*ppBytecode))
 				{
 					(*ppBytecode)->Release();
 					(*ppBytecode) = nullptr;
 				}
-				CloseHandle(sfdm_f);
+				if (sfdm_f != INVALID_HANDLE_VALUE)
+					CloseHandle(sfdm_f);
 			}
 		}
 		else	
@@ -2762,7 +2777,41 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 		include_handler = new MigotoIncludeHandler(apath);
 	}
+	if (asm_override)
+	{
+		vector<byte> output_bytecode;
+		try {
+			vector<AssemblerParseError> parse_errors;
+			hr = AssembleFluganWithSignatureParsing(&srcData, &output_bytecode, &parse_errors);
+			if (FAILED(hr)) {
+				LogInfo("    *** Assembling custom shader failed\n");
+				LogOverlay(LOG_WARNING, "Error assembling custom shader\n");
+				return true;
+			}
+			if (!FAILED(D3DCreateBlob(output_bytecode.size(), ppBytecode)))
+				memcpy((*ppBytecode)->GetBufferPointer(), output_bytecode.data(), output_bytecode.size());
+			else {
+				LogInfo("    D3DCreateBlob failed\n");
+				return true;
+			}
+			// Parse errors are currently being treated as non-fatal on
+			// creation time replacement and ShaderRegex for backwards
+			// compatibility (live shader reload is fatal).
+			/*for (auto& parse_error : parse_errors)
+				LogOverlay(LOG_NOTICE, "%016I64x-%S %S: %s\n",
+					shader->mHash, shader->mShaderType.c_str(), tagline.c_str(), parse_error.what());*/
+		}
+		catch (const exception& e) {
+			/*LogOverlay(LOG_WARNING, "Error assembling ShaderRegex patched %016I64x-%S\n%S\n%s\n",
+				shader->mHash, shader->mShaderType.c_str(), tagline.c_str(), e.what());
+			goto out_drop;*/
+			LogInfo("    *** Assembling custom shader failed\n%s\n", e.what());
+			LogOverlay(LOG_WARNING, "Error assembling custom shader\n%s\n", e.what());
+			return true;
+		}
 
+	}
+	else {
 		{
 			hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
 				G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : include_handler,
@@ -2784,6 +2833,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			goto err;
 		}
 
+	}
 		if (G->CACHE_SHADERS) {
 			if (G->GP.GP && G->GP.GPShaderFixesDM && G->GP.GPShaderFixesDMDirNew)
 			{

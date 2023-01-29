@@ -1200,11 +1200,11 @@ struct ShaderRegexCacheHeader {
 	uint32_t num_matches;
 };
 
-ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache)
+ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, bool* pReLinkOverride, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
-	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, shader_cache_path, pShaderCache);
+	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, pReLinkOverride, shader_cache_path, pShaderCache);
 }
-static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t* shader_type, vector<byte>* bytecode, std::wstring* tagline, Geo11GPShaderCaches* pShaderCache)
+static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t* shader_type, vector<byte>* bytecode, std::wstring* tagline, bool* pReLinkOverride, Geo11GPShaderCaches* pShaderCache)
 {
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	ShaderRegexCacheHeader* header;
@@ -1307,6 +1307,13 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
 	}
 
+	if (pReLinkOverride && *pReLinkOverride)
+	{
+		ret = ShaderRegexCache::MATCH;
+		*pReLinkOverride = false;
+		goto out;
+	}
+
 	if (header->patched) {
 		bytecode->resize(bin_size);
 		if (!bin_size)
@@ -1320,10 +1327,10 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 out:
 	return ret;
 }
-ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
 	if (pShaderCache->GPShaderCacheDM)
-		return load_shader_regex_cache(shaderHash, ppShaderOverride, shader_type, bytecode, tagline, pShaderCache);
+		return load_shader_regex_cache(shaderHash, ppShaderOverride, shader_type, bytecode, tagline, pReLinkOverride, pShaderCache);
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	HANDLE meta_f = INVALID_HANDLE_VALUE;
 	HANDLE bin_f = INVALID_HANDLE_VALUE;
@@ -1386,6 +1393,13 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppS
 			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
 		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
+	}
+
+	if (pReLinkOverride && *pReLinkOverride)
+	{
+		ret = ShaderRegexCache::MATCH;
+		*pReLinkOverride = false;
+		goto out;
 	}
 
 	if (header->patched) {
