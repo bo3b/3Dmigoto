@@ -4594,12 +4594,29 @@ public:
 					strcmp(statement, "dcl_input_ps_sgv") &&
 					strcmp(statement, "dcl_input_ps_siv"))
 				{
-					// Other declarations, unforeseen.
-					sprintf(buffer, "// Needs manual fix for instruction:\n");
-					mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
-					sprintf(buffer, "// unknown dcl_: ");
-					mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
-					ASMLineOut(c, pos, size);
+					bool skip = false;
+					if (G->gForceStereo == 2 && !strcmp(statement, "dcl_resource_texture1d"))
+					{
+						if (op2[0] == 't')
+						{
+							int bufIndex = 0;
+							if (sscanf_s(op2 + 1, "%d", &bufIndex) == 1)
+							{
+								if (bufIndex == G->IniParamsReg)
+									skip = true;
+							}
+
+						}
+					}
+					if (!skip)
+					{
+						// Other declarations, unforeseen.
+						sprintf(buffer, "// Needs manual fix for instruction:\n");
+						mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
+						sprintf(buffer, "// unknown dcl_: ");
+						mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
+						ASMLineOut(c, pos, size);
+					}
 				}
 			}
 			else if (!strcmp(statement, "dcl"))		//dx9 dcl vFace
