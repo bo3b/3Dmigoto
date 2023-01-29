@@ -2828,7 +2828,7 @@ STDMETHODIMP_(HRESULT __stdcall) Geo11GameProfileIncludeHandler::Open(D3D_INCLUD
 {
 	string apath;
 
-	LogDebug("      MigotoIncludeHandler::Open(%p, %u, %s, %p)\n", this, IncludeType, pFileName, pParentData);
+	LogDebug("      Geo11GameProfileIncludeHandler::Open(%p, %u, %s, %p)\n", this, IncludeType, pFileName, pParentData);
 
 	// For backwards compatibility with D3D_COMPILE_STANDARD_FILE_INCLUDE
 	// we only search for shaders relative to the *initial* source file by
@@ -2914,6 +2914,13 @@ STDMETHODIMP_(HRESULT __stdcall) Geo11GameProfileIncludeHandler::Open(D3D_INCLUD
 		break;
 	}
 
+	return S_OK;
+}
+
+STDMETHODIMP_(HRESULT __stdcall) Geo11GameProfileIncludeHandler::Close(LPCVOID pData)
+{
+	LogDebug("      Geo11GameProfileIncludeHandler::Close(%p, %p)\n", this, pData);
+	dir_stack.pop_back();
 	return S_OK;
 }
 
