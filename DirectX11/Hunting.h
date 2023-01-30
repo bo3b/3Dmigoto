@@ -43,4 +43,5 @@ bool WriteASM(string *asmText, string *hlslText, string *errText, wchar_t *fullN
 bool WriteASM(string *asmText, string *hlslText, string *errText,
 	UINT64 hash, HackerShader *shader, HackerDevice *device, wstring *tagline = NULL, const wchar_t *suffix = nullptr);
 string Decompile(void* pShaderByteCode, string* asmText);
+void ReloadShaderFixes(HackerDeviceDirectMode* device);
 void ReloadShaderFixes(HackerDevice* device);

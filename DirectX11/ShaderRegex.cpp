@@ -1310,7 +1310,6 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 	if (pReLinkOverride && *pReLinkOverride)
 	{
 		ret = ShaderRegexCache::MATCH;
-		*pReLinkOverride = false;
 		goto out;
 	}
 
@@ -1325,6 +1324,8 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 		ret = ShaderRegexCache::MATCH;
 
 out:
+	if (pReLinkOverride && *pReLinkOverride)
+		*pReLinkOverride = false;
 	return ret;
 }
 ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
@@ -1398,7 +1399,6 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppS
 	if (pReLinkOverride && *pReLinkOverride)
 	{
 		ret = ShaderRegexCache::MATCH;
-		*pReLinkOverride = false;
 		goto out;
 	}
 
@@ -1423,6 +1423,8 @@ out:
 		CloseHandle(bin_f);
 	if (meta_f != INVALID_HANDLE_VALUE)
 		CloseHandle(meta_f);
+	if (pReLinkOverride && *pReLinkOverride)
+		*pReLinkOverride = false;
 	return ret;
 }
 static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t* shader_type, vector<uint32_t>* match_ids,

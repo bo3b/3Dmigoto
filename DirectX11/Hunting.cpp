@@ -1888,7 +1888,7 @@ static void RevertMissingShaders()
 // be found.  Since these will use name order, the no tail asm file will come after
 // the hlsl file and replace it.  This dual file scenario is expected to be rare, so
 // not doing anything heroic here to avoid that double load.
-void ReloadShaderFixes(HackerDevice* device)
+void ReloadShaderFixes(HackerDeviceDirectMode* device)
 {
 	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
 	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
@@ -1952,14 +1952,14 @@ void ReloadShaderFixes(HackerDevice* device)
 		// should still revert other shaders.
 		RevertMissingShaders();
 	}
-	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
+	for (UINT i = 0; i < device->mHackerShaders.size(); i++)  
+
 	{
 		HackerShader* pShader = device->mHackerShaders[i];
 		if (!shader_regex_groups.empty())
 		{
 			pShader->deferred_replacement_processed = false;
 			pShader->deferred_replacement_async_posted = false;
-			pShader->mShaderRegexReloadPending = true;
 			switch (G->shader_regex_patch_mode)
 			{
 			case 1:
@@ -1967,6 +1967,7 @@ void ReloadShaderFixes(HackerDevice* device)
 				break;
 			case 3:
 			case 5:
+				pShader->mShaderRegexReloadPending = true;
 				pShader->ShaderReplacementRegExAsync(device);
 				break;
 			}
@@ -1985,7 +1986,60 @@ void ReloadShaderFixes(HackerDevice* device)
 	G->mShaderOverrideReload = false;
 	G->mShaderOverrideReloadCv.notify_all();
 }
-void ReloadFixes(HackerDevice *device, void *private_data)
+void ReloadShaderFixes(HackerDevice* device)
+{
+	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
+	bool success = true;
+	if (G->gForceStereo == 2 ? G->SHADER_PATH_DM[0] : G->SHADER_PATH[0])
+	{
+		WIN32_FIND_DATA findFileData;
+		wchar_t fileName[MAX_PATH];
+
+		// Clears any notices currently displayed on the overlay. This ensures
+		// that any notices that haven't timed out yet (e.g. from a previous
+		// failed reload attempt) are removed so that the only messages
+		// displayed will be relevant to the current reload attempt.
+		//
+		// The config reload is separate and will also attempt to clear old
+		// notices - ClearNotices() itself will ensure that only the first one
+		// of these actually takes effect in the current frame.
+		ClearNotices();
+
+		for (ShaderReload::iterator iter = G->mReloadedShaders.begin(); iter != G->mReloadedShaders.end(); iter++)
+			(*iter)->found = false;
+
+		// Strict file name format, to allow renaming out of the way. 
+		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"
+		// Will still blow up if the first characters are not hex.
+		swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->gForceStereo == 2 ? G->SHADER_PATH_DM : G->SHADER_PATH);
+		HANDLE hFind = FindFirstFile(fileName, &findFileData);
+		if (hFind != INVALID_HANDLE_VALUE)
+		{
+			do {
+				if (G->gForceStereo == 2)
+					success = ReloadShader(G->SHADER_PATH_DM, G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
+				else
+					success = ReloadShader(G->SHADER_PATH, NULL, findFileData.cFileName, device, NULL) && success;
+			} while (FindNextFile(hFind, &findFileData));
+			FindClose(hFind);
+		}
+
+		// Any shaders in the map not visited, we want to revert back
+		// to original. We do this even if a shader failed, because we
+		// should still revert other shaders.
+		RevertMissingShaders();
+		if (success)
+		{
+			LogOverlay(LOG_INFO, "> successfully reloaded shaders from ShaderFixes\n");
+		}
+		else
+		{
+			LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
+			BeepFailure();
+		}
+	}
+}
+void ReloadFixes(HackerDeviceDirectMode*device, void *private_data)
 {
 	if (G->shared_reload_key)
 		return;
