@@ -1554,7 +1554,7 @@ static void RasterizerShaderAfterRenderTargets(HackerContextDirectMode* context,
 
 		}
 	}
-	else if (pShader->mShaderFix || pShader->replacement)
+	else if (pShader->mShaderFix)
 		pShader->BindBuffers(context, call_info);
 }
 void HackerContextDirectModeProxy::HullShaderBeforeDraw(DrawCallInfoDM* call_info)

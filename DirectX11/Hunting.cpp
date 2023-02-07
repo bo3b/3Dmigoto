@@ -837,20 +837,288 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 // Reload all of the patched shaders from the ShaderFixes folder, and add them to the override map, so that the
 // new version will be used at VSSetShader and PSSetShader.
 // File names are uniform in the form: 3c69e169edc8cd5f-ps_replace.txt
-
-static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondary, wchar_t *fileName, HackerDevice *device, string *errText)
+static bool Reload(wchar_t* shaderPathPrimary, wchar_t* shaderPathSecondary, wchar_t* fileName, HackerDevice* device, string* errText, HackerShader* shader, UINT64 hash)
 {
-	UINT64 hash;
 	ShaderOverrideMap::iterator override;
 	ID3D11DeviceChild* oldShader = NULL;
 	ID3D11DeviceChild* replacement = NULL;
 	ID3D11ClassLinkage* classLinkage;
 	ID3DBlob* shaderCode;
 	string shaderModel;
-//	wstring shaderType;		// "vs", "ps", "cs" maybe "gs"
+	//	wstring shaderType;		// "vs", "ps", "cs" maybe "gs"
 	wstring headerLine;		// First line of the HLSL file.
 	FILETIME timeStamp;
 	HRESULT hr = E_FAIL;
+
+	oldShader = shader->mOrigShader;
+	classLinkage = shader->linkage;
+	shaderModel = shader->shaderModel;
+	//			shaderType = shader->shaderType;
+	timeStamp = shader->timeStamp;
+	//if (G->gForceStereo == 2 && shader->dm_patched_bytecode)
+		//shaderCode = shader->dm_patched_bytecode;
+	//else
+	shaderCode = shader->byteCode;
+
+	// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
+	// Just skip it in that case, because the new version will be loaded when it is used.
+	if (oldShader == NULL)
+	{
+		LogInfo("> failed to find original shader in mReloadedShaders: %ls\n", fileName);
+		return true;
+	}
+
+	// Is there a good reason we are operating on a copy of the map and not the original?
+	// Took me a while to work out why this wasn't working: iter.second.found = true;
+	//   -DarkStarSword
+	// Not a _good_ reason, but I was worried about breaking something I didn't understand, 
+	// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
+	//   -bo3b
+	//G->mReloadedShaders[oldShader].
+	shader->found = true;
+
+	// Check if the user has overridden the shader model:
+	if (shader->mShaderOverride && shader->mShaderOverride->model[0])
+		shaderModel = shader->mShaderOverride->model;
+	/*ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
+	if (override != G->mShaderOverrideMap.end()) {
+		if (override->second.model[0])
+			shaderModel = override->second.model;
+	}*/
+
+	// If shaderModel is "bin", that means the original was loaded as a binary object, and thus shaderModel is unknown.
+	// Disassemble the binary to get that string.
+	if (shaderModel.compare("bin") == 0)
+	{
+		shaderModel = GetShaderModel(shaderCode->GetBufferPointer(), shaderCode->GetBufferSize());
+		if (shaderModel.empty())
+			return false;
+		//G->mReloadedShaders[oldShader]
+		shader->shaderModel = shaderModel;
+	}
+
+	bool patch = false;
+
+	// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
+	ID3DBlob* pShaderBytecode = NULL;
+	if (!RegenerateShader(shaderPathPrimary, shaderPathSecondary, fileName, shaderModel.c_str(), hash, shader->mShaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText, &patch, shader->mShaderFixHLSL))
+		return true;
+
+	// If we compiled but got nothing, that's a fatal error we need to report.
+	if (pShaderBytecode == NULL)
+		return false;
+
+	// Update timestamp, since we have an edited file.
+	//G->mReloadedShaders[oldShader].
+	shader->timeStamp = timeStamp;
+	//G->mReloadedShaders[oldShader].
+	shader->infoText = headerLine;
+
+	replacement = NULL;
+	// This needs to call the real CreateVertexShader, not our wrapped version
+	if (shader->mShaderType.compare(L"vs") == 0)
+	{
+		if (patch)
+		{
+			int vPosReg = -1;
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			bool hlsl = false;
+			int maxReg = -1;
+			bool containsRTArrayIndex = false;
+			dm_shader_replacement_analysis_vertex(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"vs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"vs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
+					(ID3D11VertexShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+					(ID3D11VertexShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+				(ID3D11VertexShader**)&replacement);
+	}
+	else if (shader->mShaderType.compare(L"ps") == 0)
+	{
+		if (patch)
+		{
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			std::vector<UINT> targetRegs;
+			int depthReg = -1;
+			bool uniformTargets = false;
+			bool uniformDepth = false;
+			bool hlsl = false;
+			if (G->dm_auto_convergence > 0 || G->dm_hud_detection > 0)
+				dm_shader_replacement_analysis_pixel(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ps", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
+			else
+				dm_shader_replacement_analysis(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ps", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ps", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ps", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
+					(ID3D11PixelShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+					(ID3D11PixelShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+				(ID3D11PixelShader**)&replacement);
+	}
+	else if (shader->mShaderType.compare(L"cs") == 0)
+	{
+		if (patch)
+		{
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			bool hlsl = false;
+			dm_shader_replacement_analysis(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"cs", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"cs", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"cs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(bytecodeOut.data(), bytecodeOutSize, classLinkage, (ID3D11ComputeShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
+					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
+				pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
+	}
+	else if (shader->mShaderType.compare(L"gs") == 0)
+	{
+		if (patch)
+		{
+			int vPosReg = -1;
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			bool hlsl = false;
+			int maxReg = -1;
+			bool containsRTArrayIndex = false;
+			dm_shader_replacement_analysis_geometry(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"gs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(bytecodeOut.data(), bytecodeOutSize,
+					classLinkage, (ID3D11GeometryShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
+					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
+				pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
+	}
+	else if (shader->mShaderType.compare(L"hs") == 0)
+	{
+		if (patch)
+		{
+			int vPosReg = -1;
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			bool hlsl = false;
+			int maxReg = -1;
+			bool containsRTArrayIndex = false;
+			dm_shader_replacement_analysis_rasterizer(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"hs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"hs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"hs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreateHullShader(bytecodeOut.data(),
+					bytecodeOutSize, classLinkage, (ID3D11HullShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
+					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
+				pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
+	}
+	else if (shader->mShaderType.compare(L"ds") == 0)
+	{
+		if (patch)
+		{
+			int vPosReg = -1;
+			std::vector<UINT> bound2DTextures;
+			std::vector<std::pair<UINT, UAVAccess>> uavs;
+			bool contains2DUAV = false;
+			bool hlsl = false;
+			int maxReg = -1;
+			bool containsRTArrayIndex = false;
+			dm_shader_replacement_analysis_rasterizer(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ds", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
+			ShaderByteCode bytecodeOut;
+			SIZE_T bytecodeOutSize = 0;
+			if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ds", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10DSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
+			{
+				_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ds", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
+				hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(bytecodeOut.data(),
+					bytecodeOutSize, classLinkage, (ID3D11DomainShader**)&replacement);
+			}
+			else
+				hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
+					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
+		}
+		else
+			hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
+				pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
+	}
+	if (FAILED(hr))
+		return false;
+
+	// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
+	// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
+	//if (G->mReloadedShaders[oldShader].replacement != NULL)
+	//	G->mReloadedShaders[oldShader].replacement->Release();
+	//G->mReloadedShaders[oldShader].replacement = replacement;
+
+	if (shader->replacement != NULL)
+		shader->replacement->Release();
+	else
+		device->migotoResourceCount++;
+	shader->replacement = replacement;
+
+	// We do *not* replace the byteCode in the ReloadedShaders map,
+	// since that is used in future CopyToFixes and ShaderRegex which
+	// needs the original bytecode - this was the cause of our duplicate
+	// StereoParams bug.
+
+	// Any shaders that we load from disk are no longer
+	// candidates for auto patching:
+	//G->mReloadedShaders[oldShader].
+	shader->deferred_replacement_candidate = false;
+	shader->mShaderFix = true;
+
+	if (!shader->dm_pre_patched_bytecode)
+		shader->dm_pre_patched_bytecode = shader->byteCode;
+	shader->byteCode = pShaderBytecode;
+
+	LogInfo("> successfully reloaded shader: %ls\n", fileName);
+}
+static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondary, wchar_t *fileName, HackerDevice *device, string *errText)
+{
+	UINT64 hash;
 	bool rc = true;
 
 	// Extract hash from first 16 characters of file name so we can look up details by hash
@@ -872,264 +1140,51 @@ static bool ReloadShader(wchar_t *shaderPathPrimary, wchar_t* shaderPathSecondar
 	{
 		if (shader->mHash == hash)
 		{
-			oldShader = shader->mOrigShader;
-			classLinkage = shader->linkage;
-			shaderModel = shader->shaderModel;
-//			shaderType = shader->shaderType;
-			timeStamp = shader->timeStamp;
-			//if (G->gForceStereo == 2 && shader->dm_patched_bytecode)
-				//shaderCode = shader->dm_patched_bytecode;
-			//else
-				shaderCode = shader->byteCode;
-
-			// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
-			// Just skip it in that case, because the new version will be loaded when it is used.
-			if (oldShader == NULL)
-			{
-				LogInfo("> failed to find original shader in mReloadedShaders: %ls\n", fileName);
+			if (Reload(shaderPathPrimary, shaderPathSecondary, fileName, device, errText, shader, hash))
 				continue;
-			}
-
-			// Is there a good reason we are operating on a copy of the map and not the original?
-			// Took me a while to work out why this wasn't working: iter.second.found = true;
-			//   -DarkStarSword
-			// Not a _good_ reason, but I was worried about breaking something I didn't understand, 
-			// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
-			//   -bo3b
-			//G->mReloadedShaders[oldShader].
-			shader->found = true;
-
-			// Check if the user has overridden the shader model:
-			if (shader->mShaderOverride && shader->mShaderOverride->model[0])
-				shaderModel = shader->mShaderOverride->model;
-			/*ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
-			if (override != G->mShaderOverrideMap.end()) {
-				if (override->second.model[0])
-					shaderModel = override->second.model;
-			}*/
-
-			// If shaderModel is "bin", that means the original was loaded as a binary object, and thus shaderModel is unknown.
-			// Disassemble the binary to get that string.
-			if (shaderModel.compare("bin") == 0)
-			{
-				shaderModel = GetShaderModel(shaderCode->GetBufferPointer(), shaderCode->GetBufferSize());
-				if (shaderModel.empty())
-					goto err;
-				//G->mReloadedShaders[oldShader]
-				shader->shaderModel = shaderModel;
-			}
-
-			bool patch = false;
-
-			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
-			ID3DBlob *pShaderBytecode = NULL;
-			if (!RegenerateShader(shaderPathPrimary, shaderPathSecondary, fileName, shaderModel.c_str(), hash, shader->mShaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText, &patch, shader->mShaderFixHLSL))
-				continue;
-
-			// If we compiled but got nothing, that's a fatal error we need to report.
-			if (pShaderBytecode == NULL)
-				goto err;
-
-			// Update timestamp, since we have an edited file.
-			//G->mReloadedShaders[oldShader].
-			shader->timeStamp = timeStamp;
-			//G->mReloadedShaders[oldShader].
-			shader->infoText = headerLine;
-
-			replacement = NULL;
-			// This needs to call the real CreateVertexShader, not our wrapped version
-			if (shader->mShaderType.compare(L"vs") == 0)
-			{
-				if (patch)
-				{
-					int vPosReg = -1;
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					bool hlsl = false;
-					int maxReg = -1;
-					bool containsRTArrayIndex = false;
-					dm_shader_replacement_analysis_vertex(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"vs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"vs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10VSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"vs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
-							(ID3D11VertexShader**)&replacement);
-					}else
-						hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-							(ID3D11VertexShader**)&replacement);
-				}else
-					hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-					(ID3D11VertexShader**)&replacement);
-			}
-			else if (shader->mShaderType.compare(L"ps") == 0)
-			{
-				if (patch)
-				{
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					std::vector<UINT> targetRegs;
-					int depthReg = -1;
-					bool uniformTargets = false;
-					bool uniformDepth = false;
-					bool hlsl = false;
-					if (G->dm_auto_convergence > 0 || G->dm_hud_detection > 0)
-						dm_shader_replacement_analysis_pixel(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ps", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, &targetRegs, &depthReg, &uniformTargets, &uniformDepth);
-					else
-						dm_shader_replacement_analysis(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ps", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ps", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ps", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(bytecodeOut.data(), bytecodeOutSize, classLinkage,
-							(ID3D11PixelShader**)&replacement);
-					}
-					else
-						hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-							(ID3D11PixelShader**)&replacement);
-				}else
-					hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-						(ID3D11PixelShader**)&replacement);
-			}
-			else if (shader->mShaderType.compare(L"cs") == 0)
-			{
-				if (patch)
-				{
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					bool hlsl = false;
-					dm_shader_replacement_analysis(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"cs", &bound2DTextures, &uavs, &contains2DUAV, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"cs", -1, G->DMPerContextReg, -1, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"cs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(bytecodeOut.data(), bytecodeOutSize, classLinkage, (ID3D11ComputeShader**)&replacement);
-					}
-					else
-						hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
-							pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
-				}
-				else
-					hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
-			}
-			else if (shader->mShaderType.compare(L"gs") == 0)
-			{
-				if (patch)
-				{
-					int vPosReg = -1;
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					bool hlsl = false;
-					int maxReg = -1;
-					bool containsRTArrayIndex = false;
-					dm_shader_replacement_analysis_geometry(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"gs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"gs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"gs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(bytecodeOut.data(), bytecodeOutSize,
-							classLinkage, (ID3D11GeometryShader**)&replacement);
-					}
-					else
-						hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
-							pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
-				}
-				else
-					hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
-						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
-			}
-			else if (shader->mShaderType.compare(L"hs") == 0)
-			{
-				if (patch)
-				{
-					int vPosReg = -1;
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					bool hlsl = false;
-					int maxReg = -1;
-					bool containsRTArrayIndex = false;
-					dm_shader_replacement_analysis_rasterizer(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"hs", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"hs", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, -1, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"hs", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreateHullShader(bytecodeOut.data(),
-							bytecodeOutSize, classLinkage, (ID3D11HullShader**)&replacement);
-					}
-					else
-						hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
-							pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
-				}
-				else
-					hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
-						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
-			}
-			else if (shader->mShaderType.compare(L"ds") == 0)
-			{
-				if (patch)
-				{
-					int vPosReg = -1;
-					std::vector<UINT> bound2DTextures;
-					std::vector<std::pair<UINT, UAVAccess>> uavs;
-					bool contains2DUAV = false;
-					bool hlsl = false;
-					int maxReg = -1;
-					bool containsRTArrayIndex = false;
-					dm_shader_replacement_analysis_rasterizer(hash, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), L"ds", &bound2DTextures, &uavs, &contains2DUAV, &vPosReg, &maxReg, &containsRTArrayIndex, nullptr, nullptr, nullptr, nullptr);
-					ShaderByteCode bytecodeOut;
-					SIZE_T bytecodeOutSize = 0;
-					if (PatchD3D11ShaderReplacementDirectMode(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), G->StereoParamsReg, &bytecodeOut, &bytecodeOutSize, L"ds", vPosReg >= 0 && !containsRTArrayIndex ? maxReg : -1, G->DMPerContextReg, vPosReg >= 0, G->DX10DSCBNumber, G->dm_max_transform, contains2DUAV, vPosReg, G->raster_transform_every_ret))
-					{
-						_writeToShaderFixes(hash, &bytecodeOut, bytecodeOutSize, L"ds", L"// AUTOMATICALLY CONVERTED FROM SHADER FIXES ", &timeStamp, shader->mShaderFixHLSL);
-						hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(bytecodeOut.data(),
-							bytecodeOutSize, classLinkage, (ID3D11DomainShader**)&replacement);
-					}
-					else
-						hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
-							pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
-				}
-				else
-					hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
-						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
-			}
-			if (FAILED(hr))
-				goto err;
-
-			// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
-			// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
-			//if (G->mReloadedShaders[oldShader].replacement != NULL)
-			//	G->mReloadedShaders[oldShader].replacement->Release();
-			//G->mReloadedShaders[oldShader].replacement = replacement;
-
-			if (shader->replacement != NULL)
-				shader->replacement->Release();
 			else
-				device->migotoResourceCount++;
-			shader->replacement = replacement;
+				goto err;
+		}
+	}	// for every registered shader in mReloadedShaders 
 
-			// We do *not* replace the byteCode in the ReloadedShaders map,
-			// since that is used in future CopyToFixes and ShaderRegex which
-			// needs the original bytecode - this was the cause of our duplicate
-			// StereoParams bug.
+out:
+	LeaveCriticalSection(&G->mCriticalSection);
 
-			// Any shaders that we load from disk are no longer
-			// candidates for auto patching:
-			//G->mReloadedShaders[oldShader].
-			shader->deferred_replacement_candidate = false;
-			shader->mShaderFix = true;
+	return rc;
+err:
+	rc = false;
+	goto out;
+}
+static bool ReloadShader(wchar_t* shaderPathPrimary, wchar_t* fileName, HackerDevice* device, string* errText)
+{
+	UINT64 hash;
+	bool rc = true;
 
-			LogInfo("> successfully reloaded shader: %ls\n", fileName);
+	// Extract hash from first 16 characters of file name so we can look up details by hash
+	wstring ws = fileName;
+	hash = stoull(ws.substr(0, 16), NULL, 16);
+
+	// This is probably unnecessary, because we modify already existing map entries, but
+	// for consistency, we'll wrap this.
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+
+	// Find the original shader bytecode in the mReloadedShaders Map. This map contains entries for all
+	// shaders from the ShaderFixes and ShaderCache folder, and can also include .bin files that were loaded directly.
+	// We include ShaderCache because that allows moving files into ShaderFixes as they are identified.
+	// This needs to use the value to find the key, so a linear search.
+	// It's notable that the map can contain multiple copies of the same hash, used for different visual
+	// items, but with same original code.  We need to update all copies.
+	//for each (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter in G->mReloadedShaders)
+	for each (HackerShader * shader in G->mReloadedShaders)
+	{
+		if (shader->mHash == hash)
+		{
+			if (shader->found)
+				goto out;
+			if (Reload(shaderPathPrimary, 0, fileName, device, errText, shader, hash))
+				continue;
+			else
+				goto err;
 		}
 	}	// for every registered shader in mReloadedShaders 
 
@@ -1890,15 +1945,6 @@ static void RevertMissingShaders()
 // not doing anything heroic here to avoid that double load.
 void ReloadShaderFixes(HackerDeviceDirectMode* device)
 {
-	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
-	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
-
-	if (WaitForAsyncRegex())
-	{
-		if (have_regex_async_pool())
-			get_regex_async_pool()->wait();
-	}
-
 	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
 
 	EnterCriticalSectionPretty(&device->mHackerShadersCS);
@@ -1946,32 +1992,82 @@ void ReloadShaderFixes(HackerDeviceDirectMode* device)
 			} while (FindNextFile(hFind, &findFileData));
 			FindClose(hFind);
 		}
+		if (G->gForceStereo == 2)
+		{
+			swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->SHADER_PATH);
+			HANDLE hFind = FindFirstFile(fileName, &findFileData);
+			if (hFind != INVALID_HANDLE_VALUE)
+			{
+				do {
+					success = ReloadShader(G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
+				} while (FindNextFile(hFind, &findFileData));
+				FindClose(hFind);
+			}
+		}
 
 		// Any shaders in the map not visited, we want to revert back
 		// to original. We do this even if a shader failed, because we
 		// should still revert other shaders.
-		RevertMissingShaders();
+		//RevertMissingShaders();
 	}
-	for (UINT i = 0; i < device->mHackerShaders.size(); i++)  
+	ID3D11DeviceChild* replacement = NULL;
+	ShaderReload::iterator i;
 
-	{
-		HackerShader* pShader = device->mHackerShaders[i];
+	for (i = G->mReloadedShaders.begin(); i != G->mReloadedShaders.end(); i++) {
+		if ((*i)->found)
+			continue;
+		ShaderRegexCache regex = ShaderRegexCache::NO_CACHE;
 		if (!shader_regex_groups.empty())
 		{
-			pShader->deferred_replacement_processed = false;
-			pShader->deferred_replacement_async_posted = false;
+			EnterCriticalSection(&G->shader_regex_cs);
+			(*i)->deferred_replacement_processed = false;
+			(*i)->deferred_replacement_async_posted = false;
+			(*i)->mShaderRegexReloadPending = true;
+			LeaveCriticalSection(&G->shader_regex_cs);
 			switch (G->shader_regex_patch_mode)
 			{
 			case 1:
-				pShader->ShaderReplacementRegEx(device);
+				regex = (*i)->ShaderReplacementRegEx(device);
 				break;
 			case 3:
 			case 5:
-				pShader->mShaderRegexReloadPending = true;
-				pShader->ShaderReplacementRegExAsync(device);
+				regex = (*i)->ShaderReplacementRegExAsync(device);
 				break;
 			}
 		}
+		if (regex == ShaderRegexCache::PATCH || !(*i)->mShaderFix)
+			continue;
+
+		(*i)->RevertShader(device);
+
+		if (!(*i)->mNonFixedShader)
+			continue;
+	
+		replacement = (*i)->mNonFixedShader;
+
+		if (((*i)->replacement == NULL && (*i)->mOrigShader == replacement)
+			|| replacement == (*i)->replacement) {
+			continue;
+		}
+
+		LogInfo("Reverting %016llx not found in ShaderFixes\n", (*i)->mHash);
+
+		if ((*i)->replacement) {
+			(*i)->replacement->Release();
+			(*i)->mHackerDevice->migotoResourceCount--;
+		}
+
+		replacement->AddRef();
+		(*i)->replacement = replacement;
+		(*i)->timeStamp = { 0 };
+		(*i)->infoText.clear();
+
+		// Any shaders that we revert become candidates for auto
+		// patching. Elsewhere, when reloading the config we also clear
+		// the processed flag so that any updated patterns in the ini
+		// will be [re]applied:
+		(*i)->mShaderFix = false;
+		(*i)->deferred_replacement_candidate = true;
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
 	if (success)
@@ -1983,8 +2079,6 @@ void ReloadShaderFixes(HackerDeviceDirectMode* device)
 		LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
 		BeepFailure();
 	}
-	G->mShaderOverrideReload = false;
-	G->mShaderOverrideReloadCv.notify_all();
 }
 void ReloadShaderFixes(HackerDevice* device)
 {

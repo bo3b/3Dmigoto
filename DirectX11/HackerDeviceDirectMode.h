@@ -314,23 +314,23 @@ private:
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 		HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,  const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper, bool hlsl),
-		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper, bool hlsl),
+		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs)>
 	HRESULT ReplaceShaderFromShaderFixes(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage, wchar_t *shaderType, ID3D11ShaderWrapper **ppShaderWrapper, int CBNumber, Geo11GPShaderFixes *pShaderFixes);
 	
 	HRESULT ReplaceShaderFromShaderFixesVertex(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerVertexShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11VertexShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerVertexShader **ppShaderWrapper, bool hlsl);
 	HRESULT ReplaceShaderFromShaderFixesPixel(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11PixelShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerPixelShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11PixelShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerPixelShader **ppShaderWrapper, bool hlsl);
 	HRESULT ReplaceShaderFromShaderFixesDomain(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11DomainShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerDomainShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11DomainShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerDomainShader **ppShaderWrapper, bool hlsl);
 	HRESULT ReplaceShaderFromShaderFixesHull(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11HullShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerHullShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11HullShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerHullShader **ppShaderWrapper, bool hlsl);
 	HRESULT ReplaceShaderFromShaderFixesCompute(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11ComputeShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerComputeShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11ComputeShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerComputeShader **ppShaderWrapper, bool hlsl);
 	HRESULT ReplaceShaderFromShaderFixesGeometry(UINT64 hash, const void *pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerGeometryShader **ppShaderWrapper, bool hlsl);
+		ID3D11ClassLinkage *pClassLinkage, ShaderOverride *pShaderOverride, ID3D11GeometryShader *pOrigShader, std::vector<UINT> *pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, HackerGeometryShader **ppShaderWrapper, bool hlsl);
 	
 	template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D11Device::*OrigCreateShader)(THIS_
 					 __in const void *pShaderBytecode,
@@ -377,8 +377,8 @@ private:
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, wchar_t* shaderType, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool* pContains2DUAV, int* pVPosReg, int* pMaxOutputReg, bool* pContainsRTArrayIndex, std::vector<UINT>* pOutputTargetRegs, int* pOutputDepthReg, bool* pUniformTarget, bool* pUniformDepth),
 		HRESULT(HackerDeviceDirectMode::* ReplaceShader)(
 			UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength,
-			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper, bool hlsl),
-		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
+			ID3D11ClassLinkage* pClassLinkage, ShaderOverride* pShaderOverride, ID3D11Shader* pOrigShader, std::vector<UINT>* pBound2DTextures, std::vector<UINT>* pBound2DTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV, int vPosReg, std::vector<UINT>* pOutputTargetRegs, int outputDepthReg, bool uniformTarget, bool uniformDepth, ID3D11ShaderWrapper** ppShaderWrapper, bool hlsl),
+		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs)>
 	STDMETHODIMP CreateShader(THIS_
 		/* [annotation] */
 		__in  const void *pShaderBytecode,
@@ -396,18 +396,17 @@ private:
 	HackerShaderResourceView* mStereoParamsSRV;
 
 	HRESULT CreateOriginalVertexShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 	HRESULT CreateOriginalPixelShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 	HRESULT CreateOriginalDomainShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 	HRESULT CreateOriginalHullShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 	HRESULT CreateOriginalGeometryShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader);
+		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 	HRESULT CreateOriginalComputeShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader);
-
+		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs);
 public:
 
 	ID3D11Texture1D* mIniTextureStaging;
@@ -438,6 +437,22 @@ public:
 	ID3D11RenderTargetView* mHudRTV;
 	bool mCreateHudTex;
 	ID3D11BlendState* mHudBS;
+
+	HRESULT CreateNonFixedVertexShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppShader, int vPosReg, int maxReg, bool containsRTArrayIndex, bool containsUAV2D);
+	HRESULT CreateNonFixedDomainShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11DomainShader** ppShader, int vPosReg, int maxReg, bool containsRTArrayIndex, bool containsUAV2D);
+	HRESULT CreateNonFixedPixelShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppShader, bool containsUAV2D);
+	HRESULT CreateNonFixedHullShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11HullShader** ppShader, bool containsUAV2D);
+	HRESULT CreateNonFixedComputeShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppShader, bool containsUAV2D);
+	HRESULT CreateNonFixedGeometryShader(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
+		ID3D11ClassLinkage* pClassLinkage, ID3D11GeometryShader** ppShader, int vPosReg, int maxReg, bool containsRTArrayIndex, bool containsUAV2D);
+
+	HRESULT CreateHudVertexShader(UINT64 hash, std::unordered_map<MatrixBinding, MatrixInfo> &matrices, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, int maxReg, bool contains2DUAV, int vPosReg, int maxInputReg, PosMatrixRelAddress posMatrixRelAddress, ID3D11ClassLinkage * pClassLinkage, ID3D11VertexShader **pphud_vertex_shader, ID3DBlob** ppHudBytecode);
+
 	//std::unordered_map<std::pair<UINT, UINT>, HudDepthTex, pair_hash> mHudDepthStencilGameRes;
 	//std::unordered_map<std::pair<UINT, UINT>, HudDepthTex, pair_hash> mHudDepthStencilBackBuffer;
 	//HudDepthTex mHudDepthStencilBackBuffer;
@@ -449,9 +464,9 @@ public:
 
 	template <class ID3D11Shader,
 		HRESULT(HackerDeviceDirectMode::* CreateOriginalShader)(UINT64 hash, const void* pShaderBytecode, SIZE_T BytecodeLength,
-			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader)>
+			ID3D11ClassLinkage* pClassLinkage, ID3D11Shader** ppShader, std::vector<UINT>* boundResources, std::vector<std::pair<UINT, UAVAccess>>* uavs)>
 		ID3D11Shader* KeepOriginalShader(UINT64 hash, ShaderOverride* pShaderOverride, const wchar_t* shaderType,
-			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage);
+			const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, std::vector<UINT>** boundResources, std::vector<std::pair<UINT, UAVAccess>>** uavs);
 	
 	bool PossibleGameResDepthStencilCreatedAspectRatio(UINT Height, UINT Width);
 	void PossibleGameResDepthStencilDeleted(UINT Height, UINT Width);

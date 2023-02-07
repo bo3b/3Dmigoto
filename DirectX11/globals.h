@@ -1285,3 +1285,7 @@ static bool ShaderOverridesReloadingComplete()
 	}
 	return false;
 }
+static bool ShaderReloadingComplete()
+{
+	return !G->mShaderOverrideReload;
+}

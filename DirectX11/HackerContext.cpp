@@ -904,6 +904,8 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 		goto out_drop;
 	case ShaderRegexCache::PATCH:
 		LogInfo("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
+		if (shader->mShaderRegexReloadPending)
+			goto out_drop;
 		bytecode = patched_bytecode.data();
 		bytecode_size = patched_bytecode.size();
 		break;
@@ -971,7 +973,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 		goto out_drop;
 	}
 	shader->mShaderFix = true;
-	shader->mNonFixedShader = shader->mOrigShader;
+	//shader->mNonFixedShader = shader->mOrigShader;
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
 	// elsewhere, but I think that is a bug. Need to untangle that first.
@@ -982,6 +984,9 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 	shader->replacement = patched_shader;
 	shader->infoText = tagline;
 
+
+	if (shader->mShaderRegexReloadPending)
+		shader->mShaderRegexReloadPending = false;
 	// Now that we've finished updating our data structures we can drop the
 	// critical section before calling into DirectX to bind the replacement
 	// shader. This was necessary to avoid a deadlock with the resource
@@ -1005,6 +1010,8 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 	return patched_shader;
 
 out_drop:
+	if (shader->mShaderRegexReloadPending)
+		shader->mShaderRegexReloadPending = false;
 	LeaveCriticalSection(&G->mCriticalSection);
 	return nullptr;
 }

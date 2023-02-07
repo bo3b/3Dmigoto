@@ -5977,15 +5977,6 @@ static void UpdateResources(HackerDeviceDirectMode* device, HackerContextDirectM
 template <class HackerDevice>
 static void ReloadShaderOverrides(HackerDevice* device)
 {
-	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
-	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
-
-	if (WaitForAsyncRegex())
-	{
-		if (have_regex_async_pool())
-			get_regex_async_pool()->wait();
-	}
-
 	EnterCriticalSectionPretty(&device->mHackerShadersCS);
 	ShaderOverrideMap::iterator it;
 	for (UINT i = 0; i < device->mHackerShaders.size(); i++)
@@ -5998,8 +5989,6 @@ static void ReloadShaderOverrides(HackerDevice* device)
 		}
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
-	G->mShaderOverrideReload = false;
-	G->mShaderOverrideReloadCv.notify_all();
 }
 template <class HackerDevice, class HackerContext>
 void _ReloadConfig(HackerDevice *device)
@@ -6013,6 +6002,16 @@ void _ReloadConfig(HackerDevice *device)
 
 	LogInfoW(L"Reloading " INI_FILENAME L" (EXPERIMENTAL)...\n");
 
+	std::unique_lock<std::mutex> lck(G->mShaderOverrideReloadMtx);
+	G->mCreateShaderCv.wait(lck, std::bind(&CreatingShadersComplete));
+	lck.unlock();
+
+	if (WaitForAsyncRegex())
+	{
+		if (have_regex_async_pool())
+			get_regex_async_pool()->wait();
+	}
+	
 	G->gReloadConfigPending = false;
 	G->iniParamsReserved = 0;
 
@@ -6070,8 +6069,14 @@ void _ReloadConfig(HackerDevice *device)
 		ReloadShaderFixes(device);
 	else
 		ReloadShaderOverrides(device);
-		
+
 	LogOverlayW(LOG_INFO, L"> " INI_FILENAME L" reloaded\n");
+
+	lck.lock();
+	G->mShaderOverrideReload = false;
+	lck.unlock();
+	G->mShaderOverrideReloadCv.notify_all();
+
 }
 void ReloadConfig(HackerDevice* device)
 {

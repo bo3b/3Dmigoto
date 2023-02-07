@@ -1307,13 +1307,12 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
 	}
 
-	if (pReLinkOverride && *pReLinkOverride)
-	{
-		ret = ShaderRegexCache::MATCH;
-		goto out;
-	}
-
 	if (header->patched) {
+		if (pReLinkOverride && *pReLinkOverride)
+		{
+			ret = ShaderRegexCache::PATCH;
+			goto out;
+		}
 		bytecode->resize(bin_size);
 		if (!bin_size)
 			goto out;
@@ -1324,8 +1323,6 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 		ret = ShaderRegexCache::MATCH;
 
 out:
-	if (pReLinkOverride && *pReLinkOverride)
-		*pReLinkOverride = false;
 	return ret;
 }
 ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
@@ -1396,13 +1393,12 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppS
 		group->link_command_lists_and_filter_index(shaderHash, ppShaderOverride);
 	}
 
-	if (pReLinkOverride && *pReLinkOverride)
-	{
-		ret = ShaderRegexCache::MATCH;
-		goto out;
-	}
-
 	if (header->patched) {
+		if (pReLinkOverride && *pReLinkOverride)
+		{
+			ret = ShaderRegexCache::PATCH;
+			goto out;
+		}
 		wcscpy_s(path + suffix, MAX_PATH - suffix, L"bin");
 		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (bin_f == INVALID_HANDLE_VALUE)
@@ -1423,8 +1419,6 @@ out:
 		CloseHandle(bin_f);
 	if (meta_f != INVALID_HANDLE_VALUE)
 		CloseHandle(meta_f);
-	if (pReLinkOverride && *pReLinkOverride)
-		*pReLinkOverride = false;
 	return ret;
 }
 static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t* shader_type, vector<uint32_t>* match_ids,
