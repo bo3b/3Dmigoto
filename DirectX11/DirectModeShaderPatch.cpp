@@ -801,12 +801,12 @@ bool PatchPixelShader(ShaderByteCode* pShaderBytecodeOut, uint32_t prevShaderLen
 					LogDebug("vPosDef - %i, vPosReg - %i\n", vPosDef, vPosReg);
 					if (eOpcode == OPCODE_DCL_INPUT_PS_SIV && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
 						posInput = true;
-					else if (eOpcode == OPCODE_DCL_INPUT_PS_SGV && (!vPosDef && *(pui32CurrentToken + 2) >= vPosReg)) {
+					else if (eOpcode == OPCODE_DCL_INPUT_PS_SGV && (!vPosDef && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) >= vPosReg)) {
 						LogDebug("OPCODE_DCL_INPUT_PS_SGV \n");
-						*(pui32CurrentToken + 2) += 1;
+						*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 1;
 						(*svgInputs)++;
 					}
-					*(pui32CurrentToken + 2) += 1;
+					*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 1;
 				}
 			}
 			else if (declarations)
@@ -1126,18 +1126,18 @@ bool PatchGeometryHullDomainShader(ShaderByteCode* pShaderBytecodeOut, int64_t s
 				//else
 				if (isInput(eOpcode))
 				{
-					if (eOpcode == OPCODE_DCL_INPUT_SGV && *(pui32CurrentToken + 2) >= vPosReg)
-						*(pui32CurrentToken + 2) += 3;
+					if (eOpcode == OPCODE_DCL_INPUT_SGV && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) >= vPosReg)
+						*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 3;
 					else
-						*(pui32CurrentToken + 2) += 2;
+						*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 2;
 				}
 				else if (isOutput(eOpcode))
 				{
 					if (eOpcode == OPCODE_DCL_OUTPUT_SIV && DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
-						*pOutputVPosReg = *(pui32CurrentToken + 2);
-					else if (eOpcode == OPCODE_DCL_OUTPUT_SGV && *(pui32CurrentToken + 2) >= vPosReg)
-						*(pui32CurrentToken + 2) += 1;
-					*(pui32CurrentToken + 2) += 2;
+						*pOutputVPosReg = *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)));
+					else if (eOpcode == OPCODE_DCL_OUTPUT_SGV && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) >= vPosReg)
+						*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 1;
+					*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) += 2;
 				}
 				/*  if (isInput(eOpcode))
 						*(pui32CurrentToken + 2) += 2;
@@ -4593,21 +4593,21 @@ bool _PatchRasterizerShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode 
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -5009,21 +5009,21 @@ bool _PatchRasterizerShaderHud(ShaderByteCode * pShaderBytecodeOut, int64_t shad
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -5339,21 +5339,21 @@ bool _PatchGSShader(ShaderByteCode * pShaderBytecodeOut, ShaderByteCode * pShade
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -6434,12 +6434,12 @@ bool _PatchShaderReplacementCS(ShaderByteCode * pShaderBytecodeOut, uint32_t pre
 					tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
 					break;
 				case OPCODE_DCL_RESOURCE:
-					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) == stereo_reg)
 					{
 						////replace stereo decl
 						*pui32CurrentToken = (OPCODE_DCL_CONSTANT_BUFFER + (4 << 24));
 						*(pui32CurrentToken + 1) = ((OPERAND_TYPE_CONSTANT_BUFFER << 12) & 0x000ff000) | ((2 << 20) & 0x00300000);
-						*(pui32CurrentToken + 2) = CBReg;
+						*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) = CBReg;
 						*(pui32CurrentToken + 3) = 2;
 						stereo_param_decl = true;
 					}
@@ -6452,21 +6452,21 @@ bool _PatchShaderReplacementCS(ShaderByteCode * pShaderBytecodeOut, uint32_t pre
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -6994,7 +6994,7 @@ bool _PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevS
 					tempOffset = (pui32CurrentToken + 1) - pShaderBytecodeOut->data();
 					break;
 				case OPCODE_DCL_RESOURCE:
-					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) == stereo_reg)
 					{
 						////replace stereo decl
 						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
@@ -7012,21 +7012,21 @@ bool _PatchShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32_t prevS
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -7663,7 +7663,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 					//	}
 					//	break;
 				case OPCODE_DCL_RESOURCE:
-					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereo_reg)
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) == stereo_reg)
 					{
 						////replace stereo decl
 						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
@@ -7674,7 +7674,7 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 					}
 					break;
 				case OPCODE_DCL_CONSTANT_BUFFER:
-					if (*(pui32CurrentToken + 2) == CBNumber)
+					if (*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) == CBNumber)
 						_stereoTransform = false;
 					break;
 				case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
@@ -7685,21 +7685,21 @@ bool _PatchRasterizerShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -9074,7 +9074,7 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32
 						outputSize++;
 					break;
 				case OPCODE_DCL_RESOURCE:
-					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2) == stereoReg)
+					if (ui32TokenLength == 4 && (*(pui32CurrentToken + 1) & ((OPERAND_TYPE_RESOURCE << 12) & 0x000ff000)) && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) == stereoReg)
 					{
 						////replace stereo decl
 						*pui32CurrentToken = (OPCODE_DCL_RESOURCE | ((1 << 11) & 0x0000f800)) + (4 << 24);
@@ -9115,21 +9115,21 @@ bool _PatchGeometryShaderReplacement(ShaderByteCode * pShaderBytecodeOut, uint32
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -12626,21 +12626,21 @@ static void PatchD3D11ShaderDirectModeUAV(ShaderByteCode * pShaderBytecodeOut, u
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMS:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURE2DMSARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBE:
 						//clear resource dimension
 						*pui32CurrentToken &= ~0x0000f800;
 						//upscale to array
 						*pui32CurrentToken |= ((RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY << 11) & 0x0000f800);
-						uavRegs.emplace_back(*(pui32CurrentToken + 2));
+						uavRegs.emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 						break;
 					default:
 						break;
@@ -13652,8 +13652,8 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 					case RESOURCE_DIMENSION::RESOURCE_DIMENSION_TEXTURECUBEARRAY:
 						*/
 						//slot = *(pui32CurrentToken + (ui32TokenLength - 2));
-					if (*(pui32CurrentToken + 2) != stereo_reg && *(pui32CurrentToken + 2) != ini_reg)
-						_boundTextures.emplace(*(pui32CurrentToken + 2));
+					if (*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) != stereo_reg && *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))) != ini_reg)
+						_boundTextures.emplace(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 					break;
 					//if (std::find(pBoundTextures->begin(), pBoundTextures->end(), slot) == pBoundTextures->end())
 						//pBoundTextures->emplace_back(slot);
@@ -13683,12 +13683,12 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 				case OPCODE_DCL_OUTPUT_SIV:
 					if (pPosMatrix)
 					{
-						if (DecodeOperandSpecialName(*(pui32CurrentToken + 3)) == NAME_POSITION)
-							positionReg = *(pui32CurrentToken + 2);
+						if (DecodeOperandSpecialName(*(pui32CurrentToken + 3 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)))) == NAME_POSITION)
+							positionReg = *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)));
 					}
 					if (pOutputMaxReg)
 					{
-						reg = *(pui32CurrentToken + 2);
+						reg = *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)));
 						if (reg >= *pOutputMaxReg)
 							*pOutputMaxReg = (reg + 1);
 					}
@@ -13696,12 +13696,12 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 				case OPCODE_DCL_OUTPUT:
 					if (pOutputTargetRegs)
 					{
-						LogInfo("reg - %i \n", *(pui32CurrentToken + 2));
-						pOutputTargetRegs->emplace_back(*(pui32CurrentToken + 2));
+						LogInfo("reg - %i \n", *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
+						pOutputTargetRegs->emplace_back(*(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1))));
 					}
 					if (pOutputMaxReg)
 					{
-						reg = *(pui32CurrentToken + 2);
+						reg = *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)));
 						if (reg >= *pOutputMaxReg)
 							*pOutputMaxReg = (reg + 1);
 					}
@@ -13709,7 +13709,7 @@ static void _ShaderReflection(ShaderByteCode * pShaderBytecodeOut, uint32_t Shad
 				case OPCODE_DCL_OUTPUT_SGV:
 					if (pOutputMaxReg)
 					{
-						reg = *(pui32CurrentToken + 2);
+						reg = *(pui32CurrentToken + 2 + DecodeIsOperandExtended(*(pui32CurrentToken + 1)));
 						if (reg >= *pOutputMaxReg)
 							*pOutputMaxReg = (reg + 1);
 					}
