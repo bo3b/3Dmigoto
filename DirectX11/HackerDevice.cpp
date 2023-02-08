@@ -1277,8 +1277,10 @@ char* HackerDevice::_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *sh
 
 	// Read the binary compiled shaders, as previously cached shaders.  This is how
 	// fixes normally ship, so that we just load previously compiled/assembled shaders.
-	if (LoadBinaryShaders(hash, shaderType, pCode, pCodeSize, foundShaderModel, timeStamp, shader_path, pHLSL))
+	if (LoadBinaryShaders(hash, shaderType, pCode, pCodeSize, foundShaderModel, timeStamp, shader_path, pHLSL)) {
+		headerLine = L"   binary replacement";
 		return pCode;
+	}
 
 	// Load previously created HLSL shaders, but only from ShaderFixes.
 	if (ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
