@@ -606,30 +606,45 @@ bool HackerShader::CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enable
 	//after fixing those two things in a shader it still doesn't seem to work properly, needs more investigation
 	//probably need to change the constant buffer definitions (are they even all floats?)
 	string asmText, hlslText;
-	if (G->gForceStereo != 2 && G->marking_actions & MarkingAction::HLSL) {
+	if (G->marking_actions & MarkingAction::HLSL) {
 		// TODO: Allow the decompiler to parse the patched CB offsets
 		// and move this line back to the common code path:
+		//asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
+		//if (asmText.empty())
+		//	return true;
+
+		//// Save the decompiled text, and ASM text into the HLSL .txt source file:
+		//*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, mHash, this, byteCode, mHackerDevice, asm_enabled, pTagline, nullptr, suffix);
+		//if (*pSuccess)
+		//	return true;
+		//else if (asm_enabled)
+		//	LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
 		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
 		if (asmText.empty())
 			return true;
-
-		// Save the decompiled text, and ASM text into the HLSL .txt source file:
-		*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, mHash, this, byteCode, mHackerDevice, asm_enabled, pTagline, nullptr, suffix);
-		if (*pSuccess)
-			return true;
-		else if (asm_enabled)
-			LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
+		hlslText = Decompile(pBytecode->GetBufferPointer(), &asmText, true);
+		if (G->patch_cb_offsets)
+		{
+			asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), true);
+			if (asmText.empty())
+				return true;
+		}
 	}
-
-	if (G->gForceStereo == 2 || asm_enabled) {
+	else {
 		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
 		if (asmText.empty())
 			return true;
-
-		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, pTagline, suffix);
-		return true;
 	}
-	return false;
+
+	//if (G->gForceStereo == 2 || asm_enabled) {
+	//	asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
+	//	if (asmText.empty())
+	//		return true;
+
+		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, G->SHADER_PATH_DM, pTagline, suffix);
+		return true;
+	//}
+	//return false;
 }
 
 bool HackerShader::CopyToFixesFullname(bool * pSuccess, string * pErrText, bool asm_enabled, ID3DBlob * pBytecode, wchar_t * fullname)
@@ -642,34 +657,51 @@ bool HackerShader::CopyToFixesFullname(bool * pSuccess, string * pErrText, bool 
 	//after fixing those two things in a shader it still doesn't seem to work properly, needs more investigation
 	//probably need to change the constant buffer definitions (are they even all floats?)
 	string asmText, hlslText;
-	if (G->gForceStereo != 2 && G->marking_actions & MarkingAction::HLSL) {
-		// TODO: Allow the decompiler to parse the patched CB offsets
-		// and move this line back to the common code path:
+	if (G->marking_actions & MarkingAction::HLSL) {
+
 		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
 		if (asmText.empty())
 			return true;
+		hlslText = Decompile(pBytecode->GetBufferPointer(), &asmText, true);
+		if (G->patch_cb_offsets)
+		{
+			asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), true);
+			if (asmText.empty())
+				return true;
+		}
+		// TODO: Allow the decompiler to parse the patched CB offsets
+		// and move this line back to the common code path:
+		//asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), false);
+		//if (asmText.empty())
+		//	return true;
 
-		// Save the decompiled text, and ASM text into the HLSL .txt source file:
-		*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, pBytecode, fullname, nullptr, nullptr);
+		//// Save the decompiled text, and ASM text into the HLSL .txt source file:
+		//*pSuccess = WriteHLSL(&asmText, &hlslText, pErrText, pBytecode, fullname, nullptr, nullptr);
 			//WriteHLSL(&asmText, &hlslText, pErrText, mHash, this, byteCode, mHackerDevice, asm_enabled, suffix);
-		if (*pSuccess)
+		//*pSuccess = true;
+		//if (*pSuccess)
+		//	return true;
+		//else if (asm_enabled)
+		//	LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
+	}
+	else {
+		asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
+		if (asmText.empty())
 			return true;
-		else if (asm_enabled)
-			LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
 	}
 
-	if (G->gForceStereo == 2 || asm_enabled) {
+	/*if (G->gForceStereo == 2 || asm_enabled) {
 		if (asmText.empty())
 		{
 			asmText = BinaryToAsmText(pBytecode->GetBufferPointer(), pBytecode->GetBufferSize(), G->patch_cb_offsets);
 			if (asmText.empty())
 				return true;
-		}
+		}*/
 		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, fullname);
 			//WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, nullptr, suffix);
 		return true;
-	}
-	return false;
+	//}
+	//return false;
 }
 
 //void HackerShader::ReleaseDMGeometryShaders()

@@ -1610,8 +1610,14 @@ bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_ty
 {
 	if (pShaderCache->GPShaderCacheDM)
 		return apply_shader_regex_groups(asm_text, shader_type, shader_model, shaderHash, ppShaderOverride, tagline, pShaderCache, all_dm);
+	
+	return apply_shader_regex_groups(asm_text, shader_type, shader_model, shaderHash, ppShaderOverride, tagline, shader_cache_path, all_dm);
+}
+
+bool apply_shader_regex_groups(std::string* asm_text, const wchar_t* shader_type, std::string* shader_model, UINT64 shaderHash, ShaderOverride** ppShaderOverride, std::wstring* tagline, wchar_t* shader_cache_path, bool* all_dm)
+{
 	ShaderRegexGroups::iterator i;
-	ShaderRegexGroup *group;
+	ShaderRegexGroup* group;
 	bool patched = false;
 	bool match, patch;
 	vector<uint32_t> match_ids;

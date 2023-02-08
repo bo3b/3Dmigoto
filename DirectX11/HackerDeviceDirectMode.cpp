@@ -6007,7 +6007,7 @@ void _writeToShaderFixes(UINT64 hash, ShaderByteCode* pBytecode, SIZE_T bytecode
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		hlslText = Decompile(pBytecode->data(), &asmText);
+		hlslText = Decompile(pBytecode->data(), &asmText, true);
 		if (G->patch_cb_offsets)
 		{
 			asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, true);
@@ -6067,7 +6067,7 @@ void _writeToShaderFixes(UINT64 hash, ShaderByteCode *pBytecode, SIZE_T bytecode
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		hlslText = Decompile(pBytecode->data(), &asmText);
+		hlslText = Decompile(pBytecode->data(), &asmText, true);
 		if (G->patch_cb_offsets)
 		{
 			asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, true);
@@ -6138,7 +6138,7 @@ void HackerDeviceDirectMode::writeToShaderFixes(const wchar_t* file, ShaderByteC
 		asmText = BinaryToAsmText((char*)pBytecode->data(), bytecodeSize, false);
 		if (asmText.empty())
 			return;
-		hlslText = Decompile(pBytecode->data(), &asmText);
+		hlslText = Decompile(pBytecode->data(), &asmText, true);
 
 		if (G->patch_cb_offsets)
 		{

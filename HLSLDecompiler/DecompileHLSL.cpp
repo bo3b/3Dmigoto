@@ -6782,6 +6782,8 @@ public:
 		{
 			declaration +=
 				"Buffer<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
+			mTextureNames[G->IniParamsReg] = "IniParams";
+			mTextureNames[G->StereoParamsReg] = "StereoParams";
 			//if (G->DMEyeAgnosticReg)
 			//{
 			//	declaration +=
