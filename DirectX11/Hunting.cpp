@@ -1158,7 +1158,7 @@ err:
 	rc = false;
 	goto out;
 }
-static bool RegenerateShader(wchar_t* shaderFixPath, wchar_t* fileName, const char* shaderModel,
+static bool _RegenerateShader(wchar_t* shaderFixPath, wchar_t* fileName, const char* shaderModel,
 	UINT64 hash, wstring shaderType, ID3DBlob* origByteCode,
 	__out FILETIME* timeStamp, __out wstring& headerLine, _Outptr_ ID3DBlob** pCode, string* errText)
 {
@@ -1347,7 +1347,10 @@ static bool _ReloadShader(wchar_t* shaderPath, wchar_t* fileName, HackerDevice* 
 			shaderModel = shader->shaderModel;
 			shaderType = shader->mShaderType;
 			timeStamp = shader->timeStamp;
-			shaderCode = shader->dm_pre_patched_bytecode;
+			if (G->gForceStereo == 2 && shader->dm_pre_patched_bytecode)
+				shaderCode = shader->dm_pre_patched_bytecode;
+			else
+				shaderCode = shader->byteCode;
 
 			// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
 			// Just skip it in that case, because the new version will be loaded when it is used.
@@ -1381,81 +1384,82 @@ static bool _ReloadShader(wchar_t* shaderPath, wchar_t* fileName, HackerDevice* 
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
 			ID3DBlob* pShaderBytecode = NULL;
-			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText))
+			if (!_RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText))
 				continue;
 
 			// If we compiled but got nothing, that's a fatal error we need to report.
 			if (pShaderBytecode == NULL)
 				goto err;
 
-			//// Update timestamp, since we have an edited file.
-			////G->mReloadedShaders[oldShader].timeStamp = timeStamp;
-			////G->mReloadedShaders[oldShader].infoText = headerLine;
+			if (G->gForceStereo != 2)
+			{
+				// Update timestamp, since we have an edited file.
+				shader->timeStamp = timeStamp;
+				shader->infoText = headerLine;
 
-			//replacement = NULL;
-			//// This needs to call the real CreateVertexShader, not our wrapped version
-			//if (shaderType.compare(L"vs") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-			//		(ID3D11VertexShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//else if (shaderType.compare(L"ps") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-			//		(ID3D11PixelShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//else if (shaderType.compare(L"cs") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
-			//		pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//else if (shaderType.compare(L"gs") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
-			//		pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//else if (shaderType.compare(L"hs") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
-			//		pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//else if (shaderType.compare(L"ds") == 0)
-			//{
-			//	hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
-			//		pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
-			//	//CleanupShaderMaps(replacement);
-			//}
-			//if (FAILED(hr))
-			//	goto err;
+				replacement = NULL;
+				// This needs to call the real CreateVertexShader, not our wrapped version
+				if (shaderType.compare(L"vs") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+						(ID3D11VertexShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				else if (shaderType.compare(L"ps") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
+						(ID3D11PixelShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				else if (shaderType.compare(L"cs") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
+						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				else if (shaderType.compare(L"gs") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
+						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				else if (shaderType.compare(L"hs") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
+						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				else if (shaderType.compare(L"ds") == 0)
+				{
+					hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
+						pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
+					//CleanupShaderMaps(replacement);
+				}
+				if (FAILED(hr))
+					goto err;
 
 
-			//// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
-			//// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
-			//if (G->mReloadedShaders[oldShader].replacement != NULL)
-			//	G->mReloadedShaders[oldShader].replacement->Release();
-			//G->mReloadedShaders[oldShader].replacement = replacement;
+				// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
+				// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
+				if (shader->replacement != NULL)
+					shader->replacement->Release();
+				shader->replacement = replacement;
 
-			//// We do *not* replace the byteCode in the ReloadedShaders map,
-			//// since that is used in future CopyToFixes and ShaderRegex which
-			//// needs the original bytecode - this was the cause of our duplicate
-			//// StereoParams bug.
+				// We do *not* replace the byteCode in the ReloadedShaders map,
+				// since that is used in future CopyToFixes and ShaderRegex which
+				// needs the original bytecode - this was the cause of our duplicate
+				// StereoParams bug.
 
-			//// Any shaders that we load from disk are no longer
-			//// candidates for auto patching:
-			//G->mReloadedShaders[oldShader].deferred_replacement_candidate = false;
-
+				// Any shaders that we load from disk are no longer
+				// candidates for auto patching:
+				shader->deferred_replacement_candidate = false;
+			}
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
 	}	// for every registered shader in mReloadedShaders 
 
 out:
 	LeaveCriticalSection(&G->mCriticalSection);
-
 	return rc;
 err:
 	rc = false;
@@ -1866,8 +1870,13 @@ static bool WriteHLSL(string* asmText, string* hlslText, string* errText,
 	FILE* fw;
 	bool ret;
 
+	ID3DBlob* byteCode = nullptr;
+	if (G->gForceStereo == 2 && shader->dm_pre_patched_bytecode)
+		byteCode = shader->dm_pre_patched_bytecode;
+	else
+		byteCode = shader->byteCode;
 	// Try to decompile the current byte code into HLSL:
-	*hlslText = Decompile(shader->dm_pre_patched_bytecode, asmText, false);
+	*hlslText = Decompile(byteCode, asmText, false);
 	if (hlslText->empty())
 		return false;
 
@@ -1920,6 +1929,11 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 	{
 		if (shader->mHash == hash)
 		{
+			ID3DBlob* byteCode = nullptr;
+			if (G->gForceStereo == 2 && shader->dm_pre_patched_bytecode)
+				byteCode = shader->dm_pre_patched_bytecode;
+			else
+				byteCode = shader->byteCode;
 			if (G->marking_actions & MarkingAction::REGEX) {
 				// We don't have the patched assembly saved anywhere, and even if we did save it
 				// off while applying ShaderRegex that would only work when not loading from cache.
@@ -1928,11 +1942,6 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 				// original shader now (with RDEF assuming the game didn't strip that), run
 				// ShaderRegex and output that.
 				bool all_dm = true;
-				ID3DBlob *byteCode = nullptr;
-				if (G->gForceStereo == 2 && shader->dm_pre_patched_bytecode)
-					byteCode = shader->dm_pre_patched_bytecode;
-				else
-					byteCode = shader->byteCode;
 				asmText = BinaryToAsmText(byteCode->GetBufferPointer(), byteCode->GetBufferSize(), G->patch_cb_offsets);
 				if (asmText.empty())
 					break;
@@ -1946,11 +1955,10 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 				}
 
 				if (patched) {
-					if (shader->dm_pre_patched_bytecode) {
-						success = WriteASM(&asmText, NULL, NULL, hash, shader, device, &tagline);
-						if (!success)
-							break;
-					}
+					success = WriteASM(&asmText, NULL, NULL, hash, shader, device, &tagline);
+					if (!success)
+						break;
+	
 					if (G->gForceStereo == 2)// || device->VPAndRTArrayIndexFromAnyShaderFeedingRasterizer))
 					{
 						//TODO optimize this at some point.
@@ -2003,37 +2011,33 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 							break;
 						}
 					}
-					//else
-						
-
+					
 					break;
 				}
 			}
-			if (shader->dm_pre_patched_bytecode)
-			{
-				if (G->marking_actions & MarkingAction::HLSL) {
-					// TODO: Allow the decompiler to parse the patched CB offsets
-					// and move this line back to the common code path:
-					asmText = BinaryToAsmText(shader->dm_pre_patched_bytecode->GetBufferPointer(), shader->dm_pre_patched_bytecode->GetBufferSize(), false);
-					if (asmText.empty())
-						break;
+			if (G->marking_actions & MarkingAction::HLSL) {
+				// TODO: Allow the decompiler to parse the patched CB offsets
+				// and move this line back to the common code path:
+				asmText = BinaryToAsmText(byteCode->GetBufferPointer(), byteCode->GetBufferSize(), false);
+				if (asmText.empty())
+					break;
 
-					// Save the decompiled text, and ASM text into the HLSL .txt source file:
-					success = WriteHLSL(&asmText, &hlslText, &errText, hash, shader, device, asm_enabled);
-					if (!success && asm_enabled)
-						LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
-				}
-
-				if (!success && asm_enabled) {
-					asmText = BinaryToAsmText(shader->dm_pre_patched_bytecode->GetBufferPointer(), shader->dm_pre_patched_bytecode->GetBufferSize(), G->patch_cb_offsets);
-					if (asmText.empty())
-						break;
-
-					success = WriteASM(&asmText, &hlslText, &errText, hash, shader, device);
-					if (!success)
-						break;
-				}
+				// Save the decompiled text, and ASM text into the HLSL .txt source file:
+				success = WriteHLSL(&asmText, &hlslText, &errText, hash, shader, device, asm_enabled);
+				if (!success && asm_enabled)
+					LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
 			}
+
+			if (!success && asm_enabled) {
+				asmText = BinaryToAsmText(byteCode->GetBufferPointer(), byteCode->GetBufferSize(), G->patch_cb_offsets);
+				if (asmText.empty())
+					break;
+
+				success = WriteASM(&asmText, &hlslText, &errText, hash, shader, device);
+				if (!success)
+					break;
+			}
+			
 			if (G->gForceStereo == 2)
 			{
 				if (shader->CopyToFixes(&success, &errText, asm_enabled, &shader->infoText))
