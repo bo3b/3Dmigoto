@@ -958,7 +958,7 @@ void HackerVertexShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		if (mContains2DUAV)
 		{
 			std::vector<uint32_t> bytecodeOut;
-			std::size_t bytecodeSizeOut = 0;
+			SIZE_T bytecodeSizeOut = 0;
 			if (PatchD3D11ShaderDirectModeUAV(byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), &bytecodeOut, &bytecodeSizeOut))
 			{
 				hr = pDevice->GetPassThroughOrigDevice1()->CreateVertexShader(bytecodeOut.data(), bytecodeSizeOut, linkage, &mNonTransformShader);
@@ -2413,7 +2413,7 @@ void HackerDomainShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		if (mContains2DUAV)
 		{
 			std::vector<uint32_t> bytecodeOut;
-			std::size_t bytecodeSizeOut = 0;
+			SIZE_T bytecodeSizeOut = 0;
 			if (PatchD3D11ShaderDirectModeUAV(byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), &bytecodeOut, &bytecodeSizeOut))
 			{
 				hr = pDevice->GetPassThroughOrigDevice1()->CreateDomainShader(bytecodeOut.data(), bytecodeSizeOut, linkage, &mNonTransformShader);

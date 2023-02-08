@@ -3885,7 +3885,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 HRESULT HackerDeviceDirectMode::CreateHudVertexShader(UINT64 hash, std::unordered_map<MatrixBinding, MatrixInfo>& matrices, const void* pOrigShaderBytecode, SIZE_T origBytecodeLength, int maxReg, bool contains2DUAV, int vPosReg, int maxInputReg, PosMatrixRelAddress posMatrixRelAddress, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** pphud_vertex_shader, ID3DBlob** ppHudBytecode)
 {
 	std::vector<uint32_t> bytecodeOutHud;
-	std::size_t bytecodeSizeOutHud = 0;
+	SIZE_T bytecodeSizeOutHud = 0;
 	HRESULT hr = E_FAIL;
 	if (matrices.size() < 5 && PatchD3D11ShaderDirectModeHud(pOrigShaderBytecode, origBytecodeLength, G->StereoParamsReg, &bytecodeOutHud, &bytecodeSizeOutHud, maxReg, G->DMPerContextReg, contains2DUAV, vPosReg, maxInputReg, &posMatrixRelAddress, G->raster_transform_every_ret))
 	{
