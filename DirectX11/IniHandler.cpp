@@ -5109,40 +5109,6 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);
 	G->dm_separation = GetIniFloat(L"Stereo", L"dm_separation", 30.0f, NULL);
 
-	if (G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs)
-	{
-		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
-		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);
-		GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
-		GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
-
-		G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
-		G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
-		G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);
-		G->osd_popout_base = GetIniFloat(L"Stereo", L"osd_popout_base", 100.0f, NULL);
-		G->osd_popout_min = GetIniFloat(L"Stereo", L"osd_popout_min", 50.0f, NULL);
-		G->osd_popout_max = GetIniFloat(L"Stereo", L"osd_popout_max", 150.0f, NULL);
-
-		G->allow_sep_changes = GetIniInt(L"Stereo", L"allow_sep_changes", 2, NULL);
-		
-		G->dm_separation = G->osd_depth;
-		G->dm_actual_separation = G->osd_depth;// G->dm_separation + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
-		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
-		float delta = (G->osd_popout - G->osd_popout_base);
-		G->dm_actual_convergence = G->dm_convergence * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
-	}
-	else
-	{
-		G->dm_actual_separation = G->dm_separation;
-		G->dm_actual_convergence = G->dm_convergence;
-		G->dm_actual_popout_bias = G->dm_popout_bias;
-	}
-	G->dm_prev_convergence = G->dm_actual_convergence;
-	G->dm_prev_final_separation = G->dm_actual_separation * 0.01 * G->dm_eye_separation;
-
-	G->dm_convergence_persisted = G->dm_convergence;
-	G->dm_separation_persisted = G->dm_separation;
-
 	GetIniIntGlobal(L"Stereo", L"dm_hud_detection", 0, NULL, (int*)&G->dm_hud_detection);
 	GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_disable_scissor", true, NULL, &G->dm_hud_detection_disable_scissor);
 	G->dm_hud_detection_stencil_tex = G->dm_hud_detection > 0;
@@ -5216,6 +5182,40 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	if (!command_list_ini_globals.emplace(L"dm_popout_bias", std::make_unique<AutoConvVariable>(L"dm_popout_bias", &G->dm_popout_bias, VariableFlags::GLOBAL)).second) {
 		IniWarning("WARNING: Failed to insert ini global variable - dm_popout_bias \n");
 	}
+
+	if (G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs)
+	{
+		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
+		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);
+		GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
+		GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
+
+		G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
+		G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
+		G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);
+		G->osd_popout_base = GetIniFloat(L"Stereo", L"osd_popout_base", 100.0f, NULL);
+		G->osd_popout_min = GetIniFloat(L"Stereo", L"osd_popout_min", 50.0f, NULL);
+		G->osd_popout_max = GetIniFloat(L"Stereo", L"osd_popout_max", 150.0f, NULL);
+
+		G->allow_sep_changes = GetIniInt(L"Stereo", L"allow_sep_changes", 2, NULL);
+
+		G->dm_separation = G->osd_depth;
+		G->dm_actual_separation = G->osd_depth;// G->dm_separation + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
+		float delta = (G->osd_popout - G->osd_popout_base);
+		G->dm_actual_convergence = G->dm_convergence * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+	}
+	else
+	{
+		G->dm_actual_separation = G->dm_separation;
+		G->dm_actual_convergence = G->dm_convergence;
+		G->dm_actual_popout_bias = G->dm_popout_bias;
+	}
+	G->dm_prev_convergence = G->dm_actual_convergence;
+	G->dm_prev_final_separation = G->dm_actual_separation * 0.01 * G->dm_eye_separation;
+
+	G->dm_convergence_persisted = G->dm_convergence;
+	G->dm_separation_persisted = G->dm_separation;
 
 	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_rate", 1.5f, NULL, &G->dm_slow_convergence_rate);// , & G->dm_slow_convergence_rate_absolute_override);
 	//if (G->dm_slow_convergence_rate_absolute_override != -1.0f)
