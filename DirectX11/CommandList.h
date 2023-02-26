@@ -114,67 +114,180 @@ static EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
 };
 
 class Variable {
+protected:
+	virtual void _set_fval(float fval, bool persist = false) = 0;
 public:
 	wstring name;
 	VariableFlags flags;
 	virtual float* get_pval() = 0;
-	virtual void set_fval(float fval) = 0;
+	virtual void set_fval(float fval) { _set_fval(fval); };
+	Variable() {};
 	Variable(wstring name, VariableFlags flags) :
 		name(name), flags(flags)
 	{
 	};
+	Variable& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	Variable& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	Variable& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
+};
+class IniGlobal;
+class PersistentIniGlobal : public Variable {
+protected:
+	void _set_fval(float fval, bool persist) override;
+public:
+	float _fval;
+	IniGlobal* pVar;
+	float* get_pval() override { return &_fval; };
+	void set_fval(float fval) override;
+	PersistentIniGlobal() {};
+	PersistentIniGlobal(IniGlobal* pVar);
+	PersistentIniGlobal& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	PersistentIniGlobal& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	PersistentIniGlobal& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 class IniGlobal : public Variable{
 private:
 	float* _pVal;
+protected:
+	void _set_fval(float fval, bool persist) override { *_pVal = fval; };
 public:
 	float* get_pval() override { return _pVal; };
-	void set_fval(float fval) override { *_pVal = fval;  };
-	IniGlobal(wstring name, float* pVal, VariableFlags flags) : Variable(name, flags), _pVal(pVal)
+	PersistentIniGlobal persist;;
+	void set_fval_persist(float fval, bool persist);
+	IniGlobal(wstring name, float* pVal, VariableFlags flags) : Variable(name, flags), _pVal(pVal)//, persist(PersistentIniGlobal(this))
 	{
 	};
+	IniGlobal& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	IniGlobal& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	IniGlobal& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 template<typename P>
 class IniGlobalType : public IniGlobal {
 private:
 	float fVal;
 	P* __pVal;
-public:
-	void set_fval(float fval) override 
-	{ 
-		IniGlobal::set_fval(fval);
+protected:
+	void _set_fval(float fval, bool persist) override
+	{
+		IniGlobal::_set_fval(fval, persist);
 		*(__pVal) = (P)fval;
 	};
+public:
 	IniGlobalType<P>(wstring name, P* pVal, VariableFlags flags) : IniGlobal(name, &fVal, flags), __pVal(pVal), fVal((float)(*pVal))
 	{
 	};
+	IniGlobalType<P>& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	IniGlobalType<P>& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	IniGlobalType<P>& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 template<typename P>
 class IniGlobalTypeReadOnly : public IniGlobalType<P> {
+protected:
+	void _set_fval(float fval, bool persist) override {};
 public:
-	void set_fval(float fval) override{};
 	IniGlobalTypeReadOnly<P>(wstring name, P* pVal, VariableFlags flags) : IniGlobalType<P>(name, pVal, flags)
 	{
 	};
+	IniGlobalTypeReadOnly<P>& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	IniGlobalTypeReadOnly<P>& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	IniGlobalTypeReadOnly<P>& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 class CommandListVariable : public Variable {
 private:
 	float _fval;
+protected:
+	void _set_fval(float fval, bool persist) override { _fval = fval; };
 public:
 	float* get_pval() override { return &_fval; };
-	void set_fval(float fval) override { _fval = fval; };
 	CommandListVariable(wstring name, float fval, VariableFlags flags) : Variable(name, flags), _fval(fval)
 	{};
-};
-class PersistentIniGlobal : public Variable {
-protected:
-	float _fval;
-public:
-	IniGlobal* pVar;
-	float* get_pval() override { return &_fval; };
-	void set_fval(float fval) override;
-	PersistentIniGlobal(IniGlobal* pVar) : Variable(pVar->name, pVar->flags), _fval(*(pVar->get_pval())), pVar(pVar)
-	{};
+	CommandListVariable& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	CommandListVariable& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	CommandListVariable& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 class PersistIniGlobal : public CommandListCommand {
 public:
@@ -215,8 +328,9 @@ public:
 	void RunPersistConvergence(CommandListState<HackerDevice, HackerContext>* state);
 };
 class AutoConvVariable : public IniGlobal {
+protected:
+	void _set_fval(float fval, bool persist) override;
 public:
-	void set_fval(float fval) override;
 	/*{ 
 		Variable::fval(fval);
 		G->dm_auto_conv_params_dirty = true;
@@ -224,6 +338,105 @@ public:
 	AutoConvVariable(wstring name, float* pVal, VariableFlags flags) :
 		IniGlobal(name, pVal, flags)
 	{};
+	AutoConvVariable& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	AutoConvVariable& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	AutoConvVariable& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
+};
+//class ConvergenceIniGlobal : public IniGlobal {
+////private:
+//	//float _fval;
+//protected:
+//	void _set_fval(float fval, bool persist) override;
+//public:
+//	//void set_fval(float fval, bool persist = false) override;
+//	ConvergenceIniGlobal(wstring name, float *pVal, VariableFlags flags) :
+//		IniGlobal(name, pVal, flags)//,// _fval(fval)
+//	{};
+//	ConvergenceIniGlobal& operator=(const float& val)
+//	{
+//		set_fval(val);
+//		return *this;
+//	}
+//	operator float()
+//	{
+//		return *get_pval();
+//	}
+//	ConvergenceIniGlobal& operator+=(const float& val) {
+//		set_fval(*get_pval() + val);
+//		return *this;
+//	}
+//	ConvergenceIniGlobal& operator*=(const float& val) {
+//		set_fval(*get_pval() * val);
+//		return *this;
+//	}
+//};
+
+class DepthIniGlobal : public IniGlobal {
+//private:
+//	float _fval;
+protected:
+	void _set_fval(float fval, bool persist) override;
+public:
+	//void set_fval(float fval, bool persist = false) override;
+	DepthIniGlobal(wstring name, float *pVal, VariableFlags flags) :
+		IniGlobal(name, pVal, flags)//, _fval(pval)
+	{};
+	DepthIniGlobal& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	DepthIniGlobal& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	DepthIniGlobal& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
+};
+class PopoutIniGlobal : public IniGlobal {
+protected:
+	void _set_fval(float fval, bool persist) override;
+public:
+	PopoutIniGlobal(wstring name, float* pVal, VariableFlags flags) :
+		IniGlobal(name, pVal, flags)
+	{};
+	PopoutIniGlobal& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	PopoutIniGlobal& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	PopoutIniGlobal& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 template<typename P>
 class AutoConvVariableType : public IniGlobalType<P> {
@@ -231,10 +444,28 @@ public:
 	AutoConvVariableType<P>(wstring name, P* pVal, VariableFlags flags) :
 		IniGlobalType<P>(name, pVal, flags)
 	{};
+	AutoConvVariableType<P>& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	AutoConvVariableType& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	AutoConvVariableType& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 class AutoHudVariable : public IniGlobal {
+protected:
+	void _set_fval(float fval, bool persist) override;
 public:
-	void set_fval(float fval) override;
 	//{
 	//	Variable::fval(fval);
 	//	G->dm_auto_hud_params_dirty = true;
@@ -242,6 +473,23 @@ public:
 	AutoHudVariable(wstring name, float* pVal, VariableFlags flags) :
 		IniGlobal(name, pVal, flags)
 	{};
+	AutoHudVariable& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	AutoHudVariable& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	AutoHudVariable& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 template<typename P>
 class AutoHudVariableType : public IniGlobalType<P> {
@@ -249,12 +497,29 @@ public:
 	AutoHudVariableType<P>(wstring name, P* pVal, VariableFlags flags) :
 		IniGlobalType<P>(name, pVal, flags)
 	{};
+	AutoHudVariableType<P>& operator=(const float& val)
+	{
+		set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *get_pval();
+	}
+	AutoHudVariableType<P>& operator+=(const float& val) {
+		set_fval(*get_pval() + val);
+		return *this;
+	}
+	AutoHudVariableType<P>& operator*=(const float& val) {
+		set_fval(*get_pval() * val);
+		return *this;
+	}
 };
 typedef std::unordered_map<std::wstring, std::unique_ptr<Variable>> GlobalVariables;
 extern GlobalVariables command_list_globals;
 extern std::unordered_map<std::wstring, std::unique_ptr<IniGlobal>> command_list_ini_globals;
 extern std::vector<Variable*> persistent_variables;
-extern std::vector<PersistentIniGlobal> persistent_ini_global_variables;
+extern std::vector<PersistentIniGlobal*> persistent_ini_global_variables;
 
 // The scope object is used to declare local variables in a command list. The
 // multiple levels are to isolate variables declared inside if blocks from
@@ -1165,8 +1430,14 @@ enum class ParamOverrideType {
 //	HUD_DEPTH,
 	SHADER_MATRIX_DP4,
 	DIRECT_MODE,
-	POPOUT_CONV_STEP,
-	POPOUT_AC_BIAS_STEP,
+	OSD_DEPTH_BASE,
+	OSD_DEPTH_MIN,
+	OSD_DEPTH_MAX,
+	OSD_POPOUT_BASE,
+	OSD_POPOUT_MIN,
+	OSD_POPOUT_MAX,
+	ACTUAL_POPOUT_BIAS,
+	ACTUAL_CONVERGENCE,
 	/*DM_MIN_CONVERGENCE,
 	DM_MAX_CONVERGENCE_SOFT,
 	DM_MAX_CONVERGENCE_HARD,
@@ -1241,10 +1512,14 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	//{L"hud_depth", ParamOverrideType::HUD_DEPTH},
 	{L"shader_matrix_dp4", ParamOverrideType::SHADER_MATRIX_DP4},
 	{L"direct_mode", ParamOverrideType::DIRECT_MODE},
-	{L"popout_conv_step", ParamOverrideType::POPOUT_CONV_STEP},
-	{L"popout_ac_bias_step", ParamOverrideType::POPOUT_AC_BIAS_STEP},
-	//{L"hud_depth_override", ParamOverrideType::HUD_DEPTH_OVERRIDE},
-
+	{L"osd_depth_base", ParamOverrideType::OSD_DEPTH_BASE},
+	{L"osd_depth_min", ParamOverrideType::OSD_DEPTH_MIN},
+	{L"osd_depth_max", ParamOverrideType::OSD_DEPTH_MAX},
+	{L"osd_popout_base", ParamOverrideType::OSD_POPOUT_BASE},
+	{L"osd_popout_min", ParamOverrideType::OSD_POPOUT_MIN},
+	{L"osd_popout_max", ParamOverrideType::OSD_POPOUT_MAX},
+	{L"actual_popout_bias", ParamOverrideType::ACTUAL_POPOUT_BIAS},
+	{L"actual_convergence", ParamOverrideType::ACTUAL_CONVERGENCE},
 	//{L"dm_min_convergence", ParamOverrideType::DM_MIN_CONVERGENCE },
 	//{L"dm_max_convergence_soft", ParamOverrideType::DM_MAX_CONVERGENCE_SOFT },
 	//{L"dm_max_convergence_hard", ParamOverrideType::DM_MAX_CONVERGENCE_HARD },
@@ -1360,6 +1635,22 @@ public:
 
 	template<class HackerDevice, class HackerContext>
 	void RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state);
+};
+class DynamicKeyAssignment : public CommandListCommand {
+public:
+	std::wstring* key;
+	std::wstring value;
+
+	DynamicKeyAssignment() :
+		key(NULL), 
+		value(L"")
+	{}
+
+	void run(CommandListState<HackerDevice, HackerContext>*) override;
+	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
+
+	template<class HackerDevice, class HackerContext>
+	void RunDynamicKeyAssignment(CommandListState<HackerDevice, HackerContext>* state);
 };
 class StagedResourceEvaluatable : public CommandListEvaluatable
 {
@@ -1684,17 +1975,6 @@ public:
 	void run(CommandListState<HackerDevice, HackerContext>*) override;
 	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
 };
-
-class ShowOverlayStereoParamsCommand : public CommandListCommand {
-public:
-	CommandListExpression expression;
-	ShowOverlayStereoParamsCommand() :
-		expression(CommandListExpression())
-	{}
-	void run(CommandListState<HackerDevice, HackerContext>*) override;
-	void run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*) override;
-};
-
 class OverlayNoticeCommand : public CommandListCommand {
 public:
 	std::wstring notice;
@@ -1750,6 +2030,10 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
+bool ParseCommandListDynamicKeyAssignment(const wchar_t* section,
+	const wchar_t* key, wstring* val, const wstring* raw_line,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace);
 bool ParseCommandListPersistIniGlobal(const wchar_t* section,
 	const wchar_t* key, wstring* val, const wstring* raw_line,
 	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,

@@ -238,6 +238,8 @@ public:
 	virtual ~OverlayIMGUI();
 	void Init(ID3D11Device1 *pOrigDevice, ID3D11DeviceContext1 *pOrigContext);
 
+	bool IMGUIIsInit();
+
 	virtual ImColor logColour(LogColour colour);
 	virtual ImFont* logFont(LogFont font);
 

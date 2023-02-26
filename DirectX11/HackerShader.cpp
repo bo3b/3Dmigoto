@@ -374,6 +374,9 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader* shader, HackerDevi
 			goto out_drop;
 		}
 		pInProcess->emplace_back(shader->mHash);
+		std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+		G->posted_async_regex++;
+		regex_lck.unlock();
 		boost::asio::post(*(get_regex_async_pool()), [shader, pInProcess,  device, pShaderCache]()
 			{
 				bool patch_regex = false;
@@ -474,6 +477,11 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader* shader, HackerDevi
 				if (it != pInProcess->end())
 					pInProcess->erase(it);
 				LeaveCriticalSection(&G->shader_regex_cs);
+				std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+				G->posted_async_regex--;
+				regex_lck.unlock();
+				if (G->posted_async_regex == 0)
+					G->posted_async_regex_cv.notify_all();
 			});
 		goto out_drop;
 	}

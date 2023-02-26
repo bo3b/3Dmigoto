@@ -230,12 +230,12 @@ static void _CreateStereoInfoString(wchar_t* info)
 	bool stereo;
 
 	stereo = G->dm_stereo_enabled;
-	separation = G->dm_separation;
-	convergence = G->dm_convergence;
+	separation = G->dm_actual_separation;
+	convergence = G->dm_actual_convergence;
 
 	if (stereo) {
 		if (G->dm_auto_convergence > 0)
-			swprintf_s(info, maxstring, L"Sep:%.0f  Conv:%.2f  Pop:%.3f", separation, convergence, G->dm_popout_bias);
+			swprintf_s(info, maxstring, L"Sep:%.0f  Conv:%.2f  Pop:%.3f", separation, convergence, G->dm_actual_popout_bias);
 		else
 			swprintf_s(info, maxstring, L"Sep:%.0f  Conv:%.2f", separation, convergence);
 	}
@@ -251,12 +251,12 @@ static void _CreateStereoInfoString(char* info)
 	bool stereo;
 
 	stereo = G->dm_stereo_enabled;
-	separation = G->dm_separation;
-	convergence = G->dm_convergence;
+	separation = G->dm_actual_separation;
+	convergence = G->dm_actual_convergence;
 
 	if (stereo) {
 		if (G->dm_auto_convergence > 0)
-			sprintf_s(info, maxstring, "Sep:%.0f  Conv:%.2f  Pop:%.3f", separation, convergence, G->dm_popout_bias);
+			sprintf_s(info, maxstring, "Sep:%.0f  Conv:%.2f  Pop:%.3f", separation, convergence, G->dm_actual_popout_bias);
 		else
 			sprintf_s(info, maxstring, "Sep:%.0f  Conv:%.2f", separation, convergence);
 	}
@@ -332,7 +332,7 @@ void Overlay::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (!(*G->show_stereo_params->get_pval()) && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -364,7 +364,7 @@ void OverlayIMGUI::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (!G->show_stereo_params && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (!(*G->show_stereo_params->get_pval()) && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -1286,6 +1286,7 @@ OverlayDM<OverlayIMGUITruGame>::OverlayDM(HackerDeviceDirectMode* pDevice, Hacke
 {
 
 }
+static char iniFilename[MAX_PATH];
 OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain)
 	: BaseOverlay(pDevice, pContext, pOrigDevice, pOrigContext, pSwapChain)//, state(_state(pContext->UAVSlotCount))
 	, primaryColour(ImGui::Colors::LimeGreen), scale(0.0f)//, mWindowPadding(FLT_MAX, FLT_MAX)
@@ -1297,6 +1298,12 @@ OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D1
 	// handle by address to ensure we don't get some other d3d11.dll, which
 	// is of particular importance when we are injected into a Windows
 	// Store app and may not even be called that ourselves.
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	{
+		wcstombs(iniFilename, G->BASE_PATH_OVERRIDE, MAX_PATH);
+		strcat(iniFilename, "imgui.ini");
+		ImGui::GetIO().IniFilename = iniFilename;
+	}
 }
 static float IMGUIMargin = 20.0f;
 void OverlayIMGUI::AddText(const ImFont* font, float font_size, const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)
@@ -1371,6 +1378,12 @@ void OverlayIMGUI::CreateDeviceObjects()
 	fontBlob = LockResource(rcData);
 
 	mFontProfiling.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 36.0f * scale, &cfg));
+}
+
+static bool imgui_init = false;
+bool OverlayIMGUI::IMGUIIsInit()
+{
+	return imgui_init;
 }
 
 bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader, char* osdString)
@@ -1537,7 +1550,7 @@ void OverlayIMGUI::LayoutOverlay()
 		textPosition = ImVec2(float(3840 - strSize.x) / 2, float(2160 - strSize.y - 20));
 		DrawOutlinedString(mFont.get(), osdString, textPosition, ImGui::Colors::LimeGreen);
 	}
-	else if (G->show_stereo_params)
+	else if ((*G->show_stereo_params->get_pval()))
 	{
 		if (G->show_fps_monitor)
 			DrawFPS(&y);
@@ -1558,7 +1571,6 @@ void OverlayIMGUI::LayoutOverlay()
 	if (Profiling::mode != Profiling::Mode::NONE)
 		DrawProfiling(&y);
 }
-static bool imgui_init = false;
 OverlayIMGUI::~OverlayIMGUI()
 {
 	if (mFont)
@@ -1572,8 +1584,6 @@ OverlayIMGUI::~OverlayIMGUI()
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
 }
-
-static char iniFilename[MAX_PATH];
 void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
 {
 	if (imgui_init)
@@ -1588,12 +1598,12 @@ void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigC
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
 
-	if (G->BASE_PATH_OVERRIDE[0] != 0)
+	/*if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcstombs(iniFilename, G->BASE_PATH_OVERRIDE, MAX_PATH);
 		strcat(iniFilename, "imgui.ini");
 		io.IniFilename = iniFilename;
-	}
+	}*/
 	//io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	// Initialize Platform + Renderer backends (here: using imgui_impl_win32.cpp + imgui_impl_dx11.cpp)
 	ImGui_ImplWin32_Init(G->hWnd);
@@ -1697,7 +1707,7 @@ void Overlay::__DrawOverlay(void)
 			textPosition = Vector2(float(mOutputDimensions.x - strSize.x) / 2, float(mOutputDimensions.y - strSize.y - 10));
 			DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 		}
-		else if (G->show_stereo_params)
+		else if ((*G->show_stereo_params->get_pval()))
 		{
 			if (G->show_fps_monitor)
 				DrawFPS(&y);
@@ -1853,15 +1863,22 @@ void OverlayDMIMGUITruGame::DrawOverlay()
 HRESULT OverlayDMIMGUITruGame::InitDrawState()
 {
 	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mActualBBWidth, mHackerDeviceDM->GetHackerSwapChain()->mActualBBHeight);
-	mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x * 2, mOutputDimensions.y);
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
-	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x * 2), float(mOutputDimensions.y));
-	mOrigContext->RSSetViewports(1, &openView);
+	if (G->stereo_osd) {
+		mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x * 2, mOutputDimensions.y);
+		mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
+		D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x * 2), float(mOutputDimensions.y));
+		mOrigContext->RSSetViewports(1, &openView);
+	}
+	else
+		mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x, mOutputDimensions.y);
+	
 	return S_OK;
 }
 
 void OverlayDMIMGUITruGame::_DrawOverlay(void)
 {
+	if (imgui_init)
+		wndProcOverlay = this;
 	__DrawOverlay();
 }
 //ImVec2 OverlayDoubleWidthOutputIMGUI::OffsetCoords(ImVec2 pos)

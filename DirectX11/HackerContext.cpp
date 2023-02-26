@@ -2889,7 +2889,9 @@ void HackerContext::_InitIniParams()
 			LogInfo("InitIniParams: Map failed\n");
 		}
 	}
-
+	int allow_sep_changes = G->allow_sep_changes;
+	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::Spatial_Labs)
+		G->allow_sep_changes = 0;
 	// The command list will take care of initialising any non-zero values:
 	RunCommandList(reinterpret_cast<Device*>(mHackerDevice), reinterpret_cast<Context*>(this), &G->constants_command_list, NULL, false);
 	// We don't consider persistent globals set in the [Constants] pre
@@ -2897,9 +2899,12 @@ void HackerContext::_InitIniParams()
 	// command list includes the user config file's [Constants] itself.
 	// We clear only the low bit here, so that this may be overridden if
 	// an invalid value is found that is scheduled to be removed:
-	G->user_config_dirty &= ~1;
+	G->user_config_dirty &= ~(UserConfigDirty::D3DX | UserConfigDirty::TG);
 	RunCommandList(reinterpret_cast<Device*>(mHackerDevice), reinterpret_cast<Context*>(this), &G->post_constants_command_list, NULL, true);
 
+	G->allow_sep_changes = allow_sep_changes;
+	G->dm_prev_convergence = G->dm_actual_convergence;
+	G->dm_prev_final_separation = G->dm_actual_separation * 0.01 * G->dm_eye_separation;
 	// Only want to run [Constants] on initial load and config reload. In
 	// some games we see additional DirectX devices & contexts being
 	// created (e.g. this happens in DOAXVV when displaying any news) and

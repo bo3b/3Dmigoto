@@ -3318,29 +3318,20 @@ void globals_from_profile()
 		update_globals_from_profile_flags();
 		if (G->gDirectMode == DirectMode::Spatial_Labs)
 		{
-			if (G->popout_conv_scale == -1.0f)
-			{
-				int x = 1;
-				while (x < 4)
-				{
-					if (G->dm_convergence / pow(10.0f, x) < 1.0f)
-						break;
-					x++;
-				}
-				if (x < 2)
-					G->popout_conv_scale = 1.0f;
-				else
-					G->popout_conv_scale = pow(10.0f, x);
-			}
-			G->popout_conv_max = G->popout_conv_max * G->popout_conv_scale;
-			G->popout_conv_min = G->popout_conv_min * G->popout_conv_scale;
-
-			G->popout_conv_step = ((G->popout_conv_max - G->popout_conv_min) / 100.0f);
-			G->dm_prev_convergence = G->dm_convergence;
-			G->dm_prev_final_separation = G->dm_separation;
-
-			G->dm_convergence_persisted = G->dm_convergence;
-			G->dm_separation_persisted = G->dm_separation;
+			G->dm_separation = G->osd_depth;
+			G->dm_actual_separation = G->osd_depth;
+			float delta = (G->osd_popout - G->osd_popout_base);
+			G->dm_actual_convergence = G->dm_convergence * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
 		}
+		else {
+			G->dm_actual_separation = G->dm_separation;
+			G->dm_actual_convergence = G->dm_convergence;
+		}
+
+		G->dm_prev_convergence = G->dm_actual_convergence;
+		G->dm_prev_final_separation = G->dm_actual_separation * 0.01 * G->dm_eye_separation;
+
+		G->dm_convergence_persisted = G->dm_convergence;
+		G->dm_separation_persisted = G->dm_separation;
 	}
 }

@@ -81,12 +81,19 @@ public:
 	VKInputButton(const wchar_t *keyName);
 	bool CheckState() override;
 };
+class VKInputButtonDynamic : public VKInputButton {
+public:
+	std::wstring mKey;
+	std::wstring* mKeyPtr;
+	VKInputButtonDynamic(std::wstring* pKey) : VKInputButton(pKey->c_str()), mKey(pKey->c_str()), mKeyPtr(pKey) {};
+	bool CheckState() override;
+};
 
 // -----------------------------------------------------------------------------
 // XInputButton serves much the same purpose as VKInputButton, but implements
 // XInputButton to support xbox controllers
 class XInputButton : public InputButton {
-private:
+protected:
 	int controller;
 	WORD button;
 	BYTE left_trigger;
@@ -98,19 +105,37 @@ public:
 	XInputButton(const wchar_t *keyName);
 	bool CheckState() override;
 };
-
+class XInputButtonDynamic : public XInputButton {
+public:
+	std::wstring mKey;
+	std::wstring* mKeyPtr;
+	XInputButtonDynamic(std::wstring* pKey) : XInputButton(pKey->c_str()), mKey(pKey->c_str()), mKeyPtr(pKey) {};
+	bool CheckState() override;
+};
 // -----------------------------------------------------------------------------
 // InputButtonList allows multiple InputButtons to be combined:
 class InputButtonList : public InputButton {
+protected:
 	vector<InputButton*> buttons;
 	void clear();
+	InputButtonList() {};
 
+	bool ParseKeys(const wchar_t* ptr, bool wndproc_bypass, std::vector<int> &keys, vector<InputButton*> &buttons);
 public:
 	InputButtonList(const wchar_t *keyName, bool wndproc_bypass);
 	~InputButtonList();
 	bool CheckState() override;
 };
-
+class InputButtonListDynamic : public InputButtonList {
+private:
+	std::wstring* mKeyPtr;
+	std::wstring mKey;
+	std::vector<int> keys;
+	bool wndproc_bypass;
+public:
+	InputButtonListDynamic(std::wstring* keyPtr, bool wndproc_bypass);
+	bool CheckState() override;
+};
 
 // -----------------------------------------------------------------------------
 // InputAction combines an InputButton and an InputListener together to create
@@ -168,6 +193,9 @@ public:
 void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
 		int up_delay, bool wndproc_bypass);
+void RegisterDynamicKeyBinding(LPCWSTR iniKey, std::wstring* keyPtr,
+	shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
+	int up_delay, bool wndproc_bypass);
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
 		InputCallback<HackerDevice> down_cb, InputCallback<HackerDevice> up_cb, int auto_repeat,
 		void *private_data);
@@ -175,6 +203,18 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
 	InputCallback<HackerDeviceDirectMode> down_cb, InputCallback<HackerDeviceDirectMode> up_cb, int auto_repeat,
 	void* private_data);
 wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
+extern std::unordered_map<std::wstring, std::wstring> truegame_ini_keys;
+extern std::string osd_cycle_display_mode;
+extern std::string osd_increase_depth;
+extern std::string osd_decrease_depth;
+extern std::string osd_increase_popout;
+extern std::string osd_decrease_popout;
+extern std::string osd_toggle_stereo;
+extern std::string osd_cycle_docking_position;
+extern std::string osd_increase_opacity;
+extern std::string osd_decrease_opacity;
+extern std::unordered_map<std::wstring, std::wstring> dynamic_ini_keys;
+bool truegame_ini_key_binding(std::wstring app, LPCWSTR iniKey);
 
 // Clears all current key bindings in preparation for reloading the config.
 // Note - this is not safe to call from within an input callback!

@@ -5,12 +5,20 @@
 #include <unordered_set>
 #define WM_Geo11Upscaling WM_USER + 101
 extern WNDPROC fOrigWndProc;
+class OverlayDMIMGUITruGame;
+extern OverlayDMIMGUITruGame* wndProcOverlay;
 //LRESULT CALLBACK fPassthroughWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam);
 BOOL WINAPI real_GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect);
 BOOL WINAPI real_GetWindowInfo(_In_ HWND hWnd, _Inout_ PWINDOWINFO pwi);
 BOOL WINAPI real_ClipCursor(const RECT* lpRect);
+BOOL WINAPI real_GetCursorPos(_Out_ LPPOINT lpPoint);
+HCURSOR WINAPI real_SetCursor(_In_opt_ HCURSOR hCursor);
+HCURSOR WINAPI real_GetCursor(void);
+int WINAPI real_ShowCursor(_In_ BOOL bShow);
+BOOL WINAPI real_GetCursorInfo(_Inout_ PCURSORINFO pci);
+void SetCurrentCursor();
 //LONG_PTR WINAPI real_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex);
 //LONG_PTR WINAPI real_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong);
 // These functions will bypass our hooks *if* the option to do so has been enabled:

@@ -5,6 +5,7 @@
 #include "IniHandler.h"
 #include "ThreadPool.h"
 #include "HackerDXGI.h"
+#include "imgui.h"
 //////////////////////////// HARDWARE MOUSE CURSOR SUPPRESSION //////////////////////////
 // To suppress the hardware mouse cursor you would think we just have to call
 // ShowCursor(FALSE) somewhere to decrement the count by one, but doing so from
@@ -218,7 +219,9 @@ static HCURSOR WINAPI Hooked_SetCursor(
 
 	current_cursor = hCursor;
 
-	if (G->hide_cursor)
+	if (G->osd_override_cursor && wndProcOverlay)
+		return trampoline_SetCursor(wndProcOverlay->mOSDCursor);
+	else if (G->hide_cursor)
 		return trampoline_SetCursor(InvisibleCursor());
 	else
 		return trampoline_SetCursor(hCursor);
@@ -226,7 +229,7 @@ static HCURSOR WINAPI Hooked_SetCursor(
 
 static HCURSOR WINAPI Hooked_GetCursor(void)
 {
-	if (G->hide_cursor)
+	if (G->hide_cursor || G->osd_override_cursor)
 		return current_cursor;
 	else
 		return trampoline_GetCursor();
@@ -267,6 +270,14 @@ BOOL WINAPI CursorUpscalingBypass_GetCursorInfo(
 		return HideCursor_GetCursorInfo(pci);
 	}
 	return GetCursorInfo(pci);
+}
+int __stdcall real_ShowCursor(BOOL bShow)
+{
+	return trampoline_ShowCursor(bShow);
+}
+BOOL __stdcall real_GetCursorInfo(PCURSORINFO pci)
+{
+	return trampoline_GetCursorInfo(pci);
 }
 static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 {
@@ -755,6 +766,26 @@ BOOL __stdcall real_ClipCursor(const RECT* lpRect)
 	return trampoline_ClipCursor(lpRect);
 }
 
+BOOL __stdcall real_GetCursorPos(LPPOINT lpPoint)
+{
+	return trampoline_GetCursorPos(lpPoint);
+}
+
+HCURSOR __stdcall real_SetCursor(HCURSOR hCursor)
+{
+	return trampoline_SetCursor(hCursor);
+}
+
+HCURSOR __stdcall real_GetCursor(void)
+{
+	return trampoline_GetCursor();
+}
+
+void SetCurrentCursor()
+{
+	trampoline_SetCursor(current_cursor);
+}
+
 //LONG_PTR __stdcall real_GetWindowLongPtrW(HWND hWnd, int nIndex)
 //{
 //	return trampoline_GetWindowLongPtrW(hWnd, nIndex);
@@ -1145,6 +1176,8 @@ void SetExStyle(DWORD exstyle)
 std::unordered_map<int, std::unordered_set<int>> key_bypass;
 static std::vector<BYTE> lpb;
 static UINT lpbSize = 0;
+OverlayDMIMGUITruGame* wndProcOverlay = nullptr;
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM lparam)
 {
 	LogInfo(" fProxyWndProc message - %i \n", umessage);
@@ -1197,6 +1230,12 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 						return DefWindowProc(hwnd, umessage, wparam, lparam);
 					}
 				}
+			}
+		}
+		if (G->gDirectMode == DirectMode::Spatial_Labs && umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST)
+		{
+			if (wndProcOverlay && G->osd_override_cursor) {
+				return ImGui_ImplWin32_WndProcHandler(hwnd, umessage, wparam, lparam);
 			}
 		}
 	}
@@ -1718,6 +1757,24 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			get_tls()->def_wndproc_called = def_wndproc_called;
 			return res;
 		}
+		if (umessage >= WM_KEYFIRST && umessage <= WM_KEYLAST)
+		{
+			i = key_bypass.find(wparam);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (GetAsyncKeyState(key))
+					{
+						return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
+					}
+				}
+			}
+		}
+		if (G->gDirectMode == DirectMode::Spatial_Labs && umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST)
+		{
+			if (wndProcOverlay && G->osd_override_cursor) {
+				return ImGui_ImplWin32_WndProcHandler(hwnd, umessage, wparam, lparam);
+			}
+		}
 		if (umessage >= WM_MOUSEFIRST && umessage <= WM_MOUSELAST && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 		{
 			POINTS p = MAKEPOINTS(lparam);
@@ -1733,18 +1790,6 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			get_tls()->calling_orig_wndproc = calling_orig_wndproc;
 			get_tls()->def_wndproc_called = def_wndproc_called;
 			return res;
-		}
-		if (umessage >= WM_KEYFIRST && umessage <= WM_KEYLAST)
-		{
-			i = key_bypass.find(wparam);
-			if (i != key_bypass.end()) {
-				for (auto key : i->second) {
-					if (GetAsyncKeyState(key))
-					{
-						return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
-					}
-				}
-			}
 		}
 		upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
 		calling_orig_wndproc = get_tls()->calling_orig_wndproc;
@@ -2195,6 +2240,13 @@ void InstallGetSetWindowLongHooks()
 	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
 	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
 #endif
+
+	if (G->gDirectMode == DirectMode::Spatial_Labs)
+	{
+		fail |= InstallHookLate(hUser32, "SetCursor", (void**)&trampoline_SetCursor, Hooked_SetCursor);
+		fail |= InstallHookLate(hUser32, "GetCursor", (void**)&trampoline_GetCursor, Hooked_GetCursor);
+	}
+
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook get/set window long functions \n");
 		return;

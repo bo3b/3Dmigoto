@@ -4611,14 +4611,27 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 			if (pHackerCommandList->setConv != FLT_MAX || pHackerCommandList->setSep != FLT_MAX)
 			{
 				if (pHackerCommandList->setConv != FLT_MAX) {
+					if (G->gDirectMode == DirectMode::Spatial_Labs) 
+					{
+						float delta = (G->osd_popout - G->osd_popout_base);
+						G->dm_actual_convergence = pHackerCommandList->setConv * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+					}
+					else
+						G->dm_actual_convergence = pHackerCommandList->setConv;
 					G->dm_convergence = pHackerCommandList->setConv;
-					mHackerDeviceDM->mDMMappedConvergence = pHackerCommandList->setConv;
+					mHackerDeviceDM->mDMMappedConvergence = G->dm_actual_convergence;
 				}
 				if (pHackerCommandList->setSep != FLT_MAX) {
+					/*if (G->gDirectMode == DirectMode::Spatial_Labs) {
+						G->separation_step = (pHackerCommandList->setSep / G->osd_depth_base);
+						G->dm_actual_separation = pHackerCommandList->setSep + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+					}
+					else*/
+					G->dm_actual_separation = pHackerCommandList->setSep;
 					G->dm_separation = pHackerCommandList->setSep;
-					G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
+					G->dm_final_separation = G->dm_eye_separation * G->dm_actual_separation * 0.01f;
 					if (G->dm_stereo_enabled)
-						mHackerDeviceDM->mDMMappedSeparation = pHackerCommandList->setSep;
+						mHackerDeviceDM->mDMMappedSeparation = G->dm_actual_separation;
 				}
 				if (G->dm_stereo_enabled)
 				{
@@ -4705,14 +4718,27 @@ void HackerContextDirectMode::_ExecuteCommandList(ID3D11CommandList* pCommandLis
 			if (pHackerCommandList->setConv != FLT_MAX || pHackerCommandList->setSep != FLT_MAX)
 			{
 				if (pHackerCommandList->setConv != FLT_MAX) {
+					if (G->gDirectMode == DirectMode::Spatial_Labs)
+					{
+						float delta = (G->osd_popout - G->osd_popout_base);
+						G->dm_actual_convergence = pHackerCommandList->setConv * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+					}
+					else
+						G->dm_actual_convergence = pHackerCommandList->setConv;
 					G->dm_convergence = pHackerCommandList->setConv;
-					mHackerDeviceDM->mDMMappedConvergence = pHackerCommandList->setConv;
+					mHackerDeviceDM->mDMMappedConvergence = G->dm_actual_convergence;
 				}
 				if (pHackerCommandList->setSep != FLT_MAX) {
+					/*if (G->gDirectMode == DirectMode::Spatial_Labs) {
+						G->separation_step = (pHackerCommandList->setSep / G->osd_depth_base);
+						G->dm_actual_separation = pHackerCommandList->setSep + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+					}
+					else*/
+					G->dm_actual_separation = pHackerCommandList->setSep;
 					G->dm_separation = pHackerCommandList->setSep;
-					G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
+					G->dm_final_separation = G->dm_eye_separation * G->dm_actual_separation * 0.01f;
 					if (G->dm_stereo_enabled)
-						mHackerDeviceDM->mDMMappedSeparation = pHackerCommandList->setSep;
+						mHackerDeviceDM->mDMMappedSeparation = G->dm_actual_separation;
 				}
 				if (G->dm_stereo_enabled)
 				{
@@ -5625,6 +5651,9 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 		}
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);
 		pInProcess->emplace_back(shader->mHash);
+		std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+		G->posted_async_regex++;
+		regex_lck.unlock();
 		boost::asio::post(*(get_regex_async_pool()), [shader, pInProcess,  this, pShaderCache]()
 		{
 				bool patch_regex = false;
@@ -5724,6 +5753,11 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 				if (it != pInProcess->end())
 					pInProcess->erase(it);
 				LeaveCriticalSection(&G->shader_regex_cs);
+				std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+				G->posted_async_regex--;
+				regex_lck.unlock();
+				if (G->posted_async_regex == 0)
+					G->posted_async_regex_cv.notify_all();
 		});
 		goto out_drop;
 	}
@@ -5903,40 +5937,45 @@ void HackerContextDirectMode::SetConvergence(float conv)
 		return;
 	if (mHackerDeviceDM->GetHackerContext() == this)
 	{
+		G->dm_actual_convergence = conv;
+		if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			float delta = (G->osd_popout - G->osd_popout_base);
+			G->dm_actual_convergence = conv * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		}
 		//immediate context
 		G->dm_convergence = conv;
-		mHackerDeviceDM->mDMMappedConvergence = conv;
+		mHackerDeviceDM->mDMMappedConvergence = G->dm_actual_convergence;
 		mHackerDeviceDM->mono_cb_dirty = true;
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w)) {
 			if (mHackerDeviceDM->lastUpdatedBuf == mHackerDeviceDM->buffers_staging)
 				mActualOrigContext1->CopyResource(mHackerDeviceDM->auto_convergence_uav_buf, mHackerDeviceDM->buffers_staging);
-			UpdateConvergenceShader(conv);
+			UpdateConvergenceShader(G->dm_actual_convergence);
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
 		}
 		else {
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
 			
-			float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - G->dm_convergence) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
+			float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - G->dm_actual_convergence) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
 
 			mHackerDeviceDM->leftData.separation = -G->dm_final_separation;
-			mHackerDeviceDM->leftData.convergence = G->dm_convergence;
+			mHackerDeviceDM->leftData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->leftData.hud_offset = -hud_offset;
-			mHackerDeviceDM->leftData.rawSeparation = -G->dm_separation * 0.01;
+			mHackerDeviceDM->leftData.rawSeparation = -G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->rightData.separation = G->dm_final_separation;
-			mHackerDeviceDM->rightData.convergence = G->dm_convergence;
+			mHackerDeviceDM->rightData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->rightData.hud_offset = hud_offset;
-			mHackerDeviceDM->rightData.rawSeparation = G->dm_separation * 0.01;
+			mHackerDeviceDM->rightData.rawSeparation = G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->leftMonoData.separation = -G->dm_final_separation;
-			mHackerDeviceDM->leftMonoData.convergence = G->dm_convergence;
+			mHackerDeviceDM->leftMonoData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->leftMonoData.hud_offset = -hud_offset;
-			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_separation * 0.01;
+			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->rightMonoData.separation = G->dm_final_separation;
-			mHackerDeviceDM->rightMonoData.convergence = G->dm_convergence;
+			mHackerDeviceDM->rightMonoData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->rightMonoData.hud_offset = hud_offset;
-			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_separation * 0.01;
+			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_actual_separation * 0.01;
 
 			stereoParams stagingData[4] = { mHackerDeviceDM->leftData, mHackerDeviceDM->rightData, mHackerDeviceDM->leftMonoData, mHackerDeviceDM->rightMonoData };
 			D3D11_MAPPED_SUBRESOURCE mapping;
@@ -5965,7 +6004,12 @@ void HackerContextDirectMode::SetConvergence(float conv)
 	else {
 		//deferred context
 		setConv = conv;
-		UpdateConvergenceShader(conv);
+		float actualConv = conv;
+		if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			float delta = (G->osd_popout - G->osd_popout_base);
+			actualConv = actualConv * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		}
+		UpdateConvergenceShader(actualConv);
 	}
 }
 void HackerContextDirectMode::SetSeparation(float sep)
@@ -5973,43 +6017,50 @@ void HackerContextDirectMode::SetSeparation(float sep)
 	if (mHackerDeviceDM->GetHackerContext() == this)
 	{
 		//immediate context
-		G->dm_final_separation = G->dm_eye_separation * sep * 0.01f;
+		//float adjSep = max(sep, 0.0f);
+		/*if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			G->separation_step = (adjSep / G->osd_depth_base);
+			G->dm_actual_separation = adjSep + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		}
+		else*/
+		G->dm_actual_separation = sep;
+		G->dm_final_separation = G->dm_eye_separation * G->dm_actual_separation * 0.01f;
 		G->dm_separation = sep;
 		if (!G->dm_stereo_enabled)
 			return;
-		mHackerDeviceDM->mDMMappedSeparation = sep;
+		mHackerDeviceDM->mDMMappedSeparation = G->dm_actual_separation;
 		mHackerDeviceDM->mono_cb_dirty = true;
 		if (G->dm_auto_convergence_uav_buffer_updates && (G->dm_auto_convergence > 0 || G->dm_nearest_w)) 
 		{
 			if (mHackerDeviceDM->lastUpdatedBuf == mHackerDeviceDM->buffers_staging)
 				mActualOrigContext1->CopyResource(mHackerDeviceDM->auto_convergence_uav_buf, mHackerDeviceDM->buffers_staging);
-			UpdateSeparationShader(sep);
+			UpdateSeparationShader(G->dm_actual_separation);
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->auto_convergence_uav_buf;
 		}
 		else
 		{
 			mHackerDeviceDM->lastUpdatedBuf = mHackerDeviceDM->buffers_staging;
-			float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - G->dm_convergence) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
+			float hud_offset = max(min((G->dm_final_separation * (mHackerDeviceDM->nearest_w - G->dm_actual_convergence) / mHackerDeviceDM->nearest_w), G->dm_auto_hud_offset_max), G->dm_auto_hud_offset_min);
 
 			mHackerDeviceDM->leftData.separation = -G->dm_final_separation;
-			mHackerDeviceDM->leftData.convergence = G->dm_convergence;
+			mHackerDeviceDM->leftData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->leftData.hud_offset = -hud_offset;
-			mHackerDeviceDM->leftData.rawSeparation = -G->dm_separation * 0.01;
+			mHackerDeviceDM->leftData.rawSeparation = -G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->rightData.separation = G->dm_final_separation;
-			mHackerDeviceDM->rightData.convergence = G->dm_convergence;
+			mHackerDeviceDM->rightData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->rightData.hud_offset = hud_offset;
-			mHackerDeviceDM->rightData.rawSeparation = G->dm_separation * 0.01;
+			mHackerDeviceDM->rightData.rawSeparation = G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->leftMonoData.separation = -G->dm_final_separation;
-			mHackerDeviceDM->leftMonoData.convergence = G->dm_convergence;
+			mHackerDeviceDM->leftMonoData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->leftMonoData.hud_offset = -hud_offset;
-			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_separation * 0.01;
+			mHackerDeviceDM->leftMonoData.rawSeparation = -G->dm_actual_separation * 0.01;
 
 			mHackerDeviceDM->rightMonoData.separation = G->dm_final_separation;
-			mHackerDeviceDM->rightMonoData.convergence = G->dm_convergence;
+			mHackerDeviceDM->rightMonoData.convergence = G->dm_actual_convergence;
 			mHackerDeviceDM->rightMonoData.hud_offset = hud_offset;
-			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_separation * 0.01;
+			mHackerDeviceDM->rightMonoData.rawSeparation = G->dm_actual_separation * 0.01;
 
 			stereoParams stagingData[4] = { mHackerDeviceDM->leftData, mHackerDeviceDM->rightData, mHackerDeviceDM->leftMonoData, mHackerDeviceDM->rightMonoData };
 			D3D11_MAPPED_SUBRESOURCE mapping;
@@ -6037,6 +6088,12 @@ void HackerContextDirectMode::SetSeparation(float sep)
 	}
 	else {
 		//deferred context
+		//float adjSep = max(sep, 0.0f);
+		//float actualSep = sep;
+		//if (G->gDirectMode == DirectMode::Spatial_Labs) {
+		//	float sepStep = (actualSep / G->osd_depth_base);
+		//	actualSep = actualSep + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		//}
 		setSep = sep;
 		if (G->dm_stereo_enabled)
 			UpdateSeparationShader(sep);

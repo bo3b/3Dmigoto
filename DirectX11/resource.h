@@ -43,13 +43,28 @@
 #define IDB_SPATIALLABSW500             140
 #define IDR_CSO19                       141
 #define IDR_CSO20                       142
+#define IDB_OSDL1                       143
+#define IDB_OSDL2                       144
+#define IDB_OSDL3                       145
+#define IDB_OSDS1                       146
+#define IDB_OSDS2                       147
+#define IDB_OSDS3                       148
+#define IDB_OSDC1                       149
+#define IDB_OSDC2                       150
+#define IDB_OSDC3                       151
+#define IDB_OSDZ1                       152
+#define IDB_OSDZ2                       153
+#define IDB_OSDZ3                       154
+#define IDI_OSDI1                       159
+#define IDR_TEXT8                       160
+#define IDR_TEXT9                       161
 #define SPRITEFONT                      256
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        143
+#define _APS_NEXT_RESOURCE_VALUE        162
 #define _APS_NEXT_COMMAND_VALUE         40001
 #define _APS_NEXT_CONTROL_VALUE         1001
 #define _APS_NEXT_SYMED_VALUE           101

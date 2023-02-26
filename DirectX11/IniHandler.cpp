@@ -30,6 +30,8 @@
 
 #define INI_FILENAME L"d3dx.ini"
 #define INI_FILENAME_DM L"d3dxdm.ini"
+#define INI_FILENAME_TRUEGAME L"truegame.ini"
+#define INI_FILENAME_HOTKEYS L"ShaderFixesDM\\Dependencies\\hotkeys.ini"
 
 // List all the section prefixes which may contain a command list here and
 // whether they are a prefix or an exact match. Listing a section here will not
@@ -84,6 +86,12 @@ static Section RegularSections[] = {
 	{L"Loader", false},
 };
 
+static Section TrueGameSections[] = {
+	{L"Input", false},
+	{L"UI", false},
+	{L"DEPTH", false},
+	{L"IMGUI", false},
+};
 // List of sections that will not trigger a warning if they contain a line
 // without an equals sign. All command lists are also permitted this privilege
 // to allow for cleaner flow control syntax (if/else/endif)
@@ -164,6 +172,8 @@ static const wchar_t* SectionPrefix(const wchar_t *section)
 	ret = SectionPrefixFromList(section, CommandListSections, ARRAYSIZE(CommandListSections));
 	if (!ret)
 		ret = SectionPrefixFromList(section, RegularSections, ARRAYSIZE(RegularSections));
+	if (!ret && G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs)
+		ret = SectionPrefixFromList(section, TrueGameSections, ARRAYSIZE(TrueGameSections));
 	return ret;
 }
 
@@ -363,7 +373,7 @@ static bool get_namespaced_section_path(const wchar_t *section, wstring *ret)
 static void ParseIniSectionLine(wstring *wline, wstring *section,
 		int *warn_duplicates, bool *warn_lines_without_equals,
 		IniSectionVector **section_vector, const wstring *ini_namespace,
-		const wstring *ini_path)
+		const wstring *ini_path, bool checkRegular = true)
 {
 	bool allow_duplicate_sections = false;
 	size_t first, last;
@@ -393,11 +403,11 @@ static void ParseIniSectionLine(wstring *wline, wstring *section,
 		if (get_namespaced_section_name(section, ini_namespace, section)) {
 			namespaced_section = true;
 		} else {
-			allow_duplicate_sections = true;
-			*warn_duplicates = 2;
+				allow_duplicate_sections = true;
+				*warn_duplicates = 2;
 		}
 	}
-
+	
 	// If we find a duplicate section we only parse the first one to match
 	// the behaviour of GetPrivateProfileString. We might actually want to
 	// think about forgetting conforming to the old API as there is some
@@ -439,7 +449,7 @@ static void ParseIniSectionLine(wstring *wline, wstring *section,
 	if (IsCommandListSection(section->c_str())) {
 		if (*warn_duplicates == 1)
 			*warn_duplicates = 0;
-	} else if (!IsRegularSection(section->c_str())) {
+	} else if (checkRegular && !IsRegularSection(section->c_str())) {
 		IniWarning("WARNING: Unknown section in d3dx.ini: [%S]\n", section->c_str());
 	}
 
@@ -628,7 +638,110 @@ static void ParseIniStream(istream *stream, const wstring *_ini_namespace)
 				   &ini_namespace);
 	}
 }
+static void ParseIniStreamTG(istream* stream, const wstring* _ini_namespace, std::vector<char> *pIMGUISection)
+{
+	string aline;
+	wstring wline, section, ini_path;
+	size_t first, last;
+	IniSectionVector* section_vector = NULL;
+	int warn_duplicates = 1;
+	bool warn_lines_without_equals = true;
+	wstring ini_namespace;
+	bool preamble = true;
 
+	// Simplify code further on by translating NULL to "" here:
+	if (_ini_namespace)
+		ini_namespace = *_ini_namespace;
+	else
+		ini_namespace = L"";
+	ini_path = ini_namespace;
+
+	bool imgui = false;
+
+	while (std::getline(*stream, aline)) {
+		if (imgui)
+		{
+			wline = wstring(aline.begin(), aline.end());
+			if (wline[0] == L'[')
+			{
+				last = wline.find(L']');
+				if (last == wline.npos)
+					last = wline.length();
+
+				// Strip whitespace:
+				first = wline.find_first_not_of(L" \t", 1);
+				last = wline.find_last_not_of(L" \t", last - 1);
+				wstring _section = wline.substr(first, last - first + 1);
+				bool newSection = SectionInList(_section.c_str(), TrueGameSections, ARRAYSIZE(TrueGameSections));
+				if (newSection)
+				{
+					imgui = false;
+					preamble = false;
+					ParseIniSectionLine(&wline, &section, &warn_duplicates,
+						&warn_lines_without_equals,
+						&section_vector, &ini_namespace,
+						&ini_path, false);
+					continue;
+				}
+			}
+			std::string ins = aline;
+			ins += "\n";
+			pIMGUISection->insert(pIMGUISection->end(), ins.begin(), ins.end());
+			continue;
+		}
+		// Convert to wstring for compatibility with GetPrivateProfile*
+		// APIs. If we assume the d3dx.ini is always ASCII we could
+		// drop this, but that would require us to change a great many
+		// types throughout 3DMigoto, so leave that for another day.
+		wline = wstring(aline.begin(), aline.end());
+
+		// Strip preceding and trailing whitespace:
+		first = wline.find_first_not_of(L" \t\r\n");
+		last = wline.find_last_not_of(L" \t\r\n");
+
+		if (first == wline.npos)
+			continue;
+
+		wline = wline.substr(first, last - first + 1);
+
+		// Comments are lines that start with a semicolon as the first
+		// non-whitespace character that we want to skip over (note
+		// that a semicolon appearing in the middle of a line is *NOT*
+		// a comment in an ini file. It might be tempting to treat them
+		// as comments since a lot of people do seem to try to do that,
+		// but there may be cases where a semicolon is part of valid
+		// syntax and I am hesitant to change that underlying handling
+		// here, at least not without auditing most of the d3dx.ini
+		// files already in the wild. Let's at least try not to add any
+		// new syntax that includes semicolons anyway!)
+		if (wline[0] == L'#')
+			continue;
+
+		// Section?
+		if (wline[0] == L'[') {
+			preamble = false;
+			ParseIniSectionLine(&wline, &section, &warn_duplicates,
+				&warn_lines_without_equals,
+				&section_vector, &ini_namespace,
+				&ini_path, false);
+			if (section == L"IMGUI")
+			{
+				imgui = true;
+			}
+			continue;
+		}
+
+		if (preamble) {
+			if (!ParseIniPreamble(&wline, &ini_namespace))
+				return;
+			continue;
+		}
+
+		ParseIniKeyValLine(&wline, &section, warn_duplicates,
+			warn_lines_without_equals, section_vector,
+			&ini_namespace);
+	}
+}
 static void ParseIniExcerpt(const char *excerpt)
 {
 	std::istringstream stream(excerpt);
@@ -1024,7 +1137,7 @@ bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def
 
 // For sections that allow the same key to be used multiple times with
 // different values, fills out a vector with all values of the key
-static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key)
+static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key, std::vector<std::wstring*> *dynamic_keys)
 {
 	std::vector<std::wstring> ret;
 	IniSectionVector *sv = NULL;
@@ -1032,8 +1145,27 @@ static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section
 
 	GetIniSection(&sv, section);
 	for (entry = sv->begin(); entry < sv->end(); entry++) {
-		if (!_wcsicmp(key, entry->first.c_str()))
-			ret.push_back(entry->second);
+		if (!_wcsicmp(key, entry->first.c_str())) {
+			std::wstring lowkey = entry->second;
+			std::transform(entry->second.begin(), entry->second.end(), lowkey.begin(), ::towlower);
+			if (dynamic_keys && !_wcsnicmp(lowkey.c_str(), L"dynkey", 6))
+			{
+				std::wstring dynKeyName = std::wstring(&lowkey[6]);
+				if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::Spatial_Labs)
+				{
+					auto it = truegame_ini_keys.find(dynKeyName);
+					if (it != truegame_ini_keys.end()) {
+						dynamic_keys->push_back(&it->second);
+						continue;
+					}
+				}
+				auto it = dynamic_ini_keys.find(dynKeyName);
+				if (it != dynamic_ini_keys.end()) {
+					dynamic_keys->push_back(&it->second);
+				}
+			}else
+				ret.push_back(entry->second);
+		}
 	}
 
 	return ret;
@@ -1141,20 +1273,6 @@ static void GetIniFloatAutoHud(const wchar_t* section, const wchar_t* key, float
 		}
 	//}
 }
-//static void GetIniFloatAutoHudScaled(const wchar_t* section, const wchar_t* key, float def, bool* found, float* global, float* absolute)
-//{
-//	bool _found = false;
-//	bool* pFound = found;
-//	if (!pFound)
-//		pFound = &_found;
-//	*global = GetIniFloat(section, key, def, pFound);
-//	if (*pFound)
-//	{
-//		if (!command_list_globals.emplace(key, std::make_unique<AutoHudScaledVariable>(key, global, absolute, VariableFlags::GLOBAL)).second) {
-//			IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
-//		}
-//	}
-//}
 int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn)
 {
 	wchar_t val[32];
@@ -1179,12 +1297,14 @@ int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, 
 
 	return ret;
 }
-void GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, bool warn = true)
+IniGlobal *GetIniIntGlobal(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global, bool warn = true)
 {
 	*global = GetIniInt(section, key, def, found, warn);
 	if (!command_list_ini_globals.emplace(key, std::make_unique<IniGlobalType<int>>(key, global, VariableFlags::GLOBAL)).second) {
 		IniWarning("WARNING: Failed to insert ini global variable - %S\n", key);
+		return nullptr;
 	}
+	return command_list_ini_globals[key].get();
 }
 static void GetIniIntAutoConv(const wchar_t* section, const wchar_t* key, float def, bool* found, int* global)
 {
@@ -1533,7 +1653,7 @@ static void ParseIncludedIniFiles(std::wstring ini_namespace, wchar_t *migoto_pa
 		_include = L"Include\\" + ini_namespace + L"\\";
 	// Do this before removing [Include] from ini_sections. TODO: Allow
 	// recursively included files to modify the exclude mid-recursion:
-	exclude = globbing_vector_to_regex(GetIniStringMultipleKeys(_include.c_str(), L"exclude_recursive"));
+	exclude = globbing_vector_to_regex(GetIniStringMultipleKeys(_include.c_str(), L"exclude_recursive", nullptr));
 
 	do {
 		// To safely allow included files to include more files, we
@@ -1655,10 +1775,11 @@ static void RegisterPresetKeyBindings()
 		const wchar_t *id = i->first.c_str();
 
 		LogInfo("[%S]\n", id);
-
-		keys = GetIniStringMultipleKeys(id, L"Key");
-		back = GetIniStringMultipleKeys(id, L"Back");
-		if (keys.empty() && back.empty()) {
+		std::vector<std::wstring*> dynamic_keys;
+		std::vector<std::wstring*> dynamic_back;
+		keys = GetIniStringMultipleKeys(id, L"Key", &dynamic_keys);
+		back = GetIniStringMultipleKeys(id, L"Back", &dynamic_back);
+		if (keys.empty() && back.empty() && dynamic_keys.empty() && dynamic_back.empty()) {
 			IniWarning("WARNING: [%S] missing Key=\n", id);
 			continue;
 		}
@@ -1675,7 +1796,10 @@ static void RegisterPresetKeyBindings()
 			preset = cycle_preset;
 			for (wstring key : back)
 				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay, wndproc_bypass);
-		} else {
+			for (wstring* key : dynamic_back)
+				RegisterDynamicKeyBinding(L"Back", key, cycle_back, 0, delay, release_delay, wndproc_bypass);
+		}
+		else {
 			preset = make_shared<KeyOverride>(type);
 		}
 
@@ -1683,9 +1807,32 @@ static void RegisterPresetKeyBindings()
 
 		for (wstring key : keys)
 			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay, wndproc_bypass);
+		for (wstring* key : dynamic_keys)
+			RegisterDynamicKeyBinding(L"Key", key, preset, 0, delay, release_delay, wndproc_bypass);
 	}
 }
+static void RegisterTrueGameIniBindings(std::wstring *ini_namespace)
+{
+	IniSections::iterator lower, upper, i;
+	wchar_t val[MAX_PATH];
 
+	IniSectionVector* sv = NULL;
+	IniSectionVector::iterator entry;
+
+	lower = ini_sections.lower_bound(L"Input");
+	upper = prefix_upper_bound(ini_sections, wstring(L"Input"));
+
+	for (i = lower; i != upper; i++) {
+		const wchar_t* id = i->first.c_str();
+
+		LogInfo("[%S]\n", id);
+
+		GetIniSection(&sv, i->first.c_str());
+		for (entry = sv->begin(); entry < sv->end(); entry++) {
+			truegame_ini_key_binding(entry->first, entry->second.c_str());
+		}
+	}
+}
 static void EnumeratePresetOverrideSections()
 {
 	wstring preset_id;
@@ -2208,6 +2355,9 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 	if (ParseCommandListVariableAssignment(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
 
+	if (ParseCommandListDynamicKeyAssignment(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
+		return true;
+
 	if (ParseCommandListPersistIniGlobal(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
 
@@ -2344,7 +2494,7 @@ static void ParseCommandList(const wchar_t *id,
 				// low bit will be cleared to ensure that loading the user config
 				// itself cannot mark the user config as dirty. Set the second
 				// bit to indicate that it should be updated regardless:
-				G->user_config_dirty |= 2;
+				G->user_config_dirty |= (int)UserConfigDirty::D3DX_CONSTANTS;
 			}
 			// There might be a lot of entries if a large mod was just
 			// uninstalled, so we only show the first bad setting on the
@@ -4397,8 +4547,8 @@ static void ToggleFPS(HackerDevice *device, void *private_data)
 }
 static void ToggleStereoParams(HackerDevice* device, void* private_data)
 {
-	G->show_stereo_params = !G->show_stereo_params;
-	LogInfo("> toggling stereo params - %i \n", G->show_stereo_params);
+	G->show_stereo_params->set_fval(!(*G->show_stereo_params->get_pval()));
+	LogInfo("> toggling stereo params - %i \n", (*G->show_stereo_params->get_pval()));
 }
 static void ForceFullScreen(HackerDevice *device, void *private_data)
 {
@@ -4495,7 +4645,11 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 {
 	wchar_t setting[MAX_PATH];
 	wchar_t iniFileDM[MAX_PATH];
+	wchar_t iniFileTrueGame[MAX_PATH];
+	wchar_t iniFileHotkeys[MAX_PATH];
 	wstring iniOverrideNameSpace;
+	static int show_stereo_params = 0;
+	static int next_osd_dock_position = 0;
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
@@ -4637,12 +4791,17 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		if (G->BASE_PATH_OVERRIDE[0] != 0)
 		{
 			wcscpy_s(iniFileDM, G->BASE_PATH_OVERRIDE);
+			wcscpy_s(iniFileHotkeys, G->BASE_PATH_OVERRIDE);
 		}
 		else {
 			GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
 			wcsrchr(iniFileDM, L'\\')[1] = 0;
+
+			GetModuleFileName(migoto_handle, iniFileHotkeys, MAX_PATH);
+			wcsrchr(iniFileHotkeys, L'\\')[1] = 0;
 		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
+		wcscat(iniFileHotkeys, INI_FILENAME_HOTKEYS);
 
 		if (G->GP.GP && G->GP.GP->d3dxdm() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXDMini.size()))
 		{
@@ -4680,6 +4839,17 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 					ParseIncludedIniFiles(L"DirectMode", migoto_path);
 				}
 			}
+		}
+		DWORD attrib = GetFileAttributes(iniFileHotkeys);
+		if (attrib == INVALID_FILE_ATTRIBUTES)
+		{
+			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(160), L"TEXT");
+			HGLOBAL hMemory = LoadResource(migoto_handle, hResource);
+			DWORD dwSize = SizeofResource(migoto_handle, hResource);
+			LPVOID lpAddress = LockResource(hMemory);
+			istringstream f((const char*)lpAddress);
+			std::wstring hotkeyNamespace = L"ShaderFixesDM\\Dependencies\\hotkeys.ini";
+			ParseIniStream(&f, &hotkeyNamespace);
 		}
 	}
 
@@ -4794,7 +4964,85 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 #else
 	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
 #endif
+	if (G->gDirectMode == DirectMode::Spatial_Labs)
+	{
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(iniFileTrueGame, G->BASE_PATH_OVERRIDE);
+		}
+		else {
+			GetModuleFileName(migoto_handle, iniFileTrueGame, MAX_PATH);
+			wcsrchr(iniFileTrueGame, L'\\')[1] = 0;
+		}
+		wcscat(iniFileTrueGame, INI_FILENAME_TRUEGAME);
+		DWORD attrib = GetFileAttributes(iniFileTrueGame);
+		wstring truegameNameSpace = L"TrueGame";
+		if (attrib == INVALID_FILE_ATTRIBUTES)
+		{
+			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(161), L"TEXT");
+			HGLOBAL hMemory = LoadResource(migoto_handle, hResource);
+			DWORD dwSize = SizeofResource(migoto_handle, hResource);
+			LPVOID lpAddress = LockResource(hMemory);
+			istringstream f((const char*)lpAddress);
+			ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
+			ParseIncludedIniFiles(truegameNameSpace, migoto_path);
+			attrib = 0;
+		}
+		else
+		{
+			//G->truegame_config = iniFileTrueGame;
+			ifstream f(iniFileTrueGame, ios::in, _SH_DENYNO);
+			if (f) {
+				//wstring truegameNameSpace = L"TrueGame";
+				ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
+				ParseIncludedIniFiles(truegameNameSpace, migoto_path);
+			}
+			else
+				attrib = INVALID_FILE_ATTRIBUTES;
+		}
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			G->truegame_config = iniFileTrueGame;
+				RegisterTrueGameIniBindings(&truegameNameSpace);
+				G->osd_dock_position = GetIniEnumClass(L"UI", L"PanelDockPosition", OSDDockPosition::TopLeft, NULL, OSDDockPositionNames);
+				
+				if (!command_list_ini_globals.emplace(L"next_osd_dock_position", std::make_unique<IniGlobalType<int>>(L"next_osd_dock_position", &next_osd_dock_position, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - next_osd_dock_position \n");
+				}
+				G->next_osd_dock_position = command_list_ini_globals[L"next_osd_dock_position"].get();
+				G->next_osd_dock_position->set_fval((float)G->osd_dock_position);
 
+				G->osd_opacity_min = GetIniFloat(L"UI", L"PanelOpacityMin", 0.2f, NULL);
+				G->osd_opacity_max = GetIniFloat(L"UI", L"PanelOpacityMax", 1.0f, NULL);
+				G->osd_opacity = min(max(GetIniFloat(L"UI", L"PanelOpacity", 1.0f, NULL), G->osd_opacity_min), G->osd_opacity_max);
+				G->prev_osd_opacity = G->osd_opacity;
+				if (!command_list_ini_globals.emplace(L"osd_opacity_min", std::make_unique<IniGlobal>(L"osd_opacity_min", &G->osd_opacity_min, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_min \n");
+				}
+				if (!command_list_ini_globals.emplace(L"osd_opacity_max", std::make_unique<IniGlobal>(L"osd_opacity_max", &G->osd_opacity_max, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_max \n");
+				}
+				if (!command_list_ini_globals.emplace(L"osd_opacity", std::make_unique<IniGlobal>(L"osd_opacity", &G->osd_opacity, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity \n");
+				}
+
+				show_stereo_params = (int)GetIniEnumClass(L"UI", L"PanelDisplayMode", OSDDisplayMode::Hidden, NULL, OSDDisplayModeNames);
+
+				G->osd_depth = GetIniFloat(L"DEPTH", L"Depth", -1.0f, NULL);
+				G->osd_popout = GetIniFloat(L"DEPTH", L"Popout", -1.0f, NULL);
+
+				if (!command_list_ini_globals.emplace(L"osd_depth", std::make_unique<DepthIniGlobal>(L"osd_depth", &G->osd_depth, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - osd_depth \n");
+				}
+				if (!command_list_ini_globals.emplace(L"osd_popout", std::make_unique<PopoutIniGlobal>(L"osd_popout", &G->osd_popout, VariableFlags::GLOBAL)).second) {
+					IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
+				}
+
+				G->depth_ini_current = G->osd_depth;
+				G->popout_ini_current = G->osd_popout;
+				command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
+		}
+	}
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
 	G->decompiler_settings.gForceStereo = G->gForceStereo;
 	G->SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
@@ -4824,7 +5072,13 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->all_matrices_from_bytecode = GetIniBool(L"Device", L"all_matrices_from_bytecode", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
-	G->show_stereo_params = GetIniBool(L"Device", L"show_stereo_params", false, NULL);
+	
+	if (G->gForceStereo != 2 || G->gDirectMode != DirectMode::Spatial_Labs)
+		show_stereo_params = GetIniInt(L"Device", L"show_stereo_params", 0, NULL);
+
+	command_list_ini_globals.emplace(L"show_stereo_params", std::make_unique<IniGlobalType<int>>(L"show_stereo_params", &show_stereo_params, VariableFlags::GLOBAL));
+	G->show_stereo_params = command_list_ini_globals[L"show_stereo_params"].get();
+	//GetIniIntGlobal(L"Device", L"show_stereo_params", 0, NULL, &show_stereo_params);
 	G->fps_monitor_interval = (INT64)(GetIniFloat(L"Device", L"fps_monitor_interval", 1.0f, NULL) * 1000000);
 	RegisterIniKeyBinding(L"Device", L"fps_show_hide", ToggleFPS, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"stereo_params_show_hide", ToggleStereoParams, NULL, 0, NULL);
@@ -4852,21 +5106,43 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	//G->gComputeShaderFixCreateParams = GetIniBool(L"Stereo", L"compute_shader_fix_create_params", true, NULL);
 
 	GetIniBoolGlobal(L"Stereo", L"dm_stereo_enabled", true, NULL, &G->dm_stereo_enabled);
-	GetIniFloatGlobal(L"Stereo", L"dm_convergence", 4.0f, NULL, &G->dm_convergence);
-	GetIniFloatGlobal(L"Stereo", L"dm_separation", 15.0f, NULL, &G->dm_separation);
+	G->dm_convergence = GetIniFloat(L"Stereo", L"dm_convergence", 4.0f, NULL);
+	G->dm_separation = GetIniFloat(L"Stereo", L"dm_separation", 30.0f, NULL);
 
-	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_min", -0.05f, NULL, &G->popout_ac_bias_min);
-	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_max", 0.4f, NULL, &G->popout_ac_bias_max);
-	G->popout_ac_bias_step = (G->popout_ac_bias_max - G->popout_ac_bias_min) / 100.0f;
-	GetIniFloatGlobal(L"Stereo", L"popout_conv_min", 0.1f, NULL, &G->popout_conv_min);
-	GetIniFloatGlobal(L"Stereo", L"popout_conv_max", 10.2f, NULL, &G->popout_conv_max);
-	GetIniFloatGlobal(L"Stereo", L"popout_conv_scale", -1.0f, NULL, &G->popout_conv_scale);
+	if (G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs)
+	{
+		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
+		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);
+		GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
+		GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
 
-	GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
+		G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
+		G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
+		G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);
+		G->osd_popout_base = GetIniFloat(L"Stereo", L"osd_popout_base", 100.0f, NULL);
+		G->osd_popout_min = GetIniFloat(L"Stereo", L"osd_popout_min", 50.0f, NULL);
+		G->osd_popout_max = GetIniFloat(L"Stereo", L"osd_popout_max", 150.0f, NULL);
+
+		G->allow_sep_changes = GetIniInt(L"Stereo", L"allow_sep_changes", 2, NULL);
+		
+		G->dm_separation = G->osd_depth;
+		G->dm_actual_separation = G->osd_depth;// G->dm_separation + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
+		float delta = (G->osd_popout - G->osd_popout_base);
+		G->dm_actual_convergence = G->dm_convergence * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+	}
+	else
+	{
+		G->dm_actual_separation = G->dm_separation;
+		G->dm_actual_convergence = G->dm_convergence;
+		G->dm_actual_popout_bias = G->dm_popout_bias;
+	}
+	G->dm_prev_convergence = G->dm_actual_convergence;
+	G->dm_prev_final_separation = G->dm_actual_separation * 0.01 * G->dm_eye_separation;
 
 	G->dm_convergence_persisted = G->dm_convergence;
 	G->dm_separation_persisted = G->dm_separation;
-	G->dm_prev_convergence = G->dm_convergence;
+
 	GetIniIntGlobal(L"Stereo", L"dm_hud_detection", 0, NULL, (int*)&G->dm_hud_detection);
 	GetIniBoolGlobal(L"Stereo", L"dm_hud_detection_disable_scissor", true, NULL, &G->dm_hud_detection_disable_scissor);
 	G->dm_hud_detection_stencil_tex = G->dm_hud_detection > 0;
@@ -4935,7 +5211,11 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	//if (G->dm_max_convergence_hard_absolute_override != -1.0f)
 	//	G->dm_max_convergence_hard = G->dm_max_convergence_hard_absolute_override;
 
-	GetIniFloatAutoConv(L"Stereo", L"dm_popout_bias", 0.05f, NULL, &G->dm_popout_bias);
+	G->dm_popout_bias = GetIniFloat(L"Stereo", L"dm_popout_bias", 0.015f, NULL);
+	
+	if (!command_list_ini_globals.emplace(L"dm_popout_bias", std::make_unique<AutoConvVariable>(L"dm_popout_bias", &G->dm_popout_bias, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - dm_popout_bias \n");
+	}
 
 	GetIniFloatAutoConv(L"Stereo", L"dm_slow_convergence_rate", 1.5f, NULL, &G->dm_slow_convergence_rate);// , & G->dm_slow_convergence_rate_absolute_override);
 	//if (G->dm_slow_convergence_rate_absolute_override != -1.0f)
@@ -5514,8 +5794,11 @@ void SaveConfig()
 	if (WaitForAsyncRegex())
 	{
 		if (have_regex_async_pool())
-			get_regex_async_pool()->wait();
-
+		{
+			std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+			G->posted_async_regex_cv.wait(regex_lck, std::bind(&AsyncRegexFinished));
+			regex_lck.unlock();
+		}
 	}
 
 	SavePersistentSettings();
@@ -5818,65 +6101,217 @@ void SavePersistentSettings()
 
 	if (!G->user_config_dirty)
 		return;
-	G->user_config_dirty = 0;
 
-	// TODO: Ability to update existing file rather than overwriting:
-	//wfopen_ensuring_access(&f, G->user_config.c_str(), L"r+");
-	if (G->GP.GP)
+	if (G->user_config_dirty & (int)UserConfigDirty::D3DX)
 	{
+		// TODO: Ability to update existing file rather than overwriting:
+			//wfopen_ensuring_access(&f, G->user_config.c_str(), L"r+");
+		if (G->GP.GP)
+		{
+			LogInfo("Saving user settings to %S\n", G->user_config.c_str());
+
+			std::stringstream ss("[Constants]\n", ios_base::app | ios_base::out);
+
+			if (G->dm_separation_persist)
+				ss << string_format("pre persist separation = %.9g\n", G->dm_separation_persisted);
+
+			if (G->dm_convergence_persist)
+				ss << string_format("pre persist convergence = %.9g\n", G->dm_convergence_persisted);
+
+			for (auto global : persistent_ini_global_variables)
+				ss << string_format("pre persist %S = %.9g\n", global->name.c_str(), *(global->get_pval()));
+
+			for (auto global : persistent_variables)
+				ss << string_format("%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
+
+			for (auto dynamic : dynamic_ini_keys)
+				ss << string_format("dynkey%S = %S\n", dynamic.first.c_str(), dynamic.second.c_str());
+
+			ss << '\0';
+
+			G->GP.GPUserConfigNew = ss.str();
+			G->GP.GPUserConfigDirty.store(true);
+			goto truegame_ini;
+		}
+
+		wfopen_ensuring_access(&f, G->user_config.c_str(), L"w");
+		if (!f) {
+			LogInfo("Unable to save settings in %S\n", G->user_config.c_str());
+			return;
+		}
+
 		LogInfo("Saving user settings to %S\n", G->user_config.c_str());
 
-		std::stringstream ss("[Constants]\n", ios_base::app | ios_base::out);
+		fputs("; AUTOMATICALLY GENERATED FILE - DO NOT EDIT\n"
+			";\n"
+			"; 3DMigoto will overwrite this file whenever any persistent settings are\n"
+			"; altered by hot key or command list. Tag global variables with the \"persist\"\n"
+			"; keyword to save them in this file. Use the post keyword in the [Constants]\n"
+			"; command list if you need to do any intialisation after this file is loaded.\n"
+			";\n"
+			"[Constants]\n", f);
 
 		if (G->dm_separation_persist)
-			ss << string_format("pre persist separation = %.9g\n", G->dm_separation_persisted);
+			fprintf_s(f, "pre persist separation = %.9g\n", G->dm_separation_persisted);
 
 		if (G->dm_convergence_persist)
-			ss << string_format("pre persist convergence = %.9g\n", G->dm_convergence_persisted);
-
+			fprintf_s(f, "pre persist convergence = %.9g\n", G->dm_convergence_persisted);
+		
 		for (auto global : persistent_ini_global_variables)
-			ss << string_format("pre persist %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
+			fprintf_s(f, "pre persist %S = %.9g\n", global->name.c_str(), *(global->get_pval()));
 
 		for (auto global : persistent_variables)
-			ss << string_format("%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
+			fprintf_s(f, "%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
 
-		ss << '\0';
+		for (auto dynamic : dynamic_ini_keys)
+			fprintf_s(f, "dynkey%S = %S\n", dynamic.first.c_str(), dynamic.second.c_str());
 
-		G->GP.GPUserConfigNew = ss.str();
-		G->GP.GPUserConfigDirty.store(true);
-		return;
+		fclose(f);
 	}
 
-	wfopen_ensuring_access(&f, G->user_config.c_str(), L"w");
-	if (!f) {
-		LogInfo("Unable to save settings in %S\n", G->user_config.c_str());
-		return;
+truegame_ini:
+
+	if (G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs && (G->user_config_dirty & (int)UserConfigDirty::TG))
+	{
+		if (!G->truegame_config.empty())
+		{
+			G->popout_ini_current = G->osd_popout;
+			G->depth_ini_current = G->osd_depth;
+
+			ifstream fs(G->truegame_config.c_str(), ios::in, _SH_DENYNO);
+			if (!fs) {
+				LogInfo("Unable to save settings in %S\n", G->truegame_config.c_str());
+				return;
+			}
+
+			std::vector<char> toSave;
+			string aline;
+			char buffer[MAX_PATH];
+			bool imgui = false;
+			while (std::getline(fs, aline)) {
+				if (imgui)
+				{
+					wstring wline = wstring(aline.begin(), aline.end());
+					size_t first, last;
+					if (wline[0] == L'[')
+					{
+						last = wline.find(L']');
+						if (last == wline.npos)
+							last = wline.length();
+
+						// Strip whitespace:
+						first = wline.find_first_not_of(L" \t", 1);
+						last = wline.find_last_not_of(L" \t", last - 1);
+						wstring _section = wline.substr(first, last - first + 1);
+						bool newSection = SectionInList(_section.c_str(), TrueGameSections, ARRAYSIZE(TrueGameSections));
+						if (newSection)
+						{
+							imgui = false;
+							continue;
+						}
+					}
+					continue;
+				}
+				size_t pos = aline.find("Depth =");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					sprintf_s(buffer, "Depth = %.9g\n", round(G->osd_depth));
+					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
+					continue;
+				}
+				pos = aline.find("Popout =");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					sprintf_s(buffer, "Popout = %.9g\n", round(G->osd_popout));
+					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
+					continue;
+				}
+				pos = aline.find("PanelOpacity =");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					sprintf_s(buffer, "PanelOpacity = %.1g\n", round(G->osd_opacity * 10) / 10);
+					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
+					continue;
+				}
+				pos = aline.find("PanelDockPosition =");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					switch (G->osd_dock_position)
+					{
+					case OSDDockPosition::TopRight:
+						sprintf_s(buffer, "PanelDockPosition = TopRight\n");
+						break;
+					case OSDDockPosition::BottomLeft:
+						sprintf_s(buffer, "PanelDockPosition = BottomLeft\n");
+						break;
+					case OSDDockPosition::BottomRight:
+						sprintf_s(buffer, "PanelDockPosition = BottomRight\n");
+						break;
+					default:
+						sprintf_s(buffer, "PanelDockPosition = TopLeft\n");
+					}
+					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
+					continue;
+				}
+				pos = aline.find("PanelDisplayMode =");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					OSDDisplayMode display_mode = (OSDDisplayMode)(int)(*G->show_stereo_params->get_pval());
+					switch (display_mode)
+					{
+					case OSDDisplayMode::Minimal:
+						sprintf_s(buffer, "PanelDisplayMode = Minimal\n");
+						break;
+					case OSDDisplayMode::Full:
+						sprintf_s(buffer, "PanelDisplayMode = Full\n");
+						break;
+					default:
+						sprintf_s(buffer, "PanelDisplayMode = Hidden\n");
+					}
+					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
+					continue;
+				}
+				pos = aline.find("[IMGUI]");
+				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
+				{
+					toSave.pop_back();
+					imgui = true;
+					continue;
+				}
+				std::string ins = aline;
+				ins += "\n";
+				toSave.insert(toSave.end(), ins.begin(), ins.end());
+			}
+
+			fs.close();
+
+			size_t iniDatSize = 0;
+			const char* iniDat = ImGui::SaveIniSettingsToMemory(&iniDatSize);
+			if (iniDatSize > 0)
+			{
+				G->imgui_config.clear();
+				G->imgui_config.insert(G->imgui_config.begin(), iniDat, iniDat + iniDatSize);
+			}
+			ImGui::GetIO().WantSaveIniSettings = false;
+
+			std::string imguiSection = "\n[IMGUI]\n";
+			toSave.insert(toSave.end(), imguiSection.begin(), imguiSection.end());
+			toSave.insert(toSave.end(), G->imgui_config.begin(), G->imgui_config.end());
+
+			wfopen_ensuring_access(&f, G->truegame_config.c_str(), L"w");
+			if (!f) {
+				LogInfo("Unable to save settings in %S\n", G->truegame_config.c_str());
+				return;
+			}
+
+			LogInfo("Saving user settings to %S\n", G->truegame_config.c_str());
+
+			fwrite(toSave.data(), 1, toSave.size(), f);
+			fclose(f);
+		}
 	}
 
-	LogInfo("Saving user settings to %S\n", G->user_config.c_str());
-
-	fputs("; AUTOMATICALLY GENERATED FILE - DO NOT EDIT\n"
-	      ";\n"
-	      "; 3DMigoto will overwrite this file whenever any persistent settings are\n"
-	      "; altered by hot key or command list. Tag global variables with the \"persist\"\n"
-	      "; keyword to save them in this file. Use the post keyword in the [Constants]\n"
-	      "; command list if you need to do any intialisation after this file is loaded.\n"
-	      ";\n"
-	      "[Constants]\n", f);
-
-	if (G->dm_separation_persist)
-		fprintf_s(f, "pre persist separation = %.9g\n", G->dm_separation_persisted);
-
-	if (G->dm_convergence_persist)
-		fprintf_s(f, "pre persist convergence = %.9g\n", G->dm_convergence_persisted);
-
-	for (auto global : persistent_ini_global_variables)
-		fprintf_s(f, "pre persist %S = %.9g\n", global.name.c_str(), *(global.get_pval()));
-
-	for (auto global : persistent_variables)
-		fprintf_s(f, "%S = %.9g\n", global->name.c_str(), *(global->get_pval()));
-
-	fclose(f);
+	G->user_config_dirty = 0;
 }
 
 static void WipeUserConfig()

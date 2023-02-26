@@ -116,6 +116,8 @@
     <None Include="..\courierbold.spritefont" />
     <None Include="..\couriersmall.spritefont" />
     <None Include="..\D3D9ExDXGISharedSurf\SurfaceQueue.inl" />
+    <None Include="..\Dependencies\ShaderFixesDM\hotkeys.ini" />
+    <None Include="..\Dependencies\truegame.ini" />
     <None Include="d3d11Wrapper.def" />
     <None Include="dm_auto_convergence_auto_hud_uav.cso" />
     <None Include="dm_auto_convergence_max_32_16.cso" />
@@ -759,6 +761,23 @@
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\..\..\Downloads\SpatialLabs_Logo\SpatialLabs Logo-TM_H_W400.png" />
+    <Image Include="..\icon_close%401x.png" />
+    <Image Include="..\icon_close%402x.png" />
+    <Image Include="..\icon_close%403x.png" />
+    <Image Include="..\icon_zoom%401x.png" />
+    <Image Include="..\icon_zoom%402x.png" />
+    <Image Include="..\icon_zoom%403x.png" />
+    <Image Include="..\OSD Large%401.png" />
+    <Image Include="..\OSD Large%401x.png" />
+    <Image Include="..\OSD Large%402x.png" />
+    <Image Include="..\OSD Large%403x.png" />
+    <Image Include="..\OSD Small%401x.png" />
+    <Image Include="..\OSD Small%402x.png" />
+    <Image Include="..\OSD Small%403x.png" />
+    <Image Include="..\OSDCursor.bmp" />
+    <Image Include="..\OSDCursor.ico" />
+    <Image Include="..\OSDCursor.png" />
+    <Image Include="..\OSDCursorIcon.png" />
     <Image Include="..\SpatialLabs Logo-TM_H.png" />
     <Image Include="..\SpatialLabs Logo-TM_H_W400.png" />
     <Image Include="..\SpatialLabs Logo-TM_H_W500.png" />

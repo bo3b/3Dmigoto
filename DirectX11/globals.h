@@ -140,7 +140,14 @@ typedef std::vector<HackerShader*> ShaderReload;
 
 // Key is shader, value is hash key.
 //typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
-
+enum class UserConfigDirty {
+	NONE            = 0,
+	TG				= 0x00000001,
+	D3DX			= 0x00000002,
+	D3DX_CONSTANTS	= 0x00000012,
+	INVALID         = (signed)0xffffffff,
+};
+SENSIBLE_ENUM(UserConfigDirty);
 enum class FrameAnalysisOptions {
 	INVALID         = 0,
 
@@ -389,6 +396,19 @@ enum class GetResolutionFrom {
 	LARGE_2D_DEPTH_STENCIL_IF_SWAP_CHAIN_NATIVE,
 	DEPTH_BUFFER_DETECTION
 };
+enum class OSDDockPosition {
+	INVALID = -1,
+	TopLeft = 0,
+	TopRight = 1,
+	BottomLeft = 2, 
+	BottomRight = 3
+};
+enum class OSDDisplayMode {
+	INVALID = -1,
+	Hidden = 0,
+	Minimal = 1,
+	Full = 2
+};
 static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
 	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
 	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
@@ -398,6 +418,19 @@ static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] =
 	{NULL, GetResolutionFrom::INVALID} // End of list marker
 };
 
+static EnumName_t<const wchar_t*, OSDDockPosition> OSDDockPositionNames[] = {
+	{L"TopLeft", OSDDockPosition::TopLeft},
+	{L"TopRight", OSDDockPosition::TopRight},
+	{L"BottomLeft", OSDDockPosition::BottomLeft},
+	{L"BottomRight", OSDDockPosition::BottomRight},
+	{NULL, OSDDockPosition::INVALID} // End of list marker
+};
+static EnumName_t<const wchar_t*, OSDDisplayMode> OSDDisplayModeNames[] = {
+	{L"Minimal", OSDDisplayMode::Minimal},
+	{L"Hidden", OSDDisplayMode::Hidden},
+	{L"Full", OSDDisplayMode::Full},
+	{NULL, OSDDisplayMode::INVALID} // End of list marker
+};
 struct ResolutionInfo
 {
 	int width, height, lastSeenSwapChainWidth, lastSeenSwapChainHeight;// , lastSeenDSVWidth, lastSeenDSVHeight;
@@ -495,7 +528,20 @@ public:
 	int load_library_redirect;
 
 	std::wstring user_config;
+	std::wstring truegame_config;
 	std::atomic<int> user_config_dirty;
+
+	float osd_opacity;
+	float prev_osd_opacity;
+	float osd_opacity_min;
+	float osd_opacity_max;
+	OSDDockPosition osd_dock_position;
+	IniGlobal* next_osd_dock_position;
+	float osd_depth;
+	float osd_popout;
+
+	float popout_ini_current;
+	float depth_ini_current;
 
 	EnableHooks enable_hooks;
 	
@@ -585,7 +631,11 @@ public:
 	bool all_matrices_from_bytecode;
 	INT64 fps_monitor_interval;
 	bool show_fps_monitor;
-	bool show_stereo_params;
+	IniGlobal* show_stereo_params;
+
+	bool osd_override_cursor;
+	bool osd_override_cursor_enable;
+	bool stereo_osd;
 
 	UINT hunting;
 	bool fix_enabled;
@@ -718,14 +768,20 @@ public:
 	float dm_prev_final_separation;
 	float dm_prev_convergence;
 
-	float popout_conv_step;
-	float popout_conv_min;
-	float popout_conv_max;
-	float popout_conv_scale;
-	float popout_ac_bias_min;
-	float popout_ac_bias_max;
-	float popout_ac_bias_step;
+	float osd_depth_base;
+	float osd_depth_min;
+	float osd_depth_max;
+	float osd_popout_base;
+	float osd_popout_min;
+	float osd_popout_max;
 
+	float popout_conv_step_up_multi;
+	float popout_conv_step_down_multi;
+	float popout_ac_bias_step;
+	int allow_sep_changes;
+
+	std::vector<char> imgui_config;
+	
 	float popout_override;
 	
 	bool dm_stereo_enabled;
@@ -761,6 +817,9 @@ public:
 	bool dm_auto_scissor_rect;
 	//bool dm_auto_scissor_always_defer_create;
 	//bool dm_scale_single_frame;
+	float dm_actual_separation;
+	float dm_actual_convergence;
+	float dm_actual_popout_bias;
 
 	float dm_min_convergence;
 	float dm_max_convergence_soft;
@@ -808,13 +867,17 @@ public:
 	bool encrypt_entire_gp_file;
 
 	bool shared_reload_key;
-
+	
 	std::vector<UINT64> vs_regex_in_process;
 	std::vector<UINT64> ps_regex_in_process;
 	std::vector<UINT64> hs_regex_in_process;
 	std::vector<UINT64> ds_regex_in_process;
 	std::vector<UINT64> gs_regex_in_process;
 	std::vector<UINT64> cs_regex_in_process;
+
+	std::atomic<UINT> posted_async_regex;
+	std::mutex posted_async_regex_mutex;
+	std::condition_variable posted_async_regex_cv;
 
 	std::atomic<UINT> mCreateShaderCount;
 	std::atomic<bool> mShaderOverrideReload;
@@ -1025,7 +1088,7 @@ public:
 		all_matrices_from_bytecode(false),
 		fps_monitor_interval(1),
 		show_fps_monitor(false),
-		show_stereo_params(false),
+		show_stereo_params(nullptr),
 
 		load_library_redirect(2),
 		enable_hooks(EnableHooks::INVALID),
@@ -1042,20 +1105,27 @@ public:
 			debugger_prevent_threading_optimizations(true),
 		//nvusb_ctx(nullptr)
 		dm_stereo_enabled(true),
-		dm_separation(15.0f),
+		dm_separation(30.0f),
 		dm_eye_separation(0.104522616f),
 		dm_final_separation(0.0f),
 		dm_convergence(4.0f),
-		dm_prev_final_separation(15.0f),
+		dm_prev_final_separation(30.0f),
 		dm_prev_convergence(4.0f),
 
-		popout_conv_scale(-1.0f),
-		popout_conv_step(0.2f),
-		popout_conv_min(0.2f),
-		popout_conv_max(20.2f),
-		popout_ac_bias_step(0.01f),
-		popout_ac_bias_min(-0.04f),
-		popout_ac_bias_max(0.06f),
+		dm_actual_separation(30.0f), 
+		dm_actual_convergence(4.0f),
+		dm_actual_popout_bias(0.01f),
+		
+		osd_depth_base(50.0f),
+		osd_popout_base(100.0f),
+		osd_depth_min(0.0f),
+		osd_depth_max(150.0f),
+		osd_popout_min(50.0f),
+		osd_popout_max(150.0f),
+		popout_ac_bias_step(0.001f),
+		allow_sep_changes(2),
+		popout_conv_step_up_multi(1.04f),
+		popout_conv_step_down_multi(0.96f),
 		
 		dm_hud_detection(0),
 		dm_hud_detection_disable_scissor(true),
@@ -1079,7 +1149,7 @@ public:
 		dm_min_convergence(0.1f),
 		dm_max_convergence_soft(11.0f),
 		dm_max_convergence_hard(13.0f),
-		dm_popout_bias(0.01f),
+		dm_popout_bias(0.015f),
 		dm_slow_convergence_rate(1.5f),
 		dm_slow_convergence_threshold_near(0.0f),
 		dm_slow_convergence_threshold_far(0.0f),
@@ -1113,8 +1183,8 @@ public:
 			, shader_regex_thread_pool_num(0)
 			, fake_back_buffer_mode(1)
 			, raster_transform_every_ret(true)
-			, dm_separation_persisted(0.0f)
-			, dm_convergence_persisted(0.0f)
+			, dm_separation_persisted(dm_separation)
+			, dm_convergence_persisted(dm_convergence)
 			, dm_separation_persist(false)
 			, dm_convergence_persist(false)
 			, epic_games_overlay(-1)
@@ -1127,6 +1197,20 @@ public:
 			, saving_config(false)
 			, encrypt_entire_gp_file(false)
 			, shared_reload_key(false)
+			, osd_override_cursor(false)
+			, osd_override_cursor_enable(false)
+			, stereo_osd(false)
+			, osd_opacity(1.0f)
+			, prev_osd_opacity(1.0f)
+			, osd_opacity_min(0.2f)
+			, osd_opacity_max(1.0f)
+			, osd_dock_position(OSDDockPosition::TopLeft)
+			, next_osd_dock_position(0)
+			, osd_depth(-1.0f)
+			, osd_popout(-1.0f)
+			, popout_ini_current(-1.0f)
+			, depth_ini_current(-1.0f)
+			, posted_async_regex(0)
 	{
 		int i;
 
@@ -1258,7 +1342,15 @@ static inline TextureOverrideMap::iterator lookup_textureoverride(uint32_t hash)
 {
 	return Profiling::lookup_map(G->mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
 }
+static bool AsyncRegexFinished()
+{
+	if (G->posted_async_regex == 0)
+	{
+		return true;
+	}
+	return false;
 
+}
 static bool FinishedCreatingShaders()
 {
 	if (G->mCreateShaderCount == 0)

@@ -36,7 +36,7 @@ std::unordered_set<CommandList*> command_lists_profiling;
 std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
-std::vector<PersistentIniGlobal> persistent_ini_global_variables;
+std::vector<PersistentIniGlobal*> persistent_ini_global_variables;
 
 //#define D3D_COMPILE_STANDARD_FILE_INCLUDE ((ID3DInclude*)(UINT_PTR)1)
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
@@ -954,21 +954,6 @@ bail:
 	delete operation;
 	return false;
 }
-static bool ParseShowOverlayStereoParamsCommand(const wchar_t* section,
-	const wchar_t* key, wstring* val,
-	CommandList* explicit_command_list,
-	CommandList* pre_command_list,
-	CommandList* post_command_list, 
-	const wstring* ini_namespace)
-{
-	ShowOverlayStereoParamsCommand* operation = new ShowOverlayStereoParamsCommand();
-	if (operation->expression.parse(val, ini_namespace, pre_command_list->scope))
-		return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
-	goto bail;
-bail:
-	delete operation;
-	return false;
-}
 static bool ParseOverlayNoticeCommand(const wchar_t* section,
 	const wchar_t* key, wstring* val,
 	CommandList* explicit_command_list,
@@ -1193,9 +1178,6 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 
 	if (!wcscmp(key, L"dump"))
 		return ParseFrameAnalysisDump(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
-
-	if (!wcscmp(key, L"show_stereo_params"))
-		return ParseShowOverlayStereoParamsCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"overlay_notice"))
 		return ParseOverlayNoticeCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
@@ -1852,12 +1834,14 @@ float PerDrawSeparationOverrideCommand::get_stereo_value(CommandListState<Hacker
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
 {
-	//G->dm_separation = val;
-	state->mHackerContext->SetSeparation(val);
-	if (persist && G->dm_separation_persisted != val)
+	if (G->allow_sep_changes)
 	{
-		G->user_config_dirty |= 1;
-		G->dm_separation_persisted = val;
+		state->mHackerContext->SetSeparation(val);
+		if (persist && G->dm_separation_persisted != val)
+		{
+			G->user_config_dirty |= (int)UserConfigDirty::D3DX;
+			G->dm_separation_persisted = val;
+		}
 	}
 }
 void PerDrawSeparationOverrideCommand::set_stereo_value(CommandListState<HackerDevice, HackerContext>* state, float val)
@@ -1879,12 +1863,10 @@ float PerDrawConvergenceOverrideCommand::get_stereo_value(CommandListState<Hacke
 }
 void PerDrawConvergenceOverrideCommand::set_stereo_value(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state, float val)
 {
-	//if (G->dm_auto_convergence < 2)
-		//G->dm_convergence = val;
 	state->mHackerContext->SetConvergence(val);
 	if (persist && G->dm_convergence_persisted != val)
 	{
-		G->user_config_dirty |= 1;
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 		G->dm_convergence_persisted = val;
 	}
 }
@@ -4653,10 +4635,22 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		return device->matrix_copied_buffer_dp4;
 	case ParamOverrideType::DIRECT_MODE:
 		return (float)G->gDirectMode;
-	case ParamOverrideType::POPOUT_CONV_STEP:
-		return G->popout_conv_step;
-	case ParamOverrideType::POPOUT_AC_BIAS_STEP:
-		return G->popout_ac_bias_step;
+	case ParamOverrideType::OSD_DEPTH_BASE:
+		return G->osd_depth_base;
+	case ParamOverrideType::OSD_DEPTH_MIN:
+		return G->osd_depth_min;
+	case ParamOverrideType::OSD_DEPTH_MAX:
+		return G->osd_depth_max;
+	case ParamOverrideType::OSD_POPOUT_BASE:
+		return G->osd_popout_base;
+	case ParamOverrideType::OSD_POPOUT_MIN:
+		return G->osd_popout_min;
+	case ParamOverrideType::OSD_POPOUT_MAX:
+		return G->osd_popout_max;
+	case ParamOverrideType::ACTUAL_POPOUT_BIAS:
+		return G->dm_actual_popout_bias;
+	case ParamOverrideType::ACTUAL_CONVERGENCE:
+		return G->dm_actual_convergence;
 		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
 	//	return G->dm_hud_depth_override;
 	/*case ParamOverrideType::DM_MIN_CONVERGENCE:
@@ -5781,8 +5775,8 @@ void VariableAssignment::RunVariableAssignment(CommandListState<HackerDevice, Ha
 
 	COMMAND_LIST_LOG(state, "  = %f\n", *(var->get_pval()));
 
-	if (var->flags & VariableFlags::PERSIST)
-		G->user_config_dirty |= (*(var->get_pval()) != orig);
+	if ((var->flags & VariableFlags::PERSIST) && (*(var->get_pval()) != orig))
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 }
 void VariableAssignment::run(CommandListState<HackerDevice, HackerContext>* state)
 {
@@ -5856,9 +5850,14 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope*
 		//case ParamOverrideType::HUD_DEPTH:
 	case ParamOverrideType::SHADER_MATRIX_DP4:
 	case ParamOverrideType::DIRECT_MODE:
-	case ParamOverrideType::POPOUT_CONV_STEP:
-	case ParamOverrideType::POPOUT_AC_BIAS_STEP:
-		//case ParamOverrideType::HUD_DEPTH_OVERRIDE:
+	case ParamOverrideType::OSD_DEPTH_BASE:
+	case ParamOverrideType::OSD_DEPTH_MIN:
+	case ParamOverrideType::OSD_DEPTH_MAX:
+	case ParamOverrideType::OSD_POPOUT_BASE:
+	case ParamOverrideType::OSD_POPOUT_MIN:
+	case ParamOverrideType::OSD_POPOUT_MAX:
+	case ParamOverrideType::ACTUAL_POPOUT_BIAS:
+	case ParamOverrideType::ACTUAL_CONVERGENCE:
 		return true;
 	}
 	return false;
@@ -5930,9 +5929,9 @@ bool parse_command_list_persistent_ini_global_name(const wstring& name, const ws
 	{
 		for (uint32_t i = 0; i < persistent_ini_global_variables.size(); i++)
 		{
-			if (persistent_ini_global_variables[i].name == name.substr(8, name.size() - 8))
+			if (persistent_ini_global_variables[i]->name == name.substr(8, name.size() - 8))
 			{
-				var = &persistent_ini_global_variables[i];
+				var = persistent_ini_global_variables[i];
 				break;
 			}
 		}
@@ -5948,8 +5947,9 @@ bool parse_command_list_persistent_ini_global_name(const wstring& name, const ws
 				iVar = command_list_ini_globals.find(low_name);
 			if (iVar == command_list_ini_globals.end())
 				return false;
-			persistent_ini_global_variables.emplace_back(PersistentIniGlobal(iVar->second.get()));
-			var = &persistent_ini_global_variables[persistent_ini_global_variables.size() - 1];
+			iVar->second.get()->persist = PersistentIniGlobal(iVar->second.get());
+			var = &iVar->second.get()->persist;// &persistent_ini_global_variables[persistent_ini_global_variables.size() - 1];
+			persistent_ini_global_variables.emplace_back(var);
 		}
 		*target = var;
 		return true;
@@ -6163,6 +6163,38 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 
 	if (!command->expression.parse(val, ini_namespace, command_list->scope))
 		goto bail;
+
+	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+	return true;
+bail:
+	delete command;
+	return false;
+}
+bool ParseCommandListDynamicKeyAssignment(const wchar_t* section,
+	const wchar_t* key, wstring* val, const wstring* raw_line,
+	CommandList* command_list, CommandList* pre_command_list, CommandList* post_command_list,
+	const wstring* ini_namespace)
+{
+	DynamicKeyAssignment* command = NULL;
+	std::wstring* pKey = NULL;
+
+	if (!_wcsnicmp(key, L"dynkey", 6) && wcslen(key) > 6)
+	{
+		std::wstring keyName = key;
+		keyName.erase(0, 6);
+		auto it = dynamic_ini_keys.find(keyName);
+		if (it != dynamic_ini_keys.end())
+			pKey = &it->second;
+		else
+			pKey = &dynamic_ini_keys[keyName];
+	}
+	else
+		return false;
+
+	command = new DynamicKeyAssignment();
+	command->key = pKey;
+	command->value = *val;
 
 	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
@@ -10658,30 +10690,18 @@ bool StagedResourceEvaluatable::optimise(HackerDeviceDirectMode* device, std::sh
 //{
 //	return !G->dm_stereo_enabled;
 //}
-
-void ShowOverlayStereoParamsCommand::run(CommandListState<HackerDevice, HackerContext>*state)
-{
-	float val = expression.evaluate(state);
-	G->show_stereo_params = (bool)val;
-
-}
-void ShowOverlayStereoParamsCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>* state)
-{
-	float val = expression.evaluate(state);
-	G->show_stereo_params = (bool)val;
-}
-void AutoConvVariable::set_fval(float fval)
+void AutoConvVariable::_set_fval(float fval, bool persist)
 {
 	if (fval != *(get_pval()))
 		G->dm_auto_conv_state_dirty = true;
-	IniGlobal::set_fval(fval);
+	IniGlobal::_set_fval(fval, persist);
 }
 
-void AutoHudVariable::set_fval(float fval)
+void AutoHudVariable::_set_fval(float fval, bool persist)
 {
 	if (fval != *(get_pval()))
 		G->dm_auto_conv_state_dirty = true;
-	IniGlobal::set_fval(fval);
+	IniGlobal::_set_fval(fval, persist);
 }
 
 void PersistIniGlobal::run(CommandListState<HackerDevice, HackerContext>*state)
@@ -10709,7 +10729,7 @@ void PersistSeparation::RunPersistSeparation(CommandListState<HackerDevice, Hack
 {
 	if (G->dm_separation_persisted != G->dm_separation)
 	{
-		G->user_config_dirty |= 1;
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 		G->dm_separation_persisted = G->dm_separation;
 	}
 }
@@ -10726,17 +10746,28 @@ void PersistConvergence::RunPersistConvergence(CommandListState<HackerDevice, Ha
 {
 	if (G->dm_convergence_persisted != G->dm_convergence)
 	{
-		G->user_config_dirty |= 1;
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 		G->dm_convergence_persisted = G->dm_convergence;
 	}
 }
 
+void PersistentIniGlobal::_set_fval(float fval, bool persist)
+{
+	pVar->set_fval_persist(fval, persist);
+	if (persist && _fval != fval)
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
+	_fval = fval;
+}
+
 void PersistentIniGlobal::set_fval(float fval)
 {
-	pVar->set_fval(fval);
+	pVar->set_fval_persist(fval, true);
 	if (_fval != fval)
-		G->user_config_dirty |= 1;
+		G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 	_fval = fval;
+}
+PersistentIniGlobal::PersistentIniGlobal(IniGlobal* pVar) : Variable(pVar->name, pVar->flags), _fval(*(pVar->get_pval())), pVar(pVar)
+{
 }
 void OverlayNoticeCommand::run(CommandListState<HackerDevice, HackerContext>*)
 {
@@ -10745,4 +10776,47 @@ void OverlayNoticeCommand::run(CommandListState<HackerDevice, HackerContext>*)
 void OverlayNoticeCommand::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
 {
 	LogOverlayW(LOG_INFO_RELEASE, notice.c_str());
+}
+
+void DynamicKeyAssignment::run(CommandListState<HackerDevice, HackerContext>*state)
+{
+	RunDynamicKeyAssignment(state);
+}
+
+void DynamicKeyAssignment::run(CommandListState<HackerDeviceDirectMode, HackerContextDirectMode>*state)
+{
+	RunDynamicKeyAssignment(state);
+}
+void DepthIniGlobal::_set_fval(float fval, bool persist)
+{
+	IniGlobal::_set_fval(fval, persist);
+	G->dm_separation = fval;
+	G->dm_actual_separation = fval;// G->dm_separation + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+	if (G->depth_ini_current != G->osd_depth)
+		G->user_config_dirty |= (int)(UserConfigDirty::TG);
+}
+void PopoutIniGlobal::_set_fval(float fval, bool persist)
+{
+	IniGlobal::_set_fval(fval, persist);
+	if (G->dm_auto_convergence > 0)
+		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
+	else
+	{
+		float delta = (G->osd_popout - G->osd_popout_base);
+		G->dm_actual_convergence = G->dm_convergence * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+	}
+	if (G->popout_ini_current != G->osd_popout) {
+		G->user_config_dirty |= (int)(UserConfigDirty::TG);
+		G->dm_auto_conv_state_dirty = true;
+	}
+}
+
+void IniGlobal::set_fval_persist(float fval, bool persist)
+{
+	_set_fval(fval, persist);
+}
+template<class HackerDevice, class HackerContext>
+void DynamicKeyAssignment::RunDynamicKeyAssignment(CommandListState<HackerDevice, HackerContext>* state)
+{
+	*key = value;
 }

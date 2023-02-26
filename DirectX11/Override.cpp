@@ -734,7 +734,7 @@ void Override::Activating(HackerDevice* device, bool override_has_deactivate_con
 			if (G->dm_separation_persisted != sep)
 			{
 				G->dm_separation_persisted = sep;
-				G->user_config_dirty |= 1;
+				G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 			}
 		}
 	}
@@ -752,7 +752,7 @@ void Override::Activating(HackerDevice* device, bool override_has_deactivate_con
 				if (G->dm_convergence_persisted != conv)
 				{
 					G->dm_convergence_persisted = conv;
-					G->user_config_dirty |= 1;
+					G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 				}
 			}
 		}
@@ -829,7 +829,7 @@ void Override::Update(HackerDevice* device)
 			if (G->dm_separation_persisted != sep)
 			{
 				G->dm_separation_persisted = sep;
-				G->user_config_dirty |= 1;
+				G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 			}
 		}
 	}
@@ -847,7 +847,7 @@ void Override::Update(HackerDevice* device)
 				if (G->dm_convergence_persisted != conv)
 				{
 					G->dm_convergence_persisted = conv;
-					G->user_config_dirty |= 1;
+					G->user_config_dirty |= (int)UserConfigDirty::D3DX;;
 				}
 			}
 		}
@@ -1222,12 +1222,27 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 	val = _UpdateTransition(&separation, now);
 	if (val != FLT_MAX) {
 		LogInfo(" Transitioning separation to %#.2f\n", val);
-		G->dm_separation = val;
+		//if (G->gDirectMode == DirectMode::Spatial_Labs) {
+		//	G->separation_step = (val / G->osd_depth_base);
+		//	G->dm_actual_separation = val + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		//}
+		//else
+		if (G->allow_sep_changes > 1)
+		{
+			G->dm_actual_separation = val;
+			G->dm_separation = val;
+		}
 	}
 
 	val = _UpdateTransition(&convergence, now);
 	if (val != FLT_MAX) {
 		LogInfo(" Transitioning convergence to %#.2f\n", val);
+		if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			float delta = (G->osd_popout - G->osd_popout_base);
+			G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		}
+		else
+			G->dm_actual_convergence = val;
 		G->dm_convergence = val;
 	}
 
@@ -1254,7 +1269,7 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 			if (*(j->first->get_pval()) != val) {
 				j->first->set_fval(val);
 				if (j->first->flags & VariableFlags::PERSIST)
-					G->user_config_dirty |= 1;
+					G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 			}
 			LogDebugNoNL("%S=%#.2g, ", j->first->name.c_str(), val);
 			if (j->second.time == -1)
@@ -1322,7 +1337,7 @@ void OverrideTransition::UpdateTransitions(HackerDevice *wrapper)
 			if (*(j->first->get_pval()) != val) {
 				j->first->set_fval(val);
 				if (j->first->flags & VariableFlags::PERSIST)
-					G->user_config_dirty |= 1;
+					G->user_config_dirty |= (int)UserConfigDirty::D3DX;
 			}
 			LogDebugNoNL("%S=%#.2g, ", j->first->name.c_str(), val);
 			if (j->second.time == -1)
@@ -1428,7 +1443,16 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 		val = CurrentTransition.separation.target;
 	if (val != FLT_MAX) {
 		LogInfo(" Restoring separation to %#.2f\n", val);
-		G->dm_separation = val;
+		/*if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			G->separation_step = (val / G->osd_depth_base);
+			G->dm_actual_separation = val + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
+		}
+		else*/
+		if (G->allow_sep_changes > 1)
+		{
+			G->dm_actual_separation = val;
+			G->dm_separation = val;
+		}
 	}
 
 	val = convergence.Reset();
@@ -1436,6 +1460,12 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 		val = CurrentTransition.convergence.target;
 	if (val != FLT_MAX) {
 		LogInfo(" Restoring convergence to %#.2f\n", val);
+		if (G->gDirectMode == DirectMode::Spatial_Labs) {
+			float delta = (G->osd_popout - G->osd_popout_base);
+			G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		}
+		else
+			G->dm_actual_convergence = val;
 		G->dm_convergence = val;
 	}
 

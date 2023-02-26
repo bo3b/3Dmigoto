@@ -820,7 +820,7 @@ bail_close_handle:
 HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1, UINT UAVSlotCount) :
 	HackerDevice(pDevice1, pContext1, UAVSlotCount),
 	mHackerSwapChainDM(nullptr),
-	nearest_w(G->dm_convergence),
+	nearest_w(G->dm_actual_convergence),
 	matrix_copied_buffer(nullptr),
 	//last_working_matrix_copied_buffer(nullptr),
 	//last_working_matrix_copied_buffer_uav(nullptr),
@@ -877,11 +877,11 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	mResolveShaderArrayAvg4(nullptr),
 	mSamplePS(nullptr),
 	mDMMappedStereoEnabled(G->dm_stereo_enabled),
-	mDMMappedConvergence(G->dm_convergence),
-	mDMMappedSeparation(G->dm_separation),
+	mDMMappedConvergence(G->dm_actual_convergence),
+	mDMMappedSeparation(G->dm_actual_separation),
 	mDMMappedPrevSeparation(G->dm_prev_final_separation),
 	mDMMappedPrevConvergence(G->dm_prev_convergence),
-	mDMMappedNearestW(G->dm_convergence),
+	mDMMappedNearestW(G->dm_actual_convergence),
 	mDMMappedHudOffset(0.0f),
 	mono_right(nullptr),
 	mono_left(nullptr),
@@ -4562,20 +4562,20 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		//G->dm_eye_separation = 0.104522616f;// (G->SCREEN_WIDTH / x) * 0.0044095478625f;
 		G->dm_eye_separation = 0.104522616f;// *((((float)G->SCREEN_WIDTH / (float)x) / 23.703703703703703703703703703704f) / 2);
 		//G->dm_eye_separation = x / (G->SCREEN_WIDTH * 0.40362078193680112254366079012029);
-		G->dm_final_separation = G->dm_eye_separation * G->dm_separation * 0.01f;
+		G->dm_final_separation = G->dm_eye_separation * G->dm_actual_separation * 0.01f;
 		G->dm_prev_final_separation = G->dm_final_separation;
 		mDMMappedPrevSeparation = G->dm_prev_final_separation;
 
-		LogDebug("dm_convergence - %f \n", G->dm_convergence);
+		LogDebug("dm_convergence - %f \n", G->dm_actual_convergence);
 		LogDebug("dm_eye_separation - %f \n", G->dm_eye_separation);
 		LogDebug("dm_final_separation - %f \n", G->dm_final_separation);
 
 		if (G->dm_game_3dvision_fix)
 		{
 			NvAPIOverride();
-			NvAPI_Stereo_SetSeparation(mStereoHandle, G->dm_separation);
+			NvAPI_Stereo_SetSeparation(mStereoHandle, G->dm_actual_separation);
 			NvAPIOverride();
-			NvAPI_Stereo_SetConvergence(mStereoHandle, G->dm_convergence);
+			NvAPI_Stereo_SetConvergence(mStereoHandle, G->dm_actual_convergence);
 		}
 		D3D11_BUFFER_DESC bufDescCB;
 		bufDescCB.ByteWidth = 48;
@@ -4601,42 +4601,42 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		mDMMappedHudOffset = hud_offset;
 
 		leftData.separation = -G->dm_final_separation;
-		leftData.convergence = G->dm_convergence;
+		leftData.convergence = G->dm_actual_convergence;
 		leftData.eye = 0;
 		leftData.transform = 1.0f;
 		leftData.hud_offset = -hud_offset;
-		leftData.nearest_w = G->dm_convergence;
-		leftData.rawSeparation = -G->dm_separation * 0.01f;
+		leftData.nearest_w = G->dm_actual_convergence;
+		leftData.rawSeparation = -G->dm_actual_separation * 0.01f;
 		leftData.prev_final_separation = -G->dm_prev_final_separation;
 		leftData.prev_convergence = G->dm_prev_convergence;
 
 		rightData.separation = G->dm_final_separation;
-		rightData.convergence = G->dm_convergence;
+		rightData.convergence = G->dm_actual_convergence;
 		rightData.eye = 1;
 		rightData.transform = 1.0f;
 		rightData.hud_offset = hud_offset;
-		rightData.nearest_w = G->dm_convergence;
-		rightData.rawSeparation = G->dm_separation * 0.01f;
+		rightData.nearest_w = G->dm_actual_convergence;
+		rightData.rawSeparation = G->dm_actual_separation * 0.01f;
 		rightData.prev_final_separation = G->dm_prev_final_separation;
 		rightData.prev_convergence = G->dm_prev_convergence;
 
 		leftMonoData.separation = -G->dm_final_separation;
-		leftMonoData.convergence = G->dm_convergence;
+		leftMonoData.convergence = G->dm_actual_convergence;
 		leftMonoData.eye = 0;
 		leftMonoData.transform = 0.0f;
 		leftMonoData.hud_offset = -hud_offset;
-		leftMonoData.nearest_w = G->dm_convergence;
-		leftMonoData.rawSeparation = -G->dm_separation * 0.01f;
+		leftMonoData.nearest_w = G->dm_actual_convergence;
+		leftMonoData.rawSeparation = -G->dm_actual_separation * 0.01f;
 		leftMonoData.prev_final_separation = -G->dm_prev_final_separation;
 		leftMonoData.prev_convergence = G->dm_prev_convergence;
 
 		rightMonoData.separation = G->dm_final_separation;
-		rightMonoData.convergence = G->dm_convergence;
+		rightMonoData.convergence = G->dm_actual_convergence;
 		rightMonoData.eye = 1;
 		rightMonoData.transform = 0.0f;
 		rightMonoData.hud_offset = hud_offset;
-		rightMonoData.nearest_w = G->dm_convergence;
-		rightMonoData.rawSeparation = G->dm_separation * 0.01f;
+		rightMonoData.nearest_w = G->dm_actual_convergence;
+		rightMonoData.rawSeparation = G->dm_actual_separation * 0.01f;
 		rightMonoData.prev_final_separation = G->dm_prev_final_separation;
 		rightMonoData.prev_convergence = G->dm_prev_convergence;
 		
@@ -4759,7 +4759,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 		mono_right_left_cb = DispatchEyeBufferPair{ mono_right_cb, mono_left_cb };
 
 		update_conv_data conv_data;
-		conv_data.convergence = G->dm_convergence;
+		conv_data.convergence = G->dm_actual_convergence;
 
 		D3D11_BUFFER_DESC update_buffer_desc;
 		update_buffer_desc.ByteWidth = 16;
@@ -4782,7 +4782,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 
 		update_sep_data sep_data;
 		sep_data.final_separation = G->dm_final_separation;
-		sep_data.raw_separation = G->dm_separation * 0.01f;
+		sep_data.raw_separation = G->dm_actual_separation * 0.01f;
 		InitData.pSysMem = &sep_data;
 
 		hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_buffer_desc, &InitData,
@@ -4800,7 +4800,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			{
 				update_stereo_data stereo_data;
 				stereo_data.final_separation = G->dm_final_separation;
-				stereo_data.raw_separation = G->dm_separation * 0.01f;
+				stereo_data.raw_separation = G->dm_actual_separation * 0.01f;
 				stereo_data.prev_final_separation = G->dm_prev_final_separation;
 				InitData.pSysMem = &stereo_data;
 
@@ -4818,10 +4818,10 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				update_buffer_desc.ByteWidth = 32;
 				update_stereo_data_nearestw stereo_data_nearestw;
 				stereo_data_nearestw.final_separation = G->dm_final_separation;
-				stereo_data_nearestw.raw_separation = G->dm_separation * 0.01f;
+				stereo_data_nearestw.raw_separation = G->dm_actual_separation * 0.01f;
 				stereo_data_nearestw.prev_final_separation = G->dm_prev_final_separation;
 				stereo_data_nearestw.prev_convergence = G->dm_prev_convergence;
-				stereo_data_nearestw.convergence = G->dm_convergence;
+				stereo_data_nearestw.convergence = G->dm_actual_convergence;
 				InitData.pSysMem = &stereo_data_nearestw;
 
 				hr = GetPassThroughOrigDevice1()->CreateBuffer(&update_buffer_desc, &InitData,
@@ -4935,7 +4935,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				params.depth_buffer_func = D3D11_COMPARISON_LESS;
 				params.final_separation = G->dm_final_separation;
 				params.prev_final_separation = G->dm_prev_final_separation;
-				params.raw_separation = G->dm_separation * 0.01f;
+				params.raw_separation = G->dm_actual_separation * 0.01f;
 			
 				D3D11_BUFFER_DESC auto_convergence_uav_params_desc;
 				auto_convergence_uav_params_desc.ByteWidth = 32;
@@ -4986,7 +4986,7 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 				auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
 				auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
 				auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
-				auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
+				auto_convergence_uav_gpu_data.popout_bias = G->dm_actual_popout_bias;
 				auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
 				auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
 				auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
@@ -5186,13 +5186,15 @@ void HackerDeviceDirectMode::UpdateAutoConvParams()
 	//if (G->dm_anti_judder_threshold_absolute_override != -1.0f)
 	//	G->dm_anti_judder_threshold = G->dm_anti_judder_threshold_absolute_override;
 
+	G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
+
 	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
 	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
 	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
 	auto_convergence_uav_gpu_data.max_convergence_hard = G->dm_max_convergence_hard;
 	auto_convergence_uav_gpu_data.max_convergence_soft = G->dm_max_convergence_soft;
 	auto_convergence_uav_gpu_data.min_convergence = G->dm_min_convergence;
-	auto_convergence_uav_gpu_data.popout_bias = G->dm_popout_bias;
+	auto_convergence_uav_gpu_data.popout_bias = G->dm_actual_popout_bias;
 	auto_convergence_uav_gpu_data.slow_convergence_rate = G->dm_slow_convergence_rate;
 	auto_convergence_uav_gpu_data.slow_convergence_threshold_far = G->dm_slow_convergence_threshold_far;
 	auto_convergence_uav_gpu_data.slow_convergence_threshold_near = G->dm_slow_convergence_threshold_near;
@@ -5597,9 +5599,9 @@ HRESULT HackerDeviceDirectMode::CreateNearestWResources(D3D11_SUBRESOURCE_DATA I
 {
 	nearest_w_uav_cpu params;
 	params.depth_buffer_func = D3D11_COMPARISON_LESS;
-	params.convergence = G->dm_convergence;
+	params.convergence = G->dm_actual_convergence;
 	params.final_separation = G->dm_final_separation;
-	params.raw_separation = G->dm_separation * 0.01f;
+	params.raw_separation = G->dm_actual_separation * 0.01f;
 	params.prev_final_separation = G->dm_prev_final_separation;
 	params.prev_convergence = G->dm_prev_convergence;
 	params.time = ((float)(GetTickCount() - G->ticks_at_launch) / 1000.0f);
@@ -5630,7 +5632,7 @@ HRESULT HackerDeviceDirectMode::CreateNearestWResources(D3D11_SUBRESOURCE_DATA I
 	nearest_w_staging_desc.Usage = D3D11_USAGE_STAGING;
 	nearest_w_staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 
-	float nearest_w = G->dm_convergence;
+	float nearest_w = G->dm_actual_convergence;
 	InitData.pSysMem = &nearest_w;
 
 	hr = GetPassThroughOrigDevice1()->CreateBuffer(&nearest_w_staging_desc, &InitData,
@@ -5653,7 +5655,7 @@ HRESULT HackerDeviceDirectMode::CreateDepthInfoResources(D3D11_SUBRESOURCE_DATA 
 	depth_info_desc.CPUAccessFlags = 0;
 
 	depth_info_output depth_output;
-	depth_output.nearest_w = G->dm_convergence;
+	depth_output.nearest_w = G->dm_actual_convergence;
 	depth_output.scale = 1.0f;
 	depth_output.z = -1.0f;
 	depth_output.near_dist = std::numeric_limits<float>::quiet_NaN();
@@ -6763,6 +6765,9 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, 
 	ID3DBlob* byteCode = nullptr;
 	D3DCreateBlob(byteCodeLength, &byteCode);
 	std::memcpy(byteCode->GetBufferPointer(), pBytecode, byteCodeLength);
+	std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+	G->posted_async_regex++;
+	regex_lck.unlock();
 	boost::asio::post(*(get_regex_async_pool()), [this, hash, shaderType, pInProcess, byteCode, pShaderCache]()
 		{
 			bool patch_regex = false;
@@ -6850,6 +6855,11 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, 
 				pInProcess->erase(it);
 			LeaveCriticalSection(&G->shader_regex_cs);
 			byteCode->Release();
+			std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+			G->posted_async_regex--;
+			regex_lck.unlock();
+			if (G->posted_async_regex == 0)
+				G->posted_async_regex_cv.notify_all();
 		});
 }
 void HackerDeviceDirectMode::ShaderReplacementRegExAsyncCompute(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, std::vector<UINT64>* pInProcess,  Geo11GPShaderCaches* pShaderCache)
@@ -6857,6 +6867,9 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncCompute(const void* pByt
 	ID3DBlob* byteCode = nullptr;
 	D3DCreateBlob(byteCodeLength, &byteCode);
 	std::memcpy(byteCode->GetBufferPointer(), pBytecode, byteCodeLength);
+	std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+	G->posted_async_regex++;
+	regex_lck.unlock();
 	boost::asio::post(*(get_regex_async_pool()), [this, hash, pInProcess,  byteCode, pShaderCache]()
 		{
 			bool patch_regex = false;
@@ -6944,6 +6957,11 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncCompute(const void* pByt
 				pInProcess->erase(it);
 			LeaveCriticalSection(&G->shader_regex_cs);
 			byteCode->Release();
+			std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+			G->posted_async_regex--;
+			regex_lck.unlock();
+			if (G->posted_async_regex == 0)
+				G->posted_async_regex_cv.notify_all();
 		});
 }
 void HackerDeviceDirectMode::ShaderReplacementRegExAsyncRasterizer(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, const wchar_t* shaderType, std::vector<UINT64>* pInProcess,  int maxReg, int vPosReg, bool containsRTArrayIndex, int cbNumber, Geo11GPShaderCaches* pShaderCache)
@@ -6951,6 +6969,9 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncRasterizer(const void* p
 	ID3DBlob* byteCode = nullptr;
 	D3DCreateBlob(byteCodeLength, &byteCode);
 	std::memcpy(byteCode->GetBufferPointer(), pBytecode, byteCodeLength);
+	std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+	G->posted_async_regex++;
+	regex_lck.unlock();
 	boost::asio::post(*(get_regex_async_pool()), [this, hash, shaderType, pInProcess,  byteCode, maxReg, vPosReg, containsRTArrayIndex, cbNumber, pShaderCache]()
 	{
 		bool patch_regex = false;
@@ -7038,6 +7059,11 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncRasterizer(const void* p
 			pInProcess->erase(it);
 		LeaveCriticalSection(&G->shader_regex_cs);
 		byteCode->Release();
+		std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+		G->posted_async_regex--;
+		regex_lck.unlock();
+		if (G->posted_async_regex == 0)
+			G->posted_async_regex_cv.notify_all();
 	});
 }
 static std::size_t autoScissorOutputSigHash(std::vector<output_param> *pOutputSignature, UINT vPosIndex)

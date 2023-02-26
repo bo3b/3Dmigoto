@@ -145,6 +145,8 @@
     <None Include="GameProfileLocalSC.fbs" />
     <None Include="GameProfileLocalSF.fbs" />
     <None Include="GameProfileLocalUC.fbs" />
+    <None Include="..\Dependencies\ShaderFixesDM\hotkeys.ini" />
+    <None Include="..\Dependencies\truegame.ini" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="D3D11Wrapper.h" />
@@ -336,5 +338,22 @@
     <Image Include="..\..\..\Downloads\SpatialLabs_Logo\SpatialLabs Logo-TM_H_W400.png" />
     <Image Include="..\SpatialLabs Logo-TM_H_W400.png" />
     <Image Include="..\SpatialLabs Logo-TM_H_W500.png" />
+    <Image Include="..\OSD Large%401.png" />
+    <Image Include="..\OSD Large%402x.png" />
+    <Image Include="..\OSD Large%403x.png" />
+    <Image Include="..\OSD Small%401x.png" />
+    <Image Include="..\OSD Small%402x.png" />
+    <Image Include="..\OSD Small%403x.png" />
+    <Image Include="..\icon_close%401x.png" />
+    <Image Include="..\icon_close%402x.png" />
+    <Image Include="..\icon_close%403x.png" />
+    <Image Include="..\icon_zoom%401x.png" />
+    <Image Include="..\icon_zoom%402x.png" />
+    <Image Include="..\icon_zoom%403x.png" />
+    <Image Include="..\OSD Large%401x.png" />
+    <Image Include="..\OSDCursor.png" />
+    <Image Include="..\OSDCursor.bmp" />
+    <Image Include="..\OSDCursorIcon.png" />
+    <Image Include="..\OSDCursor.ico" />
   </ItemGroup>
 </Project>
