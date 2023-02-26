@@ -4841,6 +4841,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			}
 		}
 		DWORD attrib = GetFileAttributes(iniFileHotkeys);
+		std::wstring hotkeyNamespace = L"ShaderFixesDM\\Dependencies\\hotkeys.ini";
 		if (attrib == INVALID_FILE_ATTRIBUTES)
 		{
 			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(160), L"TEXT");
@@ -4848,8 +4849,14 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			DWORD dwSize = SizeofResource(migoto_handle, hResource);
 			LPVOID lpAddress = LockResource(hMemory);
 			istringstream f((const char*)lpAddress);
-			std::wstring hotkeyNamespace = L"ShaderFixesDM\\Dependencies\\hotkeys.ini";
 			ParseIniStream(&f, &hotkeyNamespace);
+		}
+		else {
+			ifstream f(iniFileHotkeys, ios::in, _SH_DENYNO);
+			if (f) {
+				ParseIniStream(&f, &hotkeyNamespace);
+				ParseIncludedIniFiles(hotkeyNamespace, migoto_path);
+			}
 		}
 	}
 
@@ -4987,6 +4994,15 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
 			ParseIncludedIniFiles(truegameNameSpace, migoto_path);
 			attrib = 0;
+
+			FILE* fw;
+			wfopen_ensuring_access(&fw, iniFileTrueGame, L"wb");
+			if (fw)
+			{
+				
+				fwrite((char*)lpAddress, 1, dwSize, fw);
+				fclose(fw);
+			}
 		}
 		else
 		{
@@ -6229,7 +6245,7 @@ truegame_ini:
 				pos = aline.find("PanelOpacity =");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
-					sprintf_s(buffer, "PanelOpacity = %.1g\n", round(G->osd_opacity * 10) / 10);
+					sprintf_s(buffer, "PanelOpacity = %.2g\n", round(G->osd_opacity * 100) / 100);
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
