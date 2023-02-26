@@ -1227,7 +1227,7 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 		//	G->dm_actual_separation = val + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
 		//}
 		//else
-		if (G->allow_sep_changes > 1)
+		if (G->allow_sep_changes > 1 && val >= 0)
 		{
 			G->dm_actual_separation = val;
 			G->dm_separation = val;
@@ -1237,13 +1237,16 @@ void OverrideTransition::UpdateTransitions(HackerDeviceDirectMode* wrapper)
 	val = _UpdateTransition(&convergence, now);
 	if (val != FLT_MAX) {
 		LogInfo(" Transitioning convergence to %#.2f\n", val);
-		if (G->gDirectMode == DirectMode::Spatial_Labs) {
-			float delta = (G->osd_popout - G->osd_popout_base);
-			G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		if (val > 0)
+		{
+			if (G->gDirectMode == DirectMode::Spatial_Labs) {
+				float delta = (G->osd_popout - G->osd_popout_base);
+				G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+			}
+			else
+				G->dm_actual_convergence = val;
+			G->dm_convergence = val;
 		}
-		else
-			G->dm_actual_convergence = val;
-		G->dm_convergence = val;
 	}
 
 	if (!params.empty()) {
@@ -1448,7 +1451,7 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 			G->dm_actual_separation = val + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
 		}
 		else*/
-		if (G->allow_sep_changes > 1)
+		if (G->allow_sep_changes > 1 && val >= 0)
 		{
 			G->dm_actual_separation = val;
 			G->dm_separation = val;
@@ -1460,13 +1463,16 @@ void OverrideGlobalSave::Reset(HackerDeviceDirectMode* wrapper)
 		val = CurrentTransition.convergence.target;
 	if (val != FLT_MAX) {
 		LogInfo(" Restoring convergence to %#.2f\n", val);
-		if (G->gDirectMode == DirectMode::Spatial_Labs) {
-			float delta = (G->osd_popout - G->osd_popout_base);
-			G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+		if (val > 0)
+		{
+			if (G->gDirectMode == DirectMode::Spatial_Labs) {
+				float delta = (G->osd_popout - G->osd_popout_base);
+				G->dm_actual_convergence = val * (delta == 0.0f ? 1.0f : (pow((delta > 0 ? G->popout_conv_step_up_multi : G->popout_conv_step_down_multi), abs(delta))));
+			}
+			else
+				G->dm_actual_convergence = val;
+			G->dm_convergence = val;
 		}
-		else
-			G->dm_actual_convergence = val;
-		G->dm_convergence = val;
 	}
 
 	// Make sure any current transition won't continue to change the
