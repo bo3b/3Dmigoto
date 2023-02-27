@@ -6460,7 +6460,11 @@ void _ReloadConfig(HackerDevice *device)
 	if (WaitForAsyncRegex())
 	{
 		if (have_regex_async_pool())
-			get_regex_async_pool()->wait();
+		{
+			std::unique_lock<std::mutex> regex_lck(G->posted_async_regex_mutex);
+			G->posted_async_regex_cv.wait(regex_lck, std::bind(&AsyncRegexFinished));
+			regex_lck.unlock();
+		}
 	}
 	
 	G->gReloadConfigPending = false;
