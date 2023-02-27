@@ -2455,6 +2455,7 @@ void ReloadShaderFixes(HackerDeviceDirectMode* device)
 		if ((*i)->found)
 			continue;
 		ShaderRegexCache regex = ShaderRegexCache::NO_CACHE;
+		bool deferred = false;
 		if (!shader_regex_groups.empty())
 		{
 			EnterCriticalSection(&G->shader_regex_cs);
@@ -2471,41 +2472,44 @@ void ReloadShaderFixes(HackerDeviceDirectMode* device)
 			case 5:
 				regex = (*i)->ShaderReplacementRegExAsync(device);
 				break;
+			default:
+				deferred = true;
 			}
 		}
-		if (regex == ShaderRegexCache::PATCH || !(*i)->mShaderFix)
+		if (deferred || regex == ShaderRegexCache::PATCH || !(*i)->mShaderFix)
 			continue;
 
-		(*i)->RevertShader(device);
+		if ((*i)->RevertShader(device))
+			(*i)->deferred_replacement_candidate = true;
 
-		if (!(*i)->mNonFixedShader)
-			continue;
+		//if (!(*i)->mNonFixedShader)
+		//	continue;
 	
-		replacement = (*i)->mNonFixedShader;
+		//replacement = (*i)->mNonFixedShader;
 
-		if (((*i)->replacement == NULL && (*i)->mOrigShader == replacement)
-			|| replacement == (*i)->replacement) {
-			continue;
-		}
+		//if (((*i)->replacement == NULL && (*i)->mOrigShader == replacement)
+		//	|| replacement == (*i)->replacement) {
+		//	continue;
+		//}
 
-		LogInfo("Reverting %016llx not found in ShaderFixes\n", (*i)->mHash);
+		//LogInfo("Reverting %016llx not found in ShaderFixes\n", (*i)->mHash);
 
-		if ((*i)->replacement) {
-			(*i)->replacement->Release();
-			(*i)->mHackerDevice->migotoResourceCount--;
-		}
+		//if ((*i)->replacement) {
+		//	(*i)->replacement->Release();
+		//	(*i)->mHackerDevice->migotoResourceCount--;
+		//}
 
-		replacement->AddRef();
-		(*i)->replacement = replacement;
-		(*i)->timeStamp = { 0 };
-		(*i)->infoText.clear();
+		//replacement->AddRef();
+		//(*i)->replacement = replacement;
+		//(*i)->timeStamp = { 0 };
+		//(*i)->infoText.clear();
 
-		// Any shaders that we revert become candidates for auto
-		// patching. Elsewhere, when reloading the config we also clear
-		// the processed flag so that any updated patterns in the ini
-		// will be [re]applied:
-		(*i)->mShaderFix = false;
-		(*i)->deferred_replacement_candidate = true;
+		//// Any shaders that we revert become candidates for auto
+		//// patching. Elsewhere, when reloading the config we also clear
+		//// the processed flag so that any updated patterns in the ini
+		//// will be [re]applied:
+		//(*i)->mShaderFix = false;
+		//(*i)->deferred_replacement_candidate = true;
 	}
 	LeaveCriticalSection(&device->mHackerShadersCS);
 	if (success)

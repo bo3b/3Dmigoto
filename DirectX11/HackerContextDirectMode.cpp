@@ -5591,7 +5591,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 	if (!shader->deferred_replacement_candidate || shader->deferred_replacement_processed)
 		goto out_drop;
 
-	if (std::find(pInProcess->begin(), pInProcess->end(), shader->mHash) != pInProcess->end())
+	if (!shader->mShaderRegexReloadPending && std::find(pInProcess->begin(), pInProcess->end(), shader->mHash) != pInProcess->end())
 	{
 		shader->deferred_replacement_async_posted = true;
 		goto out_drop;
@@ -5609,10 +5609,14 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 	case ShaderRegexCache::NO_MATCH:
 		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader->mShaderType.c_str(), shader->mHash);
 		shader->deferred_replacement_processed = true;
+		if (shader->mShaderRegexReloadPending && shader->mShaderFix)
+			shader->RevertShader(mHackerDeviceDM);
 		goto out_drop;
 	case ShaderRegexCache::MATCH:
 		LogInfo("Loaded %S %016I64x command list from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
 		shader->deferred_replacement_processed = true;
+		if (shader->mShaderRegexReloadPending && shader->mShaderFix)
+			shader->RevertShader(mHackerDeviceDM);
 		goto out_drop;
 	case ShaderRegexCache::PATCH:
 		LogInfo("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader->mShaderType.c_str(), shader->mHash);
@@ -5642,7 +5646,16 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 		break;
 	case ShaderRegexCache::NO_CACHE:
 		if (shader->mShaderRegexReloadPending)
+		{
+			if (shader->mShaderFix)
+				shader->RevertShader(mHackerDeviceDM);
 			shader->mShaderRegexReloadPending = false;
+			if (std::find(pInProcess->begin(), pInProcess->end(), shader->mHash) != pInProcess->end())
+			{
+				shader->deferred_replacement_async_posted = true;
+				goto out_drop;
+			}
+		}
 		if (shader->deferred_replacement_async_posted)
 		{
 			LogInfo("Regex async no cache for %S %016I64x...\n", shader->mShaderType.c_str(), shader->mHash);

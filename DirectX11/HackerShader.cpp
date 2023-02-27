@@ -736,6 +736,44 @@ HackerShader::HackerShader(HackerDevice *pHackerDevice, ID3D11DeviceChild *pShad
 
 }
 
+bool HackerShader::RevertShader(HackerDevice* pDevice)
+{
+	if (!mNonFixedShader)
+		return false;
+
+	replacement = mNonFixedShader;
+
+	if ((replacement == NULL && mOrigShader == replacement)
+		|| replacement == replacement) {
+		return false;
+	}
+
+	LogInfo("Reverting %016llx not found in ShaderFixes\n", mHash);
+
+	if (replacement) {
+		replacement->Release();
+		pDevice->migotoResourceCount--;
+	}
+
+	replacement->AddRef();
+	replacement = replacement;
+	timeStamp = { 0 };
+	infoText.clear();
+
+	// Any shaders that we revert become candidates for auto
+	// patching. Elsewhere, when reloading the config we also clear
+	// the processed flag so that any updated patterns in the ini
+	// will be [re]applied:
+	mShaderFix = false;
+
+	return true;
+}
+
+bool HackerShader::RevertShader(HackerDeviceDirectMode* pDevice)
+{
+	return HackerShader::RevertShader((HackerDevice*)pDevice);
+}
+
 bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
 {
 	if (mVPosReg >= 0) {
@@ -930,12 +968,12 @@ ShaderRegexCache HackerVertexShader::ShaderReplacementRegExAsync(HackerDeviceDir
 	return _ShaderReplacementRegEx<ID3D11VertexShader, HackerVertexShader, &ID3D11Device::CreateVertexShader>(this, pDevice, &G->vs_regex_in_process, &G->GP.GPVSShaderCache);
 }
 
-void HackerVertexShader::RevertShader(HackerDevice* pDevice)
+bool HackerVertexShader::RevertShader(HackerDevice* pDevice)
 {
-
+	return HackerShader::RevertShader(pDevice);
 }
 
-void HackerVertexShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerVertexShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -943,7 +981,7 @@ void HackerVertexShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		int maxReg = -1;
@@ -1007,6 +1045,8 @@ void HackerVertexShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	{
 		pDevice->CreateHudVertexShader(mHash, m_matrices, byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), mMaxReg, mContains2DUAV, mVPosReg, maxInputReg, mPosMatrixRelAddress, linkage, &mHudShader, &mHudBytecode);
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 
 //void HackerVertexShader::SetAutoScissorShader(HackerContext* pContext)
@@ -1543,10 +1583,11 @@ ShaderRegexCache HackerPixelShader::ShaderReplacementRegExAsync(HackerDeviceDire
 {
 	return _ShaderReplacementRegEx<ID3D11PixelShader, HackerPixelShader, &ID3D11Device::CreatePixelShader>(this, pDevice, &G->ps_regex_in_process, &G->GP.GPPSShaderCache);
 }
-void HackerPixelShader::RevertShader(HackerDevice* pDevice)
+bool HackerPixelShader::RevertShader(HackerDevice* pDevice)
 {
+	return HackerShader::RevertShader(pDevice);
 }
-void HackerPixelShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerPixelShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -1554,7 +1595,7 @@ void HackerPixelShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		DMShaderReflection(byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), &mBoundTexturesOrig, &mUAVsOrig, &mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
@@ -1567,6 +1608,8 @@ void HackerPixelShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		pDevice->CreateNonFixedPixelShader(mHash, byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), linkage, &mNonFixedShader, mContains2DUAV);
 		HackerShader::mNonFixedShader = mNonFixedShader;
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 void HackerPixelShader::ReleaseResources()
 {
@@ -1803,10 +1846,11 @@ ShaderRegexCache HackerGeometryShader::ShaderReplacementRegExAsync(HackerDeviceD
 {
 	return _ShaderReplacementRegEx<ID3D11GeometryShader, HackerGeometryShader, &ID3D11Device::CreateGeometryShader>(this, pDevice, &G->gs_regex_in_process, &G->GP.GPGSShaderCache);
 }
-void HackerGeometryShader::RevertShader(HackerDevice* pDevice)
+bool HackerGeometryShader::RevertShader(HackerDevice* pDevice)
 {
+	return HackerShader::RevertShader(pDevice);
 }
-void HackerGeometryShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerGeometryShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -1814,7 +1858,7 @@ void HackerGeometryShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		int maxReg = -1;
@@ -1831,6 +1875,8 @@ void HackerGeometryShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		pDevice->CreateNonFixedGeometryShader(mHash, byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), linkage, &mNonFixedShader, mVPosReg, mMaxReg, mContainsRTArrayIndex, mContains2DUAV);
 		HackerShader::mNonFixedShader = mNonFixedShader;
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 void HackerGeometryShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
 {
@@ -2047,10 +2093,11 @@ ShaderRegexCache HackerHullShader::ShaderReplacementRegExAsync(HackerDeviceDirec
 {
 	return _ShaderReplacementRegEx<ID3D11HullShader, HackerHullShader, &ID3D11Device::CreateHullShader>(this, pDevice, &G->hs_regex_in_process, &G->GP.GPHSShaderCache);
 }
-void HackerHullShader::RevertShader(HackerDevice* pDevice)
+bool HackerHullShader::RevertShader(HackerDevice* pDevice)
 {
+	return HackerShader::RevertShader(pDevice);
 }
-void HackerHullShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerHullShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -2058,7 +2105,7 @@ void HackerHullShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		DMShaderReflection(byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), &mBoundTexturesOrig, &mUAVsOrig, &mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
@@ -2071,6 +2118,8 @@ void HackerHullShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		pDevice->CreateNonFixedHullShader(mHash, byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), linkage, &mNonFixedShader, mContains2DUAV);
 		HackerShader::mNonFixedShader = mNonFixedShader;
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 //void HackerHullShader::DeferredSetNonFixedShader(HackerContextDirectMode* pContext)
 //{
@@ -2387,11 +2436,11 @@ ShaderRegexCache HackerDomainShader::ShaderReplacementRegExAsync(HackerDeviceDir
 {
 	return _ShaderReplacementRegEx<ID3D11DomainShader, HackerDomainShader, &ID3D11Device::CreateDomainShader>(this, pDevice, &G->ds_regex_in_process, &G->GP.GPDSShaderCache);
 }
-void HackerDomainShader::RevertShader(HackerDevice* pDevice)
-{
-	
+bool HackerDomainShader::RevertShader(HackerDevice* pDevice)
+{	
+	return HackerShader::RevertShader(pDevice);
 }
-void HackerDomainShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerDomainShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -2399,7 +2448,7 @@ void HackerDomainShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		int maxReg = -1;
@@ -2458,6 +2507,8 @@ void HackerDomainShader::RevertShader(HackerDeviceDirectMode* pDevice)
 			LogInfo("    error creating shader.\n");
 		}
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 void HackerDomainShader::SetPerContextBuffer(HackerContextDirectMode* pContext)
 {
@@ -2849,10 +2900,11 @@ bool HackerComputeShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vect
 
 	return false;
 }
-void HackerComputeShader::RevertShader(HackerDevice* pDevice)
+bool HackerComputeShader::RevertShader(HackerDevice* pDevice)
 {
+	return HackerShader::RevertShader(pDevice);
 }
-void HackerComputeShader::RevertShader(HackerDeviceDirectMode* pDevice)
+bool HackerComputeShader::RevertShader(HackerDeviceDirectMode* pDevice)
 {
 	ID3DBlob* byteCodeBlob = nullptr;
 	if (dm_pre_patched_bytecode)
@@ -2860,7 +2912,7 @@ void HackerComputeShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	else
 		byteCodeBlob = byteCode;
 	if (!byteCodeBlob)
-		return;
+		goto out;
 	if (dm_pre_patched_bytecode)
 	{
 		DMShaderReflection(byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), &mBoundTexturesOrig, &mUAVsOrig, &mContains2DUAV, G->StereoParamsReg, G->IniParamsReg);
@@ -2873,6 +2925,8 @@ void HackerComputeShader::RevertShader(HackerDeviceDirectMode* pDevice)
 		pDevice->CreateNonFixedComputeShader(mHash, byteCodeBlob->GetBufferPointer(), byteCodeBlob->GetBufferSize(), linkage, &mNonFixedShader, mContains2DUAV);
 		HackerShader::mNonFixedShader = mNonFixedShader;
 	}
+out:
+	return HackerShader::RevertShader(pDevice);
 }
 //void HackerComputeShader::SwitchPerEyeBuffer(HackerContext * pContext, ID3D11Buffer * pBuffer)
 //{

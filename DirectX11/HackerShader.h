@@ -111,8 +111,8 @@ public:
 	virtual ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) = 0;
 	virtual ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) = 0;
 
-	virtual void RevertShader(HackerDevice* pDevice) = 0;
-	virtual void RevertShader(HackerDeviceDirectMode* pDevice) = 0;
+	virtual bool RevertShader(HackerDevice* pDevice);
+	virtual bool RevertShader(HackerDeviceDirectMode* pDevice);
 };
 class HackerOutputMergerShader : public HackerShader
 {
@@ -303,8 +303,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerPixelShader : public ID3D11PixelShader, public HackerOutputMergerShader
 {
@@ -401,8 +401,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerGeometryShader : public ID3D11GeometryShader, public HackerRasterizerShader
 {
@@ -490,8 +490,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 
 };
 class HackerHullShader : public ID3D11HullShader, public HackerOutputMergerShader
@@ -594,8 +594,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 };
 class HackerDomainShader : public ID3D11DomainShader, public HackerRasterizerShader
 {
@@ -699,8 +699,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 };
 
 class HackerComputeShader : public ID3D11ComputeShader, public HackerShader
@@ -767,8 +767,8 @@ public:
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
 	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
 
-	void RevertShader(HackerDevice* pDevice) override;
-	void RevertShader(HackerDeviceDirectMode* pDevice) override;
+	bool RevertShader(HackerDevice* pDevice) override;
+	bool RevertShader(HackerDeviceDirectMode* pDevice) override;
 };
 
 
