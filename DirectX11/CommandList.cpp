@@ -6180,7 +6180,7 @@ bool ParseCommandListDynamicKeyAssignment(const wchar_t* section,
 	const wstring* ini_namespace)
 {
 	DynamicKeyAssignment* command = NULL;
-	std::wstring* pKey = NULL;
+	DynamicKey* pKey = NULL;
 
 	if (!_wcsnicmp(key, L"dynkey", 6) && wcslen(key) > 6)
 	{
@@ -10821,5 +10821,5 @@ void IniGlobal::set_fval_persist(float fval, bool persist)
 template<class HackerDevice, class HackerContext>
 void DynamicKeyAssignment::RunDynamicKeyAssignment(CommandListState<HackerDevice, HackerContext>* state)
 {
-	*key = value;
+	key->SetValue(value);
 }

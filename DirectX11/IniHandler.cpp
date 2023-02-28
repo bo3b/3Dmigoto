@@ -1137,7 +1137,7 @@ bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def
 
 // For sections that allow the same key to be used multiple times with
 // different values, fills out a vector with all values of the key
-static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key, std::vector<std::wstring*> *dynamic_keys)
+static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key, std::vector<DynamicKey*> *dynamic_keys)
 {
 	std::vector<std::wstring> ret;
 	IniSectionVector *sv = NULL;
@@ -1155,7 +1155,7 @@ static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section
 				{
 					auto it = truegame_ini_keys.find(dynKeyName);
 					if (it != truegame_ini_keys.end()) {
-						dynamic_keys->push_back(&it->second);
+						ret.push_back(it->second);
 						continue;
 					}
 				}
@@ -1775,8 +1775,8 @@ static void RegisterPresetKeyBindings()
 		const wchar_t *id = i->first.c_str();
 
 		LogInfo("[%S]\n", id);
-		std::vector<std::wstring*> dynamic_keys;
-		std::vector<std::wstring*> dynamic_back;
+		std::vector<DynamicKey*> dynamic_keys;
+		std::vector<DynamicKey*> dynamic_back;
 		keys = GetIniStringMultipleKeys(id, L"Key", &dynamic_keys);
 		back = GetIniStringMultipleKeys(id, L"Back", &dynamic_back);
 		if (keys.empty() && back.empty() && dynamic_keys.empty() && dynamic_back.empty()) {
@@ -1796,8 +1796,8 @@ static void RegisterPresetKeyBindings()
 			preset = cycle_preset;
 			for (wstring key : back)
 				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay, wndproc_bypass);
-			for (wstring* key : dynamic_back)
-				RegisterDynamicKeyBinding(L"Back", key, cycle_back, 0, delay, release_delay, wndproc_bypass);
+			for (DynamicKey* key : dynamic_back)
+				key->SetListener(L"Back", cycle_back, 0, delay, release_delay, wndproc_bypass);
 		}
 		else {
 			preset = make_shared<KeyOverride>(type);
@@ -1807,8 +1807,8 @@ static void RegisterPresetKeyBindings()
 
 		for (wstring key : keys)
 			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay, wndproc_bypass);
-		for (wstring* key : dynamic_keys)
-			RegisterDynamicKeyBinding(L"Key", key, preset, 0, delay, release_delay, wndproc_bypass);
+		for (DynamicKey* key : dynamic_keys)
+			key->SetListener(L"Key", preset, 0, delay, release_delay, wndproc_bypass);
 	}
 }
 static void RegisterTrueGameIniBindings(std::wstring *ini_namespace)
@@ -5019,44 +5019,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		if (attrib != INVALID_FILE_ATTRIBUTES)
 		{
 			G->truegame_config = iniFileTrueGame;
-				RegisterTrueGameIniBindings(&truegameNameSpace);
-				G->osd_dock_position = GetIniEnumClass(L"UI", L"PanelDockPosition", OSDDockPosition::TopLeft, NULL, OSDDockPositionNames);
-				
-				if (!command_list_ini_globals.emplace(L"next_osd_dock_position", std::make_unique<IniGlobalType<int>>(L"next_osd_dock_position", &next_osd_dock_position, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - next_osd_dock_position \n");
-				}
-				G->next_osd_dock_position = command_list_ini_globals[L"next_osd_dock_position"].get();
-				G->next_osd_dock_position->set_fval((float)G->osd_dock_position);
-
-				G->osd_opacity_min = GetIniFloat(L"UI", L"PanelOpacityMin", 0.2f, NULL);
-				G->osd_opacity_max = GetIniFloat(L"UI", L"PanelOpacityMax", 1.0f, NULL);
-				G->osd_opacity = min(max(GetIniFloat(L"UI", L"PanelOpacity", 1.0f, NULL), G->osd_opacity_min), G->osd_opacity_max);
-				G->prev_osd_opacity = G->osd_opacity;
-				if (!command_list_ini_globals.emplace(L"osd_opacity_min", std::make_unique<IniGlobal>(L"osd_opacity_min", &G->osd_opacity_min, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_min \n");
-				}
-				if (!command_list_ini_globals.emplace(L"osd_opacity_max", std::make_unique<IniGlobal>(L"osd_opacity_max", &G->osd_opacity_max, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_max \n");
-				}
-				if (!command_list_ini_globals.emplace(L"osd_opacity", std::make_unique<IniGlobal>(L"osd_opacity", &G->osd_opacity, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - osd_opacity \n");
-				}
-
-				show_stereo_params = (int)GetIniEnumClass(L"UI", L"PanelDisplayMode", OSDDisplayMode::Hidden, NULL, OSDDisplayModeNames);
-
-				G->osd_depth = GetIniFloat(L"DEPTH", L"Depth", -1.0f, NULL);
-				G->osd_popout = GetIniFloat(L"DEPTH", L"Popout", -1.0f, NULL);
-
-				if (!command_list_ini_globals.emplace(L"osd_depth", std::make_unique<DepthIniGlobal>(L"osd_depth", &G->osd_depth, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - osd_depth \n");
-				}
-				if (!command_list_ini_globals.emplace(L"osd_popout", std::make_unique<PopoutIniGlobal>(L"osd_popout", &G->osd_popout, VariableFlags::GLOBAL)).second) {
-					IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
-				}
-
-				G->depth_ini_current = G->osd_depth;
-				G->popout_ini_current = G->osd_popout;
-				command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
+			RegisterTrueGameIniBindings(&truegameNameSpace);
 		}
 	}
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
@@ -5088,7 +5051,45 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->all_matrices_from_bytecode = GetIniBool(L"Device", L"all_matrices_from_bytecode", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
-	
+
+	G->osd_dock_position = GetIniEnumClass(L"UI", L"PanelDockPosition", OSDDockPosition::TopLeft, NULL, OSDDockPositionNames);
+
+	if (!command_list_ini_globals.emplace(L"next_osd_dock_position", std::make_unique<IniGlobalType<int>>(L"next_osd_dock_position", &next_osd_dock_position, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - next_osd_dock_position \n");
+	}
+	G->next_osd_dock_position = command_list_ini_globals[L"next_osd_dock_position"].get();
+	G->next_osd_dock_position->set_fval((float)G->osd_dock_position);
+
+	G->osd_opacity_min = GetIniFloat(L"UI", L"PanelOpacityMin", 0.2f, NULL);
+	G->osd_opacity_max = GetIniFloat(L"UI", L"PanelOpacityMax", 1.0f, NULL);
+	G->osd_opacity = min(max(GetIniFloat(L"UI", L"PanelOpacity", 1.0f, NULL), G->osd_opacity_min), G->osd_opacity_max);
+	G->prev_osd_opacity = G->osd_opacity;
+	if (!command_list_ini_globals.emplace(L"osd_opacity_min", std::make_unique<IniGlobal>(L"osd_opacity_min", &G->osd_opacity_min, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_min \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_opacity_max", std::make_unique<IniGlobal>(L"osd_opacity_max", &G->osd_opacity_max, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_max \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_opacity", std::make_unique<IniGlobal>(L"osd_opacity", &G->osd_opacity, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity \n");
+	}
+
+	show_stereo_params = (int)GetIniEnumClass(L"UI", L"PanelDisplayMode", OSDDisplayMode::Hidden, NULL, OSDDisplayModeNames);
+
+	G->osd_depth = GetIniFloat(L"DEPTH", L"Depth", -1.0f, NULL);
+	G->osd_popout = GetIniFloat(L"DEPTH", L"Popout", -1.0f, NULL);
+
+	if (!command_list_ini_globals.emplace(L"osd_depth", std::make_unique<DepthIniGlobal>(L"osd_depth", &G->osd_depth, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_depth \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_popout", std::make_unique<PopoutIniGlobal>(L"osd_popout", &G->osd_popout, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
+	}
+
+	G->depth_ini_current = G->osd_depth;
+	G->popout_ini_current = G->osd_popout;
+	command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
+
 	if (G->gForceStereo != 2 || G->gDirectMode != DirectMode::Spatial_Labs)
 		show_stereo_params = GetIniInt(L"Device", L"show_stereo_params", 0, NULL);
 
@@ -5199,22 +5200,23 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		IniWarning("WARNING: Failed to insert ini global variable - dm_popout_bias \n");
 	}
 
+	GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
+	GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);
+	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
+	GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
+
+	G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
+	G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
+	G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);
+	G->osd_popout_base = GetIniFloat(L"Stereo", L"osd_popout_base", 100.0f, NULL);
+	G->osd_popout_min = GetIniFloat(L"Stereo", L"osd_popout_min", 50.0f, NULL);
+	G->osd_popout_max = GetIniFloat(L"Stereo", L"osd_popout_max", 150.0f, NULL);
+
+	G->allow_sep_changes = GetIniInt(L"Stereo", L"allow_sep_changes", 2, NULL);
+
 	if (G->gForceStereo == 2 && G->gDirectMode == Spatial_Labs)
 	{
-		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
-		GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);
-		GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
-		GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
-
-		G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
-		G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
-		G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);
-		G->osd_popout_base = GetIniFloat(L"Stereo", L"osd_popout_base", 100.0f, NULL);
-		G->osd_popout_min = GetIniFloat(L"Stereo", L"osd_popout_min", 50.0f, NULL);
-		G->osd_popout_max = GetIniFloat(L"Stereo", L"osd_popout_max", 150.0f, NULL);
-
-		G->allow_sep_changes = GetIniInt(L"Stereo", L"allow_sep_changes", 2, NULL);
-
+		
 		G->dm_separation = G->osd_depth;
 		G->dm_actual_separation = G->osd_depth;// G->dm_separation + ((G->osd_depth - G->osd_depth_base) * G->separation_step);
 		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);

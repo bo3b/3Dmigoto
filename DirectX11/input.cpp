@@ -979,7 +979,59 @@ std::string osd_toggle_stereo = "Ctrl + T";
 std::string osd_cycle_docking_position = "Ctrl + F7";
 std::string osd_increase_opacity = "Ctrl + F2";
 std::string osd_decrease_opacity = "Ctrl + F1";
-std::unordered_map<std::wstring, std::wstring> dynamic_ini_keys;
+std::unordered_map<std::wstring, DynamicKey> dynamic_ini_keys;
+void DynamicKey::SetValue(std::wstring value)
+{
+	if (value != L"" && mValue != value && mListener && mIniKey != L"")
+	{
+		if (!mInputAction)
+		{
+			int preSize = actions.size();
+			RegisterKeyBinding(mIniKey, value.c_str(), mListener, mAuto_repeat, mDown_delay, mUp_delay, mWndproc_bypass);
+			if (preSize + 1 == actions.size()) {
+				mInputAction = *(actions.rbegin());
+				mValue = value;
+			}
+		}
+		else {
+			InputButton* newButton = nullptr;
+			try {
+				newButton = new VKInputButton(value.c_str());
+			}
+			catch (KeyParseError) {
+				try {
+					newButton = new XInputButton(value.c_str());
+				}
+				catch (KeyParseError) {
+					try {
+						newButton = new InputButtonList(value.c_str(), mWndproc_bypass);
+					}
+					catch (KeyParseError) {
+						LogOverlayW(LOG_WARNING, L"WARNING: UNABLE TO PARSE KEY BINDING %s=%s\n",
+							mIniKey, value.c_str());
+						return;
+					}
+				}
+			}
+			if (newButton)
+			{
+				if (mInputAction->button)
+					delete mInputAction->button;
+				mInputAction->button = newButton;
+				mValue = value;
+			}
+		}
+	} 
+}
+void DynamicKey::SetListener(LPCWSTR iniKey, std::shared_ptr<InputListener> listener, int auto_repeat, int down_delay, int up_delay, bool wndproc_bypass)
+{
+	mIniKey = iniKey;
+	mListener = listener;
+	mDown_delay = down_delay;
+	mUp_delay = up_delay;
+	mAuto_repeat = auto_repeat;
+	mWndproc_bypass = wndproc_bypass;
+};
 bool truegame_ini_key_binding(std::wstring app, LPCWSTR iniKey)
 {
 	wstring tgkey;

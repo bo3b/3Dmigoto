@@ -1638,9 +1638,10 @@ public:
 	template<class HackerDevice, class HackerContext>
 	void RunVariableAssignment(CommandListState<HackerDevice, HackerContext>* state);
 };
+struct DynamicKey;
 class DynamicKeyAssignment : public CommandListCommand {
 public:
-	std::wstring* key;
+	DynamicKey* key;
 	std::wstring value;
 
 	DynamicKeyAssignment() :

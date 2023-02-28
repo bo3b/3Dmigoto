@@ -213,7 +213,28 @@ extern std::string osd_toggle_stereo;
 extern std::string osd_cycle_docking_position;
 extern std::string osd_increase_opacity;
 extern std::string osd_decrease_opacity;
-extern std::unordered_map<std::wstring, std::wstring> dynamic_ini_keys;
+struct DynamicKey
+{
+private:
+	std::wstring mValue;
+	std::shared_ptr<InputListener> mListener;
+	InputAction* mInputAction;
+	bool mWndproc_bypass;
+	LPCWSTR mIniKey;
+	int mAuto_repeat;
+	int mUp_delay;
+	int mDown_delay;
+public:
+	DynamicKey() :
+		mListener(nullptr),
+		mValue(L""), mInputAction(nullptr),
+		mWndproc_bypass(true), mIniKey(L""), mAuto_repeat(0),
+		mUp_delay(0), mDown_delay(0) {};
+	void SetValue(std::wstring value);
+	void SetListener(LPCWSTR iniKey, std::shared_ptr<InputListener> listener, int auto_repeat, int down_delay, int up_delay, bool wndproc_bypass);
+	const wchar_t* c_str() { return mValue.c_str(); };
+};
+extern std::unordered_map<std::wstring, DynamicKey> dynamic_ini_keys;
 bool truegame_ini_key_binding(std::wstring app, LPCWSTR iniKey);
 
 // Clears all current key bindings in preparation for reloading the config.
