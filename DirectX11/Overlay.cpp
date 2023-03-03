@@ -375,6 +375,11 @@ void OverlayIMGUI::DrawOverlay(void)
 		if (FAILED(hr))
 			goto fail_restore;
 
+		ImguiInit(mOrigDevice, mOrigContext);
+		if (!_imgui_init) {
+			ImGui_ImplDX11_Init(mOrigDevice, mOrigContext);
+			_imgui_init = true;
+		}
 		if (scale != mOutputDimensions.y / 2160.0f) {
 			scale = mOutputDimensions.y / 2160.0f;
 			ImGui_ImplDX11_InvalidateDeviceObjects();
@@ -1289,7 +1294,7 @@ OverlayDM<OverlayIMGUITruGame>::OverlayDM(HackerDeviceDirectMode* pDevice, Hacke
 static char iniFilename[MAX_PATH];
 OverlayIMGUI::OverlayIMGUI(HackerDevice* pDevice, HackerContext* pContext, ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext, IDXGISwapChain1* pSwapChain)
 	: BaseOverlay(pDevice, pContext, pOrigDevice, pOrigContext, pSwapChain)//, state(_state(pContext->UAVSlotCount))
-	, primaryColour(ImGui::Colors::LimeGreen), scale(0.0f)//, mWindowPadding(FLT_MAX, FLT_MAX)
+	, primaryColour(ImGui::Colors::LimeGreen), scale(0.0f), _imgui_init(false)//, mWindowPadding(FLT_MAX, FLT_MAX)
 {
 	Init(pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1());
 	// The courierbold.spritefont is now included as binary resource data attached
@@ -1380,10 +1385,9 @@ void OverlayIMGUI::CreateDeviceObjects()
 	mFontProfiling.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 36.0f * scale, &cfg));
 }
 
-static bool imgui_init = false;
 bool OverlayIMGUI::IMGUIIsInit()
 {
-	return imgui_init;
+	return _imgui_init;
 }
 
 bool OverlayIMGUI::osd(char* type, UINT64 selectedShader, float* y, bool shader, char* osdString)
@@ -1416,7 +1420,7 @@ OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectM
 
 OverlayIMGUI::OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain, ImColor primaryColour)
 	: BaseOverlay(pDevice, pContext, pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1(), pSwapChain)//, state(_state(pContext->UAVSlotCount))
-	, primaryColour(primaryColour), mFont(nullptr), mFontNotifications(nullptr), mFontProfiling(nullptr)
+	, primaryColour(primaryColour), mFont(nullptr), mFontNotifications(nullptr), mFontProfiling(nullptr), _imgui_init(false)
 {
 }
 
@@ -1579,24 +1583,27 @@ OverlayIMGUI::~OverlayIMGUI()
 		mFontProfiling.release();
 	if (mFontNotifications)
 		mFontNotifications.release();
-	ImGui::PopStyleColor();
-	ImGui_ImplDX11_Shutdown();
-	ImGui_ImplWin32_Shutdown();
-	ImGui::DestroyContext();
+	//ImGui::PopStyleColor();
+	if (_imgui_init) {
+		ImGui_ImplDX11_Shutdown();
+		wndProcOverlay = nullptr;
+	}
+	//ImGui_ImplWin32_Shutdown();
+	//ImGui::DestroyContext();
 }
 void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
 {
-	if (imgui_init)
-	{
-		ImGui::PopStyleColor();
-		ImGui_ImplDX11_Shutdown();
-		ImGui_ImplWin32_Shutdown();
-		ImGui::DestroyContext();
-		scale = 0.0f;
-	}
+	//if (imgui_init)
+	//{
+	//	ImGui::PopStyleColor();
+	//	ImGui_ImplDX11_Shutdown();
+	//	ImGui_ImplWin32_Shutdown();
+	//	ImGui::DestroyContext();
+	//	scale = 0.0f;
+	//}
 
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO();
+	//ImGui::CreateContext();
+	//ImGuiIO& io = ImGui::GetIO();
 
 	/*if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
@@ -1606,9 +1613,9 @@ void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigC
 	}*/
 	//io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	// Initialize Platform + Renderer backends (here: using imgui_impl_win32.cpp + imgui_impl_dx11.cpp)
-	ImGui_ImplWin32_Init(G->hWnd);
-	ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
-	imgui_init = true;
+	//ImGui_ImplWin32_Init(G->hWnd);
+	//ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
+	//imgui_init = true;
 
 	// We are actively using the Device and Context, so we need to make
 	// sure they do not get Released without us.  This happened in FFXIV.
@@ -1630,7 +1637,7 @@ void OverlayIMGUI::Init(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigC
 	// now, so this is technically unecessary, but since the overlay code
 	// still accesses these it is more safer to leave this in place (more
 	// resistant to code changes in the swap chain breaking this).
-	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+	//ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 }
 ImColor OverlayIMGUI::logColour(LogColour colour)
 {

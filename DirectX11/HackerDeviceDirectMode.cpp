@@ -1057,7 +1057,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 {
 	//mRealOrigDevice1 = pDevice1;
 	//GetPassThroughOrigContext1() = pContext1;
-
+	
 	mDeviceProxy = new HackerDeviceDirectModeProxy(pDevice1, pContext1, this);
 	//mOrigDevice1 = mDeviceProxy;
 	//mRealOrigDevice1 = mDeviceProxy;

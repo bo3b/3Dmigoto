@@ -10,11 +10,6 @@ OverlayIMGUITruGame::OverlayIMGUITruGame(HackerDeviceDirectMode* pDevice, Hacker
 {
 	Init(pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1());
 
-	ImGui::GetIO().IniFilename = NULL;
-
-	if (G->imgui_config.size() > 0)
-		ImGui::LoadIniSettingsFromMemory(G->imgui_config.data(), G->imgui_config.size());
-
 	HMODULE handle = NULL;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,

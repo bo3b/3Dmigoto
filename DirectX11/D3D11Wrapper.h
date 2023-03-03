@@ -12,6 +12,10 @@ void NvAPIOverride();
 void ActiveEyePtr(int* activeEyePtr);
 bool FakeDirectMode();
 
+extern bool imgui_init;
+void ImguiInit(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext);
+void ImguiDeinit();
+
 void ShowDebugInfo(ID3D11Device *origDevice);
 
 extern "C" HMODULE (__stdcall *fnOrigLoadLibraryExW)(

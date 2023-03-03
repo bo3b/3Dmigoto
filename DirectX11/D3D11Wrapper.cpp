@@ -233,6 +233,7 @@ static bool InitializeDLL()
 
 void DestroyDLL()
 {
+	ImguiDeinit();
 	boost::asio::thread_pool* pool = get_save_config_pool();
 	if (pool)
 	{
@@ -1482,6 +1483,35 @@ bool FakeDirectMode()
 		return fakeDirectMode;
 	} 
 	return false;
+}
+bool imgui_init = false;
+void ImguiInit(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
+{
+	if (!imgui_init)
+	{
+		ImGui::CreateContext();
+		ImGui_ImplWin32_Init(G->hWnd);
+		//ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+		imgui_init = true;
+		ImGui::GetIO().IniFilename = NULL;
+
+		if (G->imgui_config.size() > 0)
+			ImGui::LoadIniSettingsFromMemory(G->imgui_config.data(), G->imgui_config.size());
+
+	}
+}
+void ImguiDeinit()
+{
+	if (imgui_init)
+	{
+		ImGui::PopStyleColor();
+		//ImGui_ImplDX11_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+		ImGui::DestroyContext();
+		imgui_init = false;
+		//wndProcOverlay = nullptr;
+	}
 }
 typedef NvAPI_Status* (__cdecl* SetActiveEyePtr)(int* activeEyePtr);
 static SetActiveEyePtr _SetActiveEyePtr = nullptr;
