@@ -10365,8 +10365,10 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mNearestWUAVPS = 0;
 			LogInfo("  releasing mNearestWUAVPS, result = %d\n", result);
 		}
-		GetHackerSwapChain()->ReleaseFakeBackBufferResources();
-		GetHackerSwapChain()->ReleaseRealBackBufferResources();
+		if (GetHackerSwapChain()) {
+			GetHackerSwapChain()->ReleaseFakeBackBufferResources();
+			GetHackerSwapChain()->ReleaseRealBackBufferResources();
+		}
 		/*if (mRealBackBufferRenderTargetView)
 		{
 			long result = mRealBackBufferRenderTargetView->Release();

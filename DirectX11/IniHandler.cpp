@@ -6212,6 +6212,7 @@ truegame_ini:
 
 			std::vector<char> toSave;
 			string aline;
+			string tline;
 			char buffer[MAX_PATH];
 			bool imgui = false;
 			while (std::getline(fs, aline)) {
@@ -6238,28 +6239,30 @@ truegame_ini:
 					}
 					continue;
 				}
-				size_t pos = aline.find("Depth =");
+				tline = aline;
+				remove_if(tline.begin(), tline.end(), isspace);
+				size_t pos = tline.find("Depth=");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					sprintf_s(buffer, "Depth = %.9g\n", round(G->osd_depth));
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
-				pos = aline.find("Popout =");
+				pos = tline.find("Popout=");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					sprintf_s(buffer, "Popout = %.9g\n", round(G->osd_popout));
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
-				pos = aline.find("PanelOpacity =");
+				pos = tline.find("PanelOpacity=");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					sprintf_s(buffer, "PanelOpacity = %.2g\n", round(G->osd_opacity * 100) / 100);
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
-				pos = aline.find("PanelDockPosition =");
+				pos = tline.find("PanelDockPosition=");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					switch (G->osd_dock_position)
@@ -6279,7 +6282,7 @@ truegame_ini:
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
-				pos = aline.find("PanelDisplayMode =");
+				pos = tline.find("PanelDisplayMode=");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					OSDDisplayMode display_mode = (OSDDisplayMode)(int)(*G->show_stereo_params->get_pval());
@@ -6297,7 +6300,7 @@ truegame_ini:
 					toSave.insert(toSave.end(), buffer, buffer + strlen(buffer));
 					continue;
 				}
-				pos = aline.find("[IMGUI]");
+				pos = tline.find("[IMGUI]");
 				if (pos != std::string::npos && (pos == 0 || !isalpha(aline[pos - 1])))
 				{
 					toSave.pop_back();

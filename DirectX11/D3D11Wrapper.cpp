@@ -1491,7 +1491,7 @@ void ImguiInit(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext)
 	{
 		ImGui::CreateContext();
 		ImGui_ImplWin32_Init(G->hWnd);
-		//ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
+		ImGui_ImplDX11_Init(pOrigDevice, pOrigContext);
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 		imgui_init = true;
 		ImGui::GetIO().IniFilename = NULL;
@@ -1506,11 +1506,11 @@ void ImguiDeinit()
 	if (imgui_init)
 	{
 		ImGui::PopStyleColor();
-		//ImGui_ImplDX11_Shutdown();
+		ImGui_ImplDX11_Shutdown();
 		ImGui_ImplWin32_Shutdown();
 		ImGui::DestroyContext();
 		imgui_init = false;
-		//wndProcOverlay = nullptr;
+		wndProcOverlay = nullptr;
 	}
 }
 typedef NvAPI_Status* (__cdecl* SetActiveEyePtr)(int* activeEyePtr);
@@ -3292,7 +3292,7 @@ bool CreateGameProfile()
 	}
 
 	std::vector<uint8_t> d3dxuser;
-	if (LoadGameProfileFile(dirpath, "d3dx_user.ini", &d3dxuser))
+	if (LoadGameProfileFile(dirpath, "d3dx_user.ini", &d3dxuser) && d3dxuser.size() > 0)
 	{
 		d3dxuser.emplace_back('\0');
 		wchar_t path[MAX_PATH];

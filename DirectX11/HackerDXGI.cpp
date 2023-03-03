@@ -1145,7 +1145,6 @@ static float auto_hud_depth(HackerDeviceDirectMode* pDevice, float time)
 //}
 //int test = 0;
 
-static HackerSwapChainDirectMode* imguiTGSwapChain = nullptr;
 void HackerSwapChainDirectMode::FrameActions()
 {
     HRESULT hr;
@@ -1348,30 +1347,8 @@ void HackerSwapChainDirectMode::FrameActions()
 						Render();
 
 						bool draw_overlay = mOverlay && !G->suppress_overlay;
-						if (draw_overlay) {
-							if (imguiTGSwapChain && imguiTGSwapChain != this)
-							{
-								DXGI_SWAP_CHAIN_DESC desc;
-								imguiTGSwapChain->mOrigSwapChain->GetDesc(&desc);
-								DXGI_SWAP_CHAIN_DESC desc1;
-								mOrigSwapChain->GetDesc(&desc1);
-								if ((desc.Windowed) && !(desc1.Windowed))
-								{
-									delete imguiTGSwapChain->mOverlay;
-									imguiTGSwapChain->mOverlay = nullptr;
-									imguiTGSwapChain = this;
-									mOverlay->DrawOverlay();
-								}
-								else
-								{
-									mOverlay = nullptr;
-								}
-							}
-							else {
-								imguiTGSwapChain = this;
-								mOverlay->DrawOverlay();
-							}
-						}
+						if (draw_overlay)
+							mOverlay->DrawOverlay();
 						G->suppress_overlay = false;
 						//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 						//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);

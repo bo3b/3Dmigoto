@@ -376,14 +376,10 @@ void OverlayIMGUI::DrawOverlay(void)
 			goto fail_restore;
 
 		ImguiInit(mOrigDevice, mOrigContext);
-		if (!_imgui_init) {
-			ImGui_ImplDX11_Init(mOrigDevice, mOrigContext);
-			_imgui_init = true;
-		}
-		if (scale != mOutputDimensions.y / 2160.0f) {
+		if (!mFont || (scale != mOutputDimensions.y / 2160.0f)) {
 			scale = mOutputDimensions.y / 2160.0f;
-			ImGui_ImplDX11_InvalidateDeviceObjects();
 			reinterpret_cast<Overlay*>(this)->CreateDeviceObjects();
+			ImGui_ImplDX11_InvalidateDeviceObjects();
 			ImGui_ImplDX11_CreateDeviceObjects();
 		}
 
@@ -1584,10 +1580,10 @@ OverlayIMGUI::~OverlayIMGUI()
 	if (mFontNotifications)
 		mFontNotifications.release();
 	//ImGui::PopStyleColor();
-	if (_imgui_init) {
-		ImGui_ImplDX11_Shutdown();
-		wndProcOverlay = nullptr;
-	}
+	//if (_imgui_init) {
+	//	ImGui_ImplDX11_Shutdown();
+	//	wndProcOverlay = nullptr;
+	//}
 	//ImGui_ImplWin32_Shutdown();
 	//ImGui::DestroyContext();
 }
