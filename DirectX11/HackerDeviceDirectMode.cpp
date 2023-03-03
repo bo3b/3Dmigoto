@@ -841,15 +841,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 	m_matrices(std::unordered_map<std::string, UINT>()),
 	m_most_used_matrix(""),
 	m_most_used_matrix_count(0),
-	mRealBackBufferRenderTargetView(nullptr),
-	mFakeBackBufferShaderResourceViewLeft(nullptr),
-	mFakeBackBufferShaderResourceViewRight(nullptr),
-	mFakeBackBufferShaderResourceView(nullptr),
-	mRealBackBufferUnorderedAccessView(nullptr),
-	mOverlayRTVLeft(nullptr),
-	mOverlayRTVRight(nullptr),
 	mLinearSampler(nullptr),
-	mRealBackBuffer(nullptr),
 	mFullscreenQuadVS(nullptr),
 	mResolveShaderMax(nullptr),
 	mResolveShaderMin(nullptr),
@@ -10373,25 +10365,27 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			mNearestWUAVPS = 0;
 			LogInfo("  releasing mNearestWUAVPS, result = %d\n", result);
 		}
-		if (mRealBackBufferRenderTargetView)
+		GetHackerSwapChain()->ReleaseFakeBackBufferResources();
+		GetHackerSwapChain()->ReleaseRealBackBufferResources();
+		/*if (mRealBackBufferRenderTargetView)
 		{
 			long result = mRealBackBufferRenderTargetView->Release();
 			mRealBackBufferRenderTargetView = 0;
 			LogInfo("  releasing mRealBackBufferRenderTargetView, result = %d\n", result);
-		}
-		if (mRealBackBufferUnorderedAccessView)
-		{
-			long result = mRealBackBufferUnorderedAccessView->Release();
-			mRealBackBufferUnorderedAccessView = 0;
-			LogInfo("  releasing mRealBackBufferUnorderedAccessView, result = %d\n", result);
-		}
+		}*/
+		//if (mRealBackBufferUnorderedAccessView)
+		//{
+		//	long result = mRealBackBufferUnorderedAccessView->Release();
+		//	mRealBackBufferUnorderedAccessView = 0;
+		//	LogInfo("  releasing mRealBackBufferUnorderedAccessView, result = %d\n", result);
+		//}
 		if (mLinearSampler)
 		{
 			long result = mLinearSampler->Release();
 			mLinearSampler = 0;
 			LogInfo("  releasing mLinearSampler, result = %d\n", result);
 		}
-		if (mFakeBackBufferShaderResourceViewLeft)
+		/*if (mFakeBackBufferShaderResourceViewLeft)
 		{
 			long result = mFakeBackBufferShaderResourceViewLeft->Release();
 			mFakeBackBufferShaderResourceViewLeft = 0;
@@ -10420,7 +10414,7 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			long result = mOverlayRTVRight->Release();
 			mOverlayRTVRight = 0;
 			LogInfo("  releasing mOverlayRTVRight, result = %d\n", result);
-		}
+		}*/
 		for (auto& it : mAutoScissorPS)
 			it.second->Release();
 		mAutoScissorPS.clear();

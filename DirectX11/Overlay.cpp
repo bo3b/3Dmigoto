@@ -704,7 +704,7 @@ HRESULT OverlayDM<Overlay>::InitDrawState()
 {
 	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Width, mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->new_desc.Height);
 	mViewportDimensions = mOutputDimensions;
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->GetHackerSwapChain()->mOverlayRTVLeft, NULL);
 	//mResolution = DirectX::XMUINT2(description.Width, description.Height);
 
 	// Make sure there is at least one open viewport for DirectXTK to use.
@@ -716,19 +716,19 @@ HRESULT OverlayDM<Overlay>::InitDrawState()
 void OverlayDM<Overlay>::_DrawOverlay(void)
 {
 	Overlay::__DrawOverlay<OverlayDM<Overlay>>();
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->GetHackerSwapChain()->mOverlayRTVRight, NULL);
 	Overlay::__DrawOverlay<OverlayDM<Overlay>>();
 }
 void OverlayDM<OverlayIMGUI>::_DrawOverlay(void)
 {
 	__DrawOverlay();
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->GetHackerSwapChain()->mOverlayRTVRight, NULL);
 	__DrawOverlay();
 }
 void OverlayDM<OverlayIMGUITruGame>::_DrawOverlay(void)
 {
 	__DrawOverlay();
-	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVRight, NULL);
+	mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->GetHackerSwapChain()->mOverlayRTVRight, NULL);
 	__DrawOverlay();
 }
 template<class Overlay>
@@ -1872,7 +1872,7 @@ HRESULT OverlayDMIMGUITruGame::InitDrawState()
 	mOutputDimensions = DirectX::XMUINT2(mHackerDeviceDM->GetHackerSwapChain()->mActualBBWidth, mHackerDeviceDM->GetHackerSwapChain()->mActualBBHeight);
 	if (G->stereo_osd) {
 		mViewportDimensions = DirectX::XMUINT2(mOutputDimensions.x * 2, mOutputDimensions.y);
-		mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->mOverlayRTVLeft, NULL);
+		mOrigContext->OMSetRenderTargets(1, &mHackerDeviceDM->GetHackerSwapChain()->mOverlayRTVLeft, NULL);
 		D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mOutputDimensions.x * 2), float(mOutputDimensions.y));
 		mOrigContext->RSSetViewports(1, &openView);
 	}

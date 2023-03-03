@@ -618,17 +618,7 @@ public:
 	ID3D11PixelShader* mNearestWUAVPS;
 	ID3D11PixelShader* mNearestWAutoHudUAVPS;
 
-	ID3D11RenderTargetView *mRealBackBufferRenderTargetView;
-	ID3D11ShaderResourceView *mFakeBackBufferShaderResourceViewLeft;
-	ID3D11ShaderResourceView *mFakeBackBufferShaderResourceViewRight;
-	ID3D11ShaderResourceView *mFakeBackBufferShaderResourceView;
-
-	ID3D11RenderTargetView *mOverlayRTVLeft;
-	ID3D11RenderTargetView* mOverlayRTVRight;
-	ID3D11UnorderedAccessView *mRealBackBufferUnorderedAccessView;
 	ID3D11SamplerState *mLinearSampler;
-
-	ID3D11Texture2D *mRealBackBuffer;
 
 	//UINT migotoResourceCount;
 

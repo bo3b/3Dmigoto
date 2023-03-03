@@ -438,6 +438,16 @@ public:
 	HackerDeviceDirectMode* mHackerDeviceDM;
 	HackerContextDirectMode* mHackerContextDM;
 	void dm_wrap_back_buffer(UINT i, UINT Width, UINT Height);
+
+	ID3D11Texture2D* mRealBackBuffer;
+	ID3D11RenderTargetView* mRealBackBufferRenderTargetView;
+	ID3D11ShaderResourceView* mFakeBackBufferShaderResourceViewLeft;
+	ID3D11ShaderResourceView* mFakeBackBufferShaderResourceViewRight;
+	ID3D11ShaderResourceView* mFakeBackBufferShaderResourceView;
+
+	ID3D11RenderTargetView* mOverlayRTVLeft;
+	ID3D11RenderTargetView* mOverlayRTVRight;
+	ID3D11UnorderedAccessView* mRealBackBufferUnorderedAccessView;
 	//DXGI_SWAP_EFFECT mOrigSwapEffect;
 	//UINT mOrigBufferCount;
 	std::vector<HackerBackBuffer*> mHackerBackBuffers;

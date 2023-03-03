@@ -749,12 +749,12 @@ void HackerSwapChainD3D9::CopyToOutput()
             mHackerDeviceDM->GetPassThroughOrigContext1()->VSSetShader(mHackerDeviceDM->mFullscreenQuadVS, nullptr, 0);
             if (mHackerBackBuffers[0]->orig_desc.SampleDesc.Count > 1)
             {
-                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthMSPS3DV : mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthMSPS3DV : mHackerDeviceDM->mArrayToDoubleWidthMSPS, nullptr, 0);
                 LogDebug("mArrayToDoubleWidthMSPS\n");
             }
             else
             {
-                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthPS3DV : mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShader(mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mArrayToDoubleWidthPS3DV : mHackerDeviceDM->mArrayToDoubleWidthPS, nullptr, 0);
             }
 
             ID3D11Texture2D*   pTexture11  = nullptr;
@@ -778,10 +778,10 @@ void HackerSwapChainD3D9::CopyToOutput()
             // Draw the current stereo results into the shared pTexture11, so dx9 side will see it.
             mHackerDeviceDM->GetPassThroughOrigContext1()->OMSetRenderTargets(1, &mD3D11RTV, nullptr);
                       
-            if (mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft)
+            if (mFakeBackBufferShaderResourceViewLeft)
             {
                 mHackerDeviceDM->GetPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
-                ID3D11ShaderResourceView* srvs[2] = { mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft, mHackerDeviceDM->mFakeBackBufferShaderResourceViewRight};
+                ID3D11ShaderResourceView* srvs[2] = { mFakeBackBufferShaderResourceViewLeft, mFakeBackBufferShaderResourceViewRight};
                 mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
                 mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
 
@@ -790,7 +790,7 @@ void HackerSwapChainD3D9::CopyToOutput()
                     saved_tex_right->Release();
             }
             else {
-                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+                mHackerDeviceDM->GetPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mFakeBackBufferShaderResourceView);
                 mHackerDeviceDM->GetPassThroughOrigContext1()->Draw(4, 0);
             }
 
@@ -1405,7 +1405,7 @@ HRESULT HackerSwapChainKatanga::Present(UINT SyncInterval, UINT Flags)
     // DX11 is finalized, copy frame across to VR output surface.  We can't use the
     // backbuffer for this part, because it's already been drawn as TAB.  We use
     // the full width geo-11 buffers.
-    mVR->CaptureVRFrame(mHackerDeviceDM->mFakeBackBufferShaderResourceView);
+    mVR->CaptureVRFrame(mFakeBackBufferShaderResourceView);
 
 	LogDebug("  returns %x\n", hr);
 	return hr;

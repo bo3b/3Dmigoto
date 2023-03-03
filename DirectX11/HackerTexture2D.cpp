@@ -1981,7 +1981,7 @@ HRESULT __stdcall HackerBackBuffer::QueryInterface(REFIID riid, void** ppvObject
 	HRESULT hr = TrampolineQueryInterface(mOrigTexture2D, riid, ppvObject);
 	if (FAILED(hr))
 	{
-		hr = TrampolineQueryInterface(mHackerDevice->mRealBackBuffer, riid, ppvObject);
+		hr = TrampolineQueryInterface(mHackerDevice->GetHackerSwapChain()->mRealBackBuffer, riid, ppvObject);
 		LogInfo("  forwarded to real back buffer, result = %x for %p\n", hr, ppvObject);
 		return hr;
 	}
