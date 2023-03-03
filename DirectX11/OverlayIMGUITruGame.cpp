@@ -301,6 +301,12 @@ void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow, int &next_frame_s
 		y += strSize.y;
 
 		DrawShaderInfoLines<OverlayIMGUI>(&y);
+
+		// Bottom of screen
+		CreateStereoInfoString(osdString);
+		strSize = mFont->CalcTextSizeA(mFont->FontSize / scale, FLT_MAX, 0.0f, osdString);
+		textPosition = ImVec2(float(3840 - strSize.x) / 2, float(2160 - strSize.y - 20));
+		DrawOutlinedString(mFont.get(), osdString, textPosition, primaryColour);
 	}
 	if ((*G->show_stereo_params->get_pval()))
 	{
