@@ -4842,21 +4842,29 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		}
 		DWORD attrib = GetFileAttributes(iniFileHotkeys);
 		std::wstring hotkeyNamespace = L"ShaderFixesDM\\Dependencies\\hotkeys.ini";
-		if (attrib == INVALID_FILE_ATTRIBUTES)
+		const Geo11::File* cached_file = nullptr;
+		if (G->GP.GP)
+			cached_file = G->GP.GP->files()->LookupByKey("ShaderFixesDM\\Dependencies\\hotkeys.ini");
+		if (cached_file)
 		{
+			istringstream f((const char*)cached_file->bytes()->data());
+			ParseIniStream(&f, &hotkeyNamespace);
+			ParseIncludedIniFiles(hotkeyNamespace, migoto_path);
+		}else if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			ifstream f(iniFileHotkeys, ios::in, _SH_DENYNO);
+			if (f) {
+				ParseIniStream(&f, &hotkeyNamespace);
+				ParseIncludedIniFiles(hotkeyNamespace, migoto_path);
+			}
+		}
+		else {
 			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(160), L"TEXT");
 			HGLOBAL hMemory = LoadResource(migoto_handle, hResource);
 			DWORD dwSize = SizeofResource(migoto_handle, hResource);
 			LPVOID lpAddress = LockResource(hMemory);
 			istringstream f((const char*)lpAddress);
 			ParseIniStream(&f, &hotkeyNamespace);
-		}
-		else {
-			ifstream f(iniFileHotkeys, ios::in, _SH_DENYNO);
-			if (f) {
-				ParseIniStream(&f, &hotkeyNamespace);
-				ParseIncludedIniFiles(hotkeyNamespace, migoto_path);
-			}
 		}
 	}
 

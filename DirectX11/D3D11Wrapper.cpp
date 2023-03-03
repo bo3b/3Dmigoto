@@ -3295,6 +3295,36 @@ bool CreateGameProfile()
 	if (LoadGameProfileFile(dirpath, "d3dx_user.ini", &d3dxuser))
 	{
 		d3dxuser.emplace_back('\0');
+		wchar_t path[MAX_PATH];
+		FILE* fw;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+			wcscat(path, L"LocalUC.gp");
+		}
+		else {
+			GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+			wcsrchr(path, L'\\')[1] = 0;
+			wcscat(path, L"LocalUC.gp");
+		}
+		wfopen_ensuring_access(&fw, path, L"wb");
+		if (fw)
+		{
+			LogInfoW(L"    storing d3dx_user.ini to %s\n", path);
+			//fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
+			if (!G->encrypt_entire_gp_file)
+				fwrite((char*)d3dxuser.data(), 1, d3dxuser.size(), fw);
+			else
+			{
+				std::vector<uint8_t> encrypted = EncryptDecryptGP(d3dxuser.data(), d3dxuser.size());
+				fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+			}
+			fclose(fw);
+		}
+		else
+		{
+			LogInfoW(L"    error storing d3dx_user.ini to %s\n", path);
+		}
 	}
 	flatbuffers::Offset <Geo11::GameProfile> gp;
 	if (!G->encrypt_entire_gp_file)
