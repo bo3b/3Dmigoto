@@ -1860,6 +1860,12 @@ OverlayDMIMGUITruGame::OverlayDMIMGUITruGame(HackerDeviceDirectMode* pDevice, Ha
 
 void OverlayDMIMGUITruGame::DrawOverlay()
 {
+	if (!(*G->show_stereo_params->get_pval()))
+	{
+		G->osd_override_cursor = false;
+		if (real_GetCursor() == mOSDCursor)
+			SetCurrentCursor();
+	}
 	OverlayIMGUI::DrawOverlay<OverlayDMIMGUITruGame>();
 }
 

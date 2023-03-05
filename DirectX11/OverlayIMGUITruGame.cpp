@@ -261,7 +261,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 	real_GetCursorPos(&pos);
 	HCURSOR curCursor = real_GetCursor();
 	CURSORINFO ci;
-	G->osd_override_cursor = IsMouseHovering(pos, popup, popupPos, popupSize) && (G->osd_override_cursor_enable || G->hide_cursor || (real_GetCursorInfo(&ci) && ci.hCursor != nullptr && (ci.flags & CURSOR_SHOWING)));
+	G->osd_override_cursor = IsMouseHovering(pos, popup, popupPos, popupSize, next_frame_show_stereo_params) && (G->osd_override_cursor_enable || G->hide_cursor || (real_GetCursorInfo(&ci) && ci.hCursor != nullptr && (ci.flags & CURSOR_SHOWING)));
 	if (G->osd_override_cursor) {
 		if (curCursor != mOSDCursor)
 			real_SetCursor(mOSDCursor);
@@ -645,9 +645,9 @@ ImVec2 OverlayIMGUITruGame::ScaleCoords(ImVec2 pos)
 {
 	return ImVec2(ceil(pos.x * scale), ceil(pos.y * scale));
 }
-bool OverlayIMGUITruGame::IsMouseHovering(POINT p, bool popup, ImVec2 popupPos, ImVec2 popupSize)
+bool OverlayIMGUITruGame::IsMouseHovering(POINT p, bool popup, ImVec2 popupPos, ImVec2 popupSize, int next_frame_show_stereo_params)
 {
-	if ((*G->show_stereo_params->get_pval()) == 0 || window_pos.x == -1.0f || window_pos.y == -1.0f || osdWidth == -1.0f || osdHeight == 1.0f)
+	if (next_frame_show_stereo_params == 0 || window_pos.x == -1.0f || window_pos.y == -1.0f || osdWidth == -1.0f || osdHeight == 1.0f)
 		return false;
 	ImVec2 scaled_window_pos_xy = ScaleCoords(window_pos);
 	ImVec2 scaled_window_pos_zw = ScaleCoords(ImVec2(window_pos.x + osdWidth, window_pos.y + osdHeight));

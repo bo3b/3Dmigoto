@@ -29,6 +29,6 @@ public:
 	ImVec2 OffsetCoords(ImVec2 pos) override;
 	ImVec2 ScaleCoords(ImVec2 pos) override;
 
-	bool IsMouseHovering(POINT p, bool popup, ImVec2 popupPos, ImVec2 popupSize);
+	bool IsMouseHovering(POINT p, bool popup, ImVec2 popupPos, ImVec2 popupSize, int next_frame_show_stereo_params);
 	bool IsMouseHoveringImageButton(POINTS p);
 };
