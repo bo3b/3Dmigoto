@@ -18,6 +18,7 @@ HCURSOR WINAPI real_SetCursor(_In_opt_ HCURSOR hCursor);
 HCURSOR WINAPI real_GetCursor(void);
 int WINAPI real_ShowCursor(_In_ BOOL bShow);
 BOOL WINAPI real_GetCursorInfo(_Inout_ PCURSORINFO pci);
+SHORT WINAPI real_GetAsyncKeyState(int vKey);
 void SetCurrentCursor();
 //LONG_PTR WINAPI real_GetWindowLongPtrW(_In_ HWND hWnd, int nIndex);
 //LONG_PTR WINAPI real_SetWindowLongPtrW(_In_ HWND hWnd, int nIndex, LONG_PTR dwNewLong);

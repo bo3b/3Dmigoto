@@ -39,6 +39,8 @@ typedef LRESULT(WINAPI *lpfnDefWindowProc)(_In_ HWND hWnd,
 static lpfnDefWindowProc trampoline_DefWindowProcA = DefWindowProcA;
 static lpfnDefWindowProc trampoline_DefWindowProcW = DefWindowProcW;
 
+static SHORT(WINAPI* trampoline_GetAsyncKeyState)(int vKey)						   = GetAsyncKeyState;
+static SHORT(WINAPI* trampoline_GetKeyState)(int vKey)							   = GetKeyState;
 static BOOL(WINAPI* trampoline_ClipCursor)(const RECT* lpRect)                     = ClipCursor;
 static BOOL(WINAPI* trampoline_GetClipCursor)(_Out_ RECT* lpRect)				   = GetClipCursor;
 static int(WINAPI* trampoline_ShowCursor)(_In_ BOOL bShow)                         = ShowCursor;
@@ -278,6 +280,10 @@ int __stdcall real_ShowCursor(BOOL bShow)
 BOOL __stdcall real_GetCursorInfo(PCURSORINFO pci)
 {
 	return trampoline_GetCursorInfo(pci);
+}
+SHORT __stdcall real_GetAsyncKeyState(int vKey)
+{
+	return trampoline_GetAsyncKeyState(vKey);
 }
 static BOOL WINAPI Hooked_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint)
 {
@@ -1211,7 +1217,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 				if (i != key_bypass.end()) {
 					for (auto key : i->second) {
-						if (GetAsyncKeyState(key))
+						if (trampoline_GetAsyncKeyState(key))
 						{
 							return DefWindowProc(hwnd, umessage, wparam, lparam);
 						}
@@ -1225,7 +1231,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			i = key_bypass.find(wparam);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key))
 					{
 						return DefWindowProc(hwnd, umessage, wparam, lparam);
 					}
@@ -1289,7 +1295,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
  				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 				if (i != key_bypass.end()) {
 					for (auto key : i->second) {
-						if (GetAsyncKeyState(key))
+						if (trampoline_GetAsyncKeyState(key))
 						{
 							return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
 						}
@@ -1762,7 +1768,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			i = key_bypass.find(wparam);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key))
 					{
 						return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
 					}
@@ -2064,6 +2070,41 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	_In_		  UINT  wRemoveMsg)
 {
 	LogDebug("Hooked_PeekMessageA \n");
+	std::unordered_map<int, std::unordered_set<int>>::iterator i;
+	if (lpMsg->message == WM_INPUT)
+	{
+		if (lpb.size() == 0)
+		{
+			GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		}
+
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+		{
+			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (trampoline_GetAsyncKeyState(key))
+					{
+						return 0;
+					}
+				}
+			}
+		}
+	}
+	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
+	{
+		i = key_bypass.find(lpMsg->wParam);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key))
+				{
+					return 0;
+				}
+			}
+		}
+	}
 	BOOL ret = trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 	{
@@ -2080,6 +2121,41 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	_In_		  UINT  wRemoveMsg)
 {
 	LogDebug("Hooked_PeekMessageW \n");
+	std::unordered_map<int, std::unordered_set<int>>::iterator i;
+	if (lpMsg->message == WM_INPUT)
+	{
+		if (lpb.size() == 0)
+		{
+			GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		}
+
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+		{
+			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (trampoline_GetAsyncKeyState(key))
+					{
+						return 0;
+					}
+				}
+			}
+		}
+	}
+	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
+	{
+		i = key_bypass.find(lpMsg->wParam);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key))
+				{
+					return 0;
+				}
+			}
+		}
+	}
 	BOOL ret = trampoline_PeekMessageW(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
 	if (G->upscaling_hooks_enabled && get_tls()->upscaling_hooks_armed && (!hWnd || G->hWnd == hWnd) && (!lpMsg->hwnd || G->hWnd == lpMsg->hwnd) && !DisableCursorPosHooking() && G->SCREEN_WIDTH > 0 && G->GAME_CLIENTRECT_WIDTH > 0)
 	{
@@ -2101,6 +2177,40 @@ static DWORD WINAPI Hooked_GetMessagePos()
 		l = (l * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
 		h = (h * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
 		return MAKELPARAM(l, h);
+	}
+	return ret;
+}
+static SHORT WINAPI Hooked_GetKeyState(int vKey)
+{
+	SHORT ret = trampoline_GetKeyState(vKey);
+	if (ret)
+	{
+		std::unordered_map<int, std::unordered_set<int>>::iterator i = key_bypass.find(vKey);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key))
+				{
+					return 0;
+				}
+			}
+		}
+	}
+	return ret;
+}
+static SHORT WINAPI Hooked_GetAsyncKeyState(int vKey)
+{
+	SHORT ret = trampoline_GetAsyncKeyState(vKey);
+	if (ret)
+	{
+		std::unordered_map<int, std::unordered_set<int>>::iterator i = key_bypass.find(vKey);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key))
+				{
+					return 0;
+				}
+			}
+		}
 	}
 	return ret;
 }
@@ -2206,6 +2316,9 @@ void InstallMouseHooks(bool hide)
 
 	fail |= InstallHookLate(hUser32, "GetMessagePos", (void**)&trampoline_GetMessagePos, Hooked_GetMessagePos);
 
+	fail |= InstallHookLate(hUser32, "GetAsyncKeyState", (void**)&trampoline_GetAsyncKeyState, Hooked_GetAsyncKeyState);
+	fail |= InstallHookLate(hUser32, "GetKeyState", (void**)&trampoline_GetKeyState, Hooked_GetKeyState);
+
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook mouse cursor functions - hide_cursor will not work\n");
 		return;
@@ -2246,6 +2359,12 @@ void InstallGetSetWindowLongHooks()
 		fail |= InstallHookLate(hUser32, "SetCursor", (void**)&trampoline_SetCursor, Hooked_SetCursor);
 		fail |= InstallHookLate(hUser32, "GetCursor", (void**)&trampoline_GetCursor, Hooked_GetCursor);
 	}
+
+	fail |= InstallHookLate(hUser32, "PeekMessageA", (void**)&trampoline_PeekMessageA, Hooked_PeekMessageA);
+	fail |= InstallHookLate(hUser32, "PeekMessageW", (void**)&trampoline_PeekMessageW, Hooked_PeekMessageW);
+
+	fail |= InstallHookLate(hUser32, "GetAsyncKeyState", (void**)&trampoline_GetAsyncKeyState, Hooked_GetAsyncKeyState);
+	fail |= InstallHookLate(hUser32, "GetKeyState", (void**)&trampoline_GetKeyState, Hooked_GetKeyState);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to hook get/set window long functions \n");

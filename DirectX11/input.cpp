@@ -189,7 +189,7 @@ VKInputButton::VKInputButton(const wchar_t *keyName) :
 
 bool VKInputButton::CheckState()
 {
-	return ((GetAsyncKeyState(vkey) < 0) ^ invert);
+	return ((real_GetAsyncKeyState(vkey) < 0) ^ invert);
 }
 
 

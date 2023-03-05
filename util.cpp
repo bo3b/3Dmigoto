@@ -604,21 +604,21 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 			Beep(500, 100);
 			for (int i = 0; i < 50; i++) {
 				Sleep(100);
-				if (GetAsyncKeyState(VK_CONTROL) < 0 &&
-				    GetAsyncKeyState(VK_MENU) < 0) {
-					if (GetAsyncKeyState('C') < 0) {
+				if (real_GetAsyncKeyState(VK_CONTROL) < 0 &&
+					real_GetAsyncKeyState(VK_MENU) < 0) {
+					if (real_GetAsyncKeyState('C') < 0) {
 						LogInfo("Attempting to continue...\n"); fflush(LogFile); Beep(1000, 100);
 						ret = EXCEPTION_CONTINUE_EXECUTION;
 						goto unlock;
 					}
 
-					if (GetAsyncKeyState('Q') < 0) {
+					if (real_GetAsyncKeyState('Q') < 0) {
 						LogInfo("Executing exception handler...\n"); fflush(LogFile); Beep(1000, 100);
 						ret = EXCEPTION_EXECUTE_HANDLER;
 						goto unlock;
 					}
 
-					if (GetAsyncKeyState('K') < 0) {
+					if (real_GetAsyncKeyState('K') < 0) {
 						LogInfo("Killing process...\n"); fflush(LogFile); Beep(1000, 100);
 						ExitProcess(0x3D819070);
 					}
@@ -627,13 +627,13 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 					// S = Suspend all other threads
 					// R = Resume all other threads
 
-					if (GetAsyncKeyState('B') < 0) {
+					if (real_GetAsyncKeyState('B') < 0) {
 						LogInfo("Dropping to debugger...\n"); fflush(LogFile); Beep(1000, 100);
 						__debugbreak();
 						goto unlock;
 					}
 
-					if (GetAsyncKeyState('W') < 0) {
+					if (real_GetAsyncKeyState('W') < 0) {
 						LogInfo("Attempting to switch to windowed mode...\n"); fflush(LogFile); Beep(1000, 100);
 						CreateThread(NULL, 0, crash_handler_switch_to_window, NULL, 0, NULL);
 						Sleep(1000);
@@ -653,16 +653,16 @@ static DWORD WINAPI exception_keyboard_monitor(_In_ LPVOID lpParameter)
 {
 	while (1) {
 		Sleep(1000);
-		if (GetAsyncKeyState(VK_CONTROL) < 0 &&
-		    GetAsyncKeyState(VK_MENU) < 0 &&
-		    GetAsyncKeyState(VK_F11) < 0) {
+		if (real_GetAsyncKeyState(VK_CONTROL) < 0 &&
+			real_GetAsyncKeyState(VK_MENU) < 0 &&
+			real_GetAsyncKeyState(VK_F11) < 0) {
 			// User must be really committed to this to invoke the
 			// crash handler, and this is a simple measure against
 			// accidentally invoking it multiple times in a row:
 			Sleep(3000);
-			if (GetAsyncKeyState(VK_CONTROL) < 0 &&
-			    GetAsyncKeyState(VK_MENU) < 0 &&
-			    GetAsyncKeyState(VK_F11) < 0) {
+			if (real_GetAsyncKeyState(VK_CONTROL) < 0 &&
+				real_GetAsyncKeyState(VK_MENU) < 0 &&
+				real_GetAsyncKeyState(VK_F11) < 0) {
 				// Make sure 3DMigoto's exception handler is
 				// still installed and trigger it:
 				SetUnhandledExceptionFilter(migoto_exception_filter);
