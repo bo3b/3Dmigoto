@@ -177,7 +177,7 @@ IDR_TEXT5               TEXT                    "dm_auto_convergence_downscale_c
 
 IDR_TEXT7               TEXT                    "DirectModeShadersD3D9.hlsl"
 
-IDR_TEXT8               TEXT                    "..\\Dependencies\\ShaderFixesDM\\hotkeys.ini"
+IDR_TEXT8               TEXT                    "..\\Dependencies\\ShaderFixesDM\\Dependencies\\hotkeys.ini"
 
 IDR_TEXT9               TEXT                    "..\\Dependencies\\truegame.ini"
 
