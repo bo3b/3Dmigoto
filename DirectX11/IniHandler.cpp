@@ -4842,12 +4842,23 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		}
 		DWORD attrib = GetFileAttributes(iniFileHotkeys);
 		std::wstring hotkeyNamespace = L"ShaderFixesDM\\Dependencies\\hotkeys.ini";
-		const Geo11::File* cached_file = nullptr;
+		const char* cached = nullptr;
 		if (G->GP.GP)
-			cached_file = G->GP.GP->files()->LookupByKey("ShaderFixesDM\\Dependencies\\hotkeys.ini");
-		if (cached_file)
 		{
-			istringstream f((const char*)cached_file->bytes()->data());
+			if (!G->encrypt_entire_gp_file) {
+				auto it = G->GP.GPDecryptedFiles.find("ShaderFixesDM\\Dependencies\\hotkeys.ini");
+				if (it != G->GP.GPDecryptedFiles.end())
+					cached = (const char*)it->second.data();
+			}
+			else {
+				const Geo11::File* cached_file = G->GP.GP->files()->LookupByKey("ShaderFixesDM\\Dependencies\\hotkeys.ini");
+				if (cached_file)
+					cached = (const char*)cached_file->bytes();
+			}
+		}
+		if (cached)
+		{
+			istringstream f(cached);
 			ParseIniStream(&f, &hotkeyNamespace);
 			ParseIncludedIniFiles(hotkeyNamespace, migoto_path);
 		}else if (attrib != INVALID_FILE_ATTRIBUTES)
