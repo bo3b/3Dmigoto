@@ -575,8 +575,8 @@ static HRESULT HooknvSCPAPI64()
 
 	return NOERROR;
 }
-
-static HRESULT HookLoadLibraryExW()
+bool loadLibraryHooked = false;
+HRESULT HookLoadLibraryExW()
 {
 	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryExW", (LPVOID*)&fnOrigLoadLibraryExW, Hooked_LoadLibraryExW);
 	if (FAILED(hr))
@@ -584,7 +584,7 @@ static HRESULT HookLoadLibraryExW()
 
 	return NOERROR;
 }
-static HRESULT HookLoadLibraryExA()
+HRESULT HookLoadLibraryExA()
 {
 	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryExA", (LPVOID*)&fnOrigLoadLibraryExA, Hooked_LoadLibraryExA);
 	if (FAILED(hr))
@@ -592,7 +592,7 @@ static HRESULT HookLoadLibraryExA()
 
 	return NOERROR;
 }
-static HRESULT HookLoadLibraryW()
+HRESULT HookLoadLibraryW()
 {
 	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryW", (LPVOID*)&fnOrigLoadLibraryW, Hooked_LoadLibraryW);
 	if (FAILED(hr))
@@ -600,7 +600,7 @@ static HRESULT HookLoadLibraryW()
 
 	return NOERROR;
 }
-static HRESULT HookLoadLibraryA()
+HRESULT HookLoadLibraryA()
 {
 	HRESULT hr = InstallHookDLLMain(L"Kernel32.dll", "LoadLibraryA", (LPVOID*)&fnOrigLoadLibraryA, Hooked_LoadLibraryA);
 	if (FAILED(hr))
@@ -608,8 +608,12 @@ static HRESULT HookLoadLibraryA()
 
 	return NOERROR;
 }
-static HRESULT HookEOS()
+static bool EOSHooked = false;
+HRESULT HookEOS()
 {
+	if (EOSHooked)
+		return D3D_OK;
+	EOSHooked = true;
 	HRESULT hr = E_FAIL;
 	HMODULE orig = nullptr;
 #ifdef _WIN64
@@ -644,9 +648,12 @@ static HRESULT HookEOS()
 //
 // IDXGIFactory2 is *not* exported until Win8.1 DLLs, and is specifically
 // not part of a Win7 platform_update runtime.
-
-static HRESULT HookDXGIFactories()
+static bool DXGIFactoriesHooked = false;
+HRESULT HookDXGIFactories()
 {
+	if (DXGIFactoriesHooked)
+		return D3D_OK;
+	DXGIFactoriesHooked = true;
 	HRESULT hr;
 
 	hr = InstallHookDLLMain(L"dxgi.dll", "CreateDXGIFactory", (LPVOID*)&fnOrigCreateDXGIFactory, Hooked_CreateDXGIFactory);
@@ -868,14 +875,18 @@ BOOL WINAPI DllMain(
 			if (hinstDLL != GetModuleHandleA("d3d11.dll"))
 				HookD3D11(hinstDLL);
 
-			if (FAILED(HookLoadLibraryExW()))
-				return false;
-			if (FAILED(HookLoadLibraryExA()))
-				return false;
-			if (FAILED(HookLoadLibraryW()))
-				return false;
-			if (FAILED(HookLoadLibraryA()))
-				return false;
+			if (!loadLibraryHooked)
+			{
+				loadLibraryHooked = true;
+				if (FAILED(HookLoadLibraryExW()))
+					return false;
+				if (FAILED(HookLoadLibraryExA()))
+					return false;
+				if (FAILED(HookLoadLibraryW()))
+					return false;
+				if (FAILED(HookLoadLibraryA()))
+					return false;
+			}
 			if (FAILED(HookDXGIFactories()))
 				return false;
 			HookEOS();

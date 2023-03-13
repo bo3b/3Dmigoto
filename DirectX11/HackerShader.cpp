@@ -568,20 +568,59 @@ void HackerShader::Delete()
 
 void HackerShader::ReleaseResources()
 {
-	if (dm_pre_patched_bytecode)
-		dm_pre_patched_bytecode->Release();
-	if (linkage)
+	if (dm_pre_patched_bytecode == byteCode)
+	{
+		if (byteCode) {
+			byteCode->Release();
+		}
+	}
+	else {
+		if (byteCode) {
+			byteCode->Release();
+		}
+		if (dm_pre_patched_bytecode) {
+			dm_pre_patched_bytecode->Release();
+		}
+	}
+	byteCode = nullptr;
+	dm_pre_patched_bytecode = nullptr;
+	
+	if (linkage) {
 		linkage->Release();
-	if (byteCode)
-		byteCode->Release();
-	if (replacement) {
-		replacement->Release();
-		mHackerDevice->migotoResourceCount--;
+		linkage = nullptr;
 	}
-	if (mNonFixedShader) {
-		mNonFixedShader->Release();
-		mHackerDevice->migotoResourceCount--;
+	
+	if (replacement == mNonFixedShader)
+	{
+		if (replacement) {
+			replacement->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
 	}
+	else {
+		if (replacement) {
+			replacement->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+		if (mNonFixedShader) {
+			mNonFixedShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
+	}
+	replacement = nullptr;
+	mNonFixedShader = nullptr;
+}
+
+ULONG HackerShader::AddRefGeo11()
+{
+	geo11Ref++;
+	return mOrigShader->AddRef();
+}
+
+ULONG HackerShader::ReleaseGeo11()
+{
+	geo11Ref--;
+	return wrappedShader->Release();
 }
 
 bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
@@ -726,6 +765,7 @@ HackerShader::HackerShader(HackerDevice *pHackerDevice, ID3D11DeviceChild *pShad
 	, mShaderType(shaderType)//, //mScissorRectShaderPermitted(scissorRectShaderPermitted)//, mUAVsInput(pUAVsRead ? *pUAVsRead : std::vector<UINT>()), mUAVsOutput(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
 	, infoText(pinfoText ? *pinfoText : L""), mUAVs(pUAVs ? *pUAVs : std::vector<std::pair<UINT, UAVAccess>>())//, mUAVsWrite(pUAVsWrite ? *pUAVsWrite : std::vector<UINT>())
 	, shaderModel("")
+	, geo11Ref(0)
 	, mShaderRegexReloadPending(false)
 	, mContains2DUAV(contains2DUAV)
 	, deferred_replacement_async_posted(false)
@@ -1075,59 +1115,78 @@ out:
 
 void HackerVertexShader::ReleaseResources()
 {
-	if (mHudShader) {
-		mHudShader->Release();
-		mHackerDevice->migotoResourceCount--;
+	if (mNonTransformShader != replacement && mNonTransformShader != mNonFixedShader)
+	{
+		if (mNonTransformShader)
+		{
+			mNonTransformShader->Release();
+			mHackerDevice->migotoResourceCount--;
+		}
 	}
+	mNonTransformShader = nullptr;
 	if (m_GS_PointList) {
 		m_GS_PointList->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_PointList = nullptr;
 	}
 	if (m_GS_LineStrip) {
 		m_GS_LineStrip->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_LineStrip = nullptr;
 	}
 	if (m_GS_LineAdjStrip) {
 		m_GS_LineAdjStrip->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_LineAdjStrip = nullptr;
 	}
 	if (m_GS_TriangleStrip) {
 		m_GS_TriangleStrip->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_TriangleStrip = nullptr;
 	}
 	if (m_GS_TriangleAdjStrip) {
 		m_GS_TriangleAdjStrip->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_TriangleAdjStrip = nullptr;
 	}
 	if (m_GS_LineList) {
 		m_GS_LineList->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_LineList = nullptr;
 	}
 	if (m_GS_LineAdjList) {
 		m_GS_LineAdjList->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_LineAdjList = nullptr;
 	}
 	if (m_GS_TriangleList) {
 		m_GS_TriangleList->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_TriangleList = nullptr;
 	}
 	if (m_GS_TriangleAdjList) {
 		m_GS_TriangleAdjList->Release();
 		mHackerDevice->migotoResourceCount--;
+		m_GS_TriangleAdjList = nullptr;
 	}
 	if (mAutoScissorShader)
 	{
 		mAutoScissorShader->Release();
 		mHackerDevice->migotoResourceCount--;
+		mAutoScissorShader = nullptr;
 	}
-	if (mAutoScissorBytecode)
+	if (mAutoScissorBytecode) {
 		//{
 		mAutoScissorBytecode->Release();
+		mAutoScissorBytecode = nullptr;
+	}
 	//mHackerDevice->migotoResourceCount--;
 //}
-	if (mHudBytecode)
+	if (mHudBytecode) {
 		//{
 		mHudBytecode->Release();
+		mHudBytecode = nullptr;
+	}
 	//mHackerDevice->migotoResourceCount--;
 //}
 	for (auto it : mCopiedMatrices)
@@ -1136,7 +1195,7 @@ void HackerVertexShader::ReleaseResources()
 			it.second.copied_matrix_buffer->Release();
 			mHackerDevice->migotoResourceCount--;
 		}
-		it.first->Release();
+		it.first->ReleaseGeo11();
 	}
 
 	for (auto it : mCopiedMatricesRelAddress)
@@ -1153,7 +1212,7 @@ void HackerVertexShader::ReleaseResources()
 			it.second.mPosMatrixRelAddressUAV->Release();
 			mHackerDevice->migotoResourceCount--;
 		}
-		it.first->Release();
+		it.first->ReleaseGeo11();
 	}
 	if (mHudShader)
 	{
@@ -1161,7 +1220,11 @@ void HackerVertexShader::ReleaseResources()
 			DeleteCriticalSection(&mCopiedMatricesCS);
 		else if (mPosMatrixRelAddress.offsets.size() == 4)
 			DeleteCriticalSection(&mCopiedMatricesRelAddressCS);
-
+		//if (mHudShader) {
+			mHudShader->Release();
+			mHackerDevice->migotoResourceCount--;
+			mHudShader = nullptr;
+		//}
 	}
 	//if (copied_matrix_buffer) {
 	//	copied_matrix_buffer->Release();
@@ -1210,6 +1273,7 @@ HackerVertexShader::HackerVertexShader(HackerDevice * pHackerDevice, ID3D11Verte
 	//, mPosMatrixRelAddressStagingBuf(nullptr)
 //	, mCopyMatrixPermitted(true)
 {
+	wrappedShader = this;
 	//InitializeCriticalSectionPretty(&matrix_blacklisted_cs);
 	if (mHudShader)
 	{
@@ -1307,6 +1371,7 @@ HackerVertexShader::HackerVertexShader(HackerDevice *pHackerDevice, ID3D11Vertex
 	//mAutoScissorBytecode(pAutoScissorByteCode), mMaxReg(maxReg), mVPosIndex(vPosIndex), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0)
 //	, mCopyMatrixPermitted(true)
 {
+	wrappedShader = this;
 	//InitializeCriticalSectionPretty(&matrix_blacklisted_cs);
 }
 
@@ -1373,16 +1438,21 @@ STDMETHODIMP_(ULONG) HackerVertexShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerVertexShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerVertexShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	//if (ref == 0 && geo11Ref == 0)
+	//	Delete();
+	//return adjusted >= 0 ? (ULONG)adjusted : 0;
+	//ULONG ulRef = mOrigShader->Release();
+	LogDebug("HackerVertexShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerVertexShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerVertexShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
-		Delete();
 		ReleaseResources();
+		Delete();
 		/*if (reinterpret_cast<HackerDeviceDirectMode*>(mHackerDevice)->copied_matrix_vs == this)
 			reinterpret_cast<HackerDeviceDirectMode*>(mHackerDevice)->copied_matrix_vs = nullptr;
 		if (reinterpret_cast<HackerDeviceDirectMode*>(mHackerDevice)->copied_matrix_result_vs == this)
@@ -1390,7 +1460,7 @@ STDMETHODIMP_(ULONG) HackerVertexShader::Release(THIS)
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerVertexShader::GetDevice(THIS_
 	/* [annotation] */
@@ -1645,6 +1715,7 @@ HackerPixelShader::HackerPixelShader(HackerDevice *pHackerDevice, ID3D11PixelSha
 	: HackerOutputMergerShader(pHackerDevice, pPixelShader, pNonFixedShader, hash, L"ps", shaderFix, shaderFixHlsl, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorBytecode, pBoundTextures, pBoundTexturesOrig, pUAVs, pUAVsOrig, contains2DUAV), mOrigShader(pPixelShader), mNonFixedShader(pNonFixedShader), mAutoScissorShader(pAutoScissorShader), mInputVPosReg(inputVPosReg)//, mAutoScissorBytecode(pAutoScissorBytecode)
 	, mTargetRegs(pOutputTargetRegs ? *pOutputTargetRegs : std::vector<UINT>()), mDepthReg(outputDepthReg), mUniformTargets(uniformTargets), mUniformDepth(uniformDepth)
 {
+	wrappedShader = this;
 	//if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
 	//	InitializeCriticalSection(&csAutoScissorPatch);
 	if (mDepthReg >= 0 && mUniformDepth)
@@ -1695,13 +1766,14 @@ STDMETHODIMP_(ULONG) HackerPixelShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerPixelShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerPixelShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	LogDebug("HackerPixelShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerPixelShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerPixelShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
 		Delete();
@@ -1709,7 +1781,7 @@ STDMETHODIMP_(ULONG) HackerPixelShader::Release(THIS)
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerPixelShader::GetDevice(THIS_
 	/* [annotation] */
@@ -1911,6 +1983,7 @@ HackerGeometryShader::HackerGeometryShader(HackerDevice *pHackerDevice, ID3D11Ge
 	//HackerShader(pHackerDevice, pGeometryShader, pNonFixedShader, hash, L"gs", shaderFix, pShaderOverride, pinfoText, scissorRectShaderPermitted, pBoundTextures), 
 	mOrigShader(pGeometryShader), mNonFixedShader(pNonFixedShader), mAutoScissorShader(pAutoScissorShader)//, mVPosReg(vPosReg), mVPosIndex(vPosIndex), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mAutoScissorBytecode(pAutoScissorBytecode)
 {
+	wrappedShader = this;
 	//if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
 	//	InitializeCriticalSection(&csAutoScissorPatch);
 }
@@ -1956,13 +2029,14 @@ STDMETHODIMP_(ULONG) HackerGeometryShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerGeometryShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerGeometryShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	LogDebug("HackerGeometryShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerGeometryShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerGeometryShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
 		Delete();
@@ -1970,7 +2044,7 @@ STDMETHODIMP_(ULONG) HackerGeometryShader::Release(THIS)
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerGeometryShader::GetDevice(THIS_
 	/* [annotation] */
@@ -2221,6 +2295,7 @@ HackerHullShader::HackerHullShader(HackerDevice* pHackerDevice, ID3D11HullShader
 	: HackerOutputMergerShader(pHackerDevice, pHullShader, pNonFixedShader, hash, L"hs", shaderFix, shaderFixHlsl, pShaderOverride, pinfoText, scissorRectShaderPermitted, pAutoScissorBytecode, pBoundTextures, pBoundTexturesOrig, pUAVs, pUAVsOrig, contains2DUAV), mOrigShader(pHullShader), mNonFixedShader(pNonFixedShader), mAutoScissorShader(pAutoScissorShader)
 
 {
+	wrappedShader = this;
 }
 HRESULT STDMETHODCALLTYPE HackerHullShader::QueryInterface(
 	/* [in] */ REFIID riid,
@@ -2264,13 +2339,14 @@ STDMETHODIMP_(ULONG) HackerHullShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerHullShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerHullShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	LogDebug("HackerHullShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerHullShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerHullShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
 		Delete();
@@ -2278,7 +2354,7 @@ STDMETHODIMP_(ULONG) HackerHullShader::Release(THIS)
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerHullShader::GetDevice(THIS_
 	/* [annotation] */
@@ -2533,6 +2609,10 @@ void HackerDomainShader::DeferredSetTransformShader(HackerContextDirectMode* pCo
 }
 void HackerDomainShader::ReleaseResources()
 {
+	if (mNonTransformShader != replacement && mNonTransformShader != mNonFixedShader)
+	{
+		mNonTransformShader->Release();
+	}
 	if (m_GS_PointList) {
 		m_GS_PointList->Release();
 		mHackerDevice->migotoResourceCount--;
@@ -2596,6 +2676,7 @@ void HackerDomainShader::ReleaseResources()
 	m_GS_PointList(dm_geometry_shaders ? (*dm_geometry_shaders)[0] : nullptr), m_GS_LineStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[1] : nullptr), m_GS_LineAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[2] : nullptr), m_GS_TriangleStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[3] : nullptr), m_GS_TriangleAdjStrip(dm_geometry_shaders ? (*dm_geometry_shaders)[4] : nullptr), m_GS_LineList(dm_geometry_shaders ? (*dm_geometry_shaders)[5] : nullptr), m_GS_LineAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[6] : nullptr), m_GS_TriangleList(dm_geometry_shaders ? (*dm_geometry_shaders)[7] : nullptr), m_GS_TriangleAdjList(dm_geometry_shaders ? (*dm_geometry_shaders)[8] : nullptr)
 		, mAutoScissorShader(pAutoScissorShader)//, mVPosReg(vPosReg), mVPosIndex(vPosIndex), m_output_signature(pOutputSignature ? *pOutputSignature : std::vector<output_param>()), m_auto_scissor_output_signature_hash(pAutoScissorOutput_signature_hash ? *pAutoScissorOutput_signature_hash : 0), mAutoScissorBytecode(pAutoScissorBytecode)
 {
+		wrappedShader = this;
 		/*if (G->gForceStereo == 2 && G->dm_auto_scissor_rect && !pAutoScissorShader)
 			InitializeCriticalSection(&csAutoScissorPatch);*/
 }
@@ -2640,21 +2721,22 @@ STDMETHODIMP_(ULONG) HackerDomainShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerDomainShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerDomainShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	LogDebug("HackerDomainShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerDomainShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerDomainShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
-		Delete();
 		ReleaseResources();
+		Delete();
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerDomainShader::GetDevice(THIS_
 	/* [annotation] */
@@ -2732,7 +2814,7 @@ STDMETHODIMP HackerDomainShader::SetPrivateDataInterface(THIS_
 HackerComputeShader::HackerComputeShader(HackerDevice *pHackerDevice, ID3D11ComputeShader * pComputeShader, ID3D11ComputeShader *pNonFixedShader, UINT64 hash, bool shaderFix, bool shaderFixHlsl, ShaderOverride *pShaderOverride, std::wstring *pinfoText, std::vector<UINT> *pBoundTextures, std::vector<UINT>* pBoundTexturesOrig, std::vector<std::pair<UINT, UAVAccess>>* pUAVs, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig, bool contains2DUAV)//Read, std::vector<UINT> *pUAVsWrite)
 	: HackerShader(pHackerDevice, pComputeShader, pNonFixedShader, hash, L"cs", shaderFix, shaderFixHlsl, pShaderOverride, pinfoText, pBoundTextures, pBoundTextures, pUAVs, pUAVsOrig, contains2DUAV), mOrigShader(pComputeShader), mNonFixedShader(pNonFixedShader)
 {
-
+	wrappedShader = this;
 }
 HRESULT STDMETHODCALLTYPE HackerComputeShader::QueryInterface(
 	/* [in] */ REFIID riid,
@@ -2775,20 +2857,21 @@ STDMETHODIMP_(ULONG) HackerComputeShader::AddRef(THIS)
 
 STDMETHODIMP_(ULONG) HackerComputeShader::Release(THIS)
 {
-	ULONG ulRef = mOrigShader->Release();
-	LogDebug("HackerComputeShader::Release counter=%d, this=%p\n", ulRef, this);
+	ULONG ref = mOrigShader->Release();
+	INT adjusted = (INT)ref - geo11Ref;
+	LogDebug("HackerComputeShader::Release counter=%d, this=%p\n", ref, this);
 
-	if (ulRef <= 0)
+	if (ref == 0 && geo11Ref == 0)
 	{
 		if (!gLogDebug)
-			LogInfo("HackerComputeShader::Release counter=%d, this=%p\n", ulRef, this);
+			LogInfo("HackerComputeShader::Release counter=%d, this=%p\n", ref, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
 		Delete();
 		delete this;
 		return 0L;
 	}
-	return ulRef;
+	return adjusted >= 0 ? (ULONG)adjusted : 0;
 }
 STDMETHODIMP_(void) HackerComputeShader::GetDevice(THIS_
 	/* [annotation] */
@@ -2959,8 +3042,8 @@ STDMETHODIMP_(ULONG __stdcall) HackerVertexShaderProxy::Release(void)
 		if (!gLogDebug)
 			LogInfo("HackerVertexShaderProxy::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
-		HackerShader::ReleaseResources();
 		ReleaseResources();
+		HackerShader::ReleaseResources();
 		delete this;
 		return 0L;
 	}
@@ -3010,8 +3093,8 @@ STDMETHODIMP_(ULONG) HackerDomainShaderProxy::Release(THIS)
 			LogInfo("HackerDomainShaderProxy::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 		//CleanupShaderMaps(this);
-		HackerShader::ReleaseResources();
 		ReleaseResources();
+		HackerShader::ReleaseResources();
 		delete this;
 		return 0L;
 	}

@@ -49,3 +49,10 @@ static EnumName_t<wchar_t *, EnableHooks> EnableHooksNames[] = {
 
 	{ NULL, EnableHooks::INVALID } // End of list marker
 };
+HRESULT HookEOS();
+HRESULT HookLoadLibraryExW();
+HRESULT HookLoadLibraryExA();
+HRESULT HookLoadLibraryW();
+HRESULT HookLoadLibraryA();
+HRESULT HookDXGIFactories();
+extern bool loadLibraryHooked;

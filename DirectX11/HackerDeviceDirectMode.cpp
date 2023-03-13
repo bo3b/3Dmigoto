@@ -6386,7 +6386,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 
 	if (G->hunting) {
 		// Hunting mode:  keep byteCode around for possible replacement or marking
-		ID3DBlob* blob;
+		ID3DBlob* blob = nullptr;
 		hr = D3DCreateBlob(BytecodeLength, &blob);
 		if (SUCCEEDED(hr)) {
 			// We save the *original* shader bytecode, not the replaced shader,
@@ -6581,13 +6581,13 @@ D3D11_DEPTH_STENCIL_VIEW_DESC HackerDeviceDirectMode::dsv_desc(const D3D11_DEPTH
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
 	if (G->hunting || deferPatch || (!shader_regex_groups.empty() && (G->config_reloadable || !(G->shader_regex_patch_mode % 2)))) {
-		ID3DBlob* blob;
+		ID3DBlob* blob = nullptr;
 		if (bytecodeSizeOut)
 		{
 			hr = D3DCreateBlob(bytecodeSizeOut, &blob);
 			if (SUCCEEDED(hr))
 				std::memcpy(blob->GetBufferPointer(), bytecodeOut.data(), blob->GetBufferSize());
-			ID3DBlob* pre_dm_patch;
+			ID3DBlob* pre_dm_patch = nullptr;
 			hr = D3DCreateBlob(BytecodeLength, &pre_dm_patch);
 			if (SUCCEEDED(hr)) {
 				std::memcpy(pre_dm_patch->GetBufferPointer(), pShaderBytecode, pre_dm_patch->GetBufferSize());
@@ -11950,7 +11950,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 			LogInfo("    shader successfully replaced.\n");
 			if (G->hunting) {
 				// Hunting mode:  keep byteCode around for possible replacement or marking
-				ID3DBlob* blob;
+				ID3DBlob* blob = nullptr;
 				hr = D3DCreateBlob(BytecodeLength, &blob);
 				if (SUCCEEDED(hr)) {
 					// We save the *original* shader bytecode, not the replaced shader,
@@ -12403,13 +12403,13 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 			pShaderWrapper->deferred_replacement_processed = deferred_replacement_processed;
 			pShaderWrapper->deferred_replacement_async_posted = deferred_replacement_async_posted;
 			if (G->hunting || deferPatch || (!shader_regex_groups.empty() && (G->config_reloadable || !(G->shader_regex_patch_mode % 2)))) {
-				ID3DBlob* blob;
+				ID3DBlob* blob = nullptr;
 				if (bytecodeOutSize)
 				{
 					hr = D3DCreateBlob(bytecodeOutSize, &blob);
 					if (SUCCEEDED(hr))
 						std::memcpy(blob->GetBufferPointer(), bytecodeOut.data(), blob->GetBufferSize());
-					ID3DBlob* pre_dm_patch;
+					ID3DBlob* pre_dm_patch = nullptr;
 					hr = D3DCreateBlob(BytecodeLength, &pre_dm_patch);
 					if (SUCCEEDED(hr)) {
 						std::memcpy(pre_dm_patch->GetBufferPointer(), pShaderBytecode, pre_dm_patch->GetBufferSize());

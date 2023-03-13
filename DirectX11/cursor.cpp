@@ -1191,10 +1191,11 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 	{
 		std::unordered_map<int, std::unordered_set<int>>::iterator i;
 		LRESULT ret;
-		if (lpb.size() == 0 && umessage == WM_INPUT)
+		if (umessage == WM_INPUT)
 		{
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			if (lpb.size() < lpbSize)
+				lpb = std::vector<BYTE>(lpbSize, 0);
 		}
 
 		boost::asio::thread_pool* pool = get_save_config_pool();
@@ -1217,7 +1218,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 				if (i != key_bypass.end()) {
 					for (auto key : i->second) {
-						if (trampoline_GetAsyncKeyState(key))
+						if (trampoline_GetAsyncKeyState(key) & 0x8000)
 						{
 							return DefWindowProc(hwnd, umessage, wparam, lparam);
 						}
@@ -1231,7 +1232,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 			i = key_bypass.find(wparam);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (trampoline_GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
 					{
 						return DefWindowProc(hwnd, umessage, wparam, lparam);
 					}
@@ -1266,10 +1267,11 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 		UINT h = 0;
 		std::unordered_map<int, std::unordered_set<int>>::iterator i;
 		LRESULT ret;
-		if (lpb.size() == 0 && umessage == WM_INPUT)
+		if (umessage == WM_INPUT)
 		{
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			if (lpb.size() < lpbSize)
+				lpb = std::vector<BYTE>(lpbSize, 0);
 		}
 		boost::asio::thread_pool* pool = get_save_config_pool();
 		HackerUpscalingSwapChain* pHackerSwapChain = nullptr;
@@ -1295,7 +1297,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
  				i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 				if (i != key_bypass.end()) {
 					for (auto key : i->second) {
-						if (trampoline_GetAsyncKeyState(key))
+						if (trampoline_GetAsyncKeyState(key) & 0x8000)
 						{
 							return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
 						}
@@ -1768,7 +1770,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 			i = key_bypass.find(wparam);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (trampoline_GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
 					{
 						return trampoline_DefWindowProcW(hwnd, umessage, wparam, lparam);
 					}
@@ -2070,14 +2072,17 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	_In_		  UINT  wRemoveMsg)
 {
 	LogDebug("Hooked_PeekMessageA \n");
+	MSG prevMsg = *lpMsg;
 	std::unordered_map<int, std::unordered_set<int>>::iterator i;
+	UINT remove = wRemoveMsg;
 	if (lpMsg->message == WM_INPUT)
 	{
-		if (lpb.size() == 0)
-		{
-			GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		//if (lpb.size() == 0)
+		//{
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		}
+		//}
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -2085,9 +2090,16 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (trampoline_GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
 					{
-						return 0;
+						//remove = PM_REMOVE;
+						//*lpMsg = prevMsg;
+						//while (trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, PM_REMOVE) > 0)
+						//{
+						//	DispatchMessage(lpMsg);
+						//}
+
+						return false;
 					}
 				}
 			}
@@ -2098,9 +2110,16 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 		i = key_bypass.find(lpMsg->wParam);
 		if (i != key_bypass.end()) {
 			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key))
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
 				{
-					return 0;
+					//*lpMsg = prevMsg;
+					//return false;
+					//while (trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, PM_REMOVE) > 0)
+					//{
+					//}
+
+					return false;
+					//remove = PM_REMOVE;
 				}
 			}
 		}
@@ -2112,6 +2131,85 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
 		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
 	}
+	if (lpMsg->message == WM_INPUT)
+	{
+		//if (lpb.size() == 0)
+		//{
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		if (lpb.size() < lpbSize)
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		//}
+
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+		{
+			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
+					{
+						return false;
+					}
+				}
+			}
+		}
+	}
+	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
+	{
+		i = key_bypass.find(lpMsg->wParam);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
+				{
+					return false;
+				}
+			}
+		}
+	}
+//	std::unordered_map<int, std::unordered_set<int>>::iterator i;
+	//if (lpMsg->message == WM_INPUT)
+	//{
+	//	//if (lpb.size() == 0)
+	//	//{
+	//		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+	//		if (lpb.size() < lpbSize)
+	//			lpb = std::vector<BYTE>(lpbSize, 0);
+	//	//}
+
+	//	GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+	//	if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+	//	{
+	//		i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+	//		if (i != key_bypass.end()) {
+	//			for (auto key : i->second) {
+	//				if (trampoline_GetKeyState(key) & 0x8000)
+	//				{
+	//					//*lpMsg = prevMsg;
+	//					//lpMsg->message = WM_NULL;
+	//					//lpMsg->lParam = 0;
+	//					//lpMsg->wParam = 0;
+	//					return false;
+	//				}
+	//			}
+	//		}
+	//	}
+	//}
+	//if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
+	//{
+	//	i = key_bypass.find(lpMsg->wParam);
+	//	if (i != key_bypass.end()) {
+	//		for (auto key : i->second) {
+	//			if (trampoline_GetKeyState(key) & 0x8000)
+	//			{
+	//				////*lpMsg = prevMsg;
+	//				//lpMsg->message = WM_NULL;
+	//				//lpMsg->lParam = 0;
+	//				//lpMsg->wParam = 0;
+	//				return false;
+	//			}
+	//		}
+	//	}
+	//}
 	return ret;
 }
 static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
@@ -2124,11 +2222,12 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	std::unordered_map<int, std::unordered_set<int>>::iterator i;
 	if (lpMsg->message == WM_INPUT)
 	{
-		if (lpb.size() == 0)
-		{
-			GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		//if (lpb.size() == 0)
+		//{
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		}
+		//}
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -2136,9 +2235,9 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
 			if (i != key_bypass.end()) {
 				for (auto key : i->second) {
-					if (trampoline_GetAsyncKeyState(key))
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
 					{
-						return 0;
+						return false;
 					}
 				}
 			}
@@ -2149,9 +2248,9 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 		i = key_bypass.find(lpMsg->wParam);
 		if (i != key_bypass.end()) {
 			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key))
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
 				{
-					return 0;
+					return false;
 				}
 			}
 		}
@@ -2162,6 +2261,41 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 		//screen coordinates
 		lpMsg->pt.x = (lpMsg->pt.x * (SHORT)G->GAME_CLIENTRECT_WIDTH / G->SCREEN_WIDTH) + G->GAME_CLIENTRECT_LEFT + G->GAME_WINDOW_LEFT;
 		lpMsg->pt.y = (lpMsg->pt.y * (SHORT)G->GAME_CLIENTRECT_HEIGHT / G->SCREEN_HEIGHT) + G->GAME_CLIENTRECT_TOP + G->GAME_WINDOW_TOP;
+	}
+	if (lpMsg->message == WM_INPUT)
+	{
+		//if (lpb.size() == 0)
+		//{
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
+		if (lpb.size() < lpbSize)
+			lpb = std::vector<BYTE>(lpbSize, 0);
+		//}
+
+		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
+		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
+		{
+			i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
+			if (i != key_bypass.end()) {
+				for (auto key : i->second) {
+					if (trampoline_GetAsyncKeyState(key) & 0x8000)
+					{
+						return false;
+					}
+				}
+			}
+		}
+	}
+	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
+	{
+		i = key_bypass.find(lpMsg->wParam);
+		if (i != key_bypass.end()) {
+			for (auto key : i->second) {
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
+				{
+					return false;
+				}
+			}
+		}
 	}
 	return ret;
 }
@@ -2188,9 +2322,10 @@ static SHORT WINAPI Hooked_GetKeyState(int vKey)
 		std::unordered_map<int, std::unordered_set<int>>::iterator i = key_bypass.find(vKey);
 		if (i != key_bypass.end()) {
 			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key))
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
 				{
-					return 0;
+					//ret = 0;
+					ret &= ~0x8000;
 				}
 			}
 		}
@@ -2205,9 +2340,9 @@ static SHORT WINAPI Hooked_GetAsyncKeyState(int vKey)
 		std::unordered_map<int, std::unordered_set<int>>::iterator i = key_bypass.find(vKey);
 		if (i != key_bypass.end()) {
 			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key))
+				if (trampoline_GetAsyncKeyState(key) & 0x8000)
 				{
-					return 0;
+					ret &= ~0x8000;
 				}
 			}
 		}

@@ -8,6 +8,13 @@
 #include "FrameAnalysis.h"
 #include "HackerDXGI.h"
 #include "HackerSwapChainOutput.h"
+#include <filesystem>
+
+#if(_WIN64)
+#define EGO_DLL L"EOSOVH-Win64-Shipping.dll"
+#else
+#define EGO_DLL L"EOSOVH-Win32-Shipping.dll"
+#endif
 //#include "OldNvAPI.h"
 
 //#include <dxgidebug.h>
@@ -1922,6 +1929,12 @@ HMODULE __stdcall Hooked_LoadLibraryExW(_In_ LPCWSTR lpLibFileName, _Reserved_ H
 	static bool hook_enabled = true;
 
 	LogDebugW(L"   Hooked_LoadLibraryExW load: %s.\n", lpLibFileName);
+
+	std::experimental::filesystem::path path = lpLibFileName;
+	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
+	{
+		return NULL;
+	}
 	//if (_wcsicmp(lpLibFileName, L"C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;
@@ -2029,6 +2042,12 @@ HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName)
 	static bool hook_enabled = true;
 
 	LogDebugW(L"   Hooked_LoadLibraryW load: %s.\n", lpLibFileName);
+
+	std::experimental::filesystem::path path = lpLibFileName;
+	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
+	{
+		return NULL;
+	}
 	//if (_wcsicmp(lpLibFileName, L"C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;
@@ -2090,6 +2109,12 @@ HMODULE __stdcall Hooked_LoadLibraryExA(_In_ LPCSTR lpLibFileName, _Reserved_ HA
 	static bool hook_enabled = true;
 
 	LogDebug("   Hooked_LoadLibraryExA load: %s.\n", lpLibFileName);
+
+	std::experimental::filesystem::path path = lpLibFileName;
+	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
+	{
+		return NULL;
+	}
 	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;
@@ -2149,6 +2174,12 @@ HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
 	static bool hook_enabled = true;
 
 	LogDebug("   Hooked_LoadLibraryA load: %s.\n", lpLibFileName);
+
+	std::experimental::filesystem::path path = lpLibFileName;
+	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
+	{
+		return NULL;
+	}
 	//if (_stricmp(lpLibFileName, "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_b2dd7130a686a22f\\nvwgf2um.dll") == 0) {
 	//	//HANDLE blah = GetModuleHandle(L"nvwgf2um.dll");
 	//	//int x = 0;

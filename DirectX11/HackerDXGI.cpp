@@ -548,7 +548,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_left;
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc_right;
-			srv_desc_left.Format = bb_desc.Format;
+			srv_desc_left.Format = MakeNonSRGB(bb_desc.Format);
 			if (bb_desc.SampleDesc.Count == 1)
 			{
 				srv_desc_left.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
@@ -583,7 +583,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 		else // other modes need double width ShaderResourceView including nvidia_dx9
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc;
-			srv_desc.Format = bb_desc.Format;
+			srv_desc.Format = MakeNonSRGB(bb_desc.Format);
 			if (bb_desc.SampleDesc.Count == 1)
 			{
 				srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
@@ -613,7 +613,7 @@ void HackerSwapChainDirectMode::dm_wrap_back_buffer(UINT i, UINT Width, UINT Hei
 			D3D11_RENDER_TARGET_VIEW_DESC left_desc;
 			D3D11_RENDER_TARGET_VIEW_DESC right_desc;
 
-			left_desc.Format = bb_desc.Format;
+			left_desc.Format = MakeNonSRGB(bb_desc.Format);
 			if (bb_desc.SampleDesc.Count > 1) {
 				left_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
 				left_desc.Texture2DMSArray.ArraySize = 1;
@@ -4133,7 +4133,19 @@ void HackerSwapChainDirectMode::CreateRealBackBufferResources()
 			return;
 		}
 	}
-	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(mRealBackBuffer, nullptr, &mRealBackBufferRenderTargetView);
+	D3D11_TEXTURE2D_DESC bbDesc;
+	mRealBackBuffer->GetDesc(&bbDesc);
+	D3D11_RENDER_TARGET_VIEW_DESC rtvDesc;
+	rtvDesc.Format = MakeNonSRGB(bbDesc.Format);
+	if (bbDesc.SampleDesc.Count > 1)
+	{
+		rtvDesc.ViewDimension = D3D11_RTV_DIMENSION::D3D11_RTV_DIMENSION_TEXTURE2DMS;
+	}
+	else {
+		rtvDesc.ViewDimension = D3D11_RTV_DIMENSION::D3D11_RTV_DIMENSION_TEXTURE2D;
+		rtvDesc.Texture2D.MipSlice = 0;
+	}
+	hr = mHackerDeviceDM->GetPassThroughOrigDevice1()->CreateRenderTargetView(mRealBackBuffer, &rtvDesc, &mRealBackBufferRenderTargetView);
 	if (FAILED(hr))
 		LogDebug(" failed to create mRealBackBufferRenderTargetView : %i \n", hr);
 	else

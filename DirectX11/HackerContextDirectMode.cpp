@@ -6523,7 +6523,7 @@ int HackerContextDirectMode::ShouldSetVSHudShader(DrawContextDM* pData)
 		{
 			EnterCriticalSectionPretty(&mSetVertexShader->mCopiedMatricesCS);
 			if (mSetVertexShader->mCopiedMatrices.find(mSetPixelShader) == mSetVertexShader->mCopiedMatrices.end())
-				mSetPixelShader->mOrigShader->AddRef();
+				mSetPixelShader->AddRefGeo11();
 			CopiedMatrix* pCopiedMatrix = &mSetVertexShader->mCopiedMatrices[mSetPixelShader];
 			if (pCopiedMatrix->mMatrixHud == -2)
 			{
@@ -6600,7 +6600,7 @@ int HackerContextDirectMode::ShouldSetVSHudShader(DrawContextDM* pData)
 						else {
 							if (copied_matrices.find(pCopiedMatrix) == copied_matrices.end())
 							{
-								mSetVertexShader->mOrigShader->AddRef();
+								mSetVertexShader->AddRefGeo11();
 								copied_matrices[pCopiedMatrix] = mSetVertexShader;
 								pCopiedMatrix->copied_matrix_depth_func = depth_func;
 								mActualOrigContext1->CopySubresourceRegion(pCopiedMatrix->copied_matrix_buffer, 0, 0, 0, 0, cbuffer, 0, &src_box);
@@ -6621,7 +6621,7 @@ int HackerContextDirectMode::ShouldSetVSHudShader(DrawContextDM* pData)
 			{
 				EnterCriticalSectionPretty(&mSetVertexShader->mCopiedMatricesRelAddressCS);
 				if (mSetVertexShader->mCopiedMatricesRelAddress.find(mSetPixelShader) == mSetVertexShader->mCopiedMatricesRelAddress.end())
-					mSetPixelShader->mOrigShader->AddRef();
+					mSetPixelShader->AddRefGeo11();
 				CopiedMatrixRelAddress* pCopiedMatrix = &mSetVertexShader->mCopiedMatricesRelAddress[mSetPixelShader];
 				if (mHackerDeviceDM->GetHackerContext() == this)
 				{

@@ -4,7 +4,7 @@ HackerCommandList::HackerCommandList(HackerDeviceDirectMode* pHackerDevice, ID3D
 	: mHackerDevice(pHackerDevice), mOrigCommandList(pCommandList), setSep(setSep), setConv(setConv), cbParamUsed(cbParamUsed), iniParams(*pIniParams)//, copiedMatrices(*pCopiedMatrices)
 {
 	for (auto it : *(pCopiedMatrices)) {
-		it.second->mOrigShader->AddRef();
+		it.second->AddRefGeo11();
 		copiedMatrices.emplace(it);
 	}
 }
@@ -50,7 +50,7 @@ STDMETHODIMP_(ULONG) HackerCommandList::Release(THIS)
 			LogInfo("HackerCommandList::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 		for (auto it : copiedMatrices)
-			it.second->Release();
+			it.second->ReleaseGeo11();
 		delete this;
 		return 0L;
 	}
@@ -171,7 +171,7 @@ ULONG __stdcall HackerCommandListDepthStats::Release(void)
 			LogInfo("HackerCommandListDepthStats::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 		for (auto it : copiedMatrices)
-			it.second->Release();
+			it.second->ReleaseGeo11();
 		delete this;
 		return 0L;
 	}

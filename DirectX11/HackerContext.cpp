@@ -809,27 +809,27 @@ void HackerContext::DeferredShaderReplacementBeforeDispatch()
 void HackerContext::StateCleared()
 {
 	if (mSetVertexShader) {
-		mSetVertexShader->Release();
+		mSetVertexShader->ReleaseGeo11();
 		mSetVertexShader = nullptr;
 	}
 	if (mSetPixelShader) {
-		mSetPixelShader->Release();
+		mSetPixelShader->ReleaseGeo11();
 		mSetPixelShader = nullptr;
 	}
 	if (mSetGeometryShader) {
-		mSetGeometryShader->Release();
+		mSetGeometryShader->ReleaseGeo11();
 		mSetGeometryShader = nullptr;
 	}
 	if (mSetDomainShader) {
-		mSetDomainShader->Release();
+		mSetDomainShader->ReleaseGeo11();
 		mSetDomainShader = nullptr;
 	}
 	if (mSetHullShader) {
-		mSetHullShader->Release();
+		mSetHullShader->ReleaseGeo11();
 		mSetHullShader = nullptr;
 	}
 	if (mSetComputeShader) {
-		mSetComputeShader->Release();
+		mSetComputeShader->ReleaseGeo11();
 		mSetComputeShader = nullptr;
 	}	
 	defer_BindStereoVertex = true;
@@ -842,17 +842,17 @@ void HackerContext::StateCleared()
 void HackerContext::ReleaseBoundResources()
 {
 	if (mSetVertexShader)
-		mSetVertexShader->Release();
+		mSetVertexShader->ReleaseGeo11();
 	if (mSetPixelShader)
-		mSetPixelShader->Release();
+		mSetPixelShader->ReleaseGeo11();
 	if (mSetGeometryShader)
-		mSetGeometryShader->Release();
+		mSetGeometryShader->ReleaseGeo11();
 	if (mSetDomainShader)
-		mSetDomainShader->Release();
+		mSetDomainShader->ReleaseGeo11();
 	if (mSetHullShader)
-		mSetHullShader->Release();
+		mSetHullShader->ReleaseGeo11();
 	if (mSetComputeShader)
-		mSetComputeShader->Release();
+		mSetComputeShader->ReleaseGeo11();
 }
 template<class ID3D11Shader, class HackerShader, void(__stdcall ID3D11DeviceContext::* OrigGetShader)(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances, UINT* pNumClassInstances)>
 void HackerContext::GetShader(ID3D11Shader** ppShader, ID3D11ClassInstance** ppClassInstances,
@@ -1561,9 +1561,9 @@ STDMETHODIMP_(void) HackerContext::GSSetShader(THIS_
 {
 	HackerGeometryShader* pNewShader = reinterpret_cast<HackerGeometryShader*>(pShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetGeometryShader)
-		mSetGeometryShader->Release();
+		mSetGeometryShader->ReleaseGeo11();
 	mSetGeometryShader = pNewShader;
 	mOrigContext1->GSSetShader(SetShader<ID3D11GeometryShader, HackerGeometryShader, &ID3D11DeviceContext::GSSetShader>
 		(mSetGeometryShader, ppClassInstances, NumClassInstances,
@@ -2082,9 +2082,9 @@ STDMETHODIMP_(void) HackerContext::HSSetShader(THIS_
 {
 	HackerHullShader* pNewShader = reinterpret_cast<HackerHullShader*>(pHullShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetHullShader)
-		mSetHullShader->Release();
+		mSetHullShader->ReleaseGeo11();
 	mSetHullShader = pNewShader;
 	mOrigContext1->HSSetShader(SetShader<ID3D11HullShader, HackerHullShader, &ID3D11DeviceContext::HSSetShader>
 		(mSetHullShader, ppClassInstances, NumClassInstances,
@@ -2145,9 +2145,9 @@ STDMETHODIMP_(void) HackerContext::DSSetShader(THIS_
 {
 	HackerDomainShader* pNewShader = reinterpret_cast<HackerDomainShader*>(pDomainShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetDomainShader)
-		mSetDomainShader->Release();
+		mSetDomainShader->ReleaseGeo11();
 	mSetDomainShader = pNewShader;
 	mOrigContext1->DSSetShader(SetShader<ID3D11DomainShader, HackerDomainShader, &ID3D11DeviceContext::DSSetShader>
 		(mSetDomainShader, ppClassInstances, NumClassInstances,
@@ -2309,9 +2309,9 @@ STDMETHODIMP_(void) HackerContext::CSSetShader(THIS_
 {
 	HackerComputeShader* pNewShader = reinterpret_cast<HackerComputeShader*>(pComputeShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetComputeShader)
-		mSetComputeShader->Release();
+		mSetComputeShader->ReleaseGeo11();
 	mSetComputeShader = pNewShader;
 	mOrigContext1->CSSetShader(SetShader<ID3D11ComputeShader, HackerComputeShader, &ID3D11DeviceContext::CSSetShader>
 		(mSetComputeShader, ppClassInstances, NumClassInstances,
@@ -2983,9 +2983,9 @@ STDMETHODIMP_(void) HackerContext::VSSetShader(THIS_
 {
 	HackerVertexShader* pNewShader = reinterpret_cast<HackerVertexShader*>(pVertexShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetVertexShader)
-		mSetVertexShader->Release();
+		mSetVertexShader->ReleaseGeo11();
 	mSetVertexShader = pNewShader;
 	mOrigContext1->VSSetShader(SetShader<ID3D11VertexShader, HackerVertexShader, &ID3D11DeviceContext::VSSetShader>
 		(mSetVertexShader, ppClassInstances, NumClassInstances,
@@ -3024,9 +3024,9 @@ STDMETHODIMP_(void) HackerContext::PSSetShader(THIS_
 {
 	HackerPixelShader* pNewShader = reinterpret_cast<HackerPixelShader*>(pPixelShader);
 	if (pNewShader)
-		pNewShader->mOrigShader->AddRef();
+		pNewShader->AddRefGeo11();
 	if (mSetPixelShader)
-		mSetPixelShader->Release();
+		mSetPixelShader->ReleaseGeo11();
 	mSetPixelShader = pNewShader;
 	mOrigContext1->PSSetShader(SetShader<ID3D11PixelShader, HackerPixelShader, &ID3D11DeviceContext::PSSetShader>
 		(mSetPixelShader, ppClassInstances, NumClassInstances,

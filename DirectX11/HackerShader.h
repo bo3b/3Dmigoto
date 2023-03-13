@@ -25,6 +25,8 @@ class HackerShader
 {
 protected:
 	ID3D11DeviceChild *mRealOrigShader;
+	INT geo11Ref;
+	ID3D11DeviceChild* wrappedShader;
 public:
 	STDMETHOD(QueryInterface)(THIS_ REFIID riid, void** ppvObj) PURE;
 	STDMETHOD_(ULONG, AddRef)(THIS) PURE;
@@ -91,6 +93,8 @@ public:
 	bool mContains2DUAV;
 	void Delete();
 	void ReleaseResources();
+	ULONG AddRefGeo11();
+	ULONG ReleaseGeo11();
 	virtual bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
 	bool PostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
 	virtual bool CopyToFixes(bool* pSuccess, string* pErrText, bool asm_enabled, std::wstring *pTagline);
