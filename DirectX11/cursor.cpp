@@ -2072,18 +2072,13 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	_In_		  UINT  wRemoveMsg)
 {
 	LogDebug("Hooked_PeekMessageA \n");
-	MSG prevMsg = *lpMsg;
 	std::unordered_map<int, std::unordered_set<int>>::iterator i;
-	UINT remove = wRemoveMsg;
 	if (lpMsg->message == WM_INPUT)
 	{
-		//if (lpb.size() == 0)
-		//{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		//}
-
+		
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
 		{
@@ -2092,13 +2087,6 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 				for (auto key : i->second) {
 					if (trampoline_GetAsyncKeyState(key) & 0x8000)
 					{
-						//remove = PM_REMOVE;
-						//*lpMsg = prevMsg;
-						//while (trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, PM_REMOVE) > 0)
-						//{
-						//	DispatchMessage(lpMsg);
-						//}
-
 						return false;
 					}
 				}
@@ -2112,14 +2100,7 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 			for (auto key : i->second) {
 				if (trampoline_GetAsyncKeyState(key) & 0x8000)
 				{
-					//*lpMsg = prevMsg;
-					//return false;
-					//while (trampoline_PeekMessageA(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, PM_REMOVE) > 0)
-					//{
-					//}
-
 					return false;
-					//remove = PM_REMOVE;
 				}
 			}
 		}
@@ -2133,12 +2114,9 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	}
 	if (lpMsg->message == WM_INPUT)
 	{
-		//if (lpb.size() == 0)
-		//{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		//}
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -2154,62 +2132,6 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 			}
 		}
 	}
-	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
-	{
-		i = key_bypass.find(lpMsg->wParam);
-		if (i != key_bypass.end()) {
-			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key) & 0x8000)
-				{
-					return false;
-				}
-			}
-		}
-	}
-//	std::unordered_map<int, std::unordered_set<int>>::iterator i;
-	//if (lpMsg->message == WM_INPUT)
-	//{
-	//	//if (lpb.size() == 0)
-	//	//{
-	//		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
-	//		if (lpb.size() < lpbSize)
-	//			lpb = std::vector<BYTE>(lpbSize, 0);
-	//	//}
-
-	//	GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
-	//	if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
-	//	{
-	//		i = key_bypass.find(((RAWINPUT*)lpb.data())->data.keyboard.VKey);
-	//		if (i != key_bypass.end()) {
-	//			for (auto key : i->second) {
-	//				if (trampoline_GetKeyState(key) & 0x8000)
-	//				{
-	//					//*lpMsg = prevMsg;
-	//					//lpMsg->message = WM_NULL;
-	//					//lpMsg->lParam = 0;
-	//					//lpMsg->wParam = 0;
-	//					return false;
-	//				}
-	//			}
-	//		}
-	//	}
-	//}
-	//if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
-	//{
-	//	i = key_bypass.find(lpMsg->wParam);
-	//	if (i != key_bypass.end()) {
-	//		for (auto key : i->second) {
-	//			if (trampoline_GetKeyState(key) & 0x8000)
-	//			{
-	//				////*lpMsg = prevMsg;
-	//				//lpMsg->message = WM_NULL;
-	//				//lpMsg->lParam = 0;
-	//				//lpMsg->wParam = 0;
-	//				return false;
-	//			}
-	//		}
-	//	}
-	//}
 	return ret;
 }
 static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
@@ -2222,12 +2144,9 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	std::unordered_map<int, std::unordered_set<int>>::iterator i;
 	if (lpMsg->message == WM_INPUT)
 	{
-		//if (lpb.size() == 0)
-		//{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		//}
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -2264,12 +2183,9 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	}
 	if (lpMsg->message == WM_INPUT)
 	{
-		//if (lpb.size() == 0)
-		//{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
 			lpb = std::vector<BYTE>(lpbSize, 0);
-		//}
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -2281,18 +2197,6 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 					{
 						return false;
 					}
-				}
-			}
-		}
-	}
-	if (lpMsg->message >= WM_KEYFIRST && lpMsg->message <= WM_KEYLAST)
-	{
-		i = key_bypass.find(lpMsg->wParam);
-		if (i != key_bypass.end()) {
-			for (auto key : i->second) {
-				if (trampoline_GetAsyncKeyState(key) & 0x8000)
-				{
-					return false;
 				}
 			}
 		}
