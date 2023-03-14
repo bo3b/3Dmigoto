@@ -510,6 +510,7 @@ static bool ParseIniPreamble(wstring *wline, wstring *ini_namespace)
 
 	IniWarning("WARNING: d3dx.ini entry outside of section: %S\n",
 			wline->c_str());
+	LogInfo("\n");
 	return true;
 }
 
@@ -1273,7 +1274,7 @@ static void GetIniFloatAutoHud(const wchar_t* section, const wchar_t* key, float
 		}
 	//}
 }
-int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn)
+int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn, bool log)
 {
 	wchar_t val[32];
 	int ret = def;
@@ -1286,12 +1287,13 @@ int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, 
 	if (GetIniString(section, key, 0, val, 32)) {
 		swscanf_s(val, L"%d%n", &ret, &len);
 		if (len != wcslen(val)) {
-			if (warn)
+			if (warn && log)
 				IniWarning("WARNING: Integer parse error: %S=%S\n", key, val);
 		} else {
 			if (found)
 				*found = true;
-			LogInfo("  %S=%d\n", key, ret);
+			if (log)
+				LogInfo("  %S=%d\n", key, ret);
 		}
 	}
 
@@ -1517,6 +1519,33 @@ static int GetIniEnum(const wchar_t *section, const wchar_t *key, int def, bool 
 	return ret;
 }
 
+template <class T1, class T>
+T GetIniEnumClass(const wchar_t* section, const wchar_t* key, T def, bool* found,
+	struct EnumName_t<const wchar_t*, T>* enum_names, bool log)
+{
+	wchar_t val[MAX_PATH];
+	T ret = def;
+	bool tmp_found;
+
+	if (found)
+		*found = false;
+
+	if (GetIniString(section, key, 0, val, MAX_PATH)) {
+		ret = lookup_enum_val<const wchar_t*, T>(enum_names, val, def, &tmp_found);
+		if (tmp_found) {
+			if (found)
+				*found = tmp_found;
+			if (log)
+				LogInfo("  %S=%S\n", key, val);
+		}
+		else if (log){
+			IniWarning("WARNING: Unknown %S=%S\n", key, val);
+		}
+	}
+
+	return ret;
+}
+
 // wchar_t* specialisation. Has character limit
 // Want to remove this eventually, though since MarkingMode uses it and
 // the DirectXTK API uses wide characters we might keep it around.
@@ -1550,6 +1579,13 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 		struct EnumName_t<const wchar_t *, T> *enum_names)
 {
 	return GetIniEnumClass<const wchar_t *, T>(section, key, def, found, enum_names);
+}
+
+template <class T>
+T GetIniEnumClass(const wchar_t* section, const wchar_t* key, T def, bool* found,
+	struct EnumName_t<const wchar_t*, T>* enum_names, bool log)
+{
+	return GetIniEnumClass<const wchar_t*, T>(section, key, def, found, enum_names, log);
 }
 
 // char* specialisation of the above. No character limit
@@ -4647,9 +4683,9 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	wchar_t iniFileDM[MAX_PATH];
 	wchar_t iniFileTrueGame[MAX_PATH];
 	wchar_t iniFileHotkeys[MAX_PATH];
-	wstring iniOverrideNameSpace;
 	static int show_stereo_params = 0;
 	static int next_osd_dock_position = 0;
+	wstring iniFileOverride = L"";
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
@@ -4685,10 +4721,9 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 
 				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
 			}
-			LogInfo("[Logging]\n");
-			LogInfo("  calls=1\n");
-			iniOverrideNameSpace = L"IniFileOverride";
-			ParseNamespacedIniFile(iniFile, &iniOverrideNameSpace);
+			//LogInfo("[Logging]\n");
+			//LogInfo("  calls=1\n");
+			iniFileOverride = L"IniFileOverride";
 		}
 	}
 	else
@@ -4716,55 +4751,13 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 
 				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
 			}
-			LogInfo("[Logging]\n");
-			LogInfo("  calls=1\n");
+			//LogInfo("[Logging]\n");
+			//LogInfo("  calls=1\n");
 
 			ParseIniFile(iniFile);
 		}
 	}
 	InsertBuiltInIniSections();
-
-	G->gLogInput = GetIniBool(L"Logging", L"input", false, NULL);
-	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
-
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, NULL))
-	{
-		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
-	}
-
-	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
-	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, NULL))
-	{
-		DWORD one = 0x01;
-		BOOL affinity = SetProcessAffinityMask(GetCurrentProcess(), one);
-		LogInfo("    force_cpu_affinity return: %s\n", affinity ? "true" : "false");
-	}
-
-	// If specified in Logging section, wait for Attach to Debugger.
-	int debugger = GetIniInt(L"Logging", L"waitfordebugger", 0, NULL);
-	if (debugger > 0)
-	{
-		do
-		{
-			Sleep(250);
-		} while (!IsDebuggerPresent());
-		if (debugger > 1)
-			__debugbreak();
-	}
-
-	debugger = GetIniInt(L"Logging", L"crash", false, NULL);
-	if (debugger)
-		install_crash_handler(debugger);
-
-	G->dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
-	G->debugger_break_on_d3d_error = GetIniBool(L"Logging", L"debugger_break_on_d3d_error", true, NULL);
-	G->debugger_prevent_threading_optimizations = GetIniBool(L"Logging", L"debugger_prevent_threading_optimizations", true, NULL);
-
-	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
-		enable_lock_dependency_checks();
 
 	wchar_t migoto_path[MAX_PATH];
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
@@ -4782,10 +4775,8 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 
 	// [Include]
 	ParseIncludedIniFiles(L"", migoto_path);
-	if (iniOverrideNameSpace.size())
-		ParseIncludedIniFiles(iniOverrideNameSpace.c_str(), migoto_path);
 
-	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL, false, false);
 	if (G->gForceStereo == 2)
 	{
 		if (G->BASE_PATH_OVERRIDE[0] != 0)
@@ -4817,7 +4808,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			}
 			ParseIncludedIniFiles(L"DirectMode", migoto_path);
 
-			DWORD attrib = GetFileAttributes(iniFileDM);
+			/*DWORD attrib = GetFileAttributes(iniFileDM);
 			if (attrib != INVALID_FILE_ATTRIBUTES)
 			{
 				ifstream f(iniFileDM, ios::in, _SH_DENYNO);
@@ -4826,7 +4817,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 					ParseIniStream(&f, &dmNameSpace);
 					ParseIncludedIniFiles(L"DirectModeOverride", migoto_path);
 				}
-			}
+			}*/
 		}
 		else {
 			DWORD attrib = GetFileAttributes(iniFileDM);
@@ -4879,32 +4870,110 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		}
 	}
 
+	if (iniFileOverride != L"")
+	{
+		ifstream f(iniFile, ios::in, _SH_DENYNO);
+		if (f) {
+			wchar_t _migoto_path[MAX_PATH];
+
+			GetModuleFileName(migoto_handle, _migoto_path, MAX_PATH);
+			wcsrchr(_migoto_path, L'\\')[1] = 0;
+
+			ParseIniStream(&f, &iniFileOverride);
+			ParseIncludedIniFiles(iniFileOverride, _migoto_path);
+		}
+	}
+
+	bool found = false;
+#ifdef SPATIAL_LABS
+	G->gDirectMode = DirectMode::Spatial_Labs;
+#else
+	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes, false);
+#endif
+
+	/*bool found = false;
+#ifdef SPATIAL_LABS
+	G->gDirectMode = DirectMode::Spatial_Labs;
+#else
+	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
+#endif*/
+
+	if (LogFile)
+	{
+		LogInfo("[Logging]\n");
+		LogInfo("  calls=1\n");
+	}
+
+	G->gLogInput = GetIniBool(L"Logging", L"input", false, NULL);
+	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
+
+	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
+	// to open active files.
+	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, NULL))
+	{
+		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
+		LogInfo("    unbuffered return: %d\n", unbuffered);
+	}
+
+	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
+	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, NULL))
+	{
+		DWORD one = 0x01;
+		BOOL affinity = SetProcessAffinityMask(GetCurrentProcess(), one);
+		LogInfo("    force_cpu_affinity return: %s\n", affinity ? "true" : "false");
+	}
+
+	// If specified in Logging section, wait for Attach to Debugger.
+	int debugger = GetIniInt(L"Logging", L"waitfordebugger", 0, NULL);
+	if (debugger > 0)
+	{
+		do
+		{
+			Sleep(250);
+		} while (!IsDebuggerPresent());
+		if (debugger > 1)
+			__debugbreak();
+	}
+
+	debugger = GetIniInt(L"Logging", L"crash", false, NULL);
+	if (debugger)
+		install_crash_handler(debugger);
+
+	G->dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
+	G->debugger_break_on_d3d_error = GetIniBool(L"Logging", L"debugger_break_on_d3d_error", true, NULL);
+	G->debugger_prevent_threading_optimizations = GetIniBool(L"Logging", L"debugger_prevent_threading_optimizations", true, NULL);
+
+	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
+		enable_lock_dependency_checks();
 	// User config is loaded very last to allow it to override all other
 	// ini files.
 	if (G->GP.GP)
 	{
 		if (G->GP.GPLocalUC && G->GP.GPLocalUC->d3dx_user())
 		{
+			LogInfo("[D3DXUser]\n");
 			istringstream f((const char*)G->GP.GPLocalUC->d3dx_user()->data());
 			ParseIniStream(&f, &G->user_config);
 
-			wstring ucOverrideNameSpace = G->user_config + L"Override";
+			wstring ucOverrideNameSpace = G->user_config + L"\\Override";
 			DWORD attrib = GetFileAttributes(G->user_config.c_str());
 			if (attrib != INVALID_FILE_ATTRIBUTES)
 				ParseNamespacedIniFile(G->user_config.c_str(), &ucOverrideNameSpace);
 
 		}else if (G->GP.GP->d3dx_user())
 		{
+			LogInfo("[D3DXUser]\n");
 			istringstream f((const char*)G->GP.GP->d3dx_user()->data());
 			ParseIniStream(&f, &G->user_config);
 
-			wstring ucOverrideNameSpace = G->user_config + L"Override";
+			wstring ucOverrideNameSpace = G->user_config + L"\\Override";
 			DWORD attrib = GetFileAttributes(G->user_config.c_str());
 			if (attrib != INVALID_FILE_ATTRIBUTES)
 				ParseNamespacedIniFile(G->user_config.c_str(), &ucOverrideNameSpace);
 		}
 	}
 	else {
+		LogInfo("[D3DXUser]\n");
 		DWORD attrib = GetFileAttributes(G->user_config.c_str());
 		if (attrib != INVALID_FILE_ATTRIBUTES)
 			ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
@@ -4934,8 +5003,105 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->serialize_fix_package = GetIniBool(L"System", L"serialize_fix_package", false, NULL);
 	G->encrypt_entire_gp_file = GetIniBool(L"System", L"encrypt_entire_gp_file", false, NULL);
 
+	wstring truegameNameSpace = L"TrueGame";
+	if (G->gDirectMode == DirectMode::Spatial_Labs)
+	{
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(iniFileTrueGame, G->BASE_PATH_OVERRIDE);
+		}
+		else {
+			GetModuleFileName(migoto_handle, iniFileTrueGame, MAX_PATH);
+			wcsrchr(iniFileTrueGame, L'\\')[1] = 0;
+		}
+		wcscat(iniFileTrueGame, INI_FILENAME_TRUEGAME);
+		DWORD attrib = GetFileAttributes(iniFileTrueGame);
+		if (attrib == INVALID_FILE_ATTRIBUTES)
+		{
+			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(161), L"TEXT");
+			HGLOBAL hMemory = LoadResource(migoto_handle, hResource);
+			DWORD dwSize = SizeofResource(migoto_handle, hResource);
+			LPVOID lpAddress = LockResource(hMemory);
+			istringstream f((const char*)lpAddress);
+			ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
+			ParseIncludedIniFiles(truegameNameSpace, migoto_path);
+			attrib = 0;
+
+			FILE* fw;
+			wfopen_ensuring_access(&fw, iniFileTrueGame, L"wb");
+			if (fw)
+			{
+
+				fwrite((char*)lpAddress, 1, dwSize, fw);
+				fclose(fw);
+			}
+		}
+		else
+		{
+			//G->truegame_config = iniFileTrueGame;
+			ifstream f(iniFileTrueGame, ios::in, _SH_DENYNO);
+			if (f) {
+				//wstring truegameNameSpace = L"TrueGame";
+				ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
+				ParseIncludedIniFiles(truegameNameSpace, migoto_path);
+			}
+			else
+				attrib = INVALID_FILE_ATTRIBUTES;
+		}
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			G->truegame_config = iniFileTrueGame;
+			//RegisterTrueGameIniBindings(&truegameNameSpace);
+		}
+	}
+	LogInfo("[DEPTH]\n");
+
+	G->osd_depth = GetIniFloat(L"DEPTH", L"Depth", -1.0f, NULL);
+	G->osd_popout = GetIniFloat(L"DEPTH", L"Popout", -1.0f, NULL);
+
+	if (G->truegame_config != L"")
+		RegisterTrueGameIniBindings(&truegameNameSpace);
+
+	LogInfo("[UI]\n");
+
+	G->osd_dock_position = GetIniEnumClass(L"UI", L"PanelDockPosition", OSDDockPosition::TopLeft, NULL, OSDDockPositionNames);
+
+	if (!command_list_ini_globals.emplace(L"next_osd_dock_position", std::make_unique<IniGlobalType<int>>(L"next_osd_dock_position", &next_osd_dock_position, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - next_osd_dock_position \n");
+	}
+	G->next_osd_dock_position = command_list_ini_globals[L"next_osd_dock_position"].get();
+	G->next_osd_dock_position->set_fval((float)G->osd_dock_position);
+
+	G->osd_opacity_min = GetIniFloat(L"UI", L"PanelOpacityMin", 0.2f, NULL);
+	G->osd_opacity_max = GetIniFloat(L"UI", L"PanelOpacityMax", 1.0f, NULL);
+	G->osd_opacity = min(max(GetIniFloat(L"UI", L"PanelOpacity", 1.0f, NULL), G->osd_opacity_min), G->osd_opacity_max);
+	G->prev_osd_opacity = G->osd_opacity;
+	if (!command_list_ini_globals.emplace(L"osd_opacity_min", std::make_unique<IniGlobal>(L"osd_opacity_min", &G->osd_opacity_min, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_min \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_opacity_max", std::make_unique<IniGlobal>(L"osd_opacity_max", &G->osd_opacity_max, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_max \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_opacity", std::make_unique<IniGlobal>(L"osd_opacity", &G->osd_opacity, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity \n");
+	}
+
+	show_stereo_params = (int)GetIniEnumClass(L"UI", L"PanelDisplayMode", OSDDisplayMode::Hidden, NULL, OSDDisplayModeNames);
+
+	if (!command_list_ini_globals.emplace(L"osd_depth", std::make_unique<DepthIniGlobal>(L"osd_depth", &G->osd_depth, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_depth \n");
+	}
+	if (!command_list_ini_globals.emplace(L"osd_popout", std::make_unique<PopoutIniGlobal>(L"osd_popout", &G->osd_popout, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
+	}
+
+	G->depth_ini_current = G->osd_depth;
+	G->popout_ini_current = G->osd_popout;
+	command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
+	LogInfo("  force_stereo=%d\n", G->gForceStereo);
+	LogInfo("  direct_mode=%d\n", G->gDirectMode);
 	G->SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
 	G->SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
 
@@ -4983,64 +5149,6 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->SYNC_INTERVAL = GetIniInt(L"Device", L"sync_interval", -1, NULL);
 	G->PRESENT_FLAGS = GetIniInt(L"Device", L"present_flags", -1, NULL);
 
-
-	bool found     = false;
-#ifdef SPATIAL_LABS
-	G->gDirectMode = DirectMode::Spatial_Labs;
-#else
-	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
-#endif
-	if (G->gDirectMode == DirectMode::Spatial_Labs)
-	{
-		if (G->BASE_PATH_OVERRIDE[0] != 0)
-		{
-			wcscpy_s(iniFileTrueGame, G->BASE_PATH_OVERRIDE);
-		}
-		else {
-			GetModuleFileName(migoto_handle, iniFileTrueGame, MAX_PATH);
-			wcsrchr(iniFileTrueGame, L'\\')[1] = 0;
-		}
-		wcscat(iniFileTrueGame, INI_FILENAME_TRUEGAME);
-		DWORD attrib = GetFileAttributes(iniFileTrueGame);
-		wstring truegameNameSpace = L"TrueGame";
-		if (attrib == INVALID_FILE_ATTRIBUTES)
-		{
-			HRSRC hResource = FindResource(migoto_handle, MAKEINTRESOURCE(161), L"TEXT");
-			HGLOBAL hMemory = LoadResource(migoto_handle, hResource);
-			DWORD dwSize = SizeofResource(migoto_handle, hResource);
-			LPVOID lpAddress = LockResource(hMemory);
-			istringstream f((const char*)lpAddress);
-			ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
-			ParseIncludedIniFiles(truegameNameSpace, migoto_path);
-			attrib = 0;
-
-			FILE* fw;
-			wfopen_ensuring_access(&fw, iniFileTrueGame, L"wb");
-			if (fw)
-			{
-				
-				fwrite((char*)lpAddress, 1, dwSize, fw);
-				fclose(fw);
-			}
-		}
-		else
-		{
-			//G->truegame_config = iniFileTrueGame;
-			ifstream f(iniFileTrueGame, ios::in, _SH_DENYNO);
-			if (f) {
-				//wstring truegameNameSpace = L"TrueGame";
-				ParseIniStreamTG(&f, &truegameNameSpace, &G->imgui_config);
-				ParseIncludedIniFiles(truegameNameSpace, migoto_path);
-			}
-			else
-				attrib = INVALID_FILE_ATTRIBUTES;
-		}
-		if (attrib != INVALID_FILE_ATTRIBUTES)
-		{
-			G->truegame_config = iniFileTrueGame;
-			RegisterTrueGameIniBindings(&truegameNameSpace);
-		}
-	}
 	G->dm_single_frame_compute_shader_if_possible = GetIniBool(L"Device", L"dm_single_frame_compute_shader_if_possible", true, NULL);
 	G->decompiler_settings.gForceStereo = G->gForceStereo;
 	G->SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
@@ -5070,44 +5178,6 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->all_matrices_from_bytecode = GetIniBool(L"Device", L"all_matrices_from_bytecode", false, NULL);
 	
 	G->show_fps_monitor = GetIniBool(L"Device", L"show_fps_monitor", false, NULL);
-
-	G->osd_dock_position = GetIniEnumClass(L"UI", L"PanelDockPosition", OSDDockPosition::TopLeft, NULL, OSDDockPositionNames);
-
-	if (!command_list_ini_globals.emplace(L"next_osd_dock_position", std::make_unique<IniGlobalType<int>>(L"next_osd_dock_position", &next_osd_dock_position, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - next_osd_dock_position \n");
-	}
-	G->next_osd_dock_position = command_list_ini_globals[L"next_osd_dock_position"].get();
-	G->next_osd_dock_position->set_fval((float)G->osd_dock_position);
-
-	G->osd_opacity_min = GetIniFloat(L"UI", L"PanelOpacityMin", 0.2f, NULL);
-	G->osd_opacity_max = GetIniFloat(L"UI", L"PanelOpacityMax", 1.0f, NULL);
-	G->osd_opacity = min(max(GetIniFloat(L"UI", L"PanelOpacity", 1.0f, NULL), G->osd_opacity_min), G->osd_opacity_max);
-	G->prev_osd_opacity = G->osd_opacity;
-	if (!command_list_ini_globals.emplace(L"osd_opacity_min", std::make_unique<IniGlobal>(L"osd_opacity_min", &G->osd_opacity_min, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_min \n");
-	}
-	if (!command_list_ini_globals.emplace(L"osd_opacity_max", std::make_unique<IniGlobal>(L"osd_opacity_max", &G->osd_opacity_max, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity_max \n");
-	}
-	if (!command_list_ini_globals.emplace(L"osd_opacity", std::make_unique<IniGlobal>(L"osd_opacity", &G->osd_opacity, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - osd_opacity \n");
-	}
-
-	show_stereo_params = (int)GetIniEnumClass(L"UI", L"PanelDisplayMode", OSDDisplayMode::Hidden, NULL, OSDDisplayModeNames);
-
-	G->osd_depth = GetIniFloat(L"DEPTH", L"Depth", -1.0f, NULL);
-	G->osd_popout = GetIniFloat(L"DEPTH", L"Popout", -1.0f, NULL);
-
-	if (!command_list_ini_globals.emplace(L"osd_depth", std::make_unique<DepthIniGlobal>(L"osd_depth", &G->osd_depth, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - osd_depth \n");
-	}
-	if (!command_list_ini_globals.emplace(L"osd_popout", std::make_unique<PopoutIniGlobal>(L"osd_popout", &G->osd_popout, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
-	}
-
-	G->depth_ini_current = G->osd_depth;
-	G->popout_ini_current = G->osd_popout;
-	command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
 
 	if (G->gForceStereo != 2 || G->gDirectMode != DirectMode::Spatial_Labs)
 		show_stereo_params = GetIniInt(L"Device", L"show_stereo_params", 0, NULL);
@@ -5713,6 +5783,7 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 	wcscpy(logFilename, iniFile);
 	wcscat(iniFile, INI_FILENAME);
 	wcscat(logFilename, L"d3d11_profile_log.txt");
+	wstring iniFileOverride = L"";
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
@@ -5725,36 +5796,60 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 			istringstream f((const char*)G->GP.GP->d3dx()->data());
 			ParseIniStream(&f, nullptr);
 		}
-	}
-
-	DWORD attrib = GetFileAttributes(iniFile);
-	if (attrib != INVALID_FILE_ATTRIBUTES)
-	{
-		// [Logging]
-		// Not using the helper function for this one since logging isn't enabled yet
-		if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+		DWORD attrib = GetFileAttributes(iniFile);
+		if (attrib != INVALID_FILE_ATTRIBUTES)
 		{
-			if (!LogFile)
-				LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
-			LogInfo("\n3DMigoto profile helper starting init - v %s - %s\n\n", VER_FILE_VERSION_STR, LogTime().c_str());
-			LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			// Log all settings that are _enabled_, in order, 
+			// so that there is no question what settings we are using.
+
+			// [Logging]
+			// Not using the helper function for this one since logging isn't enabled yet
+			if (GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile))
+			{
+				if (!LogFile)
+					LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+				LogInfo("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+				wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+				GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+				GetModuleFileName(NULL, exe_path, MAX_PATH);
+				LogInfo("Game path: %S\n"
+					"3DMigoto path: %S\n\n",
+					exe_path, our_path);
+
+				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			}
+			iniFileOverride = L"IniFileOverride";
 		}
-		LogInfo("[Logging]\n");
-		LogInfo("  calls=1\n");
-
-		ParseIniFile(iniFile);
+	}
+	else {
+		DWORD attrib = GetFileAttributes(iniFile);
+		if (attrib != INVALID_FILE_ATTRIBUTES)
+		{
+			// [Logging]
+			// Not using the helper function for this one since logging isn't enabled yet
+			if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniFile))
+			{
+				if (!LogFile)
+					LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+				LogInfo("\n3DMigoto profile helper starting init - v %s - %s\n\n", VER_FILE_VERSION_STR, LogTime().c_str());
+				LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+			}
+			ParseIniFile(iniFile);
+		}
 	}
 
-	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
-
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, NULL))
+	wchar_t migoto_path[MAX_PATH];
+	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
-		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
+		wcscpy_s(migoto_path, G->BASE_PATH_OVERRIDE);
 	}
-	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL);
+	else {
+		GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
+		wcsrchr(migoto_path, L'\\')[1] = 0;
+	}
+
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL, false, false);
 	if (G->gForceStereo == 2)
 	{
 		if (G->BASE_PATH_OVERRIDE[0] != 0)
@@ -5770,33 +5865,68 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 		if (G->GP.GP && G->GP.GP->d3dxdm() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXDMini.size()))
 		{
 			wstring dmNameSpace = L"DirectMode";
-			if (!G->encrypt_entire_gp_file) {
+			if (!G->encrypt_entire_gp_file)
+			{
 				istringstream f((const char*)G->GP.GPDecryptedD3DXDMini.data());
 				ParseIniStream(&f, &dmNameSpace);
 			}
-			else
-			{
+			else {
 				istringstream f((const char*)G->GP.GP->d3dxdm()->data());
 				ParseIniStream(&f, &dmNameSpace);
 			}
 		}
-		DWORD attrib = GetFileAttributes(iniFileDM);
-		if (attrib != INVALID_FILE_ATTRIBUTES)
-		{
-			ifstream f(iniFileDM, ios::in, _SH_DENYNO);
-			if (f) {
-				wstring dmNameSpace = L"DirectMode";
-				ParseIniStream(&f, &dmNameSpace);
+		else {
+			DWORD attrib = GetFileAttributes(iniFileDM);
+			if (attrib != INVALID_FILE_ATTRIBUTES)
+			{
+				ifstream f(iniFileDM, ios::in, _SH_DENYNO);
+				if (f) {
+					wstring dmNameSpace = L"DirectMode";
+					ParseIniStream(&f, &dmNameSpace);
+				}
 			}
 		}
-		bool found     = false;
-#ifdef SPATIAL_LABS
-		G->gDirectMode = DirectMode::Spatial_Labs;
-#else
-		G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes);
-#endif
 	}
-	
+
+	if (iniFileOverride != L"")
+	{
+		ifstream f(iniFile, ios::in, _SH_DENYNO);
+		if (f) {
+			wchar_t _migoto_path[MAX_PATH];
+
+			GetModuleFileName(migoto_handle, _migoto_path, MAX_PATH);
+			wcsrchr(_migoto_path, L'\\')[1] = 0;
+
+			ParseIniStream(&f, &iniFileOverride);
+		}
+	}
+
+	if (LogFile)
+	{
+		LogInfo("[Logging]\n");
+		LogInfo("  calls=1\n");
+	}
+
+	gLogDebug = GetIniBool(L"Logging", L"debug", false, NULL);
+
+	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
+	// to open active files.
+	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, NULL))
+	{
+		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
+		LogInfo("    unbuffered return: %d\n", unbuffered);
+	}
+
+	bool found = false;
+#ifdef SPATIAL_LABS
+	G->gDirectMode = DirectMode::Spatial_Labs;
+#else
+	G->gDirectMode = GetIniEnumClass(L"Device", L"direct_mode", DirectMode::Invalid, &found, StereoModes, false);
+#endif
+
+	LogInfo("[Device]\n");
+	LogInfo("  force_stereo=%d\n", G->gForceStereo);
+	LogInfo("  direct_mode=%d\n", G->gDirectMode);
 
 	LogInfo("[Profile]\n");
 	ParseDriverProfile();
