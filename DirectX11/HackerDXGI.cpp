@@ -1328,23 +1328,34 @@ void HackerSwapChainDirectMode::FrameActions()
 						mHackerContextDM->GetActualPassThroughOrigContext1()->PSGetShaderResources(101, 1, &saved_tex_right);
 						ID3D11ShaderResourceView* srvs[2] = { mFakeBackBufferShaderResourceViewLeft, mFakeBackBufferShaderResourceViewRight };
 						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 2, srvs);
-						mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
-
+						
+						if (G->gDirectMode != Spatial_Labs || GetRTV != nullptr)
+							mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+						else {
+							FLOAT cl[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+							mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(mRealBackBufferRenderTargetView, cl);
+						}
 						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(101, 1, &saved_tex_right);
 						if (saved_tex_right)
 							saved_tex_right->Release();
 					}
 					else {
 						mHackerContextDM->GetActualPassThroughOrigContext1()->PSSetShaderResources(100, 1, &mFakeBackBufferShaderResourceView);
-						mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+						if (G->gDirectMode != Spatial_Labs || GetRTV != nullptr)
+							mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
+						else {
+							FLOAT cl[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+							mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(mRealBackBufferRenderTargetView, cl);
+						}
 					}
 
-					if (G->gDirectMode == Spatial_Labs && Render != nullptr)
+					if (G->gDirectMode == Spatial_Labs)
 					{
 						viewport.Width = mActualBBWidth;
 						mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 						mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mRealBackBufferRenderTargetView, nullptr);						
-						Render();
+						if (Render)
+							Render();
 
 						bool draw_overlay = mOverlay && !G->suppress_overlay;
 						if (draw_overlay)
