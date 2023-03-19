@@ -4844,7 +4844,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			else {
 				const Geo11::File* cached_file = G->GP.GP->files()->LookupByKey("ShaderFixesDM\\Dependencies\\hotkeys.ini");
 				if (cached_file)
-					cached = (const char*)cached_file->bytes();
+					cached = (const char*)cached_file->bytes()->data();
 			}
 		}
 		if (cached)
