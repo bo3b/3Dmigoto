@@ -5450,7 +5450,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 			{
 				bytecode = bytecodeOut.data();
 				bytecode_size = bytecodeSize;
-				if (pShaderCache->GPShaderCacheDM)
+				if (G->GP.GP)
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
 				else
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
@@ -5525,7 +5525,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 			bytecode = bytecodeOut.data();
 			bytecode_size = bytecodeSize;
 		}
-		if (pShaderCache->GPShaderCacheDM)
+		if (G->GP.GP)
 			save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
 		else
 			save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
@@ -5637,7 +5637,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 			{
 				bytecode = bytecodeOut.data();
 				bytecode_size = bytecodeSize;
-				if (pShaderCache->GPShaderCacheDM)
+				if (G->GP.GP)
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
 				else
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);
@@ -5749,7 +5749,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 					bytecode = bytecodeOut.data();
 					bytecode_size = bytecodeSize;
 				}
-				if (pShaderCache->GPShaderCacheDM)
+				if (G->GP.GP)
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, pShaderCache);
 				else
 					save_shader_regex_cache_bin(shader->mHash, shader->mShaderType.c_str(), bytecode, bytecode_size, G->SHADER_CACHE_PATH_DM);

@@ -1,5 +1,5 @@
 
-namespace Geo11Local;
+namespace Geo11;
 table ShaderCache
 {
 	hash:uint(key);

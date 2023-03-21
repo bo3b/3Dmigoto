@@ -886,7 +886,7 @@ public:
 	std::condition_variable mCreateShaderCv;
 
 	Geo11GameProfile GP;
-	void InitGP(const Geo11::GameProfile* gp, const Geo11Local::ShaderFixes* gpsf, const Geo11Local::ShaderCaches* gpsc, const Geo11Local::UserConfig* gpuc)
+	void InitGP(const Geo11::GameProfile* gp, const Geo11Local::ShaderFixes* gpsf, const Geo11::ShaderCaches* gpsc, const Geo11Local::UserConfig* gpuc)
 	{
 		GP.InitGP(gp, gpsf, gpsc, gpuc);
 	}

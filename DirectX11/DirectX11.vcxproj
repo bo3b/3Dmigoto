@@ -149,7 +149,7 @@
     <None Include="dm_update_stereoparams.cso" />
     <None Include="dm_update_stereoparams_nearestw.cso" />
     <None Include="GameProfile.fbs" />
-    <None Include="GameProfileLocalSC.fbs" />
+    <None Include="GameProfileSC.fbs" />
     <None Include="GameProfileLocalSF.fbs" />
     <None Include="GameProfileLocalUC.fbs" />
     <None Include="packages.config" />
@@ -176,9 +176,9 @@
     <ClInclude Include="FPSMonitor.h" />
     <ClInclude Include="FrameAnalysis.h" />
     <ClInclude Include="GameProfile.h" />
-    <ClInclude Include="GameProfileLocalSC_generated.h" />
     <ClInclude Include="GameProfileLocalSF_generated.h" />
     <ClInclude Include="GameProfileLocalUC_generated.h" />
+    <ClInclude Include="GameProfileSC_generated.h" />
     <ClInclude Include="GameProfile_generated.h" />
     <ClInclude Include="Globals.h" />
     <ClInclude Include="HackerBuffer.h" />
@@ -930,7 +930,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -971,7 +971,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -1010,7 +1010,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
@@ -1047,7 +1047,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -1095,7 +1095,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
@@ -1133,7 +1133,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
       <Command>"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfile.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalUC.fbs
 "../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSF.fbs
-"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileLocalSC.fbs</Command>
+"../flatbuffers-22.12.06/bin/flatc.exe" --cpp GameProfileSC.fbs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

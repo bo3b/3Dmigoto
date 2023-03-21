@@ -5502,7 +5502,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 			wcscat(setting, G->SHADER_CACHE_PATH_DM);
 			wcscpy(G->SHADER_CACHE_PATH_DM, setting);
 		}
-		if (!G->GP.GP || !G->GP.GPShaderCacheDM)
+		if (!G->GP.GP)
 		{
 			// Create directory?
 			CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH_DM);
@@ -6071,12 +6071,12 @@ void SaveConfig()
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"LocalSF.gp");
+				wcscat(path, L"SF.gp");
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"LocalSF.gp");
+				wcscat(path, L"SF.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)
@@ -6098,98 +6098,122 @@ void SaveConfig()
 		}
 		if (G->GP.GPShaderCacheDMDirty.load())
 		{
-			G->GP.builderLocalSC.Clear();
+			G->GP.builderSC.Clear();
 			G->GP.GPShaderCacheDMDirty.store(false);
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> vs;
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> ps;
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> ds;
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> hs;
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> gs;
-			std::vector<flatbuffers::Offset<Geo11Local::ShaderCache>> cs;
-			if (G->GP.GPLocalSC)
-			{
-				for (int i = 0; i < G->GP.GPLocalSC->vs_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->vs_shaders()->Get(i);
-					vs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-				for (int i = 0; i < G->GP.GPLocalSC->ps_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->ps_shaders()->Get(i);
-					ps.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-				for (int i = 0; i < G->GP.GPLocalSC->ds_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->ds_shaders()->Get(i);
-					ds.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-				for (int i = 0; i < G->GP.GPLocalSC->hs_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->hs_shaders()->Get(i);
-					hs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-				for (int i = 0; i < G->GP.GPLocalSC->gs_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->gs_shaders()->Get(i);
-					gs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-				for (int i = 0; i < G->GP.GPLocalSC->cs_shaders()->size(); i++)
-				{
-					const Geo11Local::ShaderCache* fix = G->GP.GPLocalSC->cs_shaders()->Get(i);
-					cs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, fix->hash(), G->GP.builderLocalSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderLocalSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
-				}
-			}
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> vs;
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> ps;
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> ds;
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> hs;
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> gs;
+			std::vector<flatbuffers::Offset<Geo11::ShaderCache>> cs;
+
+			std::vector<UINT64> vs_seen;
+			std::vector<UINT64> ps_seen;
+			std::vector<UINT64> ds_seen;
+			std::vector<UINT64> hs_seen;
+			std::vector<UINT64> gs_seen;
+			std::vector<UINT64> cs_seen;
+
 			EnterCriticalSection(&G->GP.GPVSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPVSShaderCache.GPShaderCacheDMNew))
 			{
-				vs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				vs_seen.emplace_back(it.first);
+				vs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPVSShaderCache.GPShaderCacheDMNewCS);
 			EnterCriticalSection(&G->GP.GPPSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPPSShaderCache.GPShaderCacheDMNew))
 			{
-				ps.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				ps_seen.emplace_back(it.first);
+				ps.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPPSShaderCache.GPShaderCacheDMNewCS);
 			EnterCriticalSection(&G->GP.GPDSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPDSShaderCache.GPShaderCacheDMNew))
 			{
-				ds.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				ds_seen.emplace_back(it.first);
+				ds.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPDSShaderCache.GPShaderCacheDMNewCS);
 			EnterCriticalSection(&G->GP.GPHSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPHSShaderCache.GPShaderCacheDMNew))
 			{
-				hs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				hs_seen.emplace_back(it.first);
+				hs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPHSShaderCache.GPShaderCacheDMNewCS);
 			EnterCriticalSection(&G->GP.GPGSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPGSShaderCache.GPShaderCacheDMNew))
 			{
-				gs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				gs_seen.emplace_back(it.first);
+				gs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPGSShaderCache.GPShaderCacheDMNewCS);
 			EnterCriticalSection(&G->GP.GPCSShaderCache.GPShaderCacheDMNewCS);
 			for (auto it : (*G->GP.GPCSShaderCache.GPShaderCacheDMNew))
 			{
-				cs.emplace_back(Geo11Local::CreateShaderCache(G->GP.builderLocalSC, it.first, G->GP.builderLocalSC.CreateVector(it.second.dat), G->GP.builderLocalSC.CreateVector(it.second.bin)));
+				cs_seen.emplace_back(it.first);
+				cs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, it.first, G->GP.builderSC.CreateVector(it.second.dat), G->GP.builderSC.CreateVector(it.second.bin)));
 			}
 			LeaveCriticalSection(&G->GP.GPCSShaderCache.GPShaderCacheDMNewCS);
-			flatbuffers::Offset<Geo11Local::ShaderCaches> sc = Geo11Local::CreateShaderCaches(G->GP.builderLocalSC, G->GP.builderLocalSC.CreateVectorOfSortedTables(vs.data(), vs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(ps.data(), ps.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(ds.data(), ds.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(hs.data(), hs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(gs.data(), gs.size()), G->GP.builderLocalSC.CreateVectorOfSortedTables(cs.data(), cs.size()));
-			G->GP.builderLocalSC.Finish(sc);
+
+			if (G->GP.GPShaderCacheDM)
+			{
+				for (int i = 0; i < G->GP.GPShaderCacheDM->vs_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->vs_shaders()->Get(i);
+					if (std::find(vs_seen.begin(), vs_seen.end(), fix->hash()) == vs_seen.end())
+						vs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPShaderCacheDM->ps_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->ps_shaders()->Get(i);
+					if (std::find(ps_seen.begin(), ps_seen.end(), fix->hash()) == ps_seen.end())
+						ps.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPShaderCacheDM->ds_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->ds_shaders()->Get(i);
+					if (std::find(ds_seen.begin(), ds_seen.end(), fix->hash()) == ds_seen.end())
+						ds.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPShaderCacheDM->hs_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->hs_shaders()->Get(i);
+					if (std::find(hs_seen.begin(), hs_seen.end(), fix->hash()) == hs_seen.end())
+						hs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPShaderCacheDM->gs_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->gs_shaders()->Get(i);
+					if (std::find(gs_seen.begin(), gs_seen.end(), fix->hash()) == gs_seen.end())
+						gs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+				for (int i = 0; i < G->GP.GPShaderCacheDM->cs_shaders()->size(); i++)
+				{
+					const Geo11::ShaderCache* fix = G->GP.GPShaderCacheDM->cs_shaders()->Get(i);
+					if (std::find(cs_seen.begin(), cs_seen.end(), fix->hash()) == cs_seen.end())
+						cs.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, fix->hash(), G->GP.builderSC.CreateVector(fix->dat()->data(), fix->dat()->size()), G->GP.builderSC.CreateVector(fix->bin()->data(), fix->bin()->size())));
+				}
+			}
+			
+			flatbuffers::Offset<Geo11::ShaderCaches> sc = Geo11::CreateShaderCaches(G->GP.builderSC, G->GP.builderSC.CreateVectorOfSortedTables(vs.data(), vs.size()), G->GP.builderSC.CreateVectorOfSortedTables(ps.data(), ps.size()), G->GP.builderSC.CreateVectorOfSortedTables(ds.data(), ds.size()), G->GP.builderSC.CreateVectorOfSortedTables(hs.data(), hs.size()), G->GP.builderSC.CreateVectorOfSortedTables(gs.data(), gs.size()), G->GP.builderSC.CreateVectorOfSortedTables(cs.data(), cs.size()));
+			G->GP.builderSC.Finish(sc);
+
+			//G->GP.GPShaderCacheDM = Geo11::GetShaderCaches(G->GP.builderSC.GetBufferPointer());
 
 			wchar_t path[MAX_PATH];
 			FILE* fw;
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"LocalSC.gp");
+				wcscat(path, L"SC.gp");
 
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"LocalSC.gp");
+				wcscat(path, L"SC.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)
@@ -6197,10 +6221,10 @@ void SaveConfig()
 				LogInfoW(L"    storing fix package to %s\n", path);
 				//fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
 				if (!G->encrypt_entire_gp_file)
-					fwrite((char*)G->GP.builderLocalSC.GetBufferPointer(), 1, G->GP.builderLocalSC.GetSize(), fw);
+					fwrite((char*)G->GP.builderSC.GetBufferPointer(), 1, G->GP.builderSC.GetSize(), fw);
 				else
 				{
-					std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderLocalSC.GetBufferPointer(), G->GP.builderLocalSC.GetSize());
+					std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderSC.GetBufferPointer(), G->GP.builderSC.GetSize());
 					fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
 				}
 				fclose(fw);
@@ -6222,12 +6246,12 @@ void SaveConfig()
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"LocalUC.gp");
+				wcscat(path, L"UC.gp");
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"LocalUC.gp");
+				wcscat(path, L"UC.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)
@@ -6269,7 +6293,7 @@ void SavePersistentSettings()
 	if (!G->user_config_dirty)
 		return;
 
-	if (G->user_config_dirty & (int)UserConfigDirty::D3DX)
+	if ((G->user_config_dirty & (int)UserConfigDirty::D3DX) || (G->user_config_dirty & (int)UserConfigDirty::D3DX_CONSTANTS))
 	{
 		// TODO: Ability to update existing file rather than overwriting:
 			//wfopen_ensuring_access(&f, G->user_config.c_str(), L"r+");

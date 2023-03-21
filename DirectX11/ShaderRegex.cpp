@@ -1215,55 +1215,39 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 
 	std::vector<uint8_t> newDat;
 	std::vector<uint8_t> newBin;
-	const Geo11::ShaderCache* pCache = pShaderCache->GPShaderCacheDM->LookupByKey(shaderHash);
 	const uint8_t* dat_data = nullptr;
 	const uint8_t* bin_data = nullptr;
 	DWORD dat_size = 0, bin_size = 0;
-	if (pCache)
+
+	EnterCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+	auto it = pShaderCache->GPShaderCacheDMNew->find(shaderHash);
+	if (it != pShaderCache->GPShaderCacheDMNew->end())
 	{
-		if (pCache->dat())
-		{
-			dat_size = pCache->dat()->size();
-			dat_data = pCache->dat()->data();
-		}
-		if (pCache->bin()) {
-			bin_size = pCache->bin()->size();
-			bin_data = pCache->bin()->data();
-		}
+		newDat = std::vector<uint8_t>(it->second.dat.data(), it->second.dat.data() + it->second.dat.size());
+		newBin = std::vector<uint8_t>(it->second.bin.data(), it->second.bin.data() + it->second.bin.size());
+
+		dat_size = it->second.dat.size();
+		bin_size = it->second.bin.size();
+
+		dat_data = newDat.data();
+		bin_data = newBin.data();
 	}
-	else {
-		if (pShaderCache->GPShaderCacheDMLocal)
-		{
-			const Geo11Local::ShaderCache* pCacheLocal = pShaderCache->GPShaderCacheDMLocal->LookupByKey(shaderHash);
-			if (pCacheLocal)
-			{
-				if (pCacheLocal->dat())
-				{
-					dat_size = pCacheLocal->dat()->size();
-					dat_data = pCacheLocal->dat()->data();
-				}
-				if (pCacheLocal->bin()) {
-					bin_size = pCacheLocal->bin()->size();
-					bin_data = pCacheLocal->bin()->data();
-				}
-			}
-		}
-		if (dat_size == 0)
-		{
-			EnterCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
-			auto it = pShaderCache->GPShaderCacheDMNew->find(shaderHash);
-			if (it != pShaderCache->GPShaderCacheDMNew->end())
-			{
-				newDat = std::vector<uint8_t>(it->second.dat.data(), it->second.dat.data() + it->second.dat.size());
-				newBin = std::vector<uint8_t>(it->second.bin.data(), it->second.bin.data() + it->second.bin.size());
+	LeaveCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
 
-				dat_size = it->second.dat.size();
-				bin_size = it->second.bin.size();
-
-				dat_data = newDat.data();
-				bin_data = newBin.data();
+	if (dat_size == 0 && pShaderCache->GPShaderCacheDM)
+	{
+		const Geo11::ShaderCache* pCache = pShaderCache->GPShaderCacheDM->LookupByKey(shaderHash);
+		if (pCache)
+		{
+			if (pCache->dat())
+			{
+				dat_size = pCache->dat()->size();
+				dat_data = pCache->dat()->data();
 			}
-			LeaveCriticalSection(&pShaderCache->GPShaderCacheDMNewCS);
+			if (pCache->bin()) {
+				bin_size = pCache->bin()->size();
+				bin_data = pCache->bin()->data();
+			}
 		}
 	}
 
@@ -1327,7 +1311,7 @@ out:
 }
 ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
-	if (pShaderCache->GPShaderCacheDM)
+	if (G->GP.GP)
 		return load_shader_regex_cache(shaderHash, ppShaderOverride, shader_type, bytecode, tagline, pReLinkOverride, pShaderCache);
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	HANDLE meta_f = INVALID_HANDLE_VALUE;
@@ -1608,7 +1592,7 @@ struct to_patch
 
 bool apply_shader_regex_groups(std::string * asm_text, const wchar_t * shader_type, std::string * shader_model, UINT64 shaderHash, ShaderOverride **ppShaderOverride, std::wstring * tagline, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache, bool * all_dm)
 {
-	if (pShaderCache->GPShaderCacheDM)
+	if (G->GP.GP)
 		return apply_shader_regex_groups(asm_text, shader_type, shader_model, shaderHash, ppShaderOverride, tagline, pShaderCache, all_dm);
 	
 	return apply_shader_regex_groups(asm_text, shader_type, shader_model, shaderHash, ppShaderOverride, tagline, shader_cache_path, all_dm);

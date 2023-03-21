@@ -1,6 +1,6 @@
 #pragma once
 #include "GameProfile_generated.h"
-#include "GameProfileLocalSC_generated.h"
+#include "GameProfileSC_generated.h"
 #include "GameProfileLocalSF_generated.h"
 #include "GameProfileLocalUC_generated.h"
 #include <Windows.h>
@@ -40,13 +40,11 @@ struct Geo11GPShaderFixes
 struct Geo11GPShaderCaches
 {
 	const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>* GPShaderCacheDM;
-	const flatbuffers::Vector<flatbuffers::Offset<Geo11Local::ShaderCache>>* GPShaderCacheDMLocal;
 	CRITICAL_SECTION GPShaderCacheDMNewCS;
 	std::unordered_map<UINT64, NewShaderCache>* GPShaderCacheDMNew;
 	Geo11GPShaderCaches()
 		:
 		GPShaderCacheDM(nullptr)
-		, GPShaderCacheDMLocal(nullptr)
 		, GPShaderCacheDMNew(nullptr)
 	{
 		InitializeCriticalSection(&GPShaderCacheDMNewCS);
@@ -79,7 +77,7 @@ private:
 public:
 	flatbuffers::FlatBufferBuilder builder;
 	flatbuffers::FlatBufferBuilder builderLocalSF;
-	flatbuffers::FlatBufferBuilder builderLocalSC;
+	flatbuffers::FlatBufferBuilder builderSC;
 	flatbuffers::FlatBufferBuilder builderLocalUC;
 
 	std::unordered_map<std::string, std::vector<uint8_t>> GPDecryptedFiles;
@@ -91,24 +89,22 @@ public:
 
 	const Geo11::ShaderFixes* GPShaderFixes;
 	const Geo11::ShaderFixes* GPShaderFixesDM;
-	const Geo11::ShaderCaches* GPShaderCacheDM;
-
+	
 	CRITICAL_SECTION GPShaderFixesDMDirNewCS;
 	std::unordered_map<std::string, std::vector<uint8_t>>* GPShaderFixesDMDirNew;
 
 	std::string GPUserConfigNew;
 	std::atomic<bool> GPUserConfigDirty;
 
-	void InitGP(const Geo11::GameProfile* gp, const Geo11Local::ShaderFixes* gpsf, const Geo11Local::ShaderCaches* gpsc, const Geo11Local::UserConfig* gpuc)
+	void InitGP(const Geo11::GameProfile* gp, const Geo11Local::ShaderFixes* gpsf, const Geo11::ShaderCaches* gpsc, const Geo11Local::UserConfig* gpuc)
 	{
 		GP = gp;
 		GPLocalSF = gpsf;
-		GPLocalSC = gpsc;
+		GPShaderCacheDM = gpsc;
 		GPLocalUC = gpuc;
 
 		GPShaderFixes = GP->shaderFixes();
 		GPShaderFixesDM = GP->shaderFixesDM();
-		GPShaderCacheDM = GP->shaderCacheDM();
 
 		GPVSShaderFixes.GPShaderFixes = GPShaderFixes->vs_shaders();
 		GPVSShaderFixes.GPShaderFixesDM = GPShaderFixesDM->vs_shaders();
@@ -143,34 +139,23 @@ public:
 			GPCSShaderFixes.GPShaderFixesDMLocal = GPLocalSF->cs_shaders();
 		}
 
-		GPVSShaderCache.GPShaderCacheDM = GPShaderCacheDM->vs_shaders();
 		GPVSShaderCache.GPShaderCacheDMNew = &_GPVSShaderCacheDMNew;
-
-		GPPSShaderCache.GPShaderCacheDM = GPShaderCacheDM->ps_shaders();
 		GPPSShaderCache.GPShaderCacheDMNew = &_GPPSShaderCacheDMNew;
-
-		GPDSShaderCache.GPShaderCacheDM = GPShaderCacheDM->ds_shaders();
 		GPDSShaderCache.GPShaderCacheDMNew = &_GPDSShaderCacheDMNew;
-
-		GPHSShaderCache.GPShaderCacheDM = GPShaderCacheDM->hs_shaders();
 		GPHSShaderCache.GPShaderCacheDMNew = &_GPHSShaderCacheDMNew;
-
-		GPGSShaderCache.GPShaderCacheDM = GPShaderCacheDM->gs_shaders();
 		GPGSShaderCache.GPShaderCacheDMNew = &_GPGSShaderCacheDMNew;
-
-		GPCSShaderCache.GPShaderCacheDM = GPShaderCacheDM->cs_shaders();
 		GPCSShaderCache.GPShaderCacheDMNew = &_GPCSShaderCacheDMNew;
 
-		if (GPLocalSC) {
-			GPVSShaderCache.GPShaderCacheDMLocal = GPLocalSC->vs_shaders();
-			GPPSShaderCache.GPShaderCacheDMLocal = GPLocalSC->ps_shaders();
-			GPDSShaderCache.GPShaderCacheDMLocal = GPLocalSC->ds_shaders();
-			GPHSShaderCache.GPShaderCacheDMLocal = GPLocalSC->hs_shaders();
-			GPGSShaderCache.GPShaderCacheDMLocal = GPLocalSC->gs_shaders();
-			GPCSShaderCache.GPShaderCacheDMLocal = GPLocalSC->cs_shaders();
-		}
-
 		GPShaderFixesDMDirNew = &_GPShaderFixesDMDirNew;
+
+		if (GPShaderCacheDM) {
+			GPVSShaderCache.GPShaderCacheDM = GPShaderCacheDM->vs_shaders();
+			GPPSShaderCache.GPShaderCacheDM = GPShaderCacheDM->ps_shaders();
+			GPDSShaderCache.GPShaderCacheDM = GPShaderCacheDM->ds_shaders();
+			GPHSShaderCache.GPShaderCacheDM = GPShaderCacheDM->hs_shaders();
+			GPGSShaderCache.GPShaderCacheDM = GPShaderCacheDM->gs_shaders();
+			GPCSShaderCache.GPShaderCacheDM = GPShaderCacheDM->cs_shaders();
+		}
 	};
 
 	Geo11GPShaderFixes GPVSShaderFixes;
@@ -188,14 +173,14 @@ public:
 	Geo11GPShaderCaches GPCSShaderCache;
 
 	const Geo11::GameProfile* GP;
+	const Geo11::ShaderCaches* GPShaderCacheDM;
 	const Geo11Local::ShaderFixes* GPLocalSF;
-	const Geo11Local::ShaderCaches* GPLocalSC;
 	const Geo11Local::UserConfig* GPLocalUC;
 
 	Geo11GameProfile() :
 		builder(1024)
 		, builderLocalSF(1024)
-		, builderLocalSC(1024)
+		, builderSC(1024)
 		, builderLocalUC(1024)
 		, GPShaderFixes(nullptr)
 		, GPShaderFixesDM(nullptr)

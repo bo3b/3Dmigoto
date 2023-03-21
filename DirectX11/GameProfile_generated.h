@@ -18,17 +18,11 @@ namespace Geo11 {
 struct File;
 struct FileBuilder;
 
-struct ShaderCache;
-struct ShaderCacheBuilder;
-
 struct ShaderFix;
 struct ShaderFixBuilder;
 
 struct ShaderFixes;
 struct ShaderFixesBuilder;
-
-struct ShaderCaches;
-struct ShaderCachesBuilder;
 
 struct GameProfile;
 struct GameProfileBuilder;
@@ -103,89 +97,6 @@ inline flatbuffers::Offset<File> CreateFileDirect(
       _fbb,
       name__,
       bytes__);
-}
-
-struct ShaderCache FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
-  typedef ShaderCacheBuilder Builder;
-  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_HASH = 4,
-    VT_DAT = 6,
-    VT_BIN = 8
-  };
-  uint32_t hash() const {
-    return GetField<uint32_t>(VT_HASH, 0);
-  }
-  bool KeyCompareLessThan(const ShaderCache * const o) const {
-    return hash() < o->hash();
-  }
-  int KeyCompareWithValue(uint32_t _hash) const {
-    return static_cast<int>(hash() > _hash) - static_cast<int>(hash() < _hash);
-  }
-  const flatbuffers::Vector<uint8_t> *dat() const {
-    return GetPointer<const flatbuffers::Vector<uint8_t> *>(VT_DAT);
-  }
-  const flatbuffers::Vector<uint8_t> *bin() const {
-    return GetPointer<const flatbuffers::Vector<uint8_t> *>(VT_BIN);
-  }
-  bool Verify(flatbuffers::Verifier &verifier) const {
-    return VerifyTableStart(verifier) &&
-           VerifyField<uint32_t>(verifier, VT_HASH, 4) &&
-           VerifyOffset(verifier, VT_DAT) &&
-           verifier.VerifyVector(dat()) &&
-           VerifyOffset(verifier, VT_BIN) &&
-           verifier.VerifyVector(bin()) &&
-           verifier.EndTable();
-  }
-};
-
-struct ShaderCacheBuilder {
-  typedef ShaderCache Table;
-  flatbuffers::FlatBufferBuilder &fbb_;
-  flatbuffers::uoffset_t start_;
-  void add_hash(uint32_t hash) {
-    fbb_.AddElement<uint32_t>(ShaderCache::VT_HASH, hash, 0);
-  }
-  void add_dat(flatbuffers::Offset<flatbuffers::Vector<uint8_t>> dat) {
-    fbb_.AddOffset(ShaderCache::VT_DAT, dat);
-  }
-  void add_bin(flatbuffers::Offset<flatbuffers::Vector<uint8_t>> bin) {
-    fbb_.AddOffset(ShaderCache::VT_BIN, bin);
-  }
-  explicit ShaderCacheBuilder(flatbuffers::FlatBufferBuilder &_fbb)
-        : fbb_(_fbb) {
-    start_ = fbb_.StartTable();
-  }
-  flatbuffers::Offset<ShaderCache> Finish() {
-    const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<ShaderCache>(end);
-    return o;
-  }
-};
-
-inline flatbuffers::Offset<ShaderCache> CreateShaderCache(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    uint32_t hash = 0,
-    flatbuffers::Offset<flatbuffers::Vector<uint8_t>> dat = 0,
-    flatbuffers::Offset<flatbuffers::Vector<uint8_t>> bin = 0) {
-  ShaderCacheBuilder builder_(_fbb);
-  builder_.add_bin(bin);
-  builder_.add_dat(dat);
-  builder_.add_hash(hash);
-  return builder_.Finish();
-}
-
-inline flatbuffers::Offset<ShaderCache> CreateShaderCacheDirect(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    uint32_t hash = 0,
-    const std::vector<uint8_t> *dat = nullptr,
-    const std::vector<uint8_t> *bin = nullptr) {
-  auto dat__ = dat ? _fbb.CreateVector<uint8_t>(*dat) : 0;
-  auto bin__ = bin ? _fbb.CreateVector<uint8_t>(*bin) : 0;
-  return Geo11::CreateShaderCache(
-      _fbb,
-      hash,
-      dat__,
-      bin__);
 }
 
 struct ShaderFix FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
@@ -412,153 +323,22 @@ inline flatbuffers::Offset<ShaderFixes> CreateShaderFixesDirect(
       cs_shaders__);
 }
 
-struct ShaderCaches FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
-  typedef ShaderCachesBuilder Builder;
-  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_VS_SHADERS = 4,
-    VT_PS_SHADERS = 6,
-    VT_DS_SHADERS = 8,
-    VT_HS_SHADERS = 10,
-    VT_GS_SHADERS = 12,
-    VT_CS_SHADERS = 14
-  };
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *vs_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_VS_SHADERS);
-  }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *ps_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_PS_SHADERS);
-  }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *ds_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_DS_SHADERS);
-  }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *hs_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_HS_SHADERS);
-  }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *gs_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_GS_SHADERS);
-  }
-  const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *cs_shaders() const {
-    return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>> *>(VT_CS_SHADERS);
-  }
-  bool Verify(flatbuffers::Verifier &verifier) const {
-    return VerifyTableStart(verifier) &&
-           VerifyOffset(verifier, VT_VS_SHADERS) &&
-           verifier.VerifyVector(vs_shaders()) &&
-           verifier.VerifyVectorOfTables(vs_shaders()) &&
-           VerifyOffset(verifier, VT_PS_SHADERS) &&
-           verifier.VerifyVector(ps_shaders()) &&
-           verifier.VerifyVectorOfTables(ps_shaders()) &&
-           VerifyOffset(verifier, VT_DS_SHADERS) &&
-           verifier.VerifyVector(ds_shaders()) &&
-           verifier.VerifyVectorOfTables(ds_shaders()) &&
-           VerifyOffset(verifier, VT_HS_SHADERS) &&
-           verifier.VerifyVector(hs_shaders()) &&
-           verifier.VerifyVectorOfTables(hs_shaders()) &&
-           VerifyOffset(verifier, VT_GS_SHADERS) &&
-           verifier.VerifyVector(gs_shaders()) &&
-           verifier.VerifyVectorOfTables(gs_shaders()) &&
-           VerifyOffset(verifier, VT_CS_SHADERS) &&
-           verifier.VerifyVector(cs_shaders()) &&
-           verifier.VerifyVectorOfTables(cs_shaders()) &&
-           verifier.EndTable();
-  }
-};
-
-struct ShaderCachesBuilder {
-  typedef ShaderCaches Table;
-  flatbuffers::FlatBufferBuilder &fbb_;
-  flatbuffers::uoffset_t start_;
-  void add_vs_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> vs_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_VS_SHADERS, vs_shaders);
-  }
-  void add_ps_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> ps_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_PS_SHADERS, ps_shaders);
-  }
-  void add_ds_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> ds_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_DS_SHADERS, ds_shaders);
-  }
-  void add_hs_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> hs_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_HS_SHADERS, hs_shaders);
-  }
-  void add_gs_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> gs_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_GS_SHADERS, gs_shaders);
-  }
-  void add_cs_shaders(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> cs_shaders) {
-    fbb_.AddOffset(ShaderCaches::VT_CS_SHADERS, cs_shaders);
-  }
-  explicit ShaderCachesBuilder(flatbuffers::FlatBufferBuilder &_fbb)
-        : fbb_(_fbb) {
-    start_ = fbb_.StartTable();
-  }
-  flatbuffers::Offset<ShaderCaches> Finish() {
-    const auto end = fbb_.EndTable(start_);
-    auto o = flatbuffers::Offset<ShaderCaches>(end);
-    return o;
-  }
-};
-
-inline flatbuffers::Offset<ShaderCaches> CreateShaderCaches(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> vs_shaders = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> ps_shaders = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> ds_shaders = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> hs_shaders = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> gs_shaders = 0,
-    flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::ShaderCache>>> cs_shaders = 0) {
-  ShaderCachesBuilder builder_(_fbb);
-  builder_.add_cs_shaders(cs_shaders);
-  builder_.add_gs_shaders(gs_shaders);
-  builder_.add_hs_shaders(hs_shaders);
-  builder_.add_ds_shaders(ds_shaders);
-  builder_.add_ps_shaders(ps_shaders);
-  builder_.add_vs_shaders(vs_shaders);
-  return builder_.Finish();
-}
-
-inline flatbuffers::Offset<ShaderCaches> CreateShaderCachesDirect(
-    flatbuffers::FlatBufferBuilder &_fbb,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *vs_shaders = nullptr,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *ps_shaders = nullptr,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *ds_shaders = nullptr,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *hs_shaders = nullptr,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *gs_shaders = nullptr,
-    std::vector<flatbuffers::Offset<Geo11::ShaderCache>> *cs_shaders = nullptr) {
-  auto vs_shaders__ = vs_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(vs_shaders) : 0;
-  auto ps_shaders__ = ps_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(ps_shaders) : 0;
-  auto ds_shaders__ = ds_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(ds_shaders) : 0;
-  auto hs_shaders__ = hs_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(hs_shaders) : 0;
-  auto gs_shaders__ = gs_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(gs_shaders) : 0;
-  auto cs_shaders__ = cs_shaders ? _fbb.CreateVectorOfSortedTables<Geo11::ShaderCache>(cs_shaders) : 0;
-  return Geo11::CreateShaderCaches(
-      _fbb,
-      vs_shaders__,
-      ps_shaders__,
-      ds_shaders__,
-      hs_shaders__,
-      gs_shaders__,
-      cs_shaders__);
-}
-
 struct GameProfile FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
   typedef GameProfileBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_SHADERFIXES = 4,
     VT_SHADERFIXESDM = 6,
-    VT_SHADERCACHEDM = 8,
-    VT_FILES = 10,
-    VT_ENCRYPTED_FILES = 12,
-    VT_D3DX = 14,
-    VT_D3DXDM = 16,
-    VT_D3DX_USER = 18
+    VT_FILES = 8,
+    VT_ENCRYPTED_FILES = 10,
+    VT_D3DX = 12,
+    VT_D3DXDM = 14,
+    VT_D3DX_USER = 16
   };
   const Geo11::ShaderFixes *shaderFixes() const {
     return GetPointer<const Geo11::ShaderFixes *>(VT_SHADERFIXES);
   }
   const Geo11::ShaderFixes *shaderFixesDM() const {
     return GetPointer<const Geo11::ShaderFixes *>(VT_SHADERFIXESDM);
-  }
-  const Geo11::ShaderCaches *shaderCacheDM() const {
-    return GetPointer<const Geo11::ShaderCaches *>(VT_SHADERCACHEDM);
   }
   const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *files() const {
     return GetPointer<const flatbuffers::Vector<flatbuffers::Offset<Geo11::File>> *>(VT_FILES);
@@ -581,8 +361,6 @@ struct GameProfile FLATBUFFERS_FINAL_CLASS : private flatbuffers::Table {
            verifier.VerifyTable(shaderFixes()) &&
            VerifyOffset(verifier, VT_SHADERFIXESDM) &&
            verifier.VerifyTable(shaderFixesDM()) &&
-           VerifyOffset(verifier, VT_SHADERCACHEDM) &&
-           verifier.VerifyTable(shaderCacheDM()) &&
            VerifyOffset(verifier, VT_FILES) &&
            verifier.VerifyVector(files()) &&
            verifier.VerifyVectorOfTables(files()) &&
@@ -608,9 +386,6 @@ struct GameProfileBuilder {
   }
   void add_shaderFixesDM(flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM) {
     fbb_.AddOffset(GameProfile::VT_SHADERFIXESDM, shaderFixesDM);
-  }
-  void add_shaderCacheDM(flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM) {
-    fbb_.AddOffset(GameProfile::VT_SHADERCACHEDM, shaderCacheDM);
   }
   void add_files(flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> files) {
     fbb_.AddOffset(GameProfile::VT_FILES, files);
@@ -642,7 +417,6 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfile(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixes = 0,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM = 0,
-    flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM = 0,
     flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> files = 0,
     flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<Geo11::File>>> encrypted_files = 0,
     flatbuffers::Offset<flatbuffers::Vector<uint8_t>> d3dx = 0,
@@ -654,7 +428,6 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfile(
   builder_.add_d3dx(d3dx);
   builder_.add_encrypted_files(encrypted_files);
   builder_.add_files(files);
-  builder_.add_shaderCacheDM(shaderCacheDM);
   builder_.add_shaderFixesDM(shaderFixesDM);
   builder_.add_shaderFixes(shaderFixes);
   return builder_.Finish();
@@ -664,7 +437,6 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfileDirect(
     flatbuffers::FlatBufferBuilder &_fbb,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixes = 0,
     flatbuffers::Offset<Geo11::ShaderFixes> shaderFixesDM = 0,
-    flatbuffers::Offset<Geo11::ShaderCaches> shaderCacheDM = 0,
     std::vector<flatbuffers::Offset<Geo11::File>> *files = nullptr,
     std::vector<flatbuffers::Offset<Geo11::File>> *encrypted_files = nullptr,
     const std::vector<uint8_t> *d3dx = nullptr,
@@ -679,7 +451,6 @@ inline flatbuffers::Offset<GameProfile> CreateGameProfileDirect(
       _fbb,
       shaderFixes,
       shaderFixesDM,
-      shaderCacheDM,
       files__,
       encrypted_files__,
       d3dx__,

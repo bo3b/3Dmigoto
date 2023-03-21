@@ -5,12 +5,6 @@ table File
 	name:string(key);
 	bytes:[ubyte];
 }
-table ShaderCache
-{
-	hash:uint(key);
-	dat:[ubyte];
-	bin:[ubyte];
-}
 table ShaderFix
 {
 	hash:uint(key);
@@ -27,20 +21,10 @@ table ShaderFixes
 	gs_shaders : [ShaderFix];
 	cs_shaders : [ShaderFix];
 }
-table ShaderCaches
-{
-	vs_shaders : [ShaderCache];
-	ps_shaders : [ShaderCache];
-	ds_shaders : [ShaderCache];
-	hs_shaders : [ShaderCache];
-	gs_shaders : [ShaderCache];
-	cs_shaders : [ShaderCache];
-}
 table GameProfile
 {
 	shaderFixes : ShaderFixes;
 	shaderFixesDM : ShaderFixes;
-	shaderCacheDM : ShaderCaches;
 	files : [File];
 	encrypted_files : [File];
 	d3dx : [ubyte];

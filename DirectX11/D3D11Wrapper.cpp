@@ -2408,12 +2408,12 @@ static bool LoadGameProfileLocalSF(__out const Geo11Local::ShaderFixes*& pGamePr
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"LocalSF.gp");
+		wcscat(path, L"SF.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"LocalSF.gp");
+		wcscat(path, L"SF.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -2447,19 +2447,19 @@ bail_close_handle:
 	CloseHandle(f);
 	return false;
 }
-static std::vector<char> buffer_lsc;
-static bool LoadGameProfileLocalSC(__out const Geo11Local::ShaderCaches*& pGameProfileLocalSC)
+static std::vector<char> buffer_sc;
+static bool LoadGameProfileSC(__out const Geo11::ShaderCaches*& pGameProfileSC)
 {
 	wchar_t path[MAX_PATH];
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"LocalSC.gp");
+		wcscat(path, L"SC.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"LocalSC.gp");
+		wcscat(path, L"SC.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -2469,8 +2469,8 @@ static bool LoadGameProfileLocalSC(__out const Geo11Local::ShaderCaches*& pGameP
 		return false;
 
 	codeSize = GetFileSize(f, 0);
-	buffer_lsc = std::vector<char>(codeSize);
-	if (!ReadFile(f, buffer_lsc.data(), codeSize, &readSize, 0)
+	buffer_sc = std::vector<char>(codeSize);
+	if (!ReadFile(f, buffer_sc.data(), codeSize, &readSize, 0)
 		|| codeSize != readSize)
 	{
 		LogInfo("    Error reading flat buffer file.\n");
@@ -2480,11 +2480,11 @@ static bool LoadGameProfileLocalSC(__out const Geo11Local::ShaderCaches*& pGameP
 	CloseHandle(f);
 
 	if (G->encrypt_entire_gp_file)
-		EncryptDecryptGP(&buffer_lsc);
+		EncryptDecryptGP(&buffer_sc);
 
-	pGameProfileLocalSC = Geo11Local::GetShaderCaches(buffer_lsc.data());
+	pGameProfileSC = Geo11::GetShaderCaches(buffer_sc.data());
 
-	if (!pGameProfileLocalSC)
+	if (!pGameProfileSC)
 		return false;
 
 	return true;
@@ -2500,12 +2500,12 @@ static bool LoadGameProfileLocalUC(__out const Geo11Local::UserConfig*& pGamePro
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"LocalUC.gp");
+		wcscat(path, L"UC.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"LocalUC.gp");
+		wcscat(path, L"UC.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -3049,9 +3049,9 @@ bool LoadGameProfileShaderCacheDM(flatbuffers::FlatBufferBuilder* pBuilder, char
 						if (pShaderCache)
 						{
 							if (strcmp(ext, "bin") == 0)
-								(*pShaderCache)[shader_hash].bin = pBuilder->CreateVector(data);
+								(*pShaderCache)[shader_hash].bin = G->GP.builderSC.CreateVector(data);
 							else if (strcmp(ext, "dat") == 0) 
-								(*pShaderCache)[shader_hash].dat = pBuilder->CreateVector(data);
+								(*pShaderCache)[shader_hash].dat = G->GP.builderSC.CreateVector(data);
 						}
 					}else
 					{
@@ -3087,32 +3087,39 @@ bool LoadGameProfileShaderCacheDM(flatbuffers::FlatBufferBuilder* pBuilder, char
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> hs_cache;
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> gs_cache;
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> cs_cache;
+	bool has_cache = false;
 	for (auto cache : vs_shader_cache)
 	{
-		vs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		vs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : ps_shader_cache)
 	{
-		ps_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		ps_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : ds_shader_cache)
 	{
-		ds_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		ds_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : hs_shader_cache)
 	{
-		hs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		hs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : gs_shader_cache)
 	{
-		gs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		gs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : cs_shader_cache)
 	{
-		cs_cache.emplace_back(Geo11::CreateShaderCache(*pBuilder, cache.first, cache.second.dat, cache.second.bin));
+		has_cache = true;
+		cs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
-
-	*pShaderCaches = CreateShaderCaches(*pBuilder, pBuilder->CreateVectorOfSortedTables(vs_cache.data(), vs_cache.size()), pBuilder->CreateVectorOfSortedTables(ps_cache.data(), ps_cache.size()), pBuilder->CreateVectorOfSortedTables(ds_cache.data(), ds_cache.size()), pBuilder->CreateVectorOfSortedTables(hs_cache.data(), hs_cache.size()), pBuilder->CreateVectorOfSortedTables(gs_cache.data(), gs_cache.size()), pBuilder->CreateVectorOfSortedTables(cs_cache.data(), cs_cache.size()));
+	if (has_cache)
+		*pShaderCaches = CreateShaderCaches(G->GP.builderSC, G->GP.builderSC.CreateVectorOfSortedTables(vs_cache.data(), vs_cache.size()), G->GP.builderSC.CreateVectorOfSortedTables(ps_cache.data(), ps_cache.size()), G->GP.builderSC.CreateVectorOfSortedTables(ds_cache.data(), ds_cache.size()), G->GP.builderSC.CreateVectorOfSortedTables(hs_cache.data(), hs_cache.size()), G->GP.builderSC.CreateVectorOfSortedTables(gs_cache.data(), gs_cache.size()), G->GP.builderSC.CreateVectorOfSortedTables(cs_cache.data(), cs_cache.size()));
 
 	dwError = GetLastError();
 	if (dwError != ERROR_NO_MORE_FILES)
@@ -3229,7 +3236,7 @@ bool LoadGameProfileShaderCache(flatbuffers::FlatBufferBuilder* pBuilder, char* 
 }
 static const Geo11::GameProfile* gameProfile = nullptr;
 static const Geo11Local::ShaderFixes* gameProfileLocalSF = nullptr;
-static const Geo11Local::ShaderCaches* gameProfileLocalSC = nullptr;
+static const Geo11::ShaderCaches* gameProfileSC = nullptr;
 static const Geo11Local::UserConfig* gameProfileLocalUC = nullptr;
 bool GameProfile()
 {
@@ -3239,7 +3246,7 @@ bool GameProfile()
 		{
 
 		}
-		if (LoadGameProfileLocalSC(gameProfileLocalSC))
+		if (LoadGameProfileSC(gameProfileSC))
 		{
 
 		}
@@ -3247,7 +3254,7 @@ bool GameProfile()
 		{
 
 		}
-		G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
+		G->InitGP(gameProfile, gameProfileLocalSF, gameProfileSC, gameProfileLocalUC);
 		if (!G->encrypt_entire_gp_file)
 		{
 			const Geo11::File* file = nullptr;
@@ -3295,7 +3302,7 @@ bool CreateGameProfile()
 	}
 	if (LoadGameProfileShaderCacheDM(&G->GP.builder, SCDMPath, &files, &encrypted_files, &shaderCacheDM))
 	{
-
+		
 	}
 
 	char dirpath[MAX_PATH];
@@ -3326,46 +3333,50 @@ bool CreateGameProfile()
 	if (LoadGameProfileFile(dirpath, "d3dx_user.ini", &d3dxuser) && d3dxuser.size() > 0)
 	{
 		d3dxuser.emplace_back('\0');
-		//wchar_t path[MAX_PATH];
-		//FILE* fw;
-		//if (G->BASE_PATH_OVERRIDE[0] != 0)
-		//{
-		//	wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		//	wcscat(path, L"LocalUC.gp");
-		//}
-		//else {
-		//	GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
-		//	wcsrchr(path, L'\\')[1] = 0;
-		//	wcscat(path, L"LocalUC.gp");
-		//}
-		//wfopen_ensuring_access(&fw, path, L"wb");
-		//if (fw)
-		//{
-		//	LogInfoW(L"    storing d3dx_user.ini to %s\n", path);
-		//	//fwrite((char*)G->GP.builderLocalUC.GetBufferPointer(), 1, G->GP.builderLocalUC.GetSize(), fw);
-		//	if (!G->encrypt_entire_gp_file)
-		//		fwrite((char*)d3dxuser.data(), 1, d3dxuser.size(), fw);
-		//	else
-		//	{
-		//		std::vector<uint8_t> encrypted = EncryptDecryptGP(d3dxuser.data(), d3dxuser.size());
-		//		fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
-		//	}
-		//	fclose(fw);
-		//}
-		//else
-		//{
-		//	LogInfoW(L"    error storing d3dx_user.ini to %s\n", path);
-		//}
 	}
 	flatbuffers::Offset <Geo11::GameProfile> gp;
 	if (!G->encrypt_entire_gp_file)
-		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxini.data(), d3dxini.size())), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxdmini.data(), d3dxdmini.size())), G->GP.builder.CreateVector(d3dxuser));
+		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxini.data(), d3dxini.size())), G->GP.builder.CreateVector(EncryptDecryptGP(d3dxdmini.data(), d3dxdmini.size())), G->GP.builder.CreateVector(d3dxuser));
 	else
-		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM, shaderCacheDM, G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(d3dxini), G->GP.builder.CreateVector(d3dxdmini), G->GP.builder.CreateVector(d3dxuser));
+		gp = Geo11::CreateGameProfile(G->GP.builder, shaderFixes, shaderFixesDM,  G->GP.builder.CreateVectorOfSortedTables(files.data(), files.size()), G->GP.builder.CreateVector(encrypted_files.data(), encrypted_files.size()), G->GP.builder.CreateVector(d3dxini), G->GP.builder.CreateVector(d3dxdmini), G->GP.builder.CreateVector(d3dxuser));
 	G->GP.builder.Finish(gp);
 	gameProfile = Geo11::GetGameProfile(G->GP.builder.GetBufferPointer());
 
-	G->InitGP(gameProfile, gameProfileLocalSF, gameProfileLocalSC, gameProfileLocalUC);
+	if (!shaderCacheDM.IsNull()) {
+		G->GP.builderSC.Finish(shaderCacheDM);
+		gameProfileSC = Geo11::GetShaderCaches(G->GP.builderSC.GetBufferPointer());
+
+		wchar_t path[MAX_PATH];
+		FILE* fw;
+		if (G->BASE_PATH_OVERRIDE[0] != 0)
+		{
+			wcscpy_s(path, G->BASE_PATH_OVERRIDE);
+			wcscat(path, L"SC.gp");
+		}
+		else {
+			GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
+			wcsrchr(path, L'\\')[1] = 0;
+			wcscat(path, L"SC.gp");
+		}
+		wfopen_ensuring_access(&fw, path, L"wb");
+		if (fw)
+		{
+			LogInfoW(L"    storing fix package to %s\n", path);
+			if (!G->encrypt_entire_gp_file)
+				fwrite((char*)G->GP.builderSC.GetBufferPointer(), 1, G->GP.builderSC.GetSize(), fw);
+			else {
+				std::vector<uint8_t> encrypted = EncryptDecryptGP(G->GP.builderSC.GetBufferPointer(), G->GP.builderSC.GetSize());
+				fwrite((char*)encrypted.data(), 1, encrypted.size(), fw);
+			}
+			fclose(fw);
+		}
+		else
+		{
+			LogInfoW(L"    error storing fix package to %s\n", path);
+		}
+	}
+
+	G->InitGP(gameProfile, gameProfileLocalSF, gameProfileSC, gameProfileLocalUC);
 
 	wchar_t path[MAX_PATH];
 	FILE* fw;
