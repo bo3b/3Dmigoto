@@ -93,7 +93,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ShaderFixesDM", "ShaderFixe
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dependencies", "Dependencies", "{ECBACDF0-4C17-4015-AF76-5A29223A438E}"
 	ProjectSection(SolutionItems) = preProject
-		Dependencies\ShaderFixesDM\hotkeys.ini = Dependencies\ShaderFixesDM\hotkeys.ini
+		Dependencies\ShaderFixesDM\Dependencies\hotkeys.ini = Dependencies\ShaderFixesDM\Dependencies\hotkeys.ini
 	EndProjectSection
 EndProject
 Global

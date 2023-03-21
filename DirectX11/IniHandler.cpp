@@ -5294,6 +5294,8 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	GetIniFloatGlobal(L"Stereo", L"popout_ac_bias_step", 0.001f, NULL, &G->popout_ac_bias_step);
 	GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
 
+	G->osd_override_cursor_allowed = GetIniBool(L"Stereo", L"osd_override_cursor_allowed", false, NULL);
+
 	G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
 	G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);
 	G->osd_depth_max = GetIniFloat(L"Stereo", L"osd_depth_max", 150.0f, NULL);

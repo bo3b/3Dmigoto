@@ -633,6 +633,7 @@ public:
 	bool show_fps_monitor;
 	IniGlobal* show_stereo_params;
 
+	bool osd_override_cursor_allowed;
 	bool osd_override_cursor;
 	bool osd_override_cursor_enable;
 	bool stereo_osd;
@@ -1199,6 +1200,7 @@ public:
 			, shared_reload_key(false)
 			, osd_override_cursor(false)
 			, osd_override_cursor_enable(false)
+			, osd_override_cursor_allowed(false)
 			, stereo_osd(false)
 			, osd_opacity(1.0f)
 			, prev_osd_opacity(1.0f)

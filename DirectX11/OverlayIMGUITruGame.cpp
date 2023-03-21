@@ -261,7 +261,7 @@ void OverlayIMGUITruGame::LayoutOverlay()
 	real_GetCursorPos(&pos);
 	HCURSOR curCursor = real_GetCursor();
 	CURSORINFO ci;
-	G->osd_override_cursor = IsMouseHovering(pos, popup, popupPos, popupSize, next_frame_show_stereo_params) && (G->osd_override_cursor_enable || G->hide_cursor || (real_GetCursorInfo(&ci) && ci.hCursor != nullptr && (ci.flags & CURSOR_SHOWING)));
+	G->osd_override_cursor = G->osd_override_cursor_allowed && IsMouseHovering(pos, popup, popupPos, popupSize, next_frame_show_stereo_params) && (G->osd_override_cursor_enable || G->hide_cursor || (real_GetCursorInfo(&ci) && ci.hCursor != nullptr && (ci.flags & CURSOR_SHOWING)));
 	if (G->osd_override_cursor) {
 		if (curCursor != mOSDCursor)
 			real_SetCursor(mOSDCursor);
