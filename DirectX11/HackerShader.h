@@ -187,7 +187,7 @@ public:
 	//bool mFailedAutoScissorPatch;
 
 	ID3D11VertexShader *mOrigShader;
-	ID3D11VertexShader *mNonFixedShader;
+	ID3D11VertexShader *mNonFixedShaderVS;
 	ID3D11VertexShader* mNonTransformShader;
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, UINT64 hash, bool shaderFix, std::unordered_map<std::string, buffer_info> *pMatrices, bool DMstereoTex = false, bool DMstereoRes = false, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, UINT64 hash, bool shaderFix, bool DMstereoTex = false, bool DMstereoRes = false, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);w
@@ -321,7 +321,7 @@ public:
 	//bool mScissorRectShaderPermitted;
 	//bool mDMstereoUAV;
 	ID3D11PixelShader *mOrigShader;
-	ID3D11PixelShader *mNonFixedShader;
+	ID3D11PixelShader *mNonFixedShaderPS;
 	//bool vPos;
 	//CRITICAL_SECTION csAutoScissorPatch;
 	//bool mFailedAutoScissorPatch;
@@ -417,7 +417,7 @@ private:
 	//HackerDevice *mHackerDevice;
 public:
 	ID3D11GeometryShader *mOrigShader;
-	ID3D11GeometryShader *mNonFixedShader;
+	ID3D11GeometryShader *mNonFixedShaderGS;
 	//bool vPos;
 	//CRITICAL_SECTION csAutoScissorPatch;
 	//bool mFailedAutoScissorPatch;
@@ -507,7 +507,7 @@ private:
 	//HackerDevice *mHackerDevice;
 public:
 	ID3D11HullShader *mOrigShader;
-	ID3D11HullShader *mNonFixedShader;
+	ID3D11HullShader *mNonFixedShaderHS;
 	//bool vPos;
 	//CRITICAL_SECTION csAutoScissorPatch;
 	//bool mFailedAutoScissorPatch;
@@ -610,7 +610,7 @@ private:
 	//HackerDevice *mHackerDevice;
 public:
 	ID3D11DomainShader *mOrigShader;
-	ID3D11DomainShader *mNonFixedShader;
+	ID3D11DomainShader *mNonFixedShaderDS;
 	ID3D11DomainShader* mNonTransformShader;
 	//bool vPos;
 	//CRITICAL_SECTION csAutoScissorPatch;
@@ -716,7 +716,7 @@ public:
 	//bool mOutputMerger;
 	//std::map<UINT, UINT> mBoundUnorderedAccessViews;
 	ID3D11ComputeShader *mOrigShader;
-	ID3D11ComputeShader *mNonFixedShader;
+	ID3D11ComputeShader *mNonFixedShaderCS;
 
 //	std::vector<std::pair<UINT, UAVAccess>> mUAVs;
 	//std::vector<UINT> mUAVsWriteOnly;
