@@ -3087,35 +3087,60 @@ bool LoadGameProfileShaderCacheDM(flatbuffers::FlatBufferBuilder* pBuilder, char
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> hs_cache;
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> gs_cache;
 	std::vector<flatbuffers::Offset<Geo11::ShaderCache>> cs_cache;
+	std::vector<uint8_t> empty_data;
 	bool has_cache = false;
 	for (auto cache : vs_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		vs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : ps_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		ps_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : ds_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		ds_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : hs_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		hs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : gs_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		gs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	for (auto cache : cs_shader_cache)
 	{
 		has_cache = true;
+		if (cache.second.dat.IsNull())
+			cache.second.dat = G->GP.builderSC.CreateVector(empty_data);
+		if (cache.second.bin.IsNull())
+			cache.second.bin = G->GP.builderSC.CreateVector(empty_data);
 		cs_cache.emplace_back(Geo11::CreateShaderCache(G->GP.builderSC, cache.first, cache.second.dat, cache.second.bin));
 	}
 	if (has_cache)

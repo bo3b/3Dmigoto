@@ -5763,22 +5763,23 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const
 				*pHLSL = true;
 			return pCode;
 		}
-		/*else if (pShaderFix->asm_bin())
-		{
-			pCode = (char*)pShaderFix->asm_bin()->data();
-			pCodeSize = pShaderFix->asm_bin()->size();
-			foundShaderModel = "bin";
-			if (pHLSL)
-				*pHLSL = false;
-			return pCode;
-		}*/
 		else if (pShaderFix->hlsl_txt())
 		{
-			GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size(), pVec);
+			if (GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size(), pVec))
+			{
+				if (pHLSL)
+					*pHLSL = true;
+				return nullptr;
+			}
 		}
 		else if (pShaderFix->asm_txt())
 		{
-			GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size(), pVec);
+			if (GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size(), pVec))
+			{
+				if (pHLSL)
+					*pHLSL = false;
+				return nullptr;
+			}
 		}
 	}
 	if (pShaderFixes->GPShaderFixesDMLocal)
@@ -5795,16 +5796,6 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const
 					*pHLSL = true;
 				return pCode;
 			}
-			/*else if (pShaderFix->asm_bin())
-			{
-				pCode = (char*)pShaderFix->asm_bin()->data();
-				pCodeSize = pShaderFix->asm_bin()->size();
-				foundShaderModel = "bin";
-				if (pHLSL)
-					*pHLSL = false;
-				return pCode;
-			}*/
-
 		}
 	}
 	if (pShaderFixes->GPShaderFixesDMNew)
@@ -5813,14 +5804,6 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const
 		auto it = pShaderFixes->GPShaderFixesDMNew->find(hash);
 		if (it != pShaderFixes->GPShaderFixesDMNew->end())
 		{
-			//if (it->second.hlsl_bin.size() > 0)
-			//{
-			//	replaceShader = new char[it->second.hlsl_bin.size()];
-			//	memcpy_s(replaceShader, (char*)it->second.hlsl_bin.data());
-			//	replaceShaderSize = it->second.hlsl_bin.size();
-			//	shaderModel = "bin";
-			//}
-			//else 
 			if (it->second.bin.size() > 0)
 			{
 				(*pVec) = std::vector<byte>((byte*)it->second.bin.data(), (byte*)it->second.bin.data() + it->second.bin.size());
@@ -5849,38 +5832,52 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(UINT64 hash, const w
 				*pHLSL = true;
 			return pCode;
 		}
-		/*else if (pShaderFix->asm_bin())
-		{
-			pCode = (char*)pShaderFix->asm_bin()->data();
-			pCodeSize = pShaderFix->asm_bin()->size();
-			foundShaderModel = "bin";
-			if (pHLSL)
-				*pHLSL = false;
-			return pCode;
-		}*/
 		else if (pShaderFix->hlsl_txt())
 		{
 			if (!G->encrypt_entire_gp_file) {
 				std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size());
-				GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
+				if (GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, decrypted.data(), decrypted.size(), pVec))
+				{
+					if (pHLSL)
+						*pHLSL = true;
+					return nullptr;
+				}
 			}
 			else
-				GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size(), pVec);
-			
+			{
+				if (GPHlslTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, pShaderFix->hlsl_txt()->data(), pShaderFix->hlsl_txt()->size(), pVec))
+				{
+					if (pHLSL)
+						*pHLSL = true;
+					return nullptr;
+				}
+			}
 		}
 		else if (pShaderFix->asm_txt())
 		{
 			if (!G->encrypt_entire_gp_file) {
 				std::vector<uint8_t> decrypted = EncryptDecryptGP(pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size());
-				GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, decrypted.data(), decrypted.size(), pVec);
-			}else
-				GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size(), pVec);
+				if (GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, decrypted.data(), decrypted.size(), pVec))
+				{
+					if (pHLSL)
+						*pHLSL = false;
+					return nullptr;
+				}
+			}
+			else {
+				if (GPAsmTxt(hash, shaderType, pShaderBytecode, BytecodeLength, pCodeSize, headerLine, overrideShaderModel, foundShaderModel, pShaderFix->asm_txt()->data(), pShaderFix->asm_txt()->size(), pVec))
+				{
+					if (pHLSL)
+						*pHLSL = false;
+					return nullptr;
+				}
+			}
 		}
 	}
 	return pCode;
 }
 bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
-	SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
+	SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string& foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
 {
 	/*wchar_t path[MAX_PATH];
 			HANDLE f;*/
@@ -5897,7 +5894,7 @@ bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, c
 	else
 	{
 		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
-		//pShaderModel = shaderModel;
+		foundShaderModel = shaderModel;
 		//pTimeStamp = ftWrite;
 		std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_to_utf16;
 		headerLine = utf8_to_utf16.from_bytes((char*)pData, strchr((char*)pData, '\n'));
@@ -5954,13 +5951,15 @@ bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, c
 		return _ret;
 	}
 }
-bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
+bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string &foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
 {
 	pCodeSize = 0;
 	string shaderModel;
 	char path[MAX_PATH];
 	sprintf_s(path, MAX_PATH, "%016llx-%s.txt", hash, shaderType);
 
+	// Disassemble old shader to get shader model.
+	shaderModel = GetShaderModel(pShaderBytecode, BytecodeLength);
 	if (shaderModel.empty())
 	{
 		LogInfo("    disassembly of original shader failed.\n");
@@ -5968,10 +5967,12 @@ bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, co
 	}
 	else
 	{
+		foundShaderModel = shaderModel;
 		// Any ASM shaders are reloading candidates, if moved to ShaderFixes
 		std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_to_utf16;
 		headerLine = utf8_to_utf16.from_bytes((char*)pData, strchr((char*)pData, '\n'));
 
+		*(pVec) = std::vector<byte>(BytecodeLength);
 		memcpy(pVec->data(), pShaderBytecode, BytecodeLength);
 
 		vector<char> asmTextBytes = vector<char>((char*)pData, (char*)pData + dataSize);

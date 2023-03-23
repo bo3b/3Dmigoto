@@ -76,9 +76,7 @@ private:
 
 public:
 	flatbuffers::FlatBufferBuilder builder;
-	flatbuffers::FlatBufferBuilder builderLocalSF;
 	flatbuffers::FlatBufferBuilder builderSC;
-	flatbuffers::FlatBufferBuilder builderLocalUC;
 
 	std::unordered_map<std::string, std::vector<uint8_t>> GPDecryptedFiles;
 	std::vector<uint8_t> GPDecryptedD3DXini;
@@ -179,9 +177,7 @@ public:
 
 	Geo11GameProfile() :
 		builder(1024)
-		, builderLocalSF(1024)
 		, builderSC(1024)
-		, builderLocalUC(1024)
 		, GPShaderFixes(nullptr)
 		, GPShaderFixesDM(nullptr)
 		, GPShaderCacheDM(nullptr)

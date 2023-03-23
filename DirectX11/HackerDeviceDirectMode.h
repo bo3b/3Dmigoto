@@ -285,9 +285,9 @@ protected:
 		SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp,
 		wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<byte>* pVec, bool* pHLSL = nullptr);
 	bool GPHlslTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t *pData, SIZE_T dataSize, std::vector<byte>* pVec);
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string &foundShaderModel, const uint8_t *pData, SIZE_T dataSize, std::vector<byte>* pVec);
 	bool GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec);
+		SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string &foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec);
 private:
 	//ID3D11Device1 *mOrigDevice1;
 	//ID3D11Device1 *mRealOrigDevice1;
