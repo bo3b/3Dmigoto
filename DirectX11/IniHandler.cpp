@@ -6075,12 +6075,12 @@ void SaveConfig()
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"SF.gp");
+				wcscat(path, L"LocalSF.gp");
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"SF.gp");
+				wcscat(path, L"LocalSF.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)
@@ -6212,13 +6212,13 @@ void SaveConfig()
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"SC.gp");
+				wcscat(path, L"LocalSC.gp");
 
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"SC.gp");
+				wcscat(path, L"LocalSC.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)
@@ -6253,12 +6253,12 @@ void SaveConfig()
 			if (G->BASE_PATH_OVERRIDE[0] != 0)
 			{
 				wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-				wcscat(path, L"UC.gp");
+				wcscat(path, L"LocalUC.gp");
 			}
 			else {
 				GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 				wcsrchr(path, L'\\')[1] = 0;
-				wcscat(path, L"UC.gp");
+				wcscat(path, L"LocalUC.gp");
 			}
 			wfopen_ensuring_access(&fw, path, L"wb");
 			if (fw)

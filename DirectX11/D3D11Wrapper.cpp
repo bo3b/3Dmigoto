@@ -2408,12 +2408,12 @@ static bool LoadGameProfileLocalSF(__out const Geo11Local::ShaderFixes*& pGamePr
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"SF.gp");
+		wcscat(path, L"LocalSF.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"SF.gp");
+		wcscat(path, L"LocalSF.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -2454,12 +2454,12 @@ static bool LoadGameProfileSC(__out const Geo11::ShaderCaches*& pGameProfileSC)
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"SC.gp");
+		wcscat(path, L"LocalSC.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"SC.gp");
+		wcscat(path, L"LocalSC.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -2500,12 +2500,12 @@ static bool LoadGameProfileLocalUC(__out const Geo11Local::UserConfig*& pGamePro
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
 		wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-		wcscat(path, L"UC.gp");
+		wcscat(path, L"LocalUC.gp");
 	}
 	else {
 		GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, L"UC.gp");
+		wcscat(path, L"LocalUC.gp");
 	}
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -3376,12 +3376,12 @@ bool CreateGameProfile()
 		if (G->BASE_PATH_OVERRIDE[0] != 0)
 		{
 			wcscpy_s(path, G->BASE_PATH_OVERRIDE);
-			wcscat(path, L"SC.gp");
+			wcscat(path, L"LocalSC.gp");
 		}
 		else {
 			GetModuleFileName(GetModuleHandle(NULL), path, MAX_PATH);
 			wcsrchr(path, L'\\')[1] = 0;
-			wcscat(path, L"SC.gp");
+			wcscat(path, L"LocalSC.gp");
 		}
 		wfopen_ensuring_access(&fw, path, L"wb");
 		if (fw)
