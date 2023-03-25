@@ -1413,6 +1413,19 @@ HRESULT HackerTexture2D::CreateRenderTargetView(const D3D11_RENDER_TARGET_VIEW_D
 	}
 	else 
 	{
+		if ((!(*ppDesc) && typeless_back_buffer))
+		{
+			if (orig_desc.SampleDesc.Count > 1)
+			{
+				pNewDesc->ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMS;
+			}
+			else {
+				pNewDesc->ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+				pNewDesc->Texture2D.MipSlice = 0;
+			}
+			pNewDesc->Format = orig_desc.Format;
+			*ppDesc = pNewDesc;
+		}
 		hr = mHackerDevice->GetPassThroughOrigDevice1()->CreateRenderTargetView(mOrigTexture2D, *ppDesc, ppRTV);
 		if (FAILED(hr)) {
 			LogDebug(" failed to create rtv %i \n", hr);
