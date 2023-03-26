@@ -649,12 +649,11 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 	wchar_t fullName_secondary[MAX_PATH];
 	if (shaderFixPathSecondary)
 	{
-		if (hlsl) {
+		if (hlsl)
 			swprintf_s(fileName_secondary, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shaderType.c_str());
-			swprintf_s(fullName_secondary, MAX_PATH, L"%ls\\%ls", shaderFixPathSecondary, fileName_secondary);
-		}
 		else
-			swprintf_s(fullName_secondary, MAX_PATH, L"%ls\\%ls", shaderFixPathSecondary, fileName);
+			swprintf_s(fileName_secondary, MAX_PATH, L"%016llx-%ls.txt", hash, shaderType.c_str());
+		swprintf_s(fullName_secondary, MAX_PATH, L"%ls\\%ls", shaderFixPathSecondary, fileName_secondary);
 		f_secondary = CreateFile(fullName_secondary, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (f_secondary != INVALID_HANDLE_VALUE)
 		{
