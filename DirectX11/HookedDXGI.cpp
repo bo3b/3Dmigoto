@@ -332,7 +332,7 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
 	if (G->SCREEN_UPSCALING > 0 && upscaling)
     {
         // For the upscaling case, fullscreen has to be set after swap chain is created
-        pDesc->Windowed           = true;
+        //pDesc->Windowed           = true;
         pDesc->BufferDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
     }
     else if (G->SCREEN_FULLSCREEN > 0)
@@ -350,6 +350,13 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
 		{
 			SetWndProc(DefWindowProc);
 			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+			WINDOWPLACEMENT placement;
+			placement.ptMaxPosition = POINT{ 0, 0 };
+			placement.ptMinPosition = POINT{ 0, 0 };
+			placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
+			placement.length = sizeof(WINDOWPLACEMENT);
+			placement.showCmd = SW_SHOWNOACTIVATE;
+			SetWindowPlacement(G->hWnd, &placement);
 			SetWindowRgn(G->hWnd, NULL, TRUE);
 		}
         SetWndProc(fProxyUpscalingWndProc);
@@ -430,7 +437,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
         if (G->SCREEN_UPSCALING > 0 && upscaling)
         {
             // For the upscaling case, fullscreen has to be set after swap chain is created
-            pFullscreenDesc->Windowed = true;
+           // pFullscreenDesc->Windowed = true;
             pFullscreenDesc->Scaling  = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
         }
         else if (G->SCREEN_FULLSCREEN > 0)
@@ -464,6 +471,13 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 		{
 			SetWndProc(DefWindowProc);
 			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+			WINDOWPLACEMENT placement;
+			placement.ptMaxPosition = POINT{ 0, 0 };
+			placement.ptMinPosition = POINT{ 0, 0 };
+			placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
+			placement.length = sizeof(WINDOWPLACEMENT);
+			placement.showCmd = SW_SHOWNOACTIVATE;
+			SetWindowPlacement(G->hWnd, &placement);
 			SetWindowRgn(G->hWnd, NULL, TRUE);
 		}
         SetWndProc(fProxyUpscalingWndProc);
@@ -703,7 +717,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	}
 
 	ForceDisplayParams(pDesc, upscaling);
-	get_tls()->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 }
 
 static void override_factory2_swap_chain(
@@ -792,7 +806,7 @@ static void override_factory2_swap_chain(
 		ForceDisplayParams1(pOverrideDesc, fullscreenCopy, upscaling);
 		//*ppDesc = descCopy;
 	}
-	get_tls()->upscaling_hooks_armed = true;
+	//get_tls()->upscaling_hooks_armed = true;
 }
 
 // This is the version for non-DM mode, regular 3Dmigoto use
@@ -808,7 +822,7 @@ HackerSwapChain* wrap_swap_chain(
     if (!hackerDevice || !pSwapChain)
         return nullptr;
 
-	get_tls()->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 
     hackerContext     = hackerDevice->GetHackerContext();
 
@@ -863,7 +877,7 @@ HackerSwapChainDirectMode* wrap_swap_chain(
     if (!hackerDevice || !pSwapChain)
         return nullptr;
 
-	get_tls()->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 
     hackerContext     = hackerDevice->GetHackerContext();
 
@@ -917,7 +931,7 @@ static void wrap_factory2_swap_chain(
 	if (!hackerDevice)
 		return;
 
-	get_tls()->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();
@@ -974,7 +988,7 @@ static void wrap_factory2_swap_chain(
 	if (!hackerDevice)
 		return;
 
-	get_tls()->upscaling_hooks_armed = false;
+	//get_tls()->upscaling_hooks_armed = false;
 
 	origSwapChain = *ppSwapChain;
 	hackerContext = hackerDevice->GetHackerContext();

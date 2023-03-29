@@ -123,6 +123,11 @@ static BOOL(WINAPI* fnOrigMoveWindow)(_In_ HWND hWnd, _In_ int X, _In_ int Y, _I
 
 static int(WINAPI* fnOrigSetWindowRgn)(_In_ HWND hWnd, _In_ HRGN hRgn, _In_ BOOL bRedraw) = nullptr;
 
+static int(WINAPI* fnOrigSetWindowPlacement)(
+	_In_ HWND hWnd,
+	_In_ CONST WINDOWPLACEMENT* lpwndpl) = nullptr;
+
+
 static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ HWND hWnd,
 	_In_opt_ HWND hWndInsertAfter,
@@ -345,6 +350,31 @@ static int WINAPI Hooked_SetWindowRgn(
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 	return ret;
 }
+static int WINAPI Hooked_SetWindowPlacement(
+	_In_ HWND hWnd,
+	_In_ CONST WINDOWPLACEMENT* lpwndpl)
+{
+	LogDebug("Hooked_SetWindowPlacement \n");
+	if (G->hWnd && hWnd == G->hWnd && G->SCREEN_UPSCALING != 0 && get_tls()->upscaling_hooks_armed)
+	{
+		bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+		get_tls()->upscaling_hooks_armed = false;
+		WINDOWPLACEMENT placement;
+		placement.ptMaxPosition = POINT{ 0, 0 };
+		placement.ptMinPosition = POINT{ 0, 0 };
+		placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
+		placement.length = sizeof(WINDOWPLACEMENT);
+		placement.showCmd = lpwndpl ? lpwndpl->showCmd : SW_SHOWNOACTIVATE;
+		BOOL ret = fnOrigSetWindowPlacement(hWnd, &placement);
+		get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		return ret;
+	}
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
+	BOOL ret = fnOrigSetWindowPlacement(hWnd, lpwndpl);
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+	return ret;
+}
 void InstallWindowPosHooks()
 {
 	HINSTANCE hUser32;
@@ -358,6 +388,7 @@ void InstallWindowPosHooks()
 	fail |= InstallHookLate(hUser32, "SetWindowPos", (void**)&fnOrigSetWindowPos, Hooked_SetWindowPos);
 	fail |= InstallHookLate(hUser32, "MoveWindow", (void**)&fnOrigMoveWindow, Hooked_MoveWindow);
 	fail |= InstallHookLate(hUser32, "SetWindowRgn", (void**)&fnOrigSetWindowRgn, Hooked_SetWindowRgn);
+	fail |= InstallHookLate(hUser32, "SetWindowPlacement", (void**)&fnOrigSetWindowPlacement, Hooked_SetWindowPlacement);
 
 	if (fail) {
 		LogOverlay(LOG_DIRE, "Failed to install window pos hooks\n");
@@ -5167,6 +5198,7 @@ void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
 	if (initializedUpscaling)
 		return;
 	initializedUpscaling = true;
+	LogDebug("initializedUpscaling \n");
 
 	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
 	get_tls()->upscaling_hooks_armed = false;
@@ -5180,12 +5212,33 @@ void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
 	}
 
 	MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+	WINDOWPLACEMENT placement;
+	placement.ptMaxPosition = POINT{ 0, 0 };
+	placement.ptMinPosition = POINT{ 0, 0 };
+	placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
+	placement.length = sizeof(WINDOWPLACEMENT);
+	placement.showCmd = SW_SHOWNOACTIVATE;
+	SetWindowPlacement(G->hWnd, &placement);
 	SetWindowRgn(G->hWnd, NULL, TRUE);
 
-	if (fullscreen || curFullscreen)
+	if (curFullscreen)
 	{
 		mOrigSwapChain->SetFullscreenState(TRUE, NULL);
 	}
+
+	DXGI_SWAP_CHAIN_DESC desc;
+	mOrigSwapChain->GetDesc(&desc);
+
+	DXGI_MODE_DESC tDesc;
+	tDesc.Width = G->SCREEN_WIDTH;
+	tDesc.Height = G->SCREEN_HEIGHT;
+	tDesc.Format = desc.BufferDesc.Format;
+	tDesc.RefreshRate = desc.BufferDesc.RefreshRate;
+	tDesc.Scaling = DXGI_MODE_SCALING::DXGI_MODE_SCALING_UNSPECIFIED;
+	tDesc.ScanlineOrdering = desc.BufferDesc.ScanlineOrdering;
+
+	mOrigSwapChain->ResizeTarget(&tDesc);
+	//mOrigSwapChain->ResizeBuffers(desc.BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, desc.BufferDesc.Format, 0);
 
 	SetWndProc(fProxyUpscalingWndProc);
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;

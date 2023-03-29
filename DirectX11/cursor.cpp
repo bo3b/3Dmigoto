@@ -908,12 +908,34 @@ static LRESULT WINAPI Hooked_DefWindowProc(
 	}
 	if (G->hWnd && G->hWnd == hWnd && G->SCREEN_UPSCALING > 0)
 	{
+		MINMAXINFO* minmax = nullptr;
 		WINDOWPOS* pPos = nullptr;
 		STYLESTRUCT* pStyle = nullptr;
 		NCCALCSIZE_PARAMS* pParams = nullptr;
 		RECT* pRect = nullptr;
 		switch (Msg)
 		{
+		case WM_GETMINMAXINFO:
+			minmax = (MINMAXINFO*)lParam;
+			MINMAXINFO prevminmax = *minmax;
+			minmax->ptMaxPosition.x = 0;
+			minmax->ptMaxPosition.y = 0;
+			if (G->SCREEN_WIDTH > 0)
+			{
+				minmax->ptMaxPosition.x = G->SCREEN_WIDTH;
+				minmax->ptMaxPosition.y = G->SCREEN_HEIGHT;
+				minmax->ptMaxTrackSize.x = G->SCREEN_WIDTH;
+				minmax->ptMaxTrackSize.y = G->SCREEN_HEIGHT;
+			}
+			upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+			get_tls()->upscaling_hooks_armed = false;
+			ret = trampoline_DefWindowProc(hWnd, Msg, wParam, (LPARAM)minmax);
+			get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			if (get_tls()->calling_orig_wndproc) {
+				*minmax = prevminmax;
+			}
+			get_tls()->def_wndproc_called = true;
+			return ret;
 		case WM_NCCALCSIZE:
 			if (wParam == TRUE)
 			{
@@ -1263,6 +1285,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 		STYLESTRUCT prevStyle;
 		RECT* pRect = nullptr;
 		NCCALCSIZE_PARAMS* pParams = nullptr;
+		MINMAXINFO* minmax = nullptr;
 		UINT l = 0;
 		UINT h = 0;
 		std::unordered_map<int, std::unordered_set<int>>::iterator i;
@@ -1734,6 +1757,53 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 					res = trampoline_DefWindowProcW(hwnd, umessage, wparam, (LPARAM)pPos);
 					get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 				}
+			}
+			get_tls()->def_wndproc_called = def_wndproc_called;
+			return res;
+		case WM_GETMINMAXINFO:
+			minmax = (MINMAXINFO*)lparam;
+			if (G->GAME_WINDOW_WIDTH > 0) {
+				minmax->ptMaxSize.x = G->GAME_WINDOW_WIDTH;
+				minmax->ptMaxSize.y = G->GAME_WINDOW_HEIGHT;
+				minmax->ptMaxTrackSize.x = G->GAME_WINDOW_WIDTH;
+				minmax->ptMaxTrackSize.y = G->GAME_WINDOW_HEIGHT;
+				minmax->ptMaxPosition.x = 0;
+				minmax->ptMaxPosition.y = 0;
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				calling_orig_wndproc = get_tls()->calling_orig_wndproc;
+				get_tls()->upscaling_hooks_armed = true;
+				get_tls()->calling_orig_wndproc = true;
+				get_tls()->def_wndproc_called = false;
+				res = CallWindowProc(fOrigWndProc, hwnd, umessage, wparam, (LPARAM)minmax);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+				get_tls()->calling_orig_wndproc = calling_orig_wndproc;
+				if (G->SCREEN_WIDTH > 0)
+				{
+					minmax->ptMaxSize.x = G->SCREEN_WIDTH;
+					minmax->ptMaxSize.y = G->SCREEN_HEIGHT;
+					minmax->ptMaxTrackSize.x = G->SCREEN_WIDTH;
+					minmax->ptMaxTrackSize.y = G->SCREEN_HEIGHT;
+					minmax->ptMaxPosition.x = 0;
+					minmax->ptMaxPosition.y = 0;
+				}
+			}
+			else if (G->SCREEN_WIDTH > 0) {
+				minmax->ptMaxSize.x = G->SCREEN_WIDTH;
+				minmax->ptMaxSize.y = G->SCREEN_HEIGHT;
+				minmax->ptMaxTrackSize.x = G->SCREEN_WIDTH;
+				minmax->ptMaxTrackSize.y = G->SCREEN_HEIGHT;
+				minmax->ptMaxPosition.x = 0;
+				minmax->ptMaxPosition.y = 0;
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				get_tls()->upscaling_hooks_armed = false;
+				res = trampoline_DefWindowProcW(hwnd, umessage, wparam, (LPARAM)pPos);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+			}
+			else {
+				upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+				get_tls()->upscaling_hooks_armed = false;
+				res = trampoline_DefWindowProcW(hwnd, umessage, wparam, (LPARAM)pPos);
+				get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
 			}
 			get_tls()->def_wndproc_called = def_wndproc_called;
 			return res;
