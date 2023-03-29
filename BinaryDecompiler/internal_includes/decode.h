@@ -11,5 +11,5 @@ Shader* DecodeDXBC(uint32_t* data);
 Shader* DecodeDX9BC(const uint32_t* pui32Tokens);
 
 void UpdateOperandReferences(Shader* psShader, Instruction* psInst);
-
+const uint32_t* DecodeDeclaration(Shader* psShader, const uint32_t* pui32Token, Declaration* psDecl);
 #endif
