@@ -5095,6 +5095,14 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 		IniWarning("WARNING: Failed to insert ini global variable - osd_popout \n");
 	}
 
+	if (!command_list_ini_globals.emplace(L"show_osd_change_indicator", std::make_unique<IniGlobalType<int>>(L"show_osd_change_indicator", &G->show_osd_change_indicator, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - show_osd_change_indicator \n");
+	}
+
+	if (!command_list_ini_globals.emplace(L"osd_change_indicator_opacity", std::make_unique<IniGlobal>(L"osd_change_indicator_opacity", &G->osd_change_indicator_opacity, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - osd_change_indicator_opacity \n");
+	}
+
 	G->depth_ini_current = G->osd_depth;
 	G->popout_ini_current = G->osd_popout;
 	command_list_ini_globals.emplace(L"osd_override_cursor_enable", std::make_unique<IniGlobalType<bool>>(L"osd_override_cursor_enable", &G->osd_override_cursor_enable, VariableFlags::GLOBAL));
@@ -5295,6 +5303,9 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	GetIniFloatGlobal(L"Stereo", L"popout_override", -1.0, NULL, &G->popout_override);
 
 	G->osd_override_cursor_allowed = GetIniBool(L"Stereo", L"osd_override_cursor_allowed", false, NULL);
+
+	GetIniFloatGlobal(L"Stereo", L"osd_change_indicator_fade_time", 2.0f, NULL, &G->osd_change_indicator_fade_time);
+	GetIniFloatGlobal(L"Stereo", L"osd_change_indicator_fade_lead_time", 0.5f, NULL, &G->osd_change_indicator_fade_lead_time);
 
 	G->osd_depth_base = GetIniFloat(L"Stereo", L"osd_depth_base", 50.0f, NULL);
 	G->osd_depth_min = GetIniFloat(L"Stereo", L"osd_depth_min", 0.0f, NULL);

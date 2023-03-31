@@ -10,6 +10,8 @@ private:
 	ID3D11ShaderResourceView* mOSDZoom;
 	std::unique_ptr<ImFont> mFontStereoParams;
 	std::unique_ptr<ImFont> mFontStereoParams1;
+	std::unique_ptr<ImFont> mFontIndicator;
+	std::unique_ptr<ImFont> mFontIndicator1;
 	ImVec2 window_pos;
 	float osdWidth, osdHeight;
 public:

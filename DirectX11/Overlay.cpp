@@ -364,7 +364,7 @@ void OverlayIMGUI::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (!(*G->show_stereo_params->get_pval()) && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (!(*G->show_stereo_params->get_pval()) && !G->show_osd_change_indicator && !G->show_fps_monitor && G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)

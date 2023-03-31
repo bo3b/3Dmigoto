@@ -531,6 +531,10 @@ public:
 	std::wstring truegame_config;
 	std::atomic<int> user_config_dirty;
 
+	float osd_change_indicator_opacity;
+	float osd_change_indicator_fade_time;
+	float osd_change_indicator_fade_lead_time;
+
 	float osd_opacity;
 	float prev_osd_opacity;
 	float osd_opacity_min;
@@ -539,6 +543,8 @@ public:
 	IniGlobal* next_osd_dock_position;
 	float osd_depth;
 	float osd_popout;
+
+	int show_osd_change_indicator;
 
 	float popout_ini_current;
 	float depth_ini_current;
@@ -1117,6 +1123,8 @@ public:
 		dm_actual_convergence(4.0f),
 		dm_actual_popout_bias(0.01f),
 		
+		show_osd_change_indicator(0),
+
 		osd_depth_base(50.0f),
 		osd_popout_base(100.0f),
 		osd_depth_min(0.0f),
@@ -1203,6 +1211,9 @@ public:
 			, osd_override_cursor_allowed(false)
 			, stereo_osd(false)
 			, osd_opacity(1.0f)
+			, osd_change_indicator_opacity(1.0f)
+			, osd_change_indicator_fade_lead_time(0.5f)
+			, osd_change_indicator_fade_time(2.0f)
 			, prev_osd_opacity(1.0f)
 			, osd_opacity_min(0.2f)
 			, osd_opacity_max(1.0f)

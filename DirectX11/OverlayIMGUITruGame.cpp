@@ -5,8 +5,9 @@
 #include <WICTextureLoader.h>
 #include "Input.h"
 OverlayIMGUITruGame::OverlayIMGUITruGame(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain)
-	: OverlayIMGUI(pDevice, pContext, pSwapChain, ImGui::Colors::TruGameLightBlue), mOSDSmall(nullptr), mOSDLarge(nullptr), mFontStereoParams(nullptr), mFontStereoParams1(nullptr), mOSDScale(3)
-	, mOSDClose(nullptr), mOSDZoom(nullptr), mOSDCursor(nullptr), window_pos(ImVec2(-1.0f, -1.0f)), osdWidth(-1.0f), osdHeight(-1.0f), prevShowStereoParams((*G->show_stereo_params->get_pval()))
+	: OverlayIMGUI(pDevice, pContext, pSwapChain, ImGui::Colors::TruGameLightBlue), mOSDSmall(nullptr), mOSDLarge(nullptr), mFontStereoParams(nullptr), mFontStereoParams1(nullptr), mFontIndicator(nullptr), mFontIndicator1(nullptr), mOSDScale(3)
+	, mOSDClose(nullptr), mOSDZoom(nullptr), 
+	mOSDCursor(nullptr), window_pos(ImVec2(-1.0f, -1.0f)), osdWidth(-1.0f), osdHeight(-1.0f), prevShowStereoParams((*G->show_stereo_params->get_pval()))
 {
 	Init(pDevice->GetPassThroughOrigDevice1(), pContext->GetActualPassThroughOrigContext1());
 
@@ -32,6 +33,10 @@ OverlayIMGUITruGame::~OverlayIMGUITruGame()
 		mFontStereoParams.release();
 	if (mFontStereoParams1)
 		mFontStereoParams1.release();
+	if (mFontIndicator)
+		mFontIndicator.release();
+	if (mFontIndicator1)
+		mFontIndicator1.release();
 	if (mOSDCursor)
 		DestroyCursor(mOSDCursor);
 
@@ -282,6 +287,21 @@ void OverlayIMGUITruGame::LayoutOverlay()
 	prevShowStereoParams = next_frame_show_stereo_params;
 
 }
+const float Pi = 3.141592f;
+static void AddCircularProgressBar(const ImVec2& center, float radius, ImU32 col, float progress, float thickness, int num_segments = 0)
+{
+	if ((col & IM_COL32_A_MASK) == 0 || radius <= 0.0f)
+		return;
+
+	if (num_segments <= 0)
+	{
+		// Automatic segment count
+		num_segments = ImGui::GetWindowDrawList()->_CalcCircleAutoSegmentCount(radius);
+	}
+	const float a_max = progress * Pi * 2;
+	ImGui::GetWindowDrawList()->PathArcTo(center, radius, 0.0f, a_max, num_segments);
+	ImGui::GetWindowDrawList()->PathStroke(col, ImDrawFlags_None, thickness);
+}
 void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow, int &next_frame_show_stereo_params, bool &isHovered, bool& popup, ImVec2& popupPos, ImVec2& popupSize, ImVec4& popupBg, int& hoveredCorner)
 {
 	char osdString[maxstring];
@@ -308,8 +328,79 @@ void OverlayIMGUITruGame::LayoutEye(std::string truGameWindow, int &next_frame_s
 		textPosition = ImVec2(float(3840 - strSize.x) / 2, float(2160 - strSize.y - 20));
 		DrawOutlinedString(mFont.get(), osdString, textPosition, primaryColour);
 	}
-	if ((*G->show_stereo_params->get_pval()))
+	float thickness = 5.0f;
+	ImColor col = ImColor(ImGui::Colors::TruGameLightBlue.Value.x, ImGui::Colors::TruGameLightBlue.Value.y, ImGui::Colors::TruGameLightBlue.Value.z, ImGui::Colors::TruGameLightBlue.Value.w * G->osd_change_indicator_opacity);
+	if (G->show_osd_change_indicator == 1)
 	{
+		ImGui::GetWindowDrawList()->AddCircleFilled(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), (40.0f - (thickness / 2.0f)) * scale * mOSDScale, ImColor(0.0f, 0.0f, 0.0f, G->osd_change_indicator_opacity));
+		AddCircularProgressBar(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), 40.0f * scale * mOSDScale, col, ((G->osd_depth - G->osd_depth_min) / (G->osd_depth_max - G->osd_depth_min)), thickness * scale * mOSDScale, (G->osd_depth_max - G->osd_depth_min));
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, G->osd_change_indicator_opacity));
+		ImGui::PushFont(mFontIndicator1.get());
+		sprintf_s(osdString, maxstring, "Depth");
+		strSize = mFontIndicator1->CalcTextSizeA(mFontIndicator1->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f - (((((40.0f - (thickness / 2.0f)) - (strSize.y / mOSDScale)) / 2.0f) + (strSize.y / mOSDScale)) * mOSDScale))))); 
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+
+		ImGui::PushFont(mFontIndicator.get());
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(col));
+		sprintf_s(osdString, maxstring, "%.0f%%", G->osd_depth);
+		strSize = mFontIndicator->CalcTextSizeA(mFontIndicator->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f + ((((40.0f - (thickness / 2.0f)) - strSize.y) / 2.0f) * mOSDScale / 2.0f)))));
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+	}
+	else if (G->show_osd_change_indicator == 2)
+	{
+		ImGui::GetWindowDrawList()->AddCircleFilled(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), (40.0f - (thickness / 2.0f)) * scale * mOSDScale, ImColor(0.0f, 0.0f, 0.0f, G->osd_change_indicator_opacity));
+		AddCircularProgressBar(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), 40.0f * scale * mOSDScale, col, ((G->osd_popout - G->osd_popout_min) / (G->osd_popout_max - G->osd_popout_min)), thickness  * scale * mOSDScale, (G->osd_popout_max - G->osd_popout_min));
+		
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, G->osd_change_indicator_opacity));
+		ImGui::PushFont(mFontIndicator1.get());
+		sprintf_s(osdString, maxstring, "Popout");
+		strSize = mFontIndicator1->CalcTextSizeA(mFontIndicator1->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f - (((((40.0f - (thickness / 2.0f)) - (strSize.y / mOSDScale)) / 2.0f) + (strSize.y / mOSDScale)) * mOSDScale)))));
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(col));
+		ImGui::PushFont(mFontIndicator.get());
+		sprintf_s(osdString, maxstring, "%.0f%%", G->popout_override >= 0 ? G->popout_override : G->osd_popout);
+		strSize = mFontIndicator->CalcTextSizeA(mFontIndicator->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f + ((((40.0f - (thickness / 2.0f)) - strSize.y) / 2.0f) * mOSDScale / 2.0f)))));
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+	}
+	else if (G->show_osd_change_indicator == 3)
+	{
+		ImGui::GetWindowDrawList()->AddCircleFilled(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), (40.0f - (thickness / 2.0f)) * scale * mOSDScale, ImColor(0.0f, 0.0f, 0.0f, G->osd_change_indicator_opacity));
+		AddCircularProgressBar(ScaleCoords(ImVec2(3840.0f / 2.0f, 2160.0f - 400.0f)), 40.0f * scale * mOSDScale, col, ((G->osd_opacity - G->osd_opacity_min) / (G->osd_opacity_max - G->osd_opacity_min)), thickness * scale * mOSDScale, (G->osd_opacity_max - G->osd_opacity_min));
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, G->osd_change_indicator_opacity));
+		ImGui::PushFont(mFontIndicator1.get());
+		sprintf_s(osdString, maxstring, "Opacity");
+		strSize = mFontIndicator1->CalcTextSizeA(mFontIndicator1->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f - (((((40.0f - (thickness / 2.0f)) - (strSize.y / mOSDScale)) / 2.0f) + (strSize.y / mOSDScale)) * mOSDScale))))); 
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(col));
+		ImGui::PushFont(mFontIndicator.get());
+		sprintf_s(osdString, maxstring, "%.0f%%", G->osd_opacity * 100.0f);
+		strSize = mFontIndicator->CalcTextSizeA(mFontIndicator->FontSize / (scale * mOSDScale), FLT_MAX, 0.0f, osdString);
+		ImGui::SetCursorPos(ScaleCoords(ImVec2((3840.0f / 2.0f) - ((strSize.x / 2.0f) * mOSDScale), (2160.0f - 400.0f + ((((40.0f - (thickness / 2.0f)) - strSize.y) / 2.0f) * mOSDScale / 2.0f)))));
+		ImGui::TextUnformatted(osdString);
+		ImGui::PopFont();
+		ImGui::PopStyleColor();
+	}
+
+	if ((*G->show_stereo_params->get_pval())){
 		ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
 		window_pos = ImVec2(50.0f, 50.0f);
 		if (G->osd_dock_position != OSDDockPosition::INVALID)
@@ -700,6 +791,14 @@ void OverlayIMGUITruGame::CreateDeviceObjects()
 		mFontStereoParams1.release();
 		mFontStereoParams1 = nullptr;
 	}
+	if (mFontIndicator) {
+		mFontIndicator.release();
+		mFontIndicator = nullptr;
+	}
+	if (mFontIndicator1) {
+		mFontIndicator1.release();
+		mFontIndicator1 = nullptr;
+	}
 
 	ImGuiIO& io = ImGui::GetIO();
 	HMODULE handle = NULL;
@@ -718,4 +817,6 @@ void OverlayIMGUITruGame::CreateDeviceObjects()
 	mFontProfiling.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 36.0f * scale, &cfg));
 	mFontStereoParams.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 15.0f * mOSDScale * scale, &cfg));
 	mFontStereoParams1.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 12.5f * mOSDScale * scale, &cfg));
+	mFontIndicator.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 15.0f * mOSDScale * scale * 1.05f, &cfg));
+	mFontIndicator1.reset(io.Fonts->AddFontFromMemoryTTF((void*)fontBlob, fontSize, 15.0f * mOSDScale * scale * 1.1f, &cfg));
 };
