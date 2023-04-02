@@ -195,7 +195,7 @@ static char *readStringParameter(wchar_t *val)
 	char *start = buf; while (isspace(*start)) start++;
 	return start;
 }
-static bool suppress_beeps = false;
+static bool suppress_beeps = true;
 static void BeepSuccess() 
 {
 	if (suppress_beeps)
