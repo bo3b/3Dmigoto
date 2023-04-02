@@ -41,7 +41,7 @@ bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 //	ID3DBlob* byteCode, const wchar_t *fileName);
 bool WriteASM(string *asmText, string *hlslText, string *errText, wchar_t *fullName, wstring *tagline = nullptr, FILETIME *pFWrite = nullptr);
 bool WriteASM(string *asmText, string *hlslText, string *errText,
-	UINT64 hash, HackerShader *shader, HackerDevice *device, wchar_t* shader_path, wstring *tagline = NULL, const wchar_t *suffix = nullptr);
+	UINT64 hash, HackerShader *shader, HackerDevice *device, wchar_t* shader_path, wstring *tagline = nullptr, FILETIME* pFWrite = nullptr, const wchar_t *suffix = nullptr);
 string Decompile(void* pShaderByteCode, string* asmText, bool dm);
 void ReloadShaderFixes(HackerDeviceDirectMode* device);
 void ReloadShaderFixes(HackerDevice* device);

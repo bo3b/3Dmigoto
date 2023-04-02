@@ -143,7 +143,17 @@ void set_file_last_write_time(wchar_t *path, FILETIME *ftWrite, DWORD flags)
 	SetFileTime(f, NULL, NULL, ftWrite);
 	CloseHandle(f);
 }
+void get_file_last_write_time(wchar_t* path, FILETIME* ftWrite, DWORD flags)
+{
+	HANDLE f;
 
+	f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | flags, NULL);
+	if (f == INVALID_HANDLE_VALUE)
+		return;
+
+	GetFileTime(f, NULL, NULL, ftWrite);
+	CloseHandle(f);
+}
 void touch_file(wchar_t *path, DWORD flags)
 {
 	FILETIME ft;

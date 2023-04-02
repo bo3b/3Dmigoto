@@ -688,7 +688,7 @@ bool HackerShader::CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enable
 	//	if (asmText.empty())
 	//		return true;
 
-		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, G->SHADER_PATH_DM, pTagline, suffix);
+		*pSuccess = WriteASM(&asmText, &hlslText, pErrText, mHash, this, mHackerDevice, G->SHADER_PATH_DM, pTagline, &timeStamp, suffix);
 		return true;
 	//}
 	//return false;
