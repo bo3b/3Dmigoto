@@ -195,33 +195,43 @@ static char *readStringParameter(wchar_t *val)
 	char *start = buf; while (isspace(*start)) start++;
 	return start;
 }
-
+static bool suppress_beeps = false;
 static void BeepSuccess() 
 {
+	if (suppress_beeps)
+		return;
 	// High beep for success
 	Beep(1800, 400);
 }
 
 static void BeepShort() 
 {
+	if (suppress_beeps)
+		return;
 	// Short High beep
 	Beep(1800, 100);
 }
 
 static void BeepFailure() 
 {
+	if (suppress_beeps)
+		return;
 	// Bonk sound for failure.
 	Beep(200, 150);
 }
 
 static void BeepFailure2() 
 {
+	if (suppress_beeps)
+		return;
 	// Brnk, dunk sound for failure.
 	Beep(300, 200); Beep(200, 150);
 }
 
 static void BeepProfileFail()
 {
+	if (suppress_beeps)
+		return;
 	// Brnk, du-du-dunk sound to signify the profile failed to install.
 	// This is more likely to hit than the others for an end user (e.g. if
 	// they denied admin privileges), so use a unique tone to make it
@@ -236,10 +246,12 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 {
 	// Fatal error somewhere, known to crash, might as well exit cleanly
 	// with some notification.
-	BeepFailure2();
-	Sleep(500);
-	BeepFailure2();
-	Sleep(200);
+	if (!suppress_beeps) {
+		BeepFailure2();
+		Sleep(500);
+		BeepFailure2();
+		Sleep(200);
+	}
 	if (LogFile) {
 		// Make sure the log is written out so we see the failure message
 		fclose(LogFile);

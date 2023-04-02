@@ -5000,6 +5000,8 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	// TODO: Enable this by default if wider testing goes well:
 	G->check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
 
+	suppress_beeps = GetIniBool(L"System", L"suppress_beeps", true, NULL);
+
 	G->serialize_fix_package = GetIniBool(L"System", L"serialize_fix_package", false, NULL);
 	G->encrypt_entire_gp_file = GetIniBool(L"System", L"encrypt_entire_gp_file", false, NULL);
 
