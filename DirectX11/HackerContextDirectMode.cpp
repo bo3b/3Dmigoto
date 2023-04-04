@@ -785,7 +785,7 @@ void HackerContextDirectMode::DepthBufferDetection(DrawContextDM& data, bool gam
 			pStats->vertices_count += _vertices;
 			LeaveCriticalSection(&mHackerDeviceDM->stats_cs);
 		}
-		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerResource && mSetDepthStencilView->mHackerResource->possibleDepthBuffer && mViewport.Width / mViewport.Height == (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height)
+		if (depth_enabled && mSetDepthStencilView != nullptr && mSetDepthStencilView->mHackerTexture2D && mSetDepthStencilView->mHackerTexture2D->possibleDepthBuffer && ((mViewport.Width / mViewport.Height == (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height) || ((FLOAT)mSetDepthStencilView->mHackerTexture2D->orig_desc.Width / (FLOAT)mSetDepthStencilView->mHackerTexture2D->orig_desc.Height == (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Width / (FLOAT)mHackerDeviceDM->GetHackerSwapChain()->mHackerBackBuffers[0]->orig_desc.Height)))
 		{
 			if (!G->detect_depth_buffer_draw_state_filter || (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL && mHackerDeviceDM->depthFunc(depth_func) && (G->mResolutionInfo.from == GetResolutionFrom::DEPTH_BUFFER_DETECTION || game_res_viewport) && (!mScissorEnabled || !partial_scissor) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_BACK)))
 			{
