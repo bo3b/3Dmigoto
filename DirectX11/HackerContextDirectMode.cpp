@@ -898,17 +898,20 @@ void HackerContextDirectMode::MatrixAnalyzer(bool game_res_viewport, bool partia
 			return;
 	}
 	EnterCriticalSectionPretty(&mHackerDeviceDM->copied_matrix_cs);
-	if (mSetVertexShader && mHackerDeviceDM->afrSpecific && mSetVertexShader->mPosMatrixFound && mSetVertexShader->mPosMatrixStandardPattern && (mHackerDeviceDM->m_most_used_matrix == "" || mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name) && game_res_viewport && mHackerDeviceDM->skip_next_copied_matrix_vs_hashes.count(mSetVertexShader->mHash) == 0)
+	if (mSetVertexShader && mHackerDeviceDM->afrSpecific && mSetVertexShader->mPosMatrixFound && mHackerDeviceDM->skip_next_copied_matrix_vs_hashes.count(mSetVertexShader->mHash) == 0)
 	{
 		if (!mHackerDeviceDM->matrix_buffer_copied_this_frame)
 		{
 			if (mHackerDeviceDM->copied_matrix_strictness < 2 || ((!mScissorEnabled || !partial_scissor) && (!mHackerRasterizerState || mHackerRasterizerState->mOrigDesc.CullMode == D3D11_CULL_MODE::D3D11_CULL_BACK)))//depth_func != D3D11_COMPARISON_FUNC::D3D11_COMPARISON_ALWAYS && depth_func != D3D11_COMPARISON_FUNC::D3D11_COMPARISON_NEVER)
 			{
-				bool _depth_write_mask = depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL || mHackerDeviceDM->copied_matrix_strictness < 2;
-				if ((!mHackerDeviceDM->copied_matrix_strictness == 0 && mSetDepthStencilView == nullptr) || ((mSetDepthStencilView != nullptr && depth_enabled && _depth_write_mask && mHackerDeviceDM->depthFunc(depth_func) && (!G->auto_detect_depth_buffer || (mHackerDeviceDM->depth_buffer != nullptr && mSetDepthStencilView->mHackerTexture2D == mHackerDeviceDM->depth_buffer && mHackerDeviceDM->depth_buffer->last_calculated_depth_func == depth_func)))))// && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame))
+				if (mHackerDeviceDM->copied_matrix_strictness < 1 || (mSetVertexShader->mPosMatrixStandardPattern && (mHackerDeviceDM->m_most_used_matrix == "" || mHackerDeviceDM->m_most_used_matrix == mSetVertexShader->mPosMatrixInfo.def.name) && game_res_viewport))
 				{
-					mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
-					LogInfo(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+					bool _depth_write_mask = (depth_write_mask == D3D11_DEPTH_WRITE_MASK_ALL || mHackerDeviceDM->copied_matrix_strictness < 2);
+					if ((mHackerDeviceDM->copied_matrix_strictness == 0 && mSetDepthStencilView == nullptr) || ((mSetDepthStencilView != nullptr && depth_enabled && _depth_write_mask && mHackerDeviceDM->depthFunc(depth_func) && (!G->auto_detect_depth_buffer || (mHackerDeviceDM->depth_buffer != nullptr && mSetDepthStencilView->mHackerTexture2D == mHackerDeviceDM->depth_buffer && mHackerDeviceDM->depth_buffer->last_calculated_depth_func == depth_func)))))// && !mHackerDeviceDM->depth_buffer->depth_buffer_preserved_this_frame))
+					{
+						mHackerDeviceDM->copy_matrix_buffer(&mSetVertexShader->mPosMatrix, mSetVertexShader->mPosMatrixDP4, this);
+						LogInfo(" HackerContextDirectMode(%s@%p)::Copy Matrix Buffer from %p, %p - hash = %016I64x: %s - shader ref count - %i \n", type_name(this), this, mSetVertexShader, mSetVertexShader->mOrigShader, mSetVertexShader->mHash, mHackerDeviceDM->m_most_used_matrix.c_str(), mHackerDeviceDM->m_most_used_matrix_count);
+					}
 				}
 			}
 		}
