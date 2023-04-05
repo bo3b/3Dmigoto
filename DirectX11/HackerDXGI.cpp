@@ -2006,6 +2006,7 @@ void HackerSwapChainDirectMode::SaveState()
 {
 	save_om_state(mHackerDeviceDM->GetPassThroughOrigContext1(), &state.om_state);
 	mHackerDeviceDM->GetPassThroughOrigContext1()->RSGetViewports(&state.num_viewports, state.viewports);
+	mHackerDeviceDM->GetPassThroughOrigContext1()->RSGetScissorRects(&state.num_scissor_rects, nullptr);
 	mHackerDeviceDM->GetPassThroughOrigContext1()->RSGetScissorRects(&state.num_scissor_rects, state.scissor_rects);
 	mHackerDeviceDM->GetPassThroughOrigContext1()->OMGetBlendState(&state.blend_state, state.blend_factor, &state.sample_mask);
 	mHackerDeviceDM->GetPassThroughOrigContext1()->OMGetDepthStencilState(&state.ds_state, &state.stencil_ref);
