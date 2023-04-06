@@ -78,6 +78,14 @@ jobs:
       shell: pwsh
       run: |
         remove-item ".\Zip Release\x64\SpatialLabs3D.dll"
+        
+# Remove the truegame.ini for this general release.
+
+    - name: Delete truegame.ini
+      shell: pwsh
+      run: |
+        remove-item ".\Zip Release\x32\truegame.ini"
+        remove-item ".\Zip Release\x64\truegame.ini"
 
 # Now we can upload the remaining artifacts as the HelixMod version.
 
