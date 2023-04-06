@@ -40,16 +40,18 @@ OverlayIMGUITruGame::~OverlayIMGUITruGame()
 	if (mOSDCursor)
 		DestroyCursor(mOSDCursor);
 
-	size_t iniDatSize = 0;
-	const char* iniDat = ImGui::SaveIniSettingsToMemory(&iniDatSize);
-	if (iniDatSize > 0)
+	if (_imgui_init && ImGui::GetIO().WantSaveIniSettings)
 	{
-		G->imgui_config.clear();
-		G->imgui_config.insert(G->imgui_config.begin(), iniDat, iniDat + iniDatSize);
-		G->user_config_dirty |= (int)UserConfigDirty::TG;
-	}
-	ImGui::GetIO().WantSaveIniSettings = false;
-	
+		size_t iniDatSize = 0;
+		const char* iniDat = ImGui::SaveIniSettingsToMemory(&iniDatSize);
+		if (iniDatSize > 0)
+		{
+			G->imgui_config.clear();
+			G->imgui_config.insert(G->imgui_config.begin(), iniDat, iniDat + iniDatSize);
+			G->user_config_dirty |= (int)UserConfigDirty::TG;
+		}
+		ImGui::GetIO().WantSaveIniSettings = false;
+	}	
 }
 ImColor OverlayIMGUITruGame::logColour(LogColour colour)
 {

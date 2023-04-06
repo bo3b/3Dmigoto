@@ -5194,7 +5194,7 @@ HackerUpscalingSwapChain::HackerUpscalingSwapChain(IDXGISwapChain* pSwapChain, H
 
 	LogDebug("mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
 }
-void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
+void HackerUpscalingSwapChain::InitUpscaling()
 {
 	if (initializedUpscaling)
 		return;
@@ -5243,6 +5243,8 @@ void HackerUpscalingSwapChain::InitUpscaling(bool fullscreen)
 
 	SetWndProc(fProxyUpscalingWndProc);
 	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+
+	Release();
 }
 
 //HackerUpscalingSwapChain::~HackerUpscalingSwapChain()

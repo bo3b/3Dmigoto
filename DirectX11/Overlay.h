@@ -227,8 +227,8 @@ protected:
 	virtual ImVec2 OffsetCoords(ImVec2 pos);
 	float scale;
 	void CreateDeviceObjects();
-private:
 	bool _imgui_init;
+private:
 	bool osd(char* type, UINT64 selectedShader, float* y, bool shader, char* osdString);
 public:
 	OverlayIMGUI(HackerDeviceDirectMode* pDevice, HackerContextDirectMode* pContext, IDXGISwapChain1* pSwapChain);

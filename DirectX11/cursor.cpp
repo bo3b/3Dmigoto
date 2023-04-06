@@ -1302,7 +1302,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 		{
 		case WM_Geo11Upscaling:
 			pHackerSwapChain = (HackerUpscalingSwapChain*)lparam;
-			pHackerSwapChain->InitUpscaling((bool)wparam);
+			pHackerSwapChain->InitUpscaling();
 			return 0;
 		case WM_DESTROY:
 			if (pool)
