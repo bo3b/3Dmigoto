@@ -4686,6 +4686,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	static int show_stereo_params = 0;
 	static int next_osd_dock_position = 0;
 	wstring iniFileOverride = L"";
+	dynamic_ini_keys.clear();
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
 		ini_sections.clear();
