@@ -5294,11 +5294,13 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	//if (G->dm_max_convergence_hard_absolute_override != -1.0f)
 	//	G->dm_max_convergence_hard = G->dm_max_convergence_hard_absolute_override;
 
-	G->dm_popout_bias = GetIniFloat(L"Stereo", L"dm_popout_bias", 0.015f, NULL);
+	GetIniFloatAutoConv(L"Stereo", L"dm_popout_bias", 0.015f, NULL, &G->dm_popout_bias);
+
+	//G->dm_popout_bias = GetIniFloat(L"Stereo", L"dm_popout_bias", 0.015f, NULL);
 	
-	if (!command_list_ini_globals.emplace(L"dm_popout_bias", std::make_unique<AutoConvVariable>(L"dm_popout_bias", &G->dm_popout_bias, VariableFlags::GLOBAL)).second) {
-		IniWarning("WARNING: Failed to insert ini global variable - dm_popout_bias \n");
-	}
+	//if (!command_list_ini_globals.emplace(L"dm_popout_bias", std::make_unique<AutoConvVariable>(L"dm_popout_bias", &G->dm_popout_bias, VariableFlags::GLOBAL)).second) {
+	//	IniWarning("WARNING: Failed to insert ini global variable - dm_popout_bias \n");
+	//}
 
 	GetIniFloatGlobal(L"Stereo", L"popout_conv_step_up_multi", 1.04f, NULL, &G->popout_conv_step_up_multi);
 	GetIniFloatGlobal(L"Stereo", L"popout_conv_step_down_multi", 0.96f, NULL, &G->popout_conv_step_down_multi);

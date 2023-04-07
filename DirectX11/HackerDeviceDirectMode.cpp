@@ -5177,9 +5177,11 @@ void HackerDeviceDirectMode::UpdateAutoConvParams()
 	//	G->dm_instant_convergence_threshold = G->dm_instant_convergence_threshold_absolute_override;
 	//if (G->dm_anti_judder_threshold_absolute_override != -1.0f)
 	//	G->dm_anti_judder_threshold = G->dm_anti_judder_threshold_absolute_override;
-
-	G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
-
+	if (G->gDirectMode == Spatial_Labs)
+		G->dm_actual_popout_bias = G->dm_popout_bias + ((G->osd_popout - G->osd_popout_base) * G->popout_ac_bias_step);
+	else
+		G->dm_actual_popout_bias = G->dm_popout_bias;
+	
 	auto_convergence_uav_gpu_update auto_convergence_uav_gpu_data;
 	auto_convergence_uav_gpu_data.anti_judder_threshold = G->dm_anti_judder_threshold;
 	auto_convergence_uav_gpu_data.instant_convergence_threshold = G->dm_instant_convergence_threshold;
