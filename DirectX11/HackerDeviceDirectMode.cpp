@@ -4533,9 +4533,9 @@ HRESULT HackerDeviceDirectMode::CreateStereoParamResources()
 			LogInfo("HackerDeviceDirectMode::NvAPI_Stereo_Activate failed: %d\n", nvret);
 			return nvret;
 		}
-		NvAPIOverride();
-		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-			LogInfo("    failed to force mono creation mode for direct mode.\n");
+		//NvAPIOverride();
+		//if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+			//LogInfo("    failed to force mono creation mode for direct mode.\n");
 
 		LogInfo("  created NVAPI stereo handle. Handle = %p\n", mStereoHandle);
 	}
@@ -9445,8 +9445,10 @@ STDMETHODIMP_(ULONG) HackerDeviceDirectMode::Release(THIS)
 			LogInfo("HackerDeviceDirectMode::Release counter=%d, this=%p\n", ulRef, this);
 		LogInfo("  deleting self\n");
 
-		if (mStereoHandle && G->gDirectMode == DirectMode::Nvidia_DX11)
+		if (mStereoHandle && G->gDirectMode == DirectMode::Nvidia_DX11) {
+			NvAPIOverride();
 			NvAPI_Stereo_Deactivate(mStereoHandle);
+		}
 
 		Delete();
 		DeleteCriticalSection(&mRasterStatesCS);

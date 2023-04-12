@@ -2378,11 +2378,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 
 		}
 		ReleaseRealBackBufferResources();
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
+		//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		//	NvAPIOverride();
+		//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+		//		LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		//}
 		get_tls()->upscaling_hooks_armed = false;
 		HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, NewFormat, SwapChainFlags);
 		if (SUCCEEDED(hr))
@@ -2437,11 +2437,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			G->GAME_CLIENTRECT_HEIGHT = GAME_CLIENTRECT_HEIGHT;
 		}
 		get_tls()->upscaling_hooks_armed = true;
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
+		//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		//	NvAPIOverride();
+		//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+		//		LogInfo("    failed to force mono creation mode for direct mode.\n");
+		//}
 		if (SUCCEEDED(hr))
 		{
 			//UINT actualWidth = Width;
@@ -2465,11 +2465,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 		UINT actualWidth = Width > 0 ? Width : rect.right;
 		UINT actualHeight = Height > 0 ? Height : rect.bottom;
 		ReleaseRealBackBufferResources();
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-				LogInfo("    failed to force stereo creation mode for direct mode.\n");
-		}
+		//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		//	NvAPIOverride();
+		//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+		//		LogInfo("    failed to force stereo creation mode for direct mode.\n");
+		//}
 		HRESULT hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 		if (SUCCEEDED(hr))
 		{
@@ -2481,11 +2481,11 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 			else
 				ReleaseFakeBackBufferResources();
 		}
-		if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-			NvAPIOverride();
-			if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-				LogInfo("    failed to force mono creation mode for direct mode.\n");
-		}
+		//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+		//	NvAPIOverride();
+		//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+		//		LogInfo("    failed to force mono creation mode for direct mode.\n");
+		//}
 		if (SUCCEEDED(hr)) {
 			//UINT actualWidth = Width;
 			//UINT actualHeight = Height;
@@ -2505,21 +2505,21 @@ STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeBuffers(UINT B
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::ResizeTarget(const DXGI_MODE_DESC * pNewTargetParameters)
 {
 	LogInfo("HackerSwapChainDirectMode::ResizeTarget(%s@%p) \n", type_name(this), this);
-	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-		NvAPIOverride();
-		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
-			LogInfo("    failed to force stereo creation mode for direct mode.\n");
-	}
+	//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+	//	NvAPIOverride();
+	//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO))
+	//		LogInfo("    failed to force stereo creation mode for direct mode.\n");
+	//}
 	HRESULT hr;
 	if (mUpscaling > 0)
 		hr = HackerUpscalingSwapChain::ResizeTarget(pNewTargetParameters);
 	else 
 		hr =  HackerSwapChain::ResizeTarget(pNewTargetParameters);
-	if (G->gDirectMode == DirectMode::Nvidia_DX11) {
-		NvAPIOverride();
-		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
-			LogInfo("    failed to force mono creation mode for direct mode.\n");
-	}
+	//if (G->gDirectMode == DirectMode::Nvidia_DX11) {
+	//	NvAPIOverride();
+	//	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mHackerDeviceDM->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO))
+	//		LogInfo("    failed to force mono creation mode for direct mode.\n");
+	//}
 	return hr;
 }
 STDMETHODIMP_(HRESULT __stdcall) HackerSwapChainDirectMode::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)

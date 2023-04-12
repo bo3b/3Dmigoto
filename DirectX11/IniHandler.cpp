@@ -2570,8 +2570,13 @@ static void ParseDriverProfile()
 
 		parse_ini_profile_line(lhs, rhs);
 	}
-	if (G->gForceStereo == 2 && G->gDirectMode == DirectMode::Nvidia_DX11)
-		direct_mode_profile_flags();
+	if (G->gForceStereo == 2) 
+	{
+		if (G->gDirectMode == DirectMode::Nvidia_DX11)
+			direct_mode_profile_flags();
+	}
+	else
+		disable_direct_mode_profile_flags();
 }
 
 static void ParseConstantsSection()
@@ -4516,6 +4521,7 @@ static void ParseExplicitCommandListSections()
 NvAPI_Status CheckStereo()
 {
 	NvU8 isStereoEnabled;
+	NvAPIOverride();
 	NvAPI_Status status = NvAPI_Stereo_IsEnabled(&isStereoEnabled);
 	if (status != NVAPI_OK)
 	{
@@ -4533,7 +4539,7 @@ NvAPI_Status CheckStereo()
 
 		if (!G->gForceStereo)
 			return NVAPI_STEREO_NOT_ENABLED;
-
+		NvAPIOverride();
 		status = NvAPI_Stereo_Enable();
 		if (status != NVAPI_OK)
 		{
@@ -4547,7 +4553,7 @@ NvAPI_Status CheckStereo()
 	if (G->gCreateStereoProfile)
 	{
 		LogInfo("  enabling registry profile.\n");
-
+		//NvAPIOverride();
 		NvAPI_Stereo_CreateConfigurationProfileRegistryKey(NVAPI_STEREO_DEFAULT_REGISTRY_PROFILE);
 	}
 

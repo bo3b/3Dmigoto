@@ -653,13 +653,16 @@ template<class Context>HRESULT FrameAnalysisContext<Context>::CreateStagingResou
 		// risks missing the second perspective if the original
 		// resource was actually stereo)
 		Profiling::NvAPI_Stereo_GetSurfaceCreationMode(GetHackerDevice()->mStereoHandle, &orig_mode);
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_SetSurfaceCreationMode(GetHackerDevice()->mStereoHandle, NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO);
 	}
 
 	hr = GetHackerDevice()->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, NULL, resource);
 
-	if (analyse_options & FrameAnalysisOptions::STEREO)
+	if (analyse_options & FrameAnalysisOptions::STEREO) {
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_SetSurfaceCreationMode(GetHackerDevice()->mStereoHandle, orig_mode);
+	}
 
 	UnlockResourceCreationMode();
 
@@ -2890,8 +2893,10 @@ template<class Context>void FrameAnalysisContext<Context>::update_stereo_dumping
 
 	NvAPIOverride();
 	Profiling::NvAPI_Stereo_IsEnabled(&stereo);
-	if (stereo)
+	if (stereo) {
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_IsActivated(GetHackerDevice()->mStereoHandle, &stereo);
+	}
 
 	if (!stereo) {
 		// 3D Vision is disabled, force mono dumping mode:
@@ -2967,6 +2972,7 @@ template<class Context>void FrameAnalysisContext<Context>::FrameAnalysisAfterDra
 	    (analyse_options & FrameAnalysisOptions::STEREO) &&
 	    (GetDumpingContext()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)) {
 		// Enable reverse stereo blit for all resources we are about to dump:
+		//NvAPIOverride();
 		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, true);
 		if (nvret != NVAPI_OK) {
 			FALogErr("DumpStereoResource failed to enable reverse stereo blit\n");
@@ -3003,6 +3009,7 @@ template<class Context>void FrameAnalysisContext<Context>::FrameAnalysisAfterDra
 	if ((analyse_options & FrameAnalysisOptions::FMT_2D_MASK) &&
 	    (analyse_options & FrameAnalysisOptions::STEREO) &&
 	    (GetDumpingContext()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)) {
+		//NvAPIOverride();
 		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, false);
 	}
 
@@ -3085,6 +3092,7 @@ template<class Context>void FrameAnalysisContext<Context>::FrameAnalysisDump(ID3
 	if ((analyse_options & FrameAnalysisOptions::STEREO) &&
 	    (GetDumpingContext()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)) {
 		// Enable reverse stereo blit for all resources we are about to dump:
+		//NvAPIOverride();
 		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, true);
 		if (nvret != NVAPI_OK) {
 			FALogErr("FrameAnalyisDump failed to enable reverse stereo blit\n");
@@ -3107,6 +3115,7 @@ template<class Context>void FrameAnalysisContext<Context>::FrameAnalysisDump(ID3
 
 	if ((analyse_options & FrameAnalysisOptions::STEREO) &&
 	    (GetDumpingContext()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)) {
+		//NvAPIOverride();
 		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, false);
 	}
 
@@ -3735,6 +3744,7 @@ template<class Context>STDMETHODIMP_(void) FrameAnalysisContext<Context>::Execut
 		// on a deferred context it must be enabled on the immediate context
 		// when the command list is executed. We don't know what options may
 		// have been used during the dump, so enable it unconditionally.
+		//NvAPIOverride();
 		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, true);
 		if (nvret != NVAPI_OK) {
 			FALogErr("FrameAnalyisDump failed to enable reverse stereo blit\n");
@@ -3744,8 +3754,10 @@ template<class Context>STDMETHODIMP_(void) FrameAnalysisContext<Context>::Execut
 
 	Context::ExecuteCommandList(pCommandList, RestoreContextState);
 
-	if (G->analyse_frame)
+	if (G->analyse_frame) {
+		//NvAPIOverride();
 		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(GetHackerDevice()->mStereoHandle, false);
+	}
 
 	dump_deferred_resources(pCommandList);
 }

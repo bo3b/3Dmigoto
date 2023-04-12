@@ -2369,61 +2369,80 @@ void InstallMouseHooks(bool hide)
 	hUser32 = NktHookLibHelpers::GetModuleBaseAddress(L"User32.dll");
 	fail |= InstallHookLate(hUser32, "SetCursor", (void**)&trampoline_SetCursor, Hooked_SetCursor);
 	fail |= InstallHookLate(hUser32, "GetCursor", (void**)&trampoline_GetCursor, Hooked_GetCursor);
-	
+
 	fail |= InstallHookLate(hUser32, "DefWindowProcA", (void**)&trampoline_DefWindowProcA, Hooked_DefWindowProcA);
 	fail |= InstallHookLate(hUser32, "DefWindowProcW", (void**)&trampoline_DefWindowProcW, Hooked_DefWindowProcW);
 
-	fail |= InstallHookLate(hUser32, "GetCursorInfo", (void**)&trampoline_GetCursorInfo, Hooked_GetCursorInfo);
-	fail |= InstallHookLate(hUser32, "SetCursorPos", (void**)&trampoline_SetCursorPos, Hooked_SetCursorPos);
-	fail |= InstallHookLate(hUser32, "GetCursorPos", (void**)&trampoline_GetCursorPos, Hooked_GetCursorPos);
-	
-	fail |= InstallHookLate(hUser32, "ScreenToClient", (void**)&trampoline_ScreenToClient, Hooked_ScreenToClient);
-	fail |= InstallHookLate(hUser32, "ClientToScreen", (void**)&trampoline_ClientToScreen, Hooked_ClientToScreen);
+	if (G->SCREEN_UPSCALING > 0)
+	{
+		fail |= InstallHookLate(hUser32, "GetCursorInfo", (void**)&trampoline_GetCursorInfo, Hooked_GetCursorInfo);
+		fail |= InstallHookLate(hUser32, "SetCursorPos", (void**)&trampoline_SetCursorPos, Hooked_SetCursorPos);
+		fail |= InstallHookLate(hUser32, "GetCursorPos", (void**)&trampoline_GetCursorPos, Hooked_GetCursorPos);
 
-	fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
-	fail |= InstallHookLate(hUser32, "GetClipCursor", (void**)&trampoline_GetClipCursor, Hooked_GetClipCursor);
-	fail |= InstallHookLate(hUser32, "ShowCursor", (void**)&trampoline_ShowCursor, Hooked_ShowCursor);
+		fail |= InstallHookLate(hUser32, "ScreenToClient", (void**)&trampoline_ScreenToClient, Hooked_ScreenToClient);
+		fail |= InstallHookLate(hUser32, "ClientToScreen", (void**)&trampoline_ClientToScreen, Hooked_ClientToScreen);
 
-	fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
-	fail |= InstallHookLate(hUser32, "GetWindowRect", (void**)&trampoline_GetWindowRect, Hooked_GetWindowRect);
-	fail |= InstallHookLate(hUser32, "GetWindowInfo", (void**)&trampoline_GetWindowInfo, Hooked_GetWindowInfo);
-	fail |= InstallHookLate(hUser32, "GetWindowRgn", (void**)&trampoline_GetWindowRgn, Hooked_GetWindowRgn);
-	
-	fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongAUpscaling);
-	fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongWUpscaling);
+		fail |= InstallHookLate(hUser32, "ClipCursor", (void**)&trampoline_ClipCursor, Hooked_ClipCursor);
+		fail |= InstallHookLate(hUser32, "GetClipCursor", (void**)&trampoline_GetClipCursor, Hooked_GetClipCursor);
+		fail |= InstallHookLate(hUser32, "ShowCursor", (void**)&trampoline_ShowCursor, Hooked_ShowCursor);
 
-	fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongAUpscaling);
-	fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongWUpscaling);
+		fail |= InstallHookLate(hUser32, "GetClientRect", (void**)&trampoline_GetClientRect, Hooked_GetClientRect);
+		fail |= InstallHookLate(hUser32, "GetWindowRect", (void**)&trampoline_GetWindowRect, Hooked_GetWindowRect);
+		fail |= InstallHookLate(hUser32, "GetWindowInfo", (void**)&trampoline_GetWindowInfo, Hooked_GetWindowInfo);
+		fail |= InstallHookLate(hUser32, "GetWindowRgn", (void**)&trampoline_GetWindowRgn, Hooked_GetWindowRgn);
+
+		fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongAUpscaling);
+		fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongWUpscaling);
+
+		fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongAUpscaling);
+		fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongWUpscaling);
 
 #ifdef _WIN64
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrAUpscaling);
-	fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrWUpscaling);
+		fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrAUpscaling);
+		fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrWUpscaling);
 
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrAUpscaling);
-	fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrWUpscaling);
+		fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrAUpscaling);
+		fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrWUpscaling);
 #endif
 
-	//fail |= InstallHookLate(hUser32, "ShowWindow", (void**)&trampoline_ShowWindow, Hooked_ShowWindow);
+		//fail |= InstallHookLate(hUser32, "ShowWindow", (void**)&trampoline_ShowWindow, Hooked_ShowWindow);
 
-	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsA", (void**)&trampoline_ChangeDisplaySettingsA, Hooked_ChangeDisplaySettingsA);
-	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsW", (void**)&trampoline_ChangeDisplaySettingsW, Hooked_ChangeDisplaySettingsW);
-	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExA", (void**)&trampoline_ChangeDisplaySettingsExA, Hooked_ChangeDisplaySettingsExA);
-	fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExW", (void**)&trampoline_ChangeDisplaySettingsExW, Hooked_ChangeDisplaySettingsExW);
+		fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsA", (void**)&trampoline_ChangeDisplaySettingsA, Hooked_ChangeDisplaySettingsA);
+		fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsW", (void**)&trampoline_ChangeDisplaySettingsW, Hooked_ChangeDisplaySettingsW);
+		fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExA", (void**)&trampoline_ChangeDisplaySettingsExA, Hooked_ChangeDisplaySettingsExA);
+		fail |= InstallHookLate(hUser32, "ChangeDisplaySettingsExW", (void**)&trampoline_ChangeDisplaySettingsExW, Hooked_ChangeDisplaySettingsExW);
 
-	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsA", (void**)&trampoline_EnumDisplaySettingsA, Hooked_EnumDisplaySettingsA);
-	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsW", (void**)&trampoline_EnumDisplaySettingsW, Hooked_EnumDisplaySettingsW);
-	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExA", (void**)&trampoline_EnumDisplaySettingsExA, Hooked_EnumDisplaySettingsExA);
-	fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExW", (void**)&trampoline_EnumDisplaySettingsExW, Hooked_EnumDisplaySettingsExW);
+		fail |= InstallHookLate(hUser32, "EnumDisplaySettingsA", (void**)&trampoline_EnumDisplaySettingsA, Hooked_EnumDisplaySettingsA);
+		fail |= InstallHookLate(hUser32, "EnumDisplaySettingsW", (void**)&trampoline_EnumDisplaySettingsW, Hooked_EnumDisplaySettingsW);
+		fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExA", (void**)&trampoline_EnumDisplaySettingsExA, Hooked_EnumDisplaySettingsExA);
+		fail |= InstallHookLate(hUser32, "EnumDisplaySettingsExW", (void**)&trampoline_EnumDisplaySettingsExW, Hooked_EnumDisplaySettingsExW);
 
-	fail |= InstallHookLate(hUser32, "GetMonitorInfoA", (void**)&trampoline_GetMonitorInfoA, Hooked_GetMonitorInfoA);
-	fail |= InstallHookLate(hUser32, "GetMonitorInfow", (void**)&trampoline_GetMonitorInfoW, Hooked_GetMonitorInfoW);
+		fail |= InstallHookLate(hUser32, "GetMonitorInfoA", (void**)&trampoline_GetMonitorInfoA, Hooked_GetMonitorInfoA);
+		fail |= InstallHookLate(hUser32, "GetMonitorInfow", (void**)&trampoline_GetMonitorInfoW, Hooked_GetMonitorInfoW);
 
-	fail |= InstallHookLate(hUser32, "GetMessageA", (void**)&trampoline_GetMessageA, Hooked_GetMessageA);
-	fail |= InstallHookLate(hUser32, "GetMessageW", (void**)&trampoline_GetMessageW, Hooked_GetMessageW);
+		fail |= InstallHookLate(hUser32, "GetMessageA", (void**)&trampoline_GetMessageA, Hooked_GetMessageA);
+		fail |= InstallHookLate(hUser32, "GetMessageW", (void**)&trampoline_GetMessageW, Hooked_GetMessageW);
+
+		fail |= InstallHookLate(hUser32, "GetMessagePos", (void**)&trampoline_GetMessagePos, Hooked_GetMessagePos);
+	}
+	else {
+		fail |= InstallHookLate(hUser32, "SetWindowLongA", (void**)&trampoline_SetWindowLongA, Hooked_SetWindowLongA);
+		fail |= InstallHookLate(hUser32, "SetWindowLongW", (void**)&trampoline_SetWindowLongW, Hooked_SetWindowLongW);
+
+		fail |= InstallHookLate(hUser32, "GetWindowLongA", (void**)&trampoline_GetWindowLongA, Hooked_GetWindowLongA);
+		fail |= InstallHookLate(hUser32, "GetWindowLongW", (void**)&trampoline_GetWindowLongW, Hooked_GetWindowLongW);
+
+#ifdef _WIN64
+		fail |= InstallHookLate(hUser32, "SetWindowLongPtrA", (void**)&trampoline_SetWindowLongPtrA, Hooked_SetWindowLongPtrA);
+		fail |= InstallHookLate(hUser32, "SetWindowLongPtrW", (void**)&trampoline_SetWindowLongPtrW, Hooked_SetWindowLongPtrW);
+
+		fail |= InstallHookLate(hUser32, "GetWindowLongPtrA", (void**)&trampoline_GetWindowLongPtrA, Hooked_GetWindowLongPtrA);
+		fail |= InstallHookLate(hUser32, "GetWindowLongPtrW", (void**)&trampoline_GetWindowLongPtrW, Hooked_GetWindowLongPtrW);
+#endif
+	}
+
 	fail |= InstallHookLate(hUser32, "PeekMessageA", (void**)&trampoline_PeekMessageA, Hooked_PeekMessageA);
 	fail |= InstallHookLate(hUser32, "PeekMessageW", (void**)&trampoline_PeekMessageW, Hooked_PeekMessageW);
-
-	fail |= InstallHookLate(hUser32, "GetMessagePos", (void**)&trampoline_GetMessagePos, Hooked_GetMessagePos);
 
 	fail |= InstallHookLate(hUser32, "GetAsyncKeyState", (void**)&trampoline_GetAsyncKeyState, Hooked_GetAsyncKeyState);
 	fail |= InstallHookLate(hUser32, "GetKeyState", (void**)&trampoline_GetKeyState, Hooked_GetKeyState);

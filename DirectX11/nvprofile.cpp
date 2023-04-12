@@ -548,6 +548,8 @@ static bool is_user_customise_allowed(unsigned id)
 {
 	for (int i = 0; i < ARRAYSIZE(NVStereoSettingNames); i++) {
 		if (NVStereoSettingNames[i].id == id) {
+			if (id == 0x709adadd && G->gForceStereo == 2)
+				NVStereoSettingNames[i].allow_user_customise = false;
 			return NVStereoSettingNames[i].allow_user_customise;
 		}
 	}
@@ -1158,10 +1160,27 @@ void update_globals_from_profile_flags()
 		}
 	}
 }
+int wstr_ends_with(const wchar_t* str, const wchar_t* suffix) {
 
+	if (str == NULL || suffix == NULL)
+		return 0;
+
+	size_t str_len = wcslen(str);
+	size_t suffix_len = wcslen(suffix);
+
+	if (suffix_len > str_len)
+		return 0;
+
+	return 0 == wcsncmp(str + str_len - suffix_len, suffix, suffix_len);
+}
 void direct_mode_profile_flags()
 {
+	NvAPI_Status status = NVAPI_OK;
+	NvDRSSessionHandle session = 0;
+	NvDRSProfileHandle profile = nullptr;
+	NVDRS_SETTING driver_setting = { 0 };
 	ProfileSettings::iterator i;
+	std::wstring lhs, rhs;
 	i = profile_settings.find(0x70ccb5f0);
 	if (i != profile_settings.end())
 	{
@@ -1172,10 +1191,6 @@ void direct_mode_profile_flags()
 		}
 	}
 	else {
-		NvAPI_Status status = NVAPI_OK;
-		NvDRSSessionHandle session = 0;
-		NvDRSProfileHandle profile = nullptr;
-		NVDRS_SETTING driver_setting = { 0 };
 		if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
 		{
 			driver_setting.version = NVDRS_SETTING_VER;
@@ -1189,13 +1204,152 @@ void direct_mode_profile_flags()
 					profile_settings[0x70ccb5f0] = driver_setting;
 					LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
 				}
+				/*else
+				{
+					lhs = L"0x70ccb5f0";
+					rhs = L"0x00000000";
+					parse_ini_profile_line(&lhs, &rhs);
+				}*/
 			}
 		}
-		if (session)
-			NvAPI_DRS_DestroySession(session);
+		else {
+			session = 0;
+			profile = nullptr;
+		}
 	}
+	i = profile_settings.find(0x709adadd);
+	if (i != profile_settings.end())
+	{
+		if (i->second.u32CurrentValue != 1) {
+			DWORD cur = i->second.u32CurrentValue;
+			i->second.u32CurrentValue = 1;
+			LogInfo(" Overwriting 0x709adadd for Direct Mode from profile section (0x%08x)->(0x%08x)\n", cur, i->second.u32CurrentValue);
+		}
+	}
+	else {
+		if (session || (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK))
+		{
+			driver_setting.version = NVDRS_SETTING_VER;
+			if (!profile)
+				profile = get_cur_nv_profile(session);
+			if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x709adadd, &driver_setting);
+				if (status == NVAPI_OK) {
+					DWORD cur = driver_setting.u32CurrentValue;
+					driver_setting.u32CurrentValue = 1;
+					profile_settings[0x709adadd] = driver_setting;
+					LogInfo(" Overwriting 0x709adadd for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
+				}
+				else
+				{
+					lhs = L"0x709adadd";
+					rhs = L"0x00000001";
+					parse_ini_profile_line(&lhs, &rhs);
+				}
+			}
+		}
+	}
+	i = profile_settings.find(0x704d456e);
+	wchar_t wstrCur[NVAPI_UNICODE_STRING_MAX];
+	wchar_t* wstrDM = L"***Geo11 Nvidia Direct Mode*** \n";
+	size_t len = wcslen(wstrDM);
+	if (i != profile_settings.end())
+	{
+		if (wcsncmp((wchar_t*)i->second.wszCurrentValue, wstrDM, len))
+		//if (!wstr_ends_with((wchar_t*)i->second.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
+		{
+			wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)i->second.wszCurrentValue);
+			wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrDM);
+			wcscat_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrCur);
+			LogInfo(" Overwriting 0x704d456e for Direct Mode from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)i->second.wszCurrentValue);
+		}
+	}
+	else {
+		if (session || (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK))
+		{
+			driver_setting.version = NVDRS_SETTING_VER;
+			if (!profile)
+				profile = get_cur_nv_profile(session);
+			if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x704d456e, &driver_setting);
+				if (status == NVAPI_OK) {
+					if (wcsncmp((wchar_t*)driver_setting.wszCurrentValue, wstrDM, len))
+					//if (!wstr_ends_with((wchar_t*)driver_setting.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
+					{
+						//wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
+						//wcscat_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, L" \n***Geo11 Nvidia Direct Mode***");
+						wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
+						wcscpy_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrDM);
+						wcscat_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrCur);
+						profile_settings[0x704d456e] = driver_setting;
+						LogInfo(" Overwriting 0x704d456e for Direct Mode from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)driver_setting.wszCurrentValue);
+					}
+				}
+				/*else
+				{
+					lhs = L"0x704d456e";
+					rhs = L"\"***Geo11 Nvidia Direct Mode*** \"";
+					parse_ini_profile_line(&lhs, &rhs);
+				}*/
+			}
+		}
+	}
+	if (session)
+		NvAPI_DRS_DestroySession(session);
 }
+void disable_direct_mode_profile_flags()
+{
 
+	NvAPI_Status status = NVAPI_OK;
+	NvDRSSessionHandle session = 0;
+	NvDRSProfileHandle profile = nullptr;
+	NVDRS_SETTING driver_setting = { 0 };
+	ProfileSettings::iterator i;
+	i = profile_settings.find(0x704d456e);
+	wchar_t wstrCur[NVAPI_UNICODE_STRING_MAX];
+	wchar_t* wstrDM = L"***Geo11 Nvidia Direct Mode*** \n";
+	size_t len = wcslen(wstrDM);
+	if (i != profile_settings.end())
+	{
+		if (wcsncmp((wchar_t*)i->second.wszCurrentValue, wstrDM, len))
+		//if (wstr_ends_with((wchar_t*)i->second.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
+		{
+			wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)i->second.wszCurrentValue);
+			//size_t len = wcslen((wchar_t*)i->second.wszCurrentValue);
+			//i->second.wszCurrentValue[len - wcslen(L" \n***Geo11 Nvidia Direct Mode***")] = 0;
+			//i->second.wszCurrentValue = i->second.wszCurrentValue[len];
+			wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, (wchar_t*)&i->second.wszCurrentValue[len]);
+			LogInfo(" Overwriting 0x704d456e from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)i->second.wszCurrentValue);
+		}
+	}
+	else {
+		if (NvAPI_DRS_CreateSession(&session) == NVAPI_OK && NvAPI_DRS_LoadSettings(session) == NVAPI_OK)
+		{
+			driver_setting.version = NVDRS_SETTING_VER;
+			profile = get_cur_nv_profile(session);
+			if (profile)
+			{
+				status = NvAPI_DRS_GetSetting(session, profile, 0x704d456e, &driver_setting);
+				if (status == NVAPI_OK) {
+					//if (wstr_ends_with((wchar_t*)driver_setting.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
+					if (wcsncmp((wchar_t*)driver_setting.wszCurrentValue, wstrDM, len))
+					{
+						wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
+						//size_t len = wcslen((wchar_t*)driver_setting.wszCurrentValue);
+						//i->second.wszCurrentValue[len - wcslen(L" \n***Geo11 Nvidia Direct Mode***")] = 0;
+						wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, (wchar_t*)&i->second.wszCurrentValue[len]);
+						profile_settings[0x704d456e] = driver_setting;
+						LogInfo(" Overwriting 0x704d456e from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)driver_setting.wszCurrentValue);
+					}
+				}
+			}
+		}
+	}
+	if (session)
+		NvAPI_DRS_DestroySession(session);
+}
 // This function logs the contents of all profiles that may have an influence
 // on the current game - the base profile, global default profile (if different
 // to the base profile), the default stereo profile (or rather will once we
@@ -1789,8 +1943,8 @@ static bool need_profile_update(NvDRSSessionHandle session, NvDRSProfileHandle p
 	std::unordered_set<unsigned> *internal_settings = NULL;
 	ProfileSettings::iterator i;
 
-	if (G->gForceStereo == 2)
-		return false;
+	//if (G->gForceStereo == 2)
+	//	return false;
 
 	if (profile_settings.empty())
 		return false;

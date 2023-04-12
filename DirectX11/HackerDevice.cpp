@@ -1449,8 +1449,10 @@ void HackerDevice::Delete()
 	}
 	DeleteCriticalSection(&mHackerShadersCS);
 
-	if (mStereoHandle)
+	if (mStereoHandle) {
+		NvAPIOverride();
 		NvAPI_Stereo_DestroyHandle(mStereoHandle);
+	}
 }
 // This function handles shaders replaced from ShaderFixes at load time with or
 // without hunting.
@@ -2653,6 +2655,7 @@ static const DescType* process_texture_override(uint32_t hash,
 static void restore_old_surface_create_mode(NVAPI_STEREO_SURFACECREATEMODE oldMode, StereoHandle mStereoHandle)
 {
 	if (oldMode != (NVAPI_STEREO_SURFACECREATEMODE) - 1) {
+		NvAPIOverride();
 		if (NVAPI_OK != Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, oldMode))
 			LogInfo("    restore call failed.\n");
 	}
@@ -3961,6 +3964,7 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 	fallback = state->mHackerDevice->mParamTextureManager.mActive ? 0 : 1;
 
 	if (!fallback) {
+		//NvAPIOverride();
 		nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, true);
 		if (nvret != NVAPI_OK) {
 			LogInfo("Resource copying failed to enable reverse stereo blit\n");
@@ -3993,8 +3997,10 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 		}
 	}
 
-	if (!fallback)
+	if (!fallback) {
+		//NvAPIOverride();
 		Profiling::NvAPI_Stereo_ReverseStereoBlitControl(state->mHackerDevice->mStereoHandle, false);
+	}
 }
 
 //ID3D11Resource* HackerDevice::stereoParamsRes()

@@ -339,8 +339,10 @@ static void StereoScreenShot(HackerDevice *pDevice, HashType hash, char *shaderT
 
 	NvAPIOverride();
 	Profiling::NvAPI_Stereo_IsEnabled(&stereo);
-	if (stereo)
+	if (stereo) {
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_IsActivated(pDevice->mStereoHandle, &stereo);
+	}
 
 	if (!stereo) {
 		LogInfo("marking_actions=stereo_snapshot: Stereo disabled, falling back to mono snapshot\n");
@@ -368,7 +370,7 @@ static void StereoScreenShot(HackerDevice *pDevice, HashType hash, char *shaderT
 		LogInfo("StereoScreenShot failed to create intermediate texture resource: 0x%x\n", hr);
 		goto out_release_bb;
 	}
-
+	//NvAPIOverride();
 	nvret = Profiling::NvAPI_Stereo_ReverseStereoBlitControl(pDevice->mStereoHandle, true);
 	if (nvret != NVAPI_OK) {
 		LogInfo("StereoScreenShot failed to enable reverse stereo blit\n");
@@ -398,7 +400,7 @@ static void StereoScreenShot(HackerDevice *pDevice, HashType hash, char *shaderT
 	CoUninitialize();
 
 	LogInfoW(L"  StereoScreenShot on Mark: %s, result: %d\n", fullName, hr);
-
+	//NvAPIOverride();
 	Profiling::NvAPI_Stereo_ReverseStereoBlitControl(pDevice->mStereoHandle, false);
 out_release_stereo_bb:
 	stereoBackBuffer->Release();

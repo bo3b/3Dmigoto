@@ -1793,7 +1793,7 @@ template <class HackerDevice, class HackerContext>
 void DirectModeSetActiveEyeCommand::RunDirectModeSetActiveEyeCommand(CommandListState<HackerDevice, HackerContext>* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
-
+	NvAPIOverride();
 	if (NVAPI_OK != Profiling::NvAPI_Stereo_SetActiveEye(state->mHackerDevice->mStereoHandle, eye))
 		COMMAND_LIST_LOG(state, "  Stereo_SetActiveEye failed\n");
 }
@@ -4421,9 +4421,11 @@ float CommandListOperand::evaluate(CommandListState<HackerDevice, HackerContext>
 		Profiling::NvAPI_Stereo_GetEyeSeparation(device->mStereoHandle, &fret);
 		return fret;
 	case ParamOverrideType::STEREO_ACTIVE:
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_IsActivated(device->mStereoHandle, &stereo);
 		return !!stereo;
 	case ParamOverrideType::STEREO_AVAILABLE:
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_IsEnabled(&stereo);
 		return !!stereo;
 	case ParamOverrideType::SLI:
@@ -4892,6 +4894,7 @@ bool CommandListOperand::static_evaluate(float* ret, HackerDevice* device)
 		}
 	break;
 	case ParamOverrideType::STEREO_AVAILABLE:
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_IsEnabled(&stereo);
 		*ret = stereo;
 		return true;
@@ -6387,14 +6390,17 @@ bool CustomResource::OverrideSurfaceCreationMode(StereoHandle mStereoHandle, NVA
 
 	switch (override_mode) {
 		case CustomResourceMode::STEREO:
+			NvAPIOverride();
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO);
 			return true;
 		case CustomResourceMode::MONO:
+			NvAPIOverride();
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO);
 			return true;
 		case CustomResourceMode::AUTO:
+			NvAPIOverride();
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_AUTO);
 			return true;
@@ -6467,8 +6473,10 @@ void CustomResource::Substantiate(CommandListState<HackerDevice, HackerContext> 
 		}
 	}
 
-	if (restore_create_mode)
+	if (restore_create_mode) {
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, orig_mode);
+	}
 
 	UnlockResourceCreationMode();
 }
@@ -9248,10 +9256,12 @@ static void RecreateCompatibleResource(
 		// forced to STEREO.
 
 		if (options & ResourceCopyOptions::STEREO) {
+			NvAPIOverride();
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO);
 			new_mode = NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO;
 		} else {
+			NvAPIOverride();
 			Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle,
 					NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO);
 			new_mode = NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO;
@@ -9283,8 +9293,10 @@ static void RecreateCompatibleResource(
 			break;
 	}
 
-	if (restore_create_mode)
+	if (restore_create_mode) {
+		NvAPIOverride();
 		Profiling::NvAPI_Stereo_SetSurfaceCreationMode(mStereoHandle, orig_mode);
+	}
 
 	UnlockResourceCreationMode();
 

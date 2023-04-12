@@ -279,6 +279,7 @@ static void _CreateStereoInfoString(StereoHandle stereoHandle, wchar_t *info)
 			Profiling::NvAPI_Stereo_IsEnabled(&stereo);
 			if (stereo)
 			{
+				NvAPIOverride();
 				Profiling::NvAPI_Stereo_IsActivated(stereoHandle, &stereo);
 				if (stereo)
 				{

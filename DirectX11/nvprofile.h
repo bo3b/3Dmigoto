@@ -14,3 +14,4 @@ NvDRSProfileHandle get_cur_nv_profile(NvDRSSessionHandle session);
 
 void update_globals_from_profile_flags();
 void direct_mode_profile_flags();
+void disable_direct_mode_profile_flags();
