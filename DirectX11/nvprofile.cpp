@@ -1175,6 +1175,7 @@ int wstr_ends_with(const wchar_t* str, const wchar_t* suffix) {
 }
 void direct_mode_profile_flags()
 {
+	bool internal = false;
 	NvAPI_Status status = NVAPI_OK;
 	NvDRSSessionHandle session = 0;
 	NvDRSProfileHandle profile = nullptr;
@@ -1198,18 +1199,12 @@ void direct_mode_profile_flags()
 			if (profile)
 			{
 				status = NvAPI_DRS_GetSetting(session, profile, 0x70ccb5f0, &driver_setting);
-				if (status == NVAPI_OK) {
+				if (status == NVAPI_OK && (driver_setting.u32CurrentValue & 0x00000400)) {
 					DWORD cur = driver_setting.u32CurrentValue;
 					driver_setting.u32CurrentValue &= ~0x00000400;
 					profile_settings[0x70ccb5f0] = driver_setting;
 					LogInfo(" Overwriting 0x70ccb5f0 for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
 				}
-				/*else
-				{
-					lhs = L"0x70ccb5f0";
-					rhs = L"0x00000000";
-					parse_ini_profile_line(&lhs, &rhs);
-				}*/
 			}
 		}
 		else {
@@ -1217,9 +1212,11 @@ void direct_mode_profile_flags()
 			profile = nullptr;
 		}
 	}
+	bool add_setting = true;
 	i = profile_settings.find(0x709adadd);
 	if (i != profile_settings.end())
 	{
+		add_setting = false;
 		if (i->second.u32CurrentValue != 1) {
 			DWORD cur = i->second.u32CurrentValue;
 			i->second.u32CurrentValue = 1;
@@ -1236,28 +1233,33 @@ void direct_mode_profile_flags()
 			{
 				status = NvAPI_DRS_GetSetting(session, profile, 0x709adadd, &driver_setting);
 				if (status == NVAPI_OK) {
-					DWORD cur = driver_setting.u32CurrentValue;
-					driver_setting.u32CurrentValue = 1;
-					profile_settings[0x709adadd] = driver_setting;
-					LogInfo(" Overwriting 0x709adadd for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
-				}
-				else
-				{
-					lhs = L"0x709adadd";
-					rhs = L"0x00000001";
-					parse_ini_profile_line(&lhs, &rhs);
+					add_setting = false;
+					if (driver_setting.u32CurrentValue != 1)
+					{
+						DWORD cur = driver_setting.u32CurrentValue;
+						driver_setting.u32CurrentValue = 1;
+						profile_settings[0x709adadd] = driver_setting;
+						LogInfo(" Overwriting 0x709adadd for Direct Mode from driver profile (0x%08x)->(0x%08x)\n", cur, driver_setting.u32CurrentValue);
+					}
 				}
 			}
 		}
 	}
+	if (add_setting)
+	{
+		lhs = L"0x709adadd";
+		rhs = L"1";
+		parse_ini_profile_line(&lhs, &rhs);
+	}
+	add_setting = true;
 	i = profile_settings.find(0x704d456e);
 	wchar_t wstrCur[NVAPI_UNICODE_STRING_MAX];
 	wchar_t* wstrDM = L"***Geo11 Nvidia Direct Mode*** \n";
 	size_t len = wcslen(wstrDM);
 	if (i != profile_settings.end())
 	{
+		add_setting = false;
 		if (wcsncmp((wchar_t*)i->second.wszCurrentValue, wstrDM, len))
-		//if (!wstr_ends_with((wchar_t*)i->second.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
 		{
 			wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)i->second.wszCurrentValue);
 			wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrDM);
@@ -1275,11 +1277,13 @@ void direct_mode_profile_flags()
 			{
 				status = NvAPI_DRS_GetSetting(session, profile, 0x704d456e, &driver_setting);
 				if (status == NVAPI_OK) {
+					add_setting = false;
+					internal = driver_setting.isCurrentPredefined
+						&& driver_setting.isPredefinedValid;
+					if (internal)
+						decode_internal_string(driver_setting.settingId, driver_setting.wszCurrentValue);
 					if (wcsncmp((wchar_t*)driver_setting.wszCurrentValue, wstrDM, len))
-					//if (!wstr_ends_with((wchar_t*)driver_setting.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
 					{
-						//wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
-						//wcscat_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, L" \n***Geo11 Nvidia Direct Mode***");
 						wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
 						wcscpy_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrDM);
 						wcscat_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, wstrCur);
@@ -1287,21 +1291,21 @@ void direct_mode_profile_flags()
 						LogInfo(" Overwriting 0x704d456e for Direct Mode from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)driver_setting.wszCurrentValue);
 					}
 				}
-				/*else
-				{
-					lhs = L"0x704d456e";
-					rhs = L"\"***Geo11 Nvidia Direct Mode*** \"";
-					parse_ini_profile_line(&lhs, &rhs);
-				}*/
 			}
 		}
+	}
+	if (add_setting)
+	{
+		lhs = L"0x704d456e";
+		rhs = L"\"***Geo11 Nvidia Direct Mode*** \n\"";
+		parse_ini_profile_line(&lhs, &rhs);
 	}
 	if (session)
 		NvAPI_DRS_DestroySession(session);
 }
 void disable_direct_mode_profile_flags()
 {
-
+	bool internal = false;
 	NvAPI_Status status = NVAPI_OK;
 	NvDRSSessionHandle session = 0;
 	NvDRSProfileHandle profile = nullptr;
@@ -1313,14 +1317,12 @@ void disable_direct_mode_profile_flags()
 	size_t len = wcslen(wstrDM);
 	if (i != profile_settings.end())
 	{
-		if (wcsncmp((wchar_t*)i->second.wszCurrentValue, wstrDM, len))
-		//if (wstr_ends_with((wchar_t*)i->second.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
+		if (wcsncmp((wchar_t*)i->second.wszCurrentValue, wstrDM, len) == 0)
 		{
 			wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)i->second.wszCurrentValue);
-			//size_t len = wcslen((wchar_t*)i->second.wszCurrentValue);
-			//i->second.wszCurrentValue[len - wcslen(L" \n***Geo11 Nvidia Direct Mode***")] = 0;
-			//i->second.wszCurrentValue = i->second.wszCurrentValue[len];
-			wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, (wchar_t*)&i->second.wszCurrentValue[len]);
+			std::wstring trimmed = wstrCur;
+			trimmed = trimmed.substr(len, trimmed.size() - len);
+			wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, trimmed.c_str());
 			LogInfo(" Overwriting 0x704d456e from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)i->second.wszCurrentValue);
 		}
 	}
@@ -1333,13 +1335,16 @@ void disable_direct_mode_profile_flags()
 			{
 				status = NvAPI_DRS_GetSetting(session, profile, 0x704d456e, &driver_setting);
 				if (status == NVAPI_OK) {
-					//if (wstr_ends_with((wchar_t*)driver_setting.wszCurrentValue, L" \n***Geo11 Nvidia Direct Mode***"))
-					if (wcsncmp((wchar_t*)driver_setting.wszCurrentValue, wstrDM, len))
+					internal = driver_setting.isCurrentPredefined
+						&& driver_setting.isPredefinedValid;
+					if (internal)
+						decode_internal_string(driver_setting.settingId, driver_setting.wszCurrentValue);
+					if (wcsncmp((wchar_t*)driver_setting.wszCurrentValue, wstrDM, len) == 0)
 					{
 						wcscpy_s(wstrCur, NVAPI_UNICODE_STRING_MAX, (wchar_t*)driver_setting.wszCurrentValue);
-						//size_t len = wcslen((wchar_t*)driver_setting.wszCurrentValue);
-						//i->second.wszCurrentValue[len - wcslen(L" \n***Geo11 Nvidia Direct Mode***")] = 0;
-						wcscpy_s((wchar_t*)i->second.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, (wchar_t*)&i->second.wszCurrentValue[len]);
+						std::wstring trimmed = wstrCur;
+						trimmed = trimmed.substr(len, trimmed.size() - len);
+						wcscpy_s((wchar_t*)driver_setting.wszCurrentValue, NVAPI_UNICODE_STRING_MAX, trimmed.c_str());
 						profile_settings[0x704d456e] = driver_setting;
 						LogInfo(" Overwriting 0x704d456e from profile section (\"%S\")->(\"%S\")\n", wstrCur, (wchar_t*)driver_setting.wszCurrentValue);
 					}
@@ -2129,7 +2134,27 @@ void CALLBACK Install3DMigotoDriverProfileW(HWND hwnd, HINSTANCE hinst, LPWSTR l
 		return;
 	}
 
-	LoadProfileManagerConfig(migoto_dir);
+	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
+
+	if (wcscpy_s(iniFile, MAX_PATH, migoto_dir))
+		DoubleBeepExit();
+	wcsrchr(iniFile, L'\\')[1] = 0;
+	wcscpy(logFilename, iniFile);
+	wcscat(iniFile, INI_FILENAME);
+	wcscat(logFilename, L"d3d11_profile_log.txt");
+
+	if (GetPrivateProfileString(L"Rendering", L"base_path_override", 0, G->BASE_PATH_OVERRIDE, MAX_PATH, iniFile))
+	{
+		while (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] == L' ')
+			G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] = 0;
+
+		if (G->BASE_PATH_OVERRIDE[wcslen(G->BASE_PATH_OVERRIDE) - 1] != L'\\')
+			wcscat(G->BASE_PATH_OVERRIDE, L"\\");
+	}
+
+	bool gp = GameProfile();
+
+	LoadProfileManagerConfig(migoto_dir, iniFile, logFilename);
 
 	log_nv_driver_version();
 

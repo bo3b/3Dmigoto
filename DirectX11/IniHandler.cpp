@@ -5794,19 +5794,12 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 // game's executable passed in. It doesn't need to parse most of the config,
 // only the [Profile] section and some of the logging. It uses a separate log
 // file from the main DLL.
-void LoadProfileManagerConfig(const wchar_t *config_dir)
+void LoadProfileManagerConfig(const wchar_t *config_dir, wchar_t* iniFile, wchar_t* logFilename)
 {
-	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t iniFileDM[MAX_PATH];
 
 	G->gInitialized = true;
 
-	if (wcscpy_s(iniFile, MAX_PATH, config_dir))
-		DoubleBeepExit();
-	wcsrchr(iniFile, L'\\')[1] = 0;
-	wcscpy(logFilename, iniFile);
-	wcscat(iniFile, INI_FILENAME);
-	wcscat(logFilename, L"d3d11_profile_log.txt");
 	wstring iniFileOverride = L"";
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
 	{
@@ -5863,16 +5856,6 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 		}
 	}
 
-	wchar_t migoto_path[MAX_PATH];
-	if (G->BASE_PATH_OVERRIDE[0] != 0)
-	{
-		wcscpy_s(migoto_path, G->BASE_PATH_OVERRIDE);
-	}
-	else {
-		GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
-		wcsrchr(migoto_path, L'\\')[1] = 0;
-	}
-
 	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL, false, false);
 	if (G->gForceStereo == 2)
 	{
@@ -5881,7 +5864,7 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 			wcscpy_s(iniFileDM, G->BASE_PATH_OVERRIDE);
 		}
 		else {
-			GetModuleFileName(migoto_handle, iniFileDM, MAX_PATH);
+			wcscpy_s(iniFileDM, MAX_PATH, config_dir);
 			wcsrchr(iniFileDM, L'\\')[1] = 0;
 		}
 		wcscat(iniFileDM, INI_FILENAME_DM);
@@ -5915,14 +5898,8 @@ void LoadProfileManagerConfig(const wchar_t *config_dir)
 	if (iniFileOverride != L"")
 	{
 		ifstream f(iniFile, ios::in, _SH_DENYNO);
-		if (f) {
-			wchar_t _migoto_path[MAX_PATH];
-
-			GetModuleFileName(migoto_handle, _migoto_path, MAX_PATH);
-			wcsrchr(_migoto_path, L'\\')[1] = 0;
-
+		if (f)
 			ParseIniStream(&f, &iniFileOverride);
-		}
 	}
 
 	if (LogFile)

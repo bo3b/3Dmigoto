@@ -5207,7 +5207,7 @@ void HackerUpscalingSwapChain::InitUpscaling()
 
 	BOOL curFullscreen = false;
 	mOrigSwapChain->GetFullscreenState(&curFullscreen, NULL);
-	if (curFullscreen)
+	if (curFullscreen && G->gDirectMode > 1)
 	{
 		mOrigSwapChain->SetFullscreenState(FALSE, NULL);
 	}

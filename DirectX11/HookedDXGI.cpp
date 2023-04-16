@@ -1134,8 +1134,26 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
 
+	dm = dm && pDesc;
+	if (dm)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Format = MakeNonSRGB(origDescCopy.Format);
+		desc.Width = G->GAME_CLIENTRECT_WIDTH;
+		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+		desc.MipLevels = 1;
+		desc.ArraySize = 2;
+		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+
+		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+	}
 	HRESULT hr;
 	if (dm)
 	{
@@ -1320,8 +1338,26 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
 
+	dm = dm && pDesc;
+	if (dm)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Format = MakeNonSRGB(origDescCopy.Format);
+		desc.Width = G->GAME_CLIENTRECT_WIDTH;
+		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+		desc.MipLevels = 1;
+		desc.ArraySize = 2;
+		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+
+		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+	}
 	if (dm)
 	{
 		if (G->gDirectMode == DirectMode::Nvidia_DX9) 
@@ -1420,7 +1456,25 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
+	dm = dm && pDesc;
+	if (dm)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Format = MakeNonSRGB(origDescCopy.Format);
+		desc.Width = G->GAME_CLIENTRECT_WIDTH;
+		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+		desc.MipLevels = 1;
+		desc.ArraySize = 2;
+		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+
+		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+	}
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
 	// FIXME: Need the hWnd for mouse support
@@ -1620,8 +1674,26 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), dm, supportedDX);
+	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
 
+	dm = dm && pDesc;
+	if (dm)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Format = MakeNonSRGB(origSwapChainDesc.BufferDesc.Format);
+		desc.Width = G->GAME_CLIENTRECT_WIDTH;
+		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+		desc.MipLevels = 1;
+		desc.ArraySize = 2;
+		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+
+		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+	}
 	if (dm)
 	{
         HackerDeviceDirectMode* hacker_device_direct_mode = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice);

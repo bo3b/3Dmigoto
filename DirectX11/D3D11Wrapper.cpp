@@ -1314,6 +1314,26 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
     HackerDeviceDirectMode* device_wrap_dm = nullptr;
     HackerDevice*           device_wrap    = nullptr;
     HackerSwapChain*        swapchain_wrap = nullptr;
+
+	dm = dm && pSwapChainDesc && ppDevice && *ppDevice;
+	if (dm)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Format = MakeNonSRGB(origSwapChainDesc.BufferDesc.Format);
+		desc.Width = G->GAME_CLIENTRECT_WIDTH;
+		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+		desc.MipLevels = 1;
+		desc.ArraySize = 2;
+		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+
+		dm = ((*ppDevice)->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+	}
+
     if (dm)
         device_wrap_dm = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
     else
