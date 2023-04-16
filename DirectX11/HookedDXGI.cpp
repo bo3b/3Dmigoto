@@ -632,7 +632,7 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
 //		return false;
 //	}
 //}
-void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool dm, bool upscaling)
+void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *origSwapChainDesc, ID3D11Device *pDevice, bool *dm, bool *upscaling)
 {
 	if (pDesc == nullptr)
 		return;
@@ -645,6 +645,13 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->BufferDesc.Width) ? pDesc->BufferDesc.Width : rect.right - rect.left;
 	UINT actualHeight = (pDesc && pDesc->BufferDesc.Height) ? pDesc->BufferDesc.Height : rect.bottom - rect.top;
+
+	if (actualWidth < 100 || actualHeight < 100 || (((float)actualWidth / 2.0f) != (float)floor(((float)actualWidth / 2.0f))) || (((float)actualHeight / 2.0f) != (float)floor(((float)actualHeight / 2.0f))))
+	{
+		*dm = false;
+		*upscaling = false;
+		return;
+	}
 
 	if (pDesc->Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
 	{
@@ -716,7 +723,7 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 		pDesc->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
 	}
 
-	ForceDisplayParams(pDesc, upscaling);
+	ForceDisplayParams(pDesc, *upscaling);
 	//get_tls()->upscaling_hooks_armed = true;
 }
 
@@ -724,7 +731,7 @@ static void override_factory2_swap_chain(
 		_In_ const DXGI_SWAP_CHAIN_DESC1 *pDesc,
 		_In_ DXGI_SWAP_CHAIN_DESC1 * pOverrideDesc,
 		_In_opt_ DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreenCopy, 
-		ID3D11Device *pDevice, bool dm, bool upscaling)
+		ID3D11Device *pDevice, bool *dm, bool *upscaling)
 {
     LogInfo("override_factory2_swap_chain:\n");
 
@@ -733,6 +740,14 @@ static void override_factory2_swap_chain(
 	real_GetClientRect(G->hWnd, &rect);
 	UINT actualWidth = (pDesc && pDesc->Width) ? pDesc->Width : rect.right - rect.left;
 	UINT actualHeight = (pDesc && pDesc->Height) ? pDesc->Height : rect.bottom - rect.top;
+
+	if (actualWidth < 100 || actualHeight < 100 || (((float)actualWidth / 2.0f) != (float)floor(((float)actualWidth / 2.0f))) || (((float)actualHeight / 2.0f) != (float)floor(((float)actualHeight / 2.0f))))
+	{
+		*dm = false;
+		*upscaling = false;
+		return;
+	}
+
 	if (pDesc->Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)
 	{
 		G->GAME_CLIENTRECT_WIDTH = actualWidth;
@@ -803,7 +818,7 @@ static void override_factory2_swap_chain(
 			pOverrideDesc->BufferUsage &= ~DXGI_USAGE_SHADER_INPUT;
 		}
 
-		ForceDisplayParams1(pOverrideDesc, fullscreenCopy, upscaling);
+		ForceDisplayParams1(pOverrideDesc, fullscreenCopy, *upscaling);
 		//*ppDesc = descCopy;
 	}
 	//get_tls()->upscaling_hooks_armed = true;
@@ -1117,7 +1132,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	G->hWnd = hWnd;
 	HWND window = G->hWnd;
 
-	bool supportedDX = true;
+	bool supportedDX = G->SCREEN_UPSCALING > 0;
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice, &supportedDX);
     HackerDeviceDirectMode* hacker_device_direct_mode = reinterpret_cast<HackerDeviceDirectMode*>(hackerDevice);
 
@@ -1134,7 +1149,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, &fullscreenCopy, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, &supportedDX);
 
 	dm = dm && pDesc;
 	if (dm)
@@ -1153,6 +1168,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		desc.Usage = D3D11_USAGE_DEFAULT;
 
 		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+		//if (!dm)
+			//supportedDX = false;
 	}
 	HRESULT hr;
 	if (dm)
@@ -1190,7 +1207,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
             {
 				DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(&overrideDesc, &fullscreenCopy);
 
-			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX);
 
 		        // Successfully created a HackerSwapChainD3D9 wrap.  Return this to the game.
                 *ppSwapChain = wrapped_swap_chain;
@@ -1216,7 +1233,7 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 			{
                 DXGI_SWAP_CHAIN_DESC desc = desc1ToDesc(const_cast<DXGI_SWAP_CHAIN_DESC1*>(pDesc), nullptr);
 
-                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), &desc, retChain, supportedDX);
 
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;
@@ -1332,13 +1349,13 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 	// FIXME: Need the hWnd for mouse support
 
 	//ICoreWindowInterop::get_WindowHandle
-	bool supportedDX = true;
+	bool supportedDX = G->SCREEN_UPSCALING > 0;
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice, &supportedDX);
 
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, &supportedDX);
 
 	dm = dm && pDesc;
 	if (dm)
@@ -1357,6 +1374,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForCoreWindow(
 		desc.Usage = D3D11_USAGE_DEFAULT;
 
 		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+		//if (!dm)
+			//supportedDX = false;
 	}
 	if (dm)
 	{
@@ -1450,13 +1469,13 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 	LogInfo("  Description1 = %p\n", pDesc);
 
 	// FIXME: Need the hWnd for mouse support
-	bool supportedDX = true;
+	bool supportedDX = G->SCREEN_UPSCALING > 0;
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice, &supportedDX);
 
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
+	override_factory2_swap_chain(pDesc, &overrideDesc, NULL, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, &supportedDX);
 	dm = dm && pDesc;
 	if (dm)
 	{
@@ -1474,6 +1493,8 @@ HRESULT __stdcall Hooked_CreateSwapChainForComposition(
 		desc.Usage = D3D11_USAGE_DEFAULT;
 
 		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+		//if (!dm)
+			//supportedDX = false;
 	}
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
@@ -1666,7 +1687,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 	//pDevice->AddRef();
 	//ULONG test = pDevice->Release();
-	bool supportedDX = true;
+	bool supportedDX = G->SCREEN_UPSCALING > 0;
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice, &supportedDX);
 
 	//pDevice->AddRef();
@@ -1674,7 +1695,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 
-	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, supportedDX);
+	override_swap_chain(pDesc, &origSwapChainDesc, hackerDevice->GetPossiblyHookedOrigDevice1(), &dm, &supportedDX);
 
 	dm = dm && pDesc;
 	if (dm)
@@ -1693,6 +1714,8 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 		desc.Usage = D3D11_USAGE_DEFAULT;
 
 		dm = (hackerDevice->GetPassThroughOrigDevice1()->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+		//if (!dm)
+			//supportedDX = false;
 	}
 	if (dm)
 	{
@@ -1734,7 +1757,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 			if (retChain)
 			{
-			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
+			    HackerSwapChainD3D9* wrapped_swap_chain = new HackerSwapChainD3D9(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX);
 			    if (wrapped_swap_chain == nullptr)
 			    {
 			        LogInfo("->Failed to wrap new HackerSwapChainD3D9\n\n");
@@ -1763,7 +1786,7 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 
 			if (retChain)
 			{
-                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX && G->SCREEN_UPSCALING > 0);
+                HackerSwapChainKatanga* katanga  = new HackerSwapChainKatanga(hacker_device_direct_mode, hacker_device_direct_mode->GetHackerContext(), pDesc, retChain, supportedDX);
 
 			    // Successfully created a HackerSwapChainKatanga wrap.  Return this to the game.
                 *ppSwapChain = katanga;

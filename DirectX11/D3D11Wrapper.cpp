@@ -1266,8 +1266,8 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 #endif
 
 	bool dm = (G->gForceStereo == 2 && (G->direct_mode_wrap_devices_with_video_support || !(Flags & D3D11_CREATE_DEVICE_VIDEO_SUPPORT)) && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0)));//&& pFeatureLevels[0] < 0xc000)));
-
-	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm, true);
+	bool upscaling = G->SCREEN_UPSCALING > 0;
+	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, &dm, &upscaling);
 
     if (G->gDirectMode == DirectMode::Nvidia_DX9)
     {
@@ -1345,7 +1345,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 		{
 			if (G->gDirectMode == Nvidia_DX9)
 			{
-				swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, G->SCREEN_UPSCALING > 0);
+				swapchain_wrap = new HackerSwapChainD3D9(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, upscaling);
 				if (swapchain_wrap == nullptr)
 				{
 					LogInfo(" D3D11CreateDeviceAndSwapChain new HackerSwapChainD3D9 wrap failed\n");
@@ -1354,7 +1354,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 			}
 			else if (G->gDirectMode == DirectMode::Katanga_VR)
 			{
-				swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, G->SCREEN_UPSCALING > 0);
+				swapchain_wrap = new HackerSwapChainKatanga(device_wrap_dm, device_wrap_dm->GetHackerContext(), pSwapChainDesc, retSwapChain, upscaling);
 				if (swapchain_wrap == nullptr)
 				{
 					LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainKatanga failed\n");
@@ -1363,7 +1363,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 			}
 			else
 			{
-				swapchain_wrap = wrap_swap_chain(device_wrap_dm, &origSwapChainDesc, pSwapChainDesc, retSwapChain, true);
+				swapchain_wrap = wrap_swap_chain(device_wrap_dm, &origSwapChainDesc, pSwapChainDesc, retSwapChain, upscaling);
 				if (swapchain_wrap == nullptr)
 				{
 					LogInfo(" D3D11CreateDeviceAndSwapChain wrap for HackerSwapChainDirectMode failed\n");
@@ -1373,7 +1373,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 		}
 		else  // non-DM, normal 3Dmigoto
 		{
-			swapchain_wrap = wrap_swap_chain(device_wrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain, true);
+			swapchain_wrap = wrap_swap_chain(device_wrap, &origSwapChainDesc, pSwapChainDesc, retSwapChain, upscaling);
 			if (swapchain_wrap == nullptr)
 			{
 				LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
