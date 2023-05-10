@@ -2611,7 +2611,7 @@ static void ParseConstantsSection()
 
 	//command_list_globals.clear();
 	persistent_variables.clear();
-	persistent_ini_global_variables.clear();
+	//persistent_ini_global_variables.clear();
 	GetIniSection(&section, L"Constants");
 	for (next = section->begin(), entry = next; entry < section->end(); entry = next) {
 		next++;
@@ -4630,13 +4630,23 @@ void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 	LogOverlay(LOG_WARNING, "Detected a conflicting d3dx.ini in the game directory that is not being used.\n"
 			"Using this configuration: %S\n", dll_ini_path);
 }
+typedef HRESULT* (WINAPI* _SetProcessDpiAwarenessContext)(DPI_AWARENESS_CONTEXT dpiAwareness);
+_SetProcessDpiAwarenessContext SetProcessDpiAwarenessContext = NULL;
 // Get the horizontal and vertical screen sizes in pixel
 void GetDesktopResolution(int& horizontal, int& vertical)
 {
-	//SetProcessDPIAware();
-	PROCESS_DPI_AWARENESS awareness;
-	GetProcessDpiAwareness(migoto_handle, &awareness);
-	SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE);
+	HINSTANCE userDLL = LoadLibrary(L"User32.DLL");
+	bool fallback = true;
+	if (userDLL) {
+		SetProcessDpiAwarenessContext = (_SetProcessDpiAwarenessContext) GetProcAddress(userDLL, "SetProcessDpiAwarenessContext");
+		if (SetProcessDpiAwarenessContext) {
+			SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+			fallback = false;
+		}
+	}
+	if (fallback)
+		SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
+	
 	RECT desktop;
 	// Get a handle to the desktop window
 	const HWND hDesktop = GetDesktopWindow();
@@ -4647,7 +4657,7 @@ void GetDesktopResolution(int& horizontal, int& vertical)
 	// (horizontal, vertical)
 	horizontal = desktop.right;
 	vertical = desktop.bottom;
-	SetProcessDpiAwareness(awareness);
+	//SetProcessDpiAwareness(awareness);
 }
 void ParseAspectRatios()
 {
@@ -4683,6 +4693,30 @@ void ParseAspectRatios()
 		}
 	}
 }
+std::wstring unescape_wstring(const std::wstring& str) {
+	std::wstring result;
+	for (size_t i = 0; i < str.length(); i++) {
+		wchar_t c = str[i];
+		if (c == L'\\' && i < str.length() - 1) {
+			wchar_t next_c = str[i + 1];
+			switch (next_c) {
+			case L'"': result += L'"'; break;
+			case L'\'': result += L'\''; break;
+			case L'\\': result += L'\\'; break;
+			case L'n': result += L'\n'; break;
+			case L'r': result += L'\r'; break;
+			case L't': result += L'\t'; break;
+			case L'0': result += L'\0'; break;
+			default: result += c; break; // ignore invalid escape sequences
+			}
+			i++; // consume the next character
+		}
+		else {
+			result += c;
+		}
+	}
+	return result;
+}
 void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 {
 	wchar_t setting[MAX_PATH];
@@ -4691,6 +4725,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	wchar_t iniFileHotkeys[MAX_PATH];
 	static int show_stereo_params = 0;
 	static int next_osd_dock_position = 0;
+	static int target_display = -1;
 	wstring iniFileOverride = L"";
 	dynamic_ini_keys.clear();
 	if (G->GP.GP && G->GP.GP->d3dx() && (G->encrypt_entire_gp_file || G->GP.GPDecryptedD3DXini.size()))
@@ -5149,6 +5184,22 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
+
+	target_display = GetIniInt(L"Device", L"target_display", -1, NULL);
+	G->target_display_mode = GetIniInt(L"Device", L"target_display_mode", 1, NULL);
+	if (GetIniStringAndLog(L"Device", L"target_display_device_name", 0, setting, MAX_PATH))
+	{
+		G->target_display_device_name = unescape_wstring(setting);
+	}
+	if (!command_list_ini_globals.emplace(L"target_display", std::make_unique<IniGlobalType<int>>(L"target_display", &target_display, VariableFlags::GLOBAL)).second) {
+		IniWarning("WARNING: Failed to insert ini global variable - target_display \n");
+	}
+	else {
+		IniGlobal *var = command_list_ini_globals[L"target_display"].get();
+		var->persist = PersistentIniGlobal(var);
+		persistent_ini_global_variables.emplace_back(&var->persist);
+		G->target_display = IniGlobalWrapper<PersistentIniGlobal>(&var->persist);
+	}
 
 	// Adding in the last few DX11 SWap_Chain_Desc params that might be useful for different output 
 	// modes. In particular, some params like SWAP_EFFECT might change depending on whether we force
@@ -6684,6 +6735,7 @@ void _ReloadConfig(HackerDevice *device)
 
 	command_list_globals.clear();
 	command_list_ini_globals.clear();
+	persistent_ini_global_variables.clear();
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 
 	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))

@@ -4,6 +4,7 @@
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 #include <vector>
+#include <unordered_map>
 
 void InitD311();
 void DestroyDLL();
@@ -11,11 +12,25 @@ void DestroyDLL();
 void NvAPIOverride();
 void ActiveEyePtr(int* activeEyePtr);
 bool FakeDirectMode();
-
+extern std::unordered_map<HMONITOR, std::pair<UINT, std::pair<IDXGIOutput*, IDXGIAdapter*>>> monitors;
+extern IDXGIOutput* outputGame;
+extern IDXGIOutput* outputOverride;
+extern IDXGIAdapter* adapterOverride;
+void OutputTarget(HWND outputWindow, IDXGIAdapter* pAdapter);
+IDXGIOutput* NearestOutputFromRect(int left, int top, int width, int height);
+HMONITOR NearestMonitorFromRect(int left, int top, int width, int height);
+IDXGIOutput* NearestOutputFromRect(RECT rect);
+HMONITOR NearestMonitorFromRect(RECT rect);
 extern bool imgui_init;
 void ImguiInit(ID3D11Device1* pOrigDevice, ID3D11DeviceContext1* pOrigContext);
 void ImguiDeinit();
-
+struct MoveBetweenMonitorsKeyCodes {
+	int moveLeftKeyCode;
+	int moveRightKeyCode;
+	std::vector<int> modifiers;
+	MoveBetweenMonitorsKeyCodes() : modifiers{ VK_LWIN, VK_SHIFT }, moveLeftKeyCode{ VK_LEFT }, moveRightKeyCode{ VK_RIGHT } {}
+};
+extern MoveBetweenMonitorsKeyCodes moveBetweenMonitorKeyCodes;
 void ShowDebugInfo(ID3D11Device *origDevice);
 
 extern "C" HMODULE (__stdcall *fnOrigLoadLibraryExW)(

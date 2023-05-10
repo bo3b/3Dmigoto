@@ -499,9 +499,345 @@ PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN _D3D11CreateDeviceAndSwapChain;
 #ifdef NTDDI_WIN10
 PFN_D3D11ON12_CREATE_DEVICE _D3D11On12CreateDevice;
 #endif
+std::map<int, std::map<int, std::pair<IDXGIOutput*, IDXGIAdapter*>>> orderedMonitors;
+std::unordered_map<HMONITOR, std::pair<UINT, std::pair<IDXGIOutput*, IDXGIAdapter*>>> monitors;
+IDXGIOutput* outputGame = nullptr;
+IDXGIOutput* outputOverride = nullptr;
+IDXGIAdapter* adapterOverride = nullptr;
+void EnumerateOutputs(IDXGIAdapter* pAdapter, std::map<int, std::map<int, std::pair<IDXGIOutput*, IDXGIAdapter*>>> *pOrderedMonitors)
+{
+	UINT x = 0;
+	IDXGIOutput* pOutput;
+	while (pAdapter->EnumOutputs(x, &pOutput) != DXGI_ERROR_NOT_FOUND)
+	{
+		DXGI_OUTPUT_DESC desc;
+		pOutput->GetDesc(&desc);
 
+		(*(pOrderedMonitors))[desc.DesktopCoordinates.left][desc.DesktopCoordinates.top] = std::make_pair(pOutput, pAdapter);
 
+		++x;
+	}
+}
+double distance(double x1, double y1, double x2, double y2) {
+	double dx = x2 - x1;
+	double dy = y2 - y1;
+	return sqrt(dx * dx + dy * dy);
+}
+int IntersectionArea(const RECT rect1, const RECT rect2) {
+	int left = max(rect1.left, rect2.left);
+	int top = max(rect1.top, rect2.top);
+	int right = min(rect1.right, rect2.right);
+	int bottom = min(rect1.bottom, rect2.bottom);
+	int width = right - left;
+	int height = bottom - top;
+	return max(0, width) * max(0, height);
+}
+HMONITOR NearestMonitorFromRect(RECT rect) {
+	bool upscaling_hooks_armed = get_tls()->upscaling_hooks_armed;
+	get_tls()->upscaling_hooks_armed = false;
+	HMONITOR top_lef_mon = MonitorFromPoint(POINT{ rect.left, rect.top }, 0);
+	HMONITOR bottom_right_mon = MonitorFromPoint(POINT{ rect.right, rect.bottom}, 0);
+	
+	if (top_lef_mon == bottom_right_mon) {
+		get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+		return top_lef_mon;
+	}
+	HMONITOR mon = nullptr;
+	double max_area = 0;
+	for (auto it : orderedMonitors)
+	{
+		for (auto _it : it.second)
+		{
+			DXGI_OUTPUT_DESC desc;
+			_it.second.first->GetDesc(&desc);
+			double area = IntersectionArea(desc.DesktopCoordinates, rect);
+			if (area > max_area)
+			{
+				max_area = area;
+				mon = desc.Monitor;
+			}
+		}
+	}
+	get_tls()->upscaling_hooks_armed = upscaling_hooks_armed;
+	return mon;
+}
+IDXGIOutput* NearestOutputFromRect(RECT rect) {
+	HMONITOR mon = NearestMonitorFromRect(rect);
+	if (!mon)
+		return nullptr;
+	auto it = monitors.find(mon);
+	if (it == monitors.end())
+		return nullptr;
+	return it->second.second.first;
+}
 
+HMONITOR NearestMonitorFromRect(int left, int top, int width, int height)
+{
+	return NearestMonitorFromRect(RECT{ left, top, left + width, top + height });
+}
+IDXGIOutput* NearestOutputFromRect(int left, int top, int width, int height)
+{
+	return NearestOutputFromRect(RECT{ left, top, left + width, top + height });
+}
+MoveBetweenMonitorsKeyCodes GetMoveBetweenMonitorsKeyCodes() {
+	//HKEY hKey;
+	//LONG queryResult = RegOpenKeyEx(HKEY_CURRENT_USER, L"Control Panel\\Desktop", 0, KEY_QUERY_VALUE, &hKey);
+	MoveBetweenMonitorsKeyCodes result = MoveBetweenMonitorsKeyCodes();
+	return result;
+	//if (queryResult != ERROR_SUCCESS) {
+	//	return result;
+	//}
+
+	//DWORD type;
+	//DWORD valueSize;
+	//queryResult = RegQueryValueEx(hKey, L"UserPreferencesMask", nullptr, &type, nullptr, &valueSize);
+	//if (queryResult != ERROR_SUCCESS || type != REG_BINARY || valueSize < 72) {
+	//	RegCloseKey(hKey);
+	//	return result;
+	//}
+
+	//std::vector<BYTE> valueData(valueSize);
+	//queryResult = RegGetValue(hKey, nullptr, L"UserPreferencesMask", RRF_RT_REG_BINARY, nullptr, valueData.data(), &valueSize);
+	//RegCloseKey(hKey);
+	//if (queryResult != ERROR_SUCCESS) {
+	//	return result;
+	//}
+
+	////std::vector<int> modifiers;
+	////for (int i = 0; i < 8; i++) {
+	////	DWORD modifierKeyCode = 0;
+	////	DWORD bitPosition = i * 3 + 24;
+	////	DWORD bitMask = 0x7 << bitPosition;
+	////	DWORD bitField = (valueData[41] & bitMask) >> bitPosition;
+
+	////	if (bitField != 0) {
+	////		switch (bitField) {
+	////		case 1:
+	////			modifierKeyCode = VK_SHIFT;
+	////			break;
+	////		case 2:
+	////			modifierKeyCode = VK_CONTROL;
+	////			break;
+	////		case 3:
+	////			modifierKeyCode = VK_MENU;
+	////			break;
+	////		case 6:
+	////			modifierKeyCode = VK_CONTROL | VK_MENU;
+	////			break;
+	////		case 7:
+	////			modifierKeyCode = VK_SHIFT | VK_CONTROL | VK_MENU;
+	////			break;
+	////		default:
+	////			// Unsupported bit field value
+	////			return result;
+	////		}
+	////		modifiers.push_back(modifierKeyCode);
+	////	}
+	////}
+	////for (int i = 0; i < 256; i++) {
+	////	if (std::find(modifiers.begin(), modifiers.end(), i) != modifiers.end()) {
+	////		continue; // Skip modifiers
+	////	}
+
+	////	// Test if key code moves window to the left monitor
+	////	if (TestMoveBetweenMonitorsKey(i, valueData, 0)) {
+	////		result.moveLeftKeyCode = i;
+	////	}
+
+	////	// Test if key code moves window to the right monitor
+	////	if (TestMoveBetweenMonitorsKey(i, valueData, 1)) {
+	////		result.moveRightKeyCode = i;
+	////	}
+	////}
+	//BYTE* modifierByte = &valueData[48];
+	//std::vector<int> modifiers;
+	//for (int i = 0; i < 8; ++i) {
+	//	UINT bitMask = 1 << i;
+	//	if ((*modifierByte & bitMask) != 0) {
+	//		if (i == 0) {
+	//			modifiers.push_back(VK_SHIFT);
+	//		}
+	//		else if (i == 1) {
+	//			modifiers.push_back(VK_CONTROL);
+	//		}
+	//		else if (i == 2) {
+	//			modifiers.push_back(VK_MENU);
+	//		}
+	//		else if (i == 3) {
+	//			modifiers.push_back(VK_LWIN);
+	//		}
+	//		else if (i == 4) {
+	//			modifiers.push_back(VK_RWIN);
+	//		}
+	//		else if (i == 5) {
+	//			modifiers.push_back(VK_APPS);
+	//		}
+	//		else if (i == 6) {
+	//			modifiers.push_back(VK_LWIN);
+	//		}
+	//		else if (i == 7) {
+	//			modifiers.push_back(VK_RWIN);
+	//		}
+	//	}
+	//}
+	//int moveLeftKeyCode = -1;
+	//int moveRightKeyCode = -1;
+	//for (int i = 0; i < 256; ++i) {
+	//	if (std::find(modifiers.begin(), modifiers.end(), i) != modifiers.end()) {
+	//		continue; // Skip modifiers
+	//	}
+	//	BYTE* keyCodeData = &valueData[8];
+	//	BYTE* leftKeyCodeByte = &keyCodeData[2];
+	//	BYTE* rightKeyCodeByte = &keyCodeData[3];
+
+	//	if (i == *leftKeyCodeByte && (keyCodeData[1] & 0x1) != 0) {
+	//		moveLeftKeyCode = i;
+	//	}
+
+	//	if (i == *rightKeyCodeByte && (keyCodeData[1] & 0x2) != 0) {
+	//		moveRightKeyCode = i;
+	//	}
+	//}
+
+	//// If we couldn't find valid key codes, return the default ones
+	//if (result.moveLeftKeyCode == 0 || result.moveRightKeyCode == 0) {
+	//	return result;
+	//}
+	//else {
+	//	result.modifiers = modifiers;
+	//}
+
+	//return result;
+}
+void SetOutputOverride(IDXGIOutput *pOutput, IDXGIAdapter *pAdapter, HWND outputWindow)
+{
+	outputOverride = pOutput;
+	outputOverride->AddRef();
+	DXGI_OUTPUT_DESC desc;
+	outputOverride->GetDesc(&desc);
+	G->override_desktop = desc.DesktopCoordinates;
+	adapterOverride = pAdapter;
+
+	G->SCREEN_WIDTH = G->override_desktop.right - G->override_desktop.left;
+	G->SCREEN_HEIGHT = G->override_desktop.bottom - G->override_desktop.top;
+
+	if (outputWindow)
+	{
+		WINDOWINFO info;
+		real_GetWindowInfo(outputWindow, &info);
+		IDXGIOutput* pGame = NearestOutputFromRect(info.rcClient);
+		if (!pGame && !outputGame)
+		{
+			outputOverride->Release();
+			outputOverride = nullptr;
+			G->override_desktop = RECT{ 0, 0, 0, 0 };
+			return;
+		}
+		if (pGame)
+		{
+			if (outputGame)
+				outputGame->Release();
+			outputGame = pGame;
+			outputGame->AddRef();
+			DXGI_OUTPUT_DESC desc;
+			outputGame->GetDesc(&desc);
+			G->game_desktop = desc.DesktopCoordinates;
+			if (G->target_display_mode)
+				InstallLateTargetMonitorHooks();
+		}
+	}
+}
+MoveBetweenMonitorsKeyCodes moveBetweenMonitorKeyCodes;
+void OutputTarget(HWND outputWindow, IDXGIAdapter *pGameAdapter)
+{
+	if ((G->target_display < 0 && G->target_display_device_name == L"") || (outputOverride && outputGame) || (!outputWindow && !pGameAdapter))
+		return;
+	if (outputOverride)
+	{
+		if (!outputWindow)
+			return;
+		WINDOWINFO info;
+		real_GetWindowInfo(outputWindow, &info);
+		IDXGIOutput *pGame = NearestOutputFromRect(info.rcClient);
+		if (!pGame && !outputGame)
+		{
+			outputOverride->Release();
+			outputOverride = nullptr;
+			G->override_desktop = RECT{ 0, 0, 0, 0 };
+			return;
+		}
+		if (pGame)
+		{
+			if (outputGame)
+				outputGame->Release();
+			outputGame = pGame;
+			outputGame->AddRef();
+			DXGI_OUTPUT_DESC desc;
+			outputGame->GetDesc(&desc);
+			G->game_desktop = desc.DesktopCoordinates;
+			if (G->target_display_mode)
+				InstallLateTargetMonitorHooks();
+
+		}
+		return;
+	}
+
+	moveBetweenMonitorKeyCodes = GetMoveBetweenMonitorsKeyCodes();
+
+	IDXGIFactory* pFactory = NULL;
+	if (FAILED(CreateDXGIFactory(__uuidof(IDXGIFactory), (void**)&pFactory)) || !pFactory)
+		return;
+	IDXGIAdapter* pAdapter = nullptr;
+	for (UINT i = 0;
+		pFactory->EnumAdapters(i, &pAdapter) != DXGI_ERROR_NOT_FOUND;
+		++i)
+	{
+		EnumerateOutputs(pAdapter, &orderedMonitors);
+	}
+	int x = 0;
+	IDXGIOutput* pOutputByID = nullptr;
+	IDXGIAdapter* pAdapterByID = nullptr;
+	for (auto it : orderedMonitors)
+	{
+		for (auto _it : it.second)
+		{
+			DXGI_OUTPUT_DESC desc;
+			_it.second.first->GetDesc(&desc);
+			LogInfo("display left - %i, top - %i, x - %i\n", desc.DesktopCoordinates.left, desc.DesktopCoordinates.top, x);
+			monitors[desc.Monitor] = std::make_pair(x, _it.second);
+			if (G->target_display_device_name != L"" && !pOutputByID && G->target_display_device_name == desc.DeviceName)
+			{
+				G->target_display_device_name_override = true;
+				pOutputByID = _it.second.first;
+				pAdapterByID = _it.second.second;
+			}
+			x++;
+		}
+	}
+	if (monitors.size() > 1)
+	{
+		if (pOutputByID)
+		{
+			SetOutputOverride(pOutputByID, pAdapterByID, outputWindow);
+		}
+		else {
+			if (monitors.size() < (G->target_display + 1))
+				monitors.clear();
+			for (auto it : monitors)
+			{
+				if (it.second.first == G->target_display)
+				{
+					SetOutputOverride(it.second.second.first, it.second.second.second, outputWindow);
+					break;
+				}
+			}
+		}
+	}
+	if (!outputOverride)
+		monitors.clear();
+	pFactory->Release();
+
+}
 void InitD311()
 {
 	UINT ret;
@@ -1132,9 +1468,11 @@ HRESULT WINAPI D3D11CreateDevice(
 			}
 		}
 	}*/
+
+	OutputTarget(nullptr, pAdapter);
 	
 	get_tls()->hooking_quirk_protection = true;
-	HRESULT ret = (*_D3D11CreateDevice)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
+	HRESULT ret = (*_D3D11CreateDevice)(adapterOverride ? adapterOverride : pAdapter, DriverType, Software, Flags, pFeatureLevels,
 		FeatureLevels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
 	get_tls()->hooking_quirk_protection = false;
 
@@ -1265,6 +1603,11 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 	Flags = EnableDebugFlags(Flags);
 #endif
 
+	if (pSwapChainDesc && pSwapChainDesc->OutputWindow)
+		OutputTarget(pSwapChainDesc->OutputWindow, pAdapter);
+	else
+		OutputTarget(nullptr, pAdapter);
+
 	bool dm = (G->gForceStereo == 2 && (G->direct_mode_wrap_devices_with_video_support || !(Flags & D3D11_CREATE_DEVICE_VIDEO_SUPPORT)) && (!pFeatureLevels || (FeatureLevels > 0 && pFeatureLevels[0] >= D3D_FEATURE_LEVEL_11_0)));//&& pFeatureLevels[0] < 0xc000)));
 	bool upscaling = G->SCREEN_UPSCALING > 0;
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, &dm, &upscaling);
@@ -1285,7 +1628,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
 	get_tls()->hooking_quirk_protection = true;
     {
-        hr = (*_D3D11CreateDeviceAndSwapChain)(pAdapter, DriverType, Software, Flags, pFeatureLevels,
+        hr = (*_D3D11CreateDeviceAndSwapChain)(adapterOverride ? adapterOverride : pAdapter, DriverType, Software, Flags, pFeatureLevels,
               FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
     }
 	get_tls()->hooking_quirk_protection = false;
@@ -1315,25 +1658,28 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
     HackerDevice*           device_wrap    = nullptr;
     HackerSwapChain*        swapchain_wrap = nullptr;
 
-	dm = dm && pSwapChainDesc && ppDevice && *ppDevice;
-	if (dm)
+	if (ppSwapChain)
 	{
-		D3D11_TEXTURE2D_DESC desc;
-		desc.Format = MakeNonSRGB(origSwapChainDesc.BufferDesc.Format);
-		desc.Width = G->GAME_CLIENTRECT_WIDTH;
-		desc.Height = G->GAME_CLIENTRECT_HEIGHT;
-		desc.MipLevels = 1;
-		desc.ArraySize = 2;
-		desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
-		desc.CPUAccessFlags = 0;
-		desc.MiscFlags = 0;
-		desc.SampleDesc.Count = 1;
-		desc.SampleDesc.Quality = 0;
-		desc.Usage = D3D11_USAGE_DEFAULT;
+		dm = dm && pSwapChainDesc && ppDevice && *ppDevice;
+		if (dm)
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			desc.Format = MakeNonSRGB(origSwapChainDesc.BufferDesc.Format);
+			desc.Width = G->GAME_CLIENTRECT_WIDTH;
+			desc.Height = G->GAME_CLIENTRECT_HEIGHT;
+			desc.MipLevels = 1;
+			desc.ArraySize = 2;
+			desc.BindFlags = D3D11_BIND_FLAG::D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG::D3D11_BIND_SHADER_RESOURCE;
+			desc.CPUAccessFlags = 0;
+			desc.MiscFlags = 0;
+			desc.SampleDesc.Count = 1;
+			desc.SampleDesc.Quality = 0;
+			desc.Usage = D3D11_USAGE_DEFAULT;
 
-		dm = ((*ppDevice)->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+			dm = ((*ppDevice)->CreateTexture2D(&desc, nullptr, nullptr) == S_FALSE);
+		}
 	}
-
+	
     if (dm)
         device_wrap_dm = wrap_d3d11_device_and_context_dm(ppDevice, ppImmediateContext, ppDevice && *ppDevice && (*ppDevice)->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
     else

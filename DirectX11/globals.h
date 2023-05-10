@@ -716,6 +716,12 @@ public:
 
 	int epic_games_overlay;
 	int overlay;
+	IniGlobalWrapper<PersistentIniGlobal> target_display;
+	std::wstring target_display_device_name;
+	bool target_display_device_name_override;
+	int target_display_mode;
+	RECT override_desktop;
+	RECT game_desktop;
 
 	CRITICAL_SECTION mCriticalSection;
 
@@ -1224,6 +1230,12 @@ public:
 			, popout_ini_current(-1.0f)
 			, depth_ini_current(-1.0f)
 			, posted_async_regex(0)
+			, target_display(nullptr)
+			, target_display_device_name(L"")
+			, target_display_device_name_override(false)
+			, override_desktop(RECT{0, 0, 0, 0})
+			, game_desktop(RECT{ 0, 0, 0, 0 })
+			, target_display_mode(1)
 	{
 		int i;
 

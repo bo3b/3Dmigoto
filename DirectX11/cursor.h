@@ -3,7 +3,7 @@
 #include <windows.h>
 #include <unordered_map>
 #include <unordered_set>
-#define WM_Geo11Upscaling WM_USER + 101
+#define WM_SwapChainInit WM_USER + 101
 extern WNDPROC fOrigWndProc;
 class OverlayDMIMGUITruGame;
 extern OverlayDMIMGUITruGame* wndProcOverlay;
@@ -29,6 +29,7 @@ BOOL WINAPI CursorUpscalingBypass_ScreenToClient(_In_ HWND hWnd, LPPOINT lpPoint
 
 int InstallHookLate(HINSTANCE module, char *func, void **trampoline, void *hook);
 void InstallMouseHooks(bool hide);
+void InstallLateTargetMonitorHooks();
 void InstallGetSetWindowLongHooks();
 void InternalDimensionsSet();
 void Clip(bool fullscreen);

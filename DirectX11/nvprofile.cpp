@@ -1948,8 +1948,8 @@ static bool need_profile_update(NvDRSSessionHandle session, NvDRSProfileHandle p
 	std::unordered_set<unsigned> *internal_settings = NULL;
 	ProfileSettings::iterator i;
 
-	//if (G->gForceStereo == 2)
-	//	return false;
+	if (G->gForceStereo == 2 && G->gDirectMode > 1)
+		return false;
 
 	if (profile_settings.empty())
 		return false;

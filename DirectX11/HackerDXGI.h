@@ -72,6 +72,7 @@ protected:
 
 	void ProcessResolution(UINT Width, UINT Height);
 	void Delete();
+	std::atomic<bool> wndProcInit;
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 
 public:
@@ -80,7 +81,7 @@ public:
 	UINT mOrigBufferCount;
 	std::vector<HackerTexture2D*> mHackerBackBuffers;*/
 	HackerSwapChain(IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
-	HackerSwapChain() : mOrigSwapChain(nullptr), mOverlay(nullptr) {};
+	HackerSwapChain() : mOrigSwapChain(nullptr), mOverlay(nullptr), wndProcInit(false) {};
 
 	void DrawOverlay();
 	//~HackerSwapChain() {};
@@ -324,6 +325,9 @@ public:
         _In_  UINT Size,
         /* [annotation][size_is][in] */ 
         _In_reads_opt_(Size)  void *pMetaData);
+
+	void wndProcInitSwapChain();
+	virtual void adjustSwapChainWindow();
 };
 
 
@@ -334,7 +338,7 @@ class HackerUpscalingSwapChain : public HackerSwapChain
 protected:
     ID3D11Texture2D* mFakeBackBuffer;
     DXGI_FORMAT      mActualBBFormat;
-	std::atomic<bool> initializedUpscaling;
+
     //DWORD GAME_WINDOW_STYLE;
     //DWORD GAME_WINDOW_STYLEEX;
 
@@ -356,7 +360,7 @@ public:
 		DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFakeFullscreenDesc,
 		UINT newWidth, UINT newHeight);
 
-	void InitUpscaling();
+	
 	//~HackerUpscalingSwapChain();
 
 private:
@@ -399,6 +403,8 @@ public:
 	STDMETHOD(ResizeTarget)(THIS_
 		/* [annotation][in] */
 		_In_  const DXGI_MODE_DESC *pNewTargetParameters);
+
+	void adjustSwapChainWindow() override;
 };
 
 class HackerSwapChainDirectMode : public HackerUpscalingSwapChain
@@ -520,5 +526,7 @@ public:
 		/* [in] */ UINT PresentFlags,
 		/* [annotation][in] */
 		_In_  const DXGI_PRESENT_PARAMETERS* pPresentParameters);
+
+	void adjustSwapChainWindow() override;
 };
 

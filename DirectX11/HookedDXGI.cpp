@@ -348,16 +348,28 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
         GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
 		if (GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
 		{
+			if (outputOverride && !G->target_display_mode) {
+				G->GAME_WINDOW_LEFT = G->override_desktop.left;
+				G->GAME_WINDOW_TOP = G->override_desktop.top;
+				G->GAME_WINDOW_LEFT_PREV = G->override_desktop.left;
+				G->GAME_WINDOW_TOP_PREV = G->override_desktop.top;
+				MoveWindow(G->hWnd, G->override_desktop.left, G->override_desktop.top, G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT, true);
+			}
 			SetWndProc(DefWindowProc);
-			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-			WINDOWPLACEMENT placement;
-			placement.ptMaxPosition = POINT{ 0, 0 };
-			placement.ptMinPosition = POINT{ 0, 0 };
-			placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
-			placement.length = sizeof(WINDOWPLACEMENT);
-			placement.showCmd = SW_SHOWNOACTIVATE;
-			SetWindowPlacement(G->hWnd, &placement);
+			WINDOWINFO info;
+			real_GetWindowInfo(G->hWnd, &info);
+			MoveWindow(G->hWnd, outputOverride ? G->override_desktop.left : info.rcWindow.left, outputOverride ? G->override_desktop.top : info.rcWindow.top, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
 			SetWindowRgn(G->hWnd, NULL, TRUE);
+			WINDOWPLACEMENT placement;
+			placement.length = sizeof(WINDOWPLACEMENT);
+			GetWindowPlacement(G->hWnd, &placement);
+			int X = outputOverride ? G->override_desktop.left : info.rcWindow.left;
+			int Y = outputOverride ? G->override_desktop.top : info.rcWindow.top;
+			placement.ptMaxPosition = POINT{ X, Y };
+			//placement.ptMinPosition = POINT{ X, Y };
+			placement.rcNormalPosition = RECT{ X, Y, X + G->SCREEN_WIDTH, Y + G->SCREEN_HEIGHT };
+			SetWindowPlacement(G->hWnd, &placement);
+			//G->hWnd = hwnd;
 		}
         SetWndProc(fProxyUpscalingWndProc);
  //       // We install this hook on demand to avoid any possible
@@ -371,8 +383,27 @@ static void ForceDisplayParams(DXGI_SWAP_CHAIN_DESC *pDesc, bool upscaling)
 	{
 		if (!fOrigWndProc)
 			fOrigWndProc = GetWndProc();
+		if (outputOverride && outputGame && outputOverride != outputGame && GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
+		{
+			if (G->target_display_mode)
+				SetWndProc(DefWindowProc);
+			MoveWindow(G->hWnd, G->override_desktop.left + (G->GAME_WINDOW_LEFT - G->game_desktop.left), G->override_desktop.top + (G->GAME_WINDOW_TOP - G->game_desktop.top), G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT, true);
+			
+			if (G->target_display_mode)
+			{
+				WINDOWPLACEMENT placement;
+				placement.length = sizeof(WINDOWPLACEMENT);
+				GetWindowPlacement(G->hWnd, &placement);
+				int X = G->override_desktop.left + (G->GAME_WINDOW_LEFT - G->game_desktop.left);
+				int Y = G->override_desktop.top + (G->GAME_WINDOW_TOP - G->game_desktop.top);
+				placement.ptMaxPosition = POINT{ X, Y };
+				//placement.ptMinPosition = POINT{ X, Y };
+				placement.rcNormalPosition = RECT{ X, Y, X + G->GAME_WINDOW_WIDTH, Y + G->GAME_WINDOW_HEIGHT };
+				SetWindowPlacement(G->hWnd, &placement);
+			}
+		}
 		SetWndProc(fProxyWndProc);
-		if (G->SCREEN_FULLSCREEN == 2)
+		if (G->SCREEN_FULLSCREEN == 2 || (monitors.size() > 1))
 		{
 			InstallWindowPosHooks();
 		}
@@ -462,42 +493,73 @@ static void ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1 *pDesc, DXGI_SWAP_CHAIN_FU
         }
     }
 
-    if (G->SCREEN_UPSCALING > 0 && upscaling)
-    {
-        if (!fOrigWndProc)
-            fOrigWndProc = GetWndProc();
-        GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
-		if (GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
-		{
-			SetWndProc(DefWindowProc);
-			MoveWindow(G->hWnd, 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
-			WINDOWPLACEMENT placement;
-			placement.ptMaxPosition = POINT{ 0, 0 };
-			placement.ptMinPosition = POINT{ 0, 0 };
-			placement.rcNormalPosition = RECT{ 0, 0, G->SCREEN_WIDTH, G->SCREEN_HEIGHT };
-			placement.length = sizeof(WINDOWPLACEMENT);
-			placement.showCmd = SW_SHOWNOACTIVATE;
-			SetWindowPlacement(G->hWnd, &placement);
-			SetWindowRgn(G->hWnd, NULL, TRUE);
-		}
-        SetWndProc(fProxyUpscalingWndProc);
- //       // We install this hook on demand to avoid any possible
- //       // issues with hooking the call when we don't need it:
- //       // Unconfirmed, but possibly related to:
-
- //       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
-
-        InstallWindowPosHooks();
-	}
-	else {
+	if (G->SCREEN_UPSCALING > 0 && upscaling)
+	{
 		if (!fOrigWndProc)
 			fOrigWndProc = GetWndProc();
+		GetWindowRgn(G->hWnd, G->GAME_WINDOW_REGION);
+		if (GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
+		{
+			if (outputOverride && !G->target_display_mode) {
+				G->GAME_WINDOW_LEFT = G->override_desktop.left;
+				G->GAME_WINDOW_TOP = G->override_desktop.top;
+				G->GAME_WINDOW_LEFT_PREV = G->override_desktop.left;
+				G->GAME_WINDOW_TOP_PREV = G->override_desktop.top;
+				MoveWindow(G->hWnd, G->override_desktop.left, G->override_desktop.top, G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT, true);
+			}
+			SetWndProc(DefWindowProc);
+			WINDOWINFO info;
+			real_GetWindowInfo(G->hWnd, &info);
+			MoveWindow(G->hWnd, outputOverride ? G->override_desktop.left : info.rcWindow.left, outputOverride ? G->override_desktop.top : info.rcWindow.top, G->SCREEN_WIDTH, G->SCREEN_HEIGHT, true);
+			SetWindowRgn(G->hWnd, NULL, TRUE);
+			WINDOWPLACEMENT placement;
+			placement.length = sizeof(WINDOWPLACEMENT);
+			GetWindowPlacement(G->hWnd, &placement);
+			int X = outputOverride ? G->override_desktop.left : info.rcWindow.left;
+			int Y = outputOverride ? G->override_desktop.top : info.rcWindow.top;
+			placement.ptMaxPosition = POINT{ X, Y };
+			//placement.ptMinPosition = POINT{ X, Y };
+			placement.rcNormalPosition = RECT{ X, Y, X + G->SCREEN_WIDTH, Y + G->SCREEN_HEIGHT };
+			SetWindowPlacement(G->hWnd, &placement);
+			//G->hWnd = hwnd;
+		}
+		SetWndProc(fProxyUpscalingWndProc);
+		//       // We install this hook on demand to avoid any possible
+		//       // issues with hooking the call when we don't need it:
+		//       // Unconfirmed, but possibly related to:
+		//       // https://forums.geforce.com/default/topic/685657/3d-vision/3dmigoto-now-open-source-/post/4801159/#4801159
+
+		InstallWindowPosHooks();
+	}
+	else
+	{
+		if (!fOrigWndProc)
+			fOrigWndProc = GetWndProc();
+		if (outputOverride && outputGame && outputOverride != outputGame && GetWindowThreadProcessId(G->hWnd, NULL) == GetCurrentThreadId())
+		{
+			if (G->target_display_mode)
+				SetWndProc(DefWindowProc);
+			MoveWindow(G->hWnd, G->override_desktop.left + (G->GAME_WINDOW_LEFT - G->game_desktop.left), G->override_desktop.top + (G->GAME_WINDOW_TOP - G->game_desktop.top), G->GAME_WINDOW_WIDTH, G->GAME_WINDOW_HEIGHT, true);
+
+			if (G->target_display_mode)
+			{
+				WINDOWPLACEMENT placement;
+				placement.length = sizeof(WINDOWPLACEMENT);
+				GetWindowPlacement(G->hWnd, &placement);
+				int X = G->override_desktop.left + (G->GAME_WINDOW_LEFT - G->game_desktop.left);
+				int Y = G->override_desktop.top + (G->GAME_WINDOW_TOP - G->game_desktop.top);
+				placement.ptMaxPosition = POINT{ X, Y };
+				//placement.ptMinPosition = POINT{ X, Y };
+				placement.rcNormalPosition = RECT{ X, Y, X + G->GAME_WINDOW_WIDTH, Y + G->GAME_WINDOW_HEIGHT };
+				SetWindowPlacement(G->hWnd, &placement);
+			}
+		}
 		SetWndProc(fProxyWndProc);
-		if (G->SCREEN_FULLSCREEN == 2)
+		if (G->SCREEN_FULLSCREEN == 2 || (monitors.size() > 1))
 		{
 			InstallWindowPosHooks();
 		}
-	} 
+	}
 
 	if (pDesc)
 	{
@@ -688,6 +750,10 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 		G->GAME_CLIENTRECT_RIGHT = 0;
 		G->GAME_CLIENTRECT_BOTTOM = 0;
 	}
+	G->GAME_WINDOW_LEFT_PREV = G->GAME_WINDOW_LEFT;
+	G->GAME_WINDOW_TOP_PREV = G->GAME_WINDOW_TOP;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	InternalDimensionsSet();
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
@@ -782,6 +848,10 @@ static void override_factory2_swap_chain(
 		G->GAME_CLIENTRECT_RIGHT = 0;
 		G->GAME_CLIENTRECT_BOTTOM = 0;
 	}
+	G->GAME_WINDOW_LEFT_PREV = G->GAME_WINDOW_LEFT;
+	G->GAME_WINDOW_TOP_PREV = G->GAME_WINDOW_TOP;
+	G->GAME_WINDOW_WIDTH_PREV = G->GAME_WINDOW_WIDTH;
+	G->GAME_WINDOW_HEIGHT_PREV = G->GAME_WINDOW_HEIGHT;
 	InternalDimensionsSet();
 	if ((G->mResolutionInfo.width <= 0 || G->mResolutionInfo.height <= 0) || heuristic_could_be_possible_resolution(actualWidth, actualHeight))
 	{
@@ -854,13 +924,17 @@ HackerSwapChain* wrap_swap_chain(
         overrideSwapChainDesc->BufferDesc.Height = actualHeight;
         swap_chain_wrap                          = new HackerSwapChain(pSwapChain, hackerDevice, hackerContext);
         LogInfo("  HackerSwapChain %p created to wrap %p\n", swap_chain_wrap, pSwapChain);
+		if (outputOverride && outputGame && outputOverride != outputGame) {
+			pSwapChain->AddRef();
+			PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)swap_chain_wrap);
+		}
     }
     else  // Upscaling case
     {
         swap_chain_wrap = new HackerUpscalingSwapChain(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height);
         LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", swap_chain_wrap, pSwapChain);
 		pSwapChain->AddRef();
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
+		PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)swap_chain_wrap);
     }
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -909,10 +983,10 @@ HackerSwapChainDirectMode* wrap_swap_chain(
     // wrap the returned swapchain as HackerSwapChainDirectMode.
     swap_chain_wrap = new HackerSwapChainDirectMode(pSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->BufferDesc.Width, overrideSwapChainDesc->BufferDesc.Height, overrideSwapChainDesc, upscaling && G->SCREEN_UPSCALING > 0);
     LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", swap_chain_wrap, pSwapChain);
-	if (upscaling && G->SCREEN_UPSCALING > 0)
+	if ((upscaling && G->SCREEN_UPSCALING > 0) || (outputOverride && outputGame && outputOverride != outputGame))
 	{
 		pSwapChain->AddRef();
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)swap_chain_wrap);
+		PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)swap_chain_wrap);
 	}
 
     // For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -958,6 +1032,11 @@ static void wrap_factory2_swap_chain(
 		overrideSwapChainDesc->Height = actualHeight;
 		hackerSwapChain = new HackerSwapChain(origSwapChain, hackerDevice, hackerContext);
 		LogInfo("  HackerSwapChain %p created to wrap %p\n", hackerSwapChain, origSwapChain);
+		if (outputOverride && outputGame && outputOverride != outputGame)
+		{
+			origSwapChain->AddRef();
+			PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)hackerSwapChain);
+		}
 	}
 	else								// Upscaling case
 	{
@@ -965,7 +1044,7 @@ static void wrap_factory2_swap_chain(
 			origSwapChainDesc, origFullscreenDesc, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height);
 		LogInfo("  HackerUpscalingSwapChain %p created to wrap %p.\n", hackerSwapChain, origSwapChain);
 		origSwapChain->AddRef();
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
+		PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)hackerSwapChain);
 	}
 	
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -1015,10 +1094,10 @@ static void wrap_factory2_swap_chain(
 	hackerSwapChain = new HackerSwapChainDirectMode(origSwapChain, hackerDevice, hackerContext, origSwapChainDesc, origFullscreenDesc, origSwapChainDesc->BufferCount, overrideSwapChainDesc->Width, overrideSwapChainDesc->Height, overrideSwapChainDesc, upscaling && G->SCREEN_UPSCALING > 0);
 	LogInfo("  HackerSwapChainDirectMode %p created to wrap %p\n", hackerSwapChain, origSwapChain);
 	
-	if (upscaling && G->SCREEN_UPSCALING > 0)
+	if (upscaling && G->SCREEN_UPSCALING > 0 || (outputOverride && outputGame && outputOverride != outputGame))
 	{
 		origSwapChain->AddRef();
-		PostMessage(G->hWnd, WM_Geo11Upscaling, 0, (LPARAM)hackerSwapChain);
+		PostMessage(G->hWnd, WM_SwapChainInit, 0, (LPARAM)hackerSwapChain);
 	}
 
 	// For 3DMigoto's crash handler emergency switch to windowed mode function:
@@ -1145,6 +1224,12 @@ HRESULT __stdcall Hooked_CreateSwapChainForHwnd(
 		memcpy(&fullscreenCopy, pFullscreenDesc, sizeof(DXGI_SWAP_CHAIN_FULLSCREEN_DESC));
 
 	memcpy(&origDescCopy, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
+
+	if (hWnd) {
+		OutputTarget(hWnd, nullptr);
+		if (outputOverride && pRestrictToOutput)
+			pRestrictToOutput = outputOverride;
+	}
 
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
@@ -1690,8 +1775,9 @@ HRESULT __stdcall Hooked_CreateSwapChain(
 	bool supportedDX = G->SCREEN_UPSCALING > 0;
 	hackerDevice = sort_out_swap_chain_device_mess(&pDevice, &supportedDX);
 
-	//pDevice->AddRef();
-	//test = pDevice->Release();
+	if (pDesc && pDesc->OutputWindow)
+		OutputTarget(pDesc->OutputWindow, nullptr);
+	
 	ID3D11Device* pDev = nullptr;
 	bool dm = (G->gForceStereo == 2 && !FAILED(pDevice->QueryInterface(IID_ID3D11Device, (void**)&pDev)) && pDev && pDev->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0);//&& pDev->GetFeatureLevel() < 0xc000);
 

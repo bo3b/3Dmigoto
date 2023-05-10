@@ -236,6 +236,45 @@ public:
 		return *this;
 	}
 };
+template<typename T>
+class IniGlobalWrapper
+{
+private:
+	T* iniGlobal;
+public:
+	IniGlobalWrapper() : iniGlobal(nullptr) {};
+	IniGlobalWrapper(T* iniGlobal) : iniGlobal(iniGlobal) {};
+	IniGlobalWrapper& operator=(const float& val)
+	{
+		iniGlobal->set_fval(val);
+		return *this;
+	}
+	operator float()
+	{
+		return *iniGlobal->get_pval();
+	}
+	IniGlobalWrapper& operator++() {
+		iniGlobal->set_fval(*iniGlobal->get_pval() + 1);
+		return *this;
+	}
+	IniGlobalWrapper& operator--() {
+		iniGlobal->set_fval(*iniGlobal->get_pval() - 1);
+		return *this;
+	}
+	// Postfix increment operator (num++)
+	IniGlobalWrapper operator++(int) {
+		IniGlobalWrapper tmp(*this);
+		operator++();
+		return tmp;
+	}
+
+	// Postfix decrement operator (num--)
+	IniGlobalWrapper operator--(int) {
+		IniGlobalWrapper tmp(*this);
+		operator--();
+		return tmp;
+	}
+};
 template<typename P>
 class IniGlobalTypeReadOnly : public IniGlobalType<P> {
 protected:
