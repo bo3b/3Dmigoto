@@ -27,6 +27,9 @@
     <ClInclude Include="RenderToTex.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ListenerEyePair.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="SpatialLabs3D.cpp">

@@ -13,6 +13,8 @@
 #include <cstdint>
 #include <d3d11_1.h>
 
+#include "ListenerEyePair.h"
+
 namespace SpatialLabs3D
 {
 	class SRWeaver
@@ -31,6 +33,7 @@ namespace SpatialLabs3D
 		void Render();
 		void EnableLenses();
 		void DisableLenses();
+		void EyeTrackerPredict(uint64_t latency);
 
 	private:
 		SRWeaver() {};
@@ -41,6 +44,7 @@ namespace SpatialLabs3D
 		SR::SRContext* _context = nullptr;
 		SR::SwitchableLensHint* _lensHint = nullptr;
 		SR::PredictingDX11Weaver* _weaver = nullptr;
+		SR::PredictingEyeTracker* _eyeTracker = nullptr;
 
 		uint32_t _render_width{};
 		uint32_t _render_height{};
@@ -61,3 +65,4 @@ extern "C" __declspec(dllexport) void GetRTV(ID3D11RenderTargetView** render_tar
 extern "C" __declspec(dllexport) void Render();
 extern "C" __declspec(dllexport) void EnableLenses();
 extern "C" __declspec(dllexport) void DisableLenses();
+extern "C" __declspec(dllexport) void EyeTrackerPredict(uint64_t latency);

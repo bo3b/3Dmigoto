@@ -106,9 +106,13 @@
 // The SR SDK is x64 only, but in that case the SpatialLabs3D.dll
 // will be missing, so it's OK to make these common for all builds.
 #include "SpatialLabs3D/DataTypes.h"
+#ifdef SPATIAL_LABS
+#include "SpatialLabs3D/ListenerEyePair.h"
+#endif
 
 #include "OverlayIMGUITruGame.h"
 #include "ThreadPool.h"
+#include "shellscalingapi.h"
 //#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "d3d9.lib")
@@ -624,9 +628,10 @@ DXGI_SWAP_CHAIN_DESC desc1ToDesc(DXGI_SWAP_CHAIN_DESC1 *pDesc, const DXGI_SWAP_C
 
 	return mOrigDesc;
 }
-static fnStartSRWeaver StartSRWeaver = nullptr;
-static fnGetRTV        GetRTV = nullptr;
-static fnRender        Render = nullptr;
+static fnStartSRWeaver		StartSRWeaver = nullptr;
+static fnGetRTV				GetRTV = nullptr;
+static fnRender				Render = nullptr;
+static fnEyeTrackerPredict	EyeTrackerPredict = nullptr;
 
 #ifdef SPATIAL_LABS
 void SetupSL3DFunctions()
@@ -640,8 +645,9 @@ void SetupSL3DFunctions()
 	StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
 	GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
 	Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
+	EyeTrackerPredict = (fnEyeTrackerPredict)(GetProcAddress(sl3D_dll, "EyeTrackerPredict"));
 
-	LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
+	LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p  EyeTrackerPredict: %p\n", StartSRWeaver, GetRTV, Render, EyeTrackerPredict);
 }
 #endif
 // -----------------------------------------------------------------------------
@@ -1328,7 +1334,44 @@ static float auto_hud_depth(HackerDeviceDirectMode* pDevice, float time)
 //	);
 //}
 //int test = 0;
-
+#ifdef SPATIAL_LABS
+class EyeTrackerListener : public ListenerEyePair
+{
+private:
+	CRITICAL_SECTION latestFrameCS;
+	SR_eyePair latestEyePair;
+public:
+	EyeTrackerListener()
+	{
+		InitializeCriticalSection(&latestFrameCS);
+		latestEyePair.frameId = 0;
+	};
+	~EyeTrackerListener()
+	{
+		DeleteCriticalSection(&latestFrameCS);
+	};
+	SR_eyePair GetLatestEyePair()
+	{
+		SR_eyePair eyePair;
+		EnterCriticalSection(&latestFrameCS);
+		eyePair = latestEyePair;
+		LeaveCriticalSection(&latestFrameCS);
+		return eyePair;
+	};
+	//// The accept function can process the eye position data as soon as it becomes available
+	virtual void accept(const SR_eyePair& frame) override {
+		EnterCriticalSection(&latestFrameCS);
+		latestEyePair = frame;
+		LeaveCriticalSection(&latestFrameCS);
+		std::cout
+			<< "Predicted eyepair "
+			<< frame.frameId << " "
+			<< frame.time << " "
+			<< frame.left.x << " " << frame.left.y << " " << frame.left.z << " "
+			<< frame.right.x << " " << frame.right.y << " " << frame.right.z << "\n";
+	}
+};
+#endif
 void HackerSwapChainDirectMode::FrameActions()
 {
     HRESULT hr;
@@ -1545,6 +1588,21 @@ void HackerSwapChainDirectMode::FrameActions()
 						if (draw_overlay)
 							mOverlay->DrawOverlay();
 						G->suppress_overlay = false;
+#ifdef SPATIAL_LABS
+						if (EyeTrackerPredict) {
+							if (!mLatestEyePairDirty)
+							{
+								SR_eyePair latestEyePair = mEyeTrackerListener->GetLatestEyePair();
+								if (mLatestEyePair.frameId == 0)
+									EyeTrackerPredict(80);
+								else if (latestEyePair.frameId != mLatestEyePair.frameId) {
+									EyeTrackerPredict(80);
+									mLatestEyePairDirty = true;
+								}
+								mLatestEyePair = latestEyePair;
+							}
+						}
+#endif
 						//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 						//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
 						//pSpatialLabsRTV->Release();
@@ -1919,6 +1977,9 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 #ifdef SPATIAL_LABS
 	if (G->gDirectMode == Spatial_Labs)
 	{
+		mEyeTrackerListener = G->sl_auto_adjust_sep ? new EyeTrackerListener() : nullptr;
+		mLatestEyePairDirty = false;
+		mLatestEyePair.frameId = 0;
     	// Try to load the SpatialLabs3D.dll.  It's OK if it is missing.
         SetupSL3DFunctions();
 
@@ -1937,6 +1998,9 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
         info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
         info._render_width  = G->SCREEN_WIDTH;
         info._render_height = G->SCREEN_HEIGHT;
+		info._window = G->hWnd;
+		info._eyeTrackingListener = mEyeTrackerListener;
+		
 	    StartSRWeaver(info);
 
 	    LogInfo("SpatialLabs Weaver started successfully.\n");
@@ -2917,11 +2981,64 @@ IDXGISwapChain* HackerSwapChain::GetOrigSwapChain()
 	LogDebug("HackerSwapChain::GetOrigSwapChain returns %p\n", mOrigSwapChain);
 	return mOrigSwapChain;
 }
+#ifdef SPATIAL_LABS
+#define M_PI (atan(1) * 4)
+float adjustedFOV(float interocularDistance) {
+	float avgInterocularDistance = 64; // average interocular distance millimeters
+	float avgFOV = 120.0; // average binocular field of view in degrees
+	float adjustedFOV = 2.0 * atan2(tan(avgFOV / 2.0 * M_PI / 180.0) * (interocularDistance / avgInterocularDistance), 1.0) * 180.0 / (atan(1) * 4);
+	return adjustedFOV;
+}
+float calculateObjectWidth(float distance, float fov_degrees) {
+	float fov_radians = fov_degrees * M_PI / 180.0; // convert FOV from degrees to radians
+	float objectWidth = 2 * distance * tan(fov_radians / 2);
+	return objectWidth;
+}
+float calculateEyeSeparation(const SR_eyePair& eyes, HMONITOR hMonitor)
+{
+	// Distance between the eyes
+	float distance_between_eyes = sqrt(pow(eyes.left.x - eyes.right.x, 2) +
+		pow(eyes.left.y - eyes.right.y, 2) +
+		pow(eyes.left.z - eyes.right.z, 2));
+	if (distance_between_eyes <= 45.0f || distance_between_eyes >= 80.0f)
+		return G->dm_eye_separation;
 
-// -----------------------------------------------------------------------------
+	// Calculate midpoint between the eyes
+	float midpointX = (eyes.left.x + eyes.right.x) / 2.0f;
+	float midpointY = (eyes.left.y + eyes.right.y) / 2.0f;
+	float midpointZ = (eyes.left.z + eyes.right.z) / 2.0f;
 
+	UINT dpiX, dpiY;
+	GetDpiForMonitor(hMonitor, MDT_RAW_DPI, &dpiX, &dpiY);
+	float screen_width_mm = G->SCREEN_WIDTH * 25.4f / dpiX;
+
+	float screen_distance = sqrt(pow(midpointX, 2) + pow(midpointY, 2) + pow(midpointZ, 2));
+	float adjusted_fov = adjustedFOV(distance_between_eyes) / 4.0f;
+	float normalised_width_mm = calculateObjectWidth(screen_distance, adjusted_fov);
+	float scaled_screen_width = (screen_width_mm / normalised_width_mm) * screen_width_mm;
+
+	// Calculate eye separation based on the scaled screen width and distance between the eyes
+	return distance_between_eyes / scaled_screen_width;
+}
+#endif
 void HackerSwapChainDirectMode::UpdateStereoParams()
 {
+#ifdef SPATIAL_LABS
+	if (mLatestEyePairDirty)
+	{
+		IDXGIOutput* pOutput = nullptr;
+		mOrigSwapChain->GetContainingOutput(&pOutput);
+		if (pOutput)
+		{
+			DXGI_OUTPUT_DESC desc;
+			pOutput->GetDesc(&desc);
+			G->dm_eye_separation = calculateEyeSeparation(mLatestEyePair, desc.Monitor);
+			G->dm_final_separation = G->dm_eye_separation * G->dm_actual_separation * 0.01f;
+			pOutput->Release();
+		}
+		mLatestEyePairDirty = false;
+	}
+#endif
 		LogInfo("dm_convergence - %f \n", G->dm_actual_convergence);
 		LogInfo("dm_eye_separation - %f \n", G->dm_eye_separation);
 		LogInfo("dm_final_separation - %f \n", G->dm_final_separation);

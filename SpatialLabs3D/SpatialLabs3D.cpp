@@ -34,7 +34,7 @@
 //#pragma comment(lib, "lib/SimulatedRealityCore.lib")
 //#pragma comment(lib, "lib/SimulatedRealityDisplays.lib")
 //#pragma comment(lib, "third_party/OpenCV/lib/opencv_world343.lib")
-
+// User implementation of the EyePairListener interface
 namespace SpatialLabs3D
 {
 	void SRWeaver::Start(WeavingInfo& info)
@@ -49,6 +49,12 @@ namespace SpatialLabs3D
 		{
 			_context = new SR::SRContext();
 			_lensHint = SR::SwitchableLensHint::create(*_context);
+			if (info._eyeTrackingListener)
+			{
+				// Construct EyeTracker to listen to
+				_eyeTracker = SR::PredictingEyeTracker::create(*_context);
+				info._eyeTrackingListener->stream.set(_eyeTracker->openEyePairStream(info._eyeTrackingListener));
+			}
 			_context->initialize();
 		}
 
@@ -58,7 +64,7 @@ namespace SpatialLabs3D
 		// Make a RTV that supports FULL SBS images!
 		_render_width = info._render_width;
 		_render_height = info._render_height;
-		_weaver = new SR::PredictingDX11Weaver(*_context, info._device, info._deviceContext, info._render_width * 2, info._render_height);
+		_weaver = new SR::PredictingDX11Weaver(*_context, info._device, info._deviceContext, info._render_width * 2, info._render_height, info._window);
 		//*A low latency app would have 1 framebuffer latency, so 16666 microseconds(the generated frame will be presented at next v - sync)
 		_weaver->setLatency(16666);
 		_context->initialize();
@@ -107,6 +113,13 @@ namespace SpatialLabs3D
 			_lens_enabled = false;
 		}
 	}
+	void SRWeaver::EyeTrackerPredict(uint64_t latency)
+	{
+		if (_eyeTracker)
+		{
+			_eyeTracker->predict(latency);
+		}
+	}
 } // namespace SpatialLabs3D
 
 //-------------------------------------------------------------------------
@@ -141,6 +154,11 @@ void EnableLenses()
 void DisableLenses()
 {
     SpatialLabs3D::SRWeaver::Instance().DisableLenses();
+}
+
+void EyeTrackerPredict(uint64_t latency)
+{
+	SpatialLabs3D::SRWeaver::Instance().EyeTrackerPredict(latency);
 }
 
 #endif

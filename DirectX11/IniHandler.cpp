@@ -5264,6 +5264,7 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->wndproc_bypass_ini_keys = GetIniBool(L"Device", L"wndproc_bypass_ini_keys", true, NULL);
 	// [Stereo]
 	LogInfo("[Stereo]\n");
+	G->sl_auto_adjust_sep = GetIniBool(L"Stereo", L"sl_auto_adjust_sep", false, NULL);
 	bool automaticMode = GetIniBool(L"Stereo", L"automatic_mode", false, NULL);				// in NVapi dll
 	G->gCreateStereoProfile = GetIniBool(L"Stereo", L"create_profile", false, NULL);
 	G->gSurfaceCreateMode = (SurfaceStereoMode)GetIniInt(L"Stereo", L"surface_createmode", -1, NULL);

@@ -6,7 +6,9 @@
 #include "Overlay.h"
 
 #include <dxgi1_6.h>
-
+#ifdef SPATIAL_LABS
+#include "sr/sense/eyetracker/eyepair.h"
+#endif
 // Forward references required because of circular references from the
 // other 'Hacker' objects.
 class HackerDeviceDirectMode;
@@ -406,7 +408,9 @@ public:
 
 	void adjustSwapChainWindow() override;
 };
-
+#ifdef SPATIAL_LABS
+class EyeTrackerListener;
+#endif
 class HackerSwapChainDirectMode : public HackerUpscalingSwapChain
 {
 protected:
@@ -418,6 +422,11 @@ protected:
 	int mUpscaling;
 	//HRESULT Present(UINT Flags, const std::function<HRESULT()>& present);
 private:
+#ifdef SPATIAL_LABS
+	EyeTrackerListener *mEyeTrackerListener;
+	SR_eyePair mLatestEyePair;
+	bool mLatestEyePairDirty;
+#endif
 	bool mOrigUAV;
 	bool mOrigSRV;
 	bool mUAV;

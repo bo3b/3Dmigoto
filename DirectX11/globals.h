@@ -797,6 +797,8 @@ public:
 	
 	float popout_override;
 	
+	bool sl_auto_adjust_sep;
+
 	bool dm_stereo_enabled;
 	float dm_convergence;
 	float dm_separation;
@@ -1236,6 +1238,7 @@ public:
 			, override_desktop(RECT{0, 0, 0, 0})
 			, game_desktop(RECT{ 0, 0, 0, 0 })
 			, target_display_mode(1)
+			, sl_auto_adjust_sep(false)
 	{
 		int i;
 
