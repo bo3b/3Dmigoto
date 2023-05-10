@@ -198,10 +198,17 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 		else if (state->mHackerContext->mCurrentIniParams.size() > 0)
 		{
 			std::vector<iniParamUpdate> updateData;
-			std::unordered_map<UINT, iniParamUpdate*> pixels;
 			for (auto it : state->mHackerContext->mCurrentIniParams) {
-				auto _it = pixels.find((UINT)it.first.param);
-				if (_it == pixels.end()) {
+				iniParamUpdate* pExisting = nullptr;
+				for (int x = 0; x < updateData.size(); x++)
+				{
+					if (updateData[x].pixel == (UINT)it.first.param)
+					{
+						pExisting = &updateData[x];
+						break;
+					}
+				}
+				if (!pExisting) {
 					if (it.first.component == &DirectX::XMFLOAT4::x)
 						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 1, 0, 0, 0, it.second, 0.0f, 0.0f, 0.0f });
 					else if (it.first.component == &DirectX::XMFLOAT4::y)
@@ -210,24 +217,23 @@ static void _CommandListFlushState(CommandListState<HackerDeviceDirectMode, Hack
 						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 0, 0, 1, 0, 0.0f, 0.0f, it.second, 0.0f });
 					else if (it.first.component == &DirectX::XMFLOAT4::w)
 						updateData.emplace_back(iniParamUpdate{ (UINT)it.first.param, 0, 0, 0, 1, 0.0f, 0.0f, 0.0f, it.second });
-					pixels[(UINT)it.first.param] = &updateData[updateData.size() - 1];
 				}
 				else {
 					if (it.first.component == &DirectX::XMFLOAT4::x) {
-						_it->second->componentMask[0] = 1;
-						_it->second->values[0] = it.second;
+						pExisting->componentMask[0] = 1;
+						pExisting->values[0] = it.second;
 					}
 					else if (it.first.component == &DirectX::XMFLOAT4::y) {
-						_it->second->componentMask[1] = 1;
-						_it->second->values[1] = it.second;
+						pExisting->componentMask[1] = 1;
+						pExisting->values[1] = it.second;
 					}
 					else if (it.first.component == &DirectX::XMFLOAT4::z) {
-						_it->second->componentMask[2] = 1;
-						_it->second->values[2] = it.second;
+						pExisting->componentMask[2] = 1;
+						pExisting->values[2] = it.second;
 					}
 					else if (it.first.component == &DirectX::XMFLOAT4::w) {
-						_it->second->componentMask[3] = 1;
-						_it->second->values[3] = it.second;
+						pExisting->componentMask[3] = 1;
+						pExisting->values[3] = it.second;
 					}
 				}
 			}
