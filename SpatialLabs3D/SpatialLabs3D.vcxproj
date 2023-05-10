@@ -90,7 +90,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.25.2\lib;$(SolutionDir)SR-SDK-1.25.2\third_party\OpenCV\lib</AdditionalLibraryDirectories>
       <AdditionalDependencies>SimulatedRealityDisplays.lib;SimulatedRealityCore.lib;SimulatedRealityDirectX.lib;opencv_world343.lib;SimulatedRealityFaceTrackers.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -113,7 +113,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.25.2\lib;$(SolutionDir)SR-SDK-1.25.2\third_party\OpenCV\lib</AdditionalLibraryDirectories>
       <AdditionalDependencies>SimulatedRealityDisplays.lib;SimulatedRealityCore.lib;SimulatedRealityDirectX.lib;opencv_world343.lib;SimulatedRealityFaceTrackers.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -137,7 +137,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.19\lib;$(SolutionDir)SR-SDK-1.19\third_party\OpenCV\lib</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)SR-SDK-1.25.2\lib;$(SolutionDir)SR-SDK-1.25.2\third_party\OpenCV\lib</AdditionalLibraryDirectories>
       <AdditionalDependencies>SimulatedRealityDisplays.lib;SimulatedRealityCore.lib;SimulatedRealityDirectX.lib;opencv_world343.lib;SimulatedRealityFaceTrackers.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
