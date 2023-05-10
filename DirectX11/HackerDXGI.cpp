@@ -1589,7 +1589,7 @@ void HackerSwapChainDirectMode::FrameActions()
 							mOverlay->DrawOverlay();
 						G->suppress_overlay = false;
 #ifdef SPATIAL_LABS
-						if (EyeTrackerPredict) {
+						if (EyeTrackerPredict && mEyeTrackerListener) {
 							if (!mLatestEyePairDirty)
 							{
 								SR_eyePair latestEyePair = mEyeTrackerListener->GetLatestEyePair();
