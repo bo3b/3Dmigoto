@@ -6,6 +6,9 @@
 #include "Overlay.h"
 
 #include <dxgi1_6.h>
+#ifndef _WIN64
+#undef SPATIAL_LABS
+#endif
 #ifdef SPATIAL_LABS
 #include "sr/sense/eyetracker/eyepair.h"
 #endif
