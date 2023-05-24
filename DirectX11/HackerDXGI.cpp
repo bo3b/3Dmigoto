@@ -2460,7 +2460,10 @@ STDMETHODIMP HackerSwapChainDirectMode::Present(THIS_
             SyncInterval = G->SYNC_INTERVAL;
         if (G->PRESENT_FLAGS != -1)
             Flags = G->PRESENT_FLAGS;
+
+        get_tls()->hooking_quirk_protection = true; // Present may call D3D11CreateDevice, which we may have hooked
         hr = mOrigSwapChain->Present(SyncInterval, Flags);
+        get_tls()->hooking_quirk_protection = false;
     }
     //get_tls()->upscaling_hooks_armed = true;
 	if (!(Flags & DXGI_PRESENT_TEST)) {
@@ -2803,7 +2806,9 @@ HRESULT __stdcall HackerSwapChainDirectMode::Present1(UINT SyncInterval, UINT Pr
         if (G->PRESENT_FLAGS != -1)
             PresentFlags = G->PRESENT_FLAGS;
 
-      hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
+        get_tls()->hooking_quirk_protection = true; // Present may call D3D11CreateDevice, which we may have hooked
+        hr = mOrigSwapChain->Present1(SyncInterval, PresentFlags, pPresentParameters);
+        get_tls()->hooking_quirk_protection = false;
     }
     //get_tls()->upscaling_hooks_armed = true;
 	if (!(PresentFlags & DXGI_PRESENT_TEST)) {
