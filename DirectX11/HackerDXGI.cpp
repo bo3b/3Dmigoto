@@ -639,8 +639,18 @@ void SetupSL3DFunctions()
 	HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
 	if (sl3D_dll == NULL)
 	{
-		LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
-		return;
+		// Try loading SpatialLabs3D from the same directory as our DLL, for injection cases
+		wchar_t sl3d_path[MAX_PATH];
+		if (GetModuleFileName(migoto_handle, sl3d_path, MAX_PATH)) {
+			wcsrchr(sl3d_path, L'\\')[1] = '\0';
+			wcscat(sl3d_path, L"SpatialLabs3D.dll");
+			sl3D_dll = LoadLibrary(sl3d_path);
+		}
+		if (sl3D_dll == NULL)
+		{
+			LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
+			return;
+		}
 	}
 	StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
 	GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));

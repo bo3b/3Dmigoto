@@ -99,7 +99,6 @@ static bool InitializeDLL()
 #define NVAPI_DLL L"nvapi.dll"
 #endif
 
-	// Load our nvapi wrapper from the same directory as our DLL, for injection cases
 	wchar_t nvapi_path[MAX_PATH];
 	if (G->BASE_PATH_OVERRIDE[0] != 0)
 	{
@@ -108,6 +107,7 @@ static bool InitializeDLL()
 		LoadLibrary(nvapi_path);
 	}
 	else {
+		// Load our nvapi wrapper from the same directory as our DLL, for injection cases
 		if (GetModuleFileName(migoto_handle, nvapi_path, MAX_PATH)) {
 			wcsrchr(nvapi_path, L'\\')[1] = '\0';
 			wcscat(nvapi_path, NVAPI_DLL);
