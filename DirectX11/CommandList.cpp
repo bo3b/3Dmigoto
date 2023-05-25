@@ -4620,10 +4620,10 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		return G->dm_prev_convergence;
 	case ParamOverrideType::EYE_SEPARATION:
 		return G->dm_eye_separation;
-	case ParamOverrideType::STEREO_ACTIVE:
+	case ParamOverrideType::STEREO_ACTIVE: // Active means stereo is currently enabled right now
 		return (float)G->dm_stereo_enabled;
-	case ParamOverrideType::STEREO_AVAILABLE:
-		return (float)G->dm_stereo_enabled;
+	case ParamOverrideType::STEREO_AVAILABLE: // Available means stereo *could* be enabled this session, and must be statically evaluatable
+		return (float)(G->gForceStereo == 2);
 	case ParamOverrideType::SLI:
 		return sli_enabled(device);
 	case ParamOverrideType::HUNTING:
@@ -4958,13 +4958,19 @@ bool CommandListOperand::static_evaluate(float *ret, HackerDeviceDirectMode *dev
 	//case ParamOverrideType::HUD_DEPTH_MAX_OFFSET_IN:
 	//case ParamOverrideType::HUD_DEPTH:
 	case ParamOverrideType::STEREO_ACTIVE:
-		if (!G->dm_stereo_enabled) {
+		// Active means stereo is currently enabled right now, and can only be
+		// statically evaluated if stereo is unavailable and therefore cannot
+		// change during the session.
+		if (G->gForceStereo != 2) {
 			*ret = 0.0;
 			return true;
 		}
 		break;
 	case ParamOverrideType::STEREO_AVAILABLE:
-		*ret = (float)G->dm_stereo_enabled;
+		// Available means stereo *could* be enabled this session, and must be
+		// statically evaluatable as it can be used as a condition for
+		// including ini files.
+		*ret = (float)(G->gForceStereo == 2);
 		return true;
 	case ParamOverrideType::SLI:
 		if (device) {
@@ -8051,7 +8057,11 @@ bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 		return true;
 	}
 
-	is_static = expression.static_evaluate<HackerDevice>(&static_val);
+	if (G->gForceStereo == 2)
+		is_static = expression.static_evaluate<HackerDeviceDirectMode>(&static_val);
+	else
+		is_static = expression.static_evaluate<HackerDevice>(&static_val);
+
 	if (is_static) {
 		if (static_val) {
 			false_commands_pre->clear();

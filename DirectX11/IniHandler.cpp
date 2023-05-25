@@ -471,7 +471,12 @@ bool check_include_condition(wstring *val, const wstring *ini_namespace)
 		return false;
 	}
 
-	if (!condition.static_evaluate<HackerDevice>(&ret, NULL)) {
+	bool evaluated = false;
+	if (G->gForceStereo == 2)
+		evaluated = condition.static_evaluate<HackerDeviceDirectMode>(&ret, NULL);
+	else
+		evaluated = condition.static_evaluate<HackerDevice>(&ret, NULL);
+	if (!evaluated) {
 		IniWarning("WARNING: Include condition could not be statically evaluated: %S\n", val->c_str());
 		return false;
 	}
@@ -4817,9 +4822,29 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	// ini_sections data structure:
 	GetUserConfigPath(migoto_path);
 
+	// We must know force_stereo before parsing any included ini files, as it
+	// will determine which function we call to statically evaluate any
+	// preamble conditions in included ini files, and how to statically
+	// evaluate stereo_available and stereo_active used in such conditions.
+	//
+	// However, I'm concerned that simply moving this here might break fixes
+	// that try to *set* this in an included file, so to be on the safe side
+	// leave the original place we set this intact as well a few lines down so
+	// that it can still be set by an included ini file... Just know that we
+	// can't both set it in an included file and depend on it for an include
+	// condition in another file... Fixing that will require reworking the ini
+	// handler a little to defer the decision as to whether to include a given
+	// ini file until after all the non-conditional ini files have been parsed
+	// (and let's not even consider the possibility that someone might try to
+	// set it the same ini file that uses it as a condition - anyone who tries
+	// that can keep both pieces)
+	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL, false, false);
+
 	// [Include]
 	ParseIncludedIniFiles(L"", migoto_path);
 
+	// As noted above, setting gForceStereo a 2nd time here just in case an
+	// included file set it.
 	G->gForceStereo = GetIniInt(L"Device", L"force_stereo", 0, NULL, false, false);
 	if (G->gForceStereo == 2)
 	{
