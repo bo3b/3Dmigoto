@@ -497,6 +497,7 @@ struct Globals
 {
 public:
 	bool gInitialized;
+	bool bIntendedTargetExe;
 	bool gReloadConfigPending;
 	bool gWipeUserConfig;
 	bool gLogInput;
@@ -1111,6 +1112,7 @@ public:
 		enable_create_device(0),
 		enable_platform_update(0),
 		gInitialized(false),
+		bIntendedTargetExe(false),
 		gReloadConfigPending(false),
 		gWipeUserConfig(false),
 		user_config_dirty(0),
