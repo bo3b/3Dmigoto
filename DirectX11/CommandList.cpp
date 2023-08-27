@@ -4457,6 +4457,8 @@ float CommandListOperand::evaluate(CommandListState<HackerDevice, HackerContext>
 		return (float)G->hunting;
 	case ParamOverrideType::FRAME_ANALYSIS:
 		return G->analyse_frame;
+	case ParamOverrideType::EFFECTIVE_DPI:
+		return get_effective_dpi();
 		// XXX: If updating this list, be sure to also update
 	// XXX: operand_allowed_in_context()
 	}
@@ -4647,6 +4649,8 @@ float CommandListOperand::evaluate(CommandListState<HackerDeviceDirectMode, Hack
 		return (float)G->hunting;
 	case ParamOverrideType::FRAME_ANALYSIS:
 		return G->analyse_frame;
+	case ParamOverrideType::EFFECTIVE_DPI:
+		return get_effective_dpi();
 	case ParamOverrideType::DEPTH_BUFFER_FUNC:
 		return device->depth_buffer != nullptr ? (float)device->depth_buffer->depth_func() : (float)D3D11_COMPARISON_FUNC::D3D11_COMPARISON_LESS;
 	case ParamOverrideType::NEAREST_W:
@@ -5859,6 +5863,7 @@ static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope*
 	case ParamOverrideType::STEREO_AVAILABLE:
 	case ParamOverrideType::SLI:
 	case ParamOverrideType::HUNTING:
+	case ParamOverrideType::EFFECTIVE_DPI:
 	case ParamOverrideType::DEPTH_BUFFER_FUNC:
 	case ParamOverrideType::NEAREST_W:
 	case ParamOverrideType::NEAREST_W_ENABLED:

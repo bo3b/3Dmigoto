@@ -1460,6 +1460,7 @@ enum class ParamOverrideType {
 	SLI,
 	HUNTING,
 	FRAME_ANALYSIS,
+	EFFECTIVE_DPI, // For calculating UI scaling factor on 4K+. Note not the same thing as raw DPI.
 	//dm specific stuff
 	DEPTH_BUFFER_FUNC,
 	NEAREST_W,
@@ -1545,6 +1546,7 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{L"sli", ParamOverrideType::SLI},
 	{L"hunting", ParamOverrideType::HUNTING},
 	{L"frame_analysis", ParamOverrideType::FRAME_ANALYSIS},
+	{L"effective_dpi", ParamOverrideType::EFFECTIVE_DPI},
 	{L"depth_buffer_func", ParamOverrideType::DEPTH_BUFFER_FUNC},
 	{L"nearest_w", ParamOverrideType::NEAREST_W},
 	{L"autoconvergence_enabled", ParamOverrideType::AUTOCONVERGENCE_ENABLED},
