@@ -138,6 +138,12 @@ static bool InitializeDLL()
 		return false;
 	}
 
+	G->bIntendedTargetExe = verify_intended_target_late();
+	if (!G->bIntendedTargetExe) {
+		LogInfo("Executable does not match [Loader]Target setting, disabling core functionality\n");
+		return false;
+	}
+
 	// Preload OUR nvapi before we call init because we need some of our calls.
 #if(_WIN64)
 #define NVAPI_DLL L"nvapi64.dll"
