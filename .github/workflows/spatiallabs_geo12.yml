@@ -1,4 +1,4 @@
-# This Action will invoke an already built Publish.bat cmd script that is in the root
+# This Action will invoke an already built Publish64.bat cmd script that is in the root
 # of the project. This script will setup and do an MSBuild for both x32/Release and
 # x64/Release builds, and package them using 7zip.
 # The version number of the project in the .rc file is updated automatically upon 
@@ -47,9 +47,9 @@ jobs:
 
     - name: Zip Release
       shell: cmd
-      run: call .\Publish.bat SPATIAL_LABS
+      run: call .\Publish64.bat SPATIAL_LABS
 
-# In order to pass the version number from the Publish.bat script back here to Actions,
+# In order to pass the version number from the Publish64.bat script back here to Actions,
 # we need to fetch it using powershell commands. Normal echo and cat don't work here.
 # It's also worth noting that the env.GITHUB_ENV is only read at the start of a Step,
 # so the variable will be wrong until the next step.
