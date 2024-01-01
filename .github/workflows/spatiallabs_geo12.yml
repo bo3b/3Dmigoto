@@ -6,7 +6,7 @@
 
 # 7zip, Git, and VS are preinstalled on regular windows build servers here.
 
-name: Spatial Labs Build 
+name: Spatial Labs Geo-12 Build 
 
 on: 
   # manual build
