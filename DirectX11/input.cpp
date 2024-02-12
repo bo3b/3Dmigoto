@@ -381,7 +381,7 @@ XInputButton::XInputButton(const wchar_t *keyName) :
 	invert(false)
 {
 	int i, threshold = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
-	BYTE *trigger;
+	::byte *trigger;
 
 	if (!_wcsnicmp(keyName, L"no_", 3)) {
 		invert = true;
@@ -1254,7 +1254,7 @@ bool VKInputButtonDynamic::CheckState()
 bool XInputButtonDynamic::CheckState()
 {
 	int i, threshold = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
-	BYTE* trigger;
+	::byte* trigger;
 
 	if (*mKeyPtr == mKey)
 		goto check_state;

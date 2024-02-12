@@ -888,7 +888,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 //
 //		//if (asmTextBytes.size() > 0)
 //		//{
-//		//	vector<byte> byteCode(BytecodeLength);
+//		//	vector<::byte> byteCode(BytecodeLength);
 //		//	memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
 //
 //		//	// Re-assemble the ASM text back to binary
@@ -959,7 +959,7 @@ HRESULT HackerDeviceDirectModeProxy::CreateHackerComputeShader(const void* pShad
 //			CloseHandle(f);
 //			LogInfo("    Asm source code loaded. Size = %d\n", srcDataSize);
 //
-//			vector<byte> byteCode(BytecodeLength);
+//			vector<::byte> byteCode(BytecodeLength);
 //			memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
 //
 //			// Re-assemble the ASM text back to binary

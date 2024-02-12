@@ -1651,7 +1651,7 @@ bool handleMoveBetweenMonitors(UINT umessage, WPARAM wParam)
 	return true;
 }
 std::unordered_map<int, std::unordered_set<int>> key_bypass;
-static std::vector<BYTE> lpb;
+static std::vector<::byte> lpb;
 static UINT lpbSize = 0;
 OverlayDMIMGUITruGame* wndProcOverlay = nullptr;
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -1666,7 +1666,7 @@ LRESULT CALLBACK fProxyWndProc(HWND hwnd, UINT umessage, WPARAM wparam, LPARAM l
 		{
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 			if (lpb.size() < lpbSize)
-				lpb = std::vector<BYTE>(lpbSize, 0);
+				lpb = std::vector<::byte>(lpbSize, 0);
 		}
 
 		boost::asio::thread_pool* pool = get_save_config_pool();
@@ -2078,7 +2078,7 @@ LRESULT CALLBACK fProxyUpscalingWndProc(HWND hwnd, UINT umessage, WPARAM wparam,
 		{
 			GetRawInputData((HRAWINPUT)lparam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 			if (lpb.size() < lpbSize)
-				lpb = std::vector<BYTE>(lpbSize, 0);
+				lpb = std::vector<::byte>(lpbSize, 0);
 		}
 		boost::asio::thread_pool* pool = get_save_config_pool();
 		bool monitorOverride = (outputOverride && outputGame && outputOverride != outputGame);
@@ -3062,7 +3062,7 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			lpb = std::vector<::byte>(lpbSize, 0);
 		
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -3122,7 +3122,7 @@ static BOOL WINAPI Hooked_PeekMessageA(_Out_ LPMSG lpMsg,
 	{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			lpb = std::vector<::byte>(lpbSize, 0);
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -3152,7 +3152,7 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			lpb = std::vector<::byte>(lpbSize, 0);
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)
@@ -3212,7 +3212,7 @@ static BOOL WINAPI Hooked_PeekMessageW(_Out_ LPMSG lpMsg,
 	{
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, nullptr, &lpbSize, sizeof(RAWINPUTHEADER));
 		if (lpb.size() < lpbSize)
-			lpb = std::vector<BYTE>(lpbSize, 0);
+			lpb = std::vector<::byte>(lpbSize, 0);
 
 		GetRawInputData((HRAWINPUT)lpMsg->lParam, RID_INPUT, lpb.data(), &lpbSize, sizeof(RAWINPUTHEADER));
 		if (((RAWINPUT*)lpb.data())->header.dwType == RIM_TYPEKEYBOARD)

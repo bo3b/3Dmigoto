@@ -95,8 +95,8 @@ public:
 	void ReleaseResources();
 	ULONG AddRefGeo11();
 	ULONG ReleaseGeo11();
-	virtual bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
+	virtual bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
+	bool PostShaderRegexDMPatching(bool all_dm, vector<::byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
 	virtual bool CopyToFixes(bool* pSuccess, string* pErrText, bool asm_enabled, std::wstring *pTagline);
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, std::wstring* pTagline, const wchar_t *suffix);
 	bool CopyToFixesFullname(bool *pSuccess, string *pErrText, bool asm_enabled, ID3DBlob *pBytecode, wchar_t *fullname);
@@ -141,8 +141,8 @@ public:
 	
 	HackerRasterizerShader(HackerDevice* pHackerDevice, ID3D11DeviceChild* pShader, ID3D11DeviceChild* pNonFixedShader, UINT64 hash, std::wstring shaderType, bool shaderFix, bool shaderFixHlsl, ShaderOverride* pShaderOverride, std::wstring* pinfoText, bool scissorRectShaderPermitted, ID3DBlob* pAutoScissorBytecode, int vPosReg, int vPosIndex, UINT maxReg, bool containsRTArrayIndex, std::vector<output_param>* pOutputSignature, std::size_t* pAutoScissorOutput_signature_hash, std::vector<UINT>* pBoundTextures = nullptr, std::vector<UINT>* pBoundTexturesOrig = nullptr, std::vector<std::pair<UINT, UAVAccess>>* pUAVs = nullptr, std::vector<std::pair<UINT, UAVAccess>>* pUAVsOrig = nullptr, bool contains2DUAV = false);
 
-	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+	bool PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
 	//virtual void DeferredSetRealShader(HackerContext* pContext) = 0;
 	//virtual void DeferredSetAutoScissorShader(HackerContext* pContext) = 0;
 	//virtual void SetPerContextBuffer(HackerContextDirectMode* pContext) = 0;
@@ -280,11 +280,11 @@ public:
 		/* [annotation] */
 		_In_opt_  const IUnknown *pData) override;
 
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
+	bool PostShaderRegexDMPatching(bool all_dm, vector<::byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize);
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::unordered_map<std::string, buffer_info> *pMatrices, ID3D11VertexShader *pHudShader = nullptr, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);// , ID3D11VertexShader *p_VS_DMPatched = nullptr);
 	//HackerVertexShader(HackerDevice *pHackerDevice, ID3D11VertexShader *pVertexShader, ID3D11VertexShader *pNonFixedShader, UINT64 hash, bool shaderFix, std::map<UINT, UINT> *pBoundTextures = nullptr, std::size_t *pOutput_signature = nullptr, std::array<ID3D11GeometryShader*, 9> *dm_geometry_shaders = nullptr);// , ID3D11VertexShader *p_VS_DMPatched = nullptr);
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, std::wstring* pTagline) override;
-	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
 
 
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
@@ -680,8 +680,8 @@ public:
 		_In_opt_  const IUnknown *pData) override;
 
 	bool CopyToFixes(bool *pSuccess, string *pErrText, bool asm_enabled, std::wstring* pTagline) override;
-	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+	bool PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
 
 	void BindStereoResourcesForShaderFix(ID3D11DeviceContext*pContext);
 	void BindBuffers(HackerContextDirectMode* pContext, DrawCallInfoDM* call_info);
@@ -768,8 +768,8 @@ public:
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDevice* pDevice) override;
 	ShaderRegexCache ShaderReplacementRegExAsync(HackerDeviceDirectMode* pDevice) override;
 
-	bool PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
-	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
+	bool PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize);
+	bool CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize) override;
 
 	bool RevertShader(HackerDevice* pDevice) override;
 	bool RevertShader(HackerDeviceDirectMode* pDevice) override;

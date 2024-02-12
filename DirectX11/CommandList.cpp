@@ -2348,7 +2348,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	FILETIME* pTimestamp = nullptr;
 	bool* patch = nullptr;
 	std::wstring* file = nullptr;
-	std::experimental::filesystem::path _namespace_path, _filename;
+	std::filesystem::path _namespace_path, _filename;
 
 	LogInfo("  %cs=%S\n", type, filename);
 
@@ -2787,7 +2787,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	}
 	if (asm_override)
 	{
-		vector<byte> output_bytecode;
+		vector<::byte> output_bytecode;
 		try {
 			vector<AssemblerParseError> parse_errors;
 			hr = AssembleFluganWithSignatureParsing(&srcData, &output_bytecode, &parse_errors);
@@ -9123,7 +9123,7 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 	if (bind_flags & D3D11_BIND_CONSTANT_BUFFER) {
 		// Constant buffers have additional limitations. The size must
 		// be a multiple of 16, so round up if necessary, and it cannot
-		// be larger than 4096 x 4 component x 4 byte constants.
+		// be larger than 4096 x 4 component x 4 ::byte constants.
 		dst_size = (new_desc.ByteWidth + 15) & ~0xf;
 		dst_size = min(dst_size, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16);
 

@@ -18,6 +18,8 @@
 #include "crc32c.h"
 #include "util_min.h"
 
+#include <typeinfo>
+
 #include "D3D_Shaders\stdafx.h"
 
 #if MIGOTO_DX == 11
@@ -1279,8 +1281,8 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 		int hexdump = 0, bool d3dcompiler_46_compat = true)
 {
 	string comments;
-	vector<byte> byteCode(BytecodeLength);
-	vector<byte> disassembly;
+	vector<::byte> byteCode(BytecodeLength);
+	vector<::byte> disassembly;
 	HRESULT r;
 
 	comments = "//   using 3Dmigoto v" + string(VER_FILE_VERSION_STR) + " on " + LogTime() + "//\n";

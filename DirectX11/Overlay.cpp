@@ -19,7 +19,7 @@
 #include "HackerShader.h"
 
 #include "D3DFont.h"
-#include <gdiplus.h>
+//#include <gdiplus.h>
 #include "FPSMonitor.h"
 #include "HackerTexture2D.h"
 #include "HackerDXGI.h"

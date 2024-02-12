@@ -10553,7 +10553,7 @@ bool PatchD3D11SignatureAutoScissor(ShaderByteCode * pShaderBytecodeOutAutoSciss
 			if (minPrec)
 				to_insert.push_back(0);
 
-			std::vector<byte> name(param->SemanticName.begin(), param->SemanticName.end());
+			std::vector<::byte> name(param->SemanticName.begin(), param->SemanticName.end());
 			LogDebug("name - %s, size - %i \n", param->SemanticName, name.size());
 			std::vector<uint32_t> nameTokens;
 			int y = floor((float)name.size() / 4.0f) * 4.0f;
@@ -14738,7 +14738,7 @@ void ParseOutputSignature(ShaderByteCode * pShaderBytecode, int64_t shaderChunkH
 	//uint32_t insertPosi = pui32 - pShaderBytecode->data();
 	uint32_t firstOffset = prevNumElements > 0 ? *pui32 : 8;
 
-	std::vector<byte> nameByteVec;
+	std::vector<::byte> nameByteVec;
 	uint32_t* pStartOfNames = pShaderBytecode->data() + shaderChunkHeaderSizei + (firstOffset / 4) + 1;
 	for (uint32_t i = 0; i < ((prev_chuncksize - firstOffset) / 4); i++)
 	{
@@ -14826,7 +14826,7 @@ void ParseOutputSignature(ShaderByteCode * pShaderBytecode, int64_t shaderChunkH
 			std::string semanticName;
 			for (uint32_t i = 0; i < nameByteVec.size(); i++)
 			{
-				byte c = nameByteVec[(*pui32 - start_offset) + i];
+				::byte c = nameByteVec[(*pui32 - start_offset) + i];
 				if (c == 0)
 					break;
 				semanticName.push_back(c);
@@ -14957,7 +14957,7 @@ void ParseResourceDefinition(ShaderByteCode * pShaderBytecode, int64_t shaderChu
 						//floating point, 4x4
 						//uint32_t* var_name = (pShaderBytecode->data() + shaderChunkHeaderSizei + 1 + (var_name_offset / 4));
 						std::string matrixName;
-						//std::vector<byte> nameByteVec;
+						//std::vector<::byte> nameByteVec;
 						uint32_t n = 0;
 						uint32_t remainder = (((float)var_name_offset / 4.0f) - (var_name_offset / 4)) * 4;
 						while (true)

@@ -878,7 +878,7 @@ ID3D11Shader * HackerContext::ShaderReplacementRegEx(HackerShader * shader)
 	bool patch_regex = false;
 	HRESULT hr;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 

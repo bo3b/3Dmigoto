@@ -364,7 +364,7 @@ class CSurfaceQueue : public ISurfaceQueue
         struct SharedSurfaceQueueEntry
         {
             SharedSurfaceObject*    surface;
-            BYTE*                   pMetaData;
+            ::byte*                   pMetaData;
             UINT                    bMetaDataSize;
             IUnknown*               pStagingResource;
 

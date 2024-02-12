@@ -1200,11 +1200,11 @@ struct ShaderRegexCacheHeader {
 	uint32_t num_matches;
 };
 
-ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<byte> *bytecode, std::wstring *tagline, bool* pReLinkOverride, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache)
+ShaderRegexCache load_shader_regex_cache(HackerShader *pShader, const wchar_t *shader_type, vector<::byte> *bytecode, std::wstring *tagline, bool* pReLinkOverride, wchar_t *shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
 	return load_shader_regex_cache(pShader->mHash, &pShader->mShaderOverride, shader_type, bytecode, tagline, pReLinkOverride, shader_cache_path, pShaderCache);
 }
-static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t* shader_type, vector<byte>* bytecode, std::wstring* tagline, bool* pReLinkOverride, Geo11GPShaderCaches* pShaderCache)
+static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride** ppShaderOverride, const wchar_t* shader_type, vector<::byte>* bytecode, std::wstring* tagline, bool* pReLinkOverride, Geo11GPShaderCaches* pShaderCache)
 {
 	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
 	ShaderRegexCacheHeader* header;
@@ -1309,7 +1309,7 @@ static ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverrid
 out:
 	return ret;
 }
-ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
+ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppShaderOverride, const wchar_t * shader_type, vector<::byte>* bytecode, std::wstring * tagline, bool* pReLinkOverride, wchar_t * shader_cache_path, Geo11GPShaderCaches* pShaderCache)
 {
 	if (G->GP.GP)
 		return load_shader_regex_cache(shaderHash, ppShaderOverride, shader_type, bytecode, tagline, pReLinkOverride, pShaderCache);
@@ -1321,7 +1321,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppS
 	wchar_t path[MAX_PATH];
 	uint32_t *match_ids;
 	DWORD size, size2;
-	byte *buf = NULL;
+	::byte *buf = NULL;
 	size_t suffix;
 	uint32_t i;
 
@@ -1335,7 +1335,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 shaderHash, ShaderOverride **ppS
 	if (size < sizeof(ShaderRegexCacheHeader))
 		goto out;
 
-	buf = new byte[size];
+	buf = new ::byte[size];
 
 	if (!ReadFile(meta_f, buf, size, &size2, NULL) || size != size2)
 		goto out;

@@ -1941,7 +1941,7 @@ HackerDeviceDirectMode::HackerDeviceDirectMode(ID3D11Device1 *pDevice1, ID3D11De
 				UINT64 shaderHash = 0;
 				char *pCode = 0;
 				SIZE_T codeSize = 0;
-				for (const auto & entry : std::experimental::filesystem::directory_iterator(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH))
+				for (const auto & entry : std::filesystem::directory_iterator(G->DM_AUTO_PATCH_CACHE_AUTO_SCISSOR_PATH))
 				{	
 					ret = swscanf_s(entry.path().filename().generic_wstring().c_str(), L"%016llx-%lcs_%016llx_AutoScissor.bin", &shaderHash, &shaderType, 1, &signatureHash);
 					if (ret == 3)
@@ -5555,7 +5555,7 @@ template<void(* Analysis)(
 	//bool hlsl = false;
 	SIZE_T replaceShaderSize;
 	char* replaceShader = nullptr;
-	std::vector<byte> vec;
+	std::vector<::byte> vec;
 	if (pShaderFixes->GPShaderFixes)
 	{
 		replaceShader = HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(hash, shaderType,
@@ -5747,7 +5747,7 @@ void HackerDeviceDirectMode::PossibleDepthBuffer(HackerTexture2D* pHackerTex)
 			LeaveCriticalSection(&csDepthSources);
 		}
 }
-char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp, wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<byte>* pVec, bool* pHLSL)
+char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp, wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<::byte>* pVec, bool* pHLSL)
 {
 	foundShaderModel = "";
 	timeStamp = { 0 };
@@ -5808,7 +5808,7 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const
 		{
 			if (it->second.bin.size() > 0)
 			{
-				(*pVec) = std::vector<byte>((byte*)it->second.bin.data(), (byte*)it->second.bin.data() + it->second.bin.size());
+				(*pVec) = std::vector<::byte>((::byte*)it->second.bin.data(), (::byte*)it->second.bin.data() + it->second.bin.size());
 				foundShaderModel = "bin";
 			}
 		}
@@ -5816,7 +5816,7 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixesDM(UINT64 hash, const
 	}
 	return pCode;
 }
-char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp, wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<byte> *pVec, bool* pHLSL)
+char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, string& foundShaderModel, FILETIME& timeStamp, wstring& headerLine, const char* overrideShaderModel, Geo11GPShaderFixes* pShaderFixes, std::vector<::byte> *pVec, bool* pHLSL)
 {
 	foundShaderModel = "";
 	timeStamp = { 0 };
@@ -5879,7 +5879,7 @@ char* HackerDeviceDirectMode::_ReplaceShaderFromShaderFixes(UINT64 hash, const w
 	return pCode;
 }
 bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode,
-	SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string& foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
+	SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string& foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<::byte>* pVec)
 {
 	/*wchar_t path[MAX_PATH];
 			HANDLE f;*/
@@ -5932,7 +5932,7 @@ bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, c
 		if (compiledOutput)
 		{
 			pCodeSize = compiledOutput->GetBufferSize();
-			*(pVec) = std::vector<byte>(pCodeSize);
+			*(pVec) = std::vector<::byte>(pCodeSize);
 			memcpy(pVec->data(), compiledOutput->GetBufferPointer(), compiledOutput->GetBufferSize());
 			compiledOutput->Release(); compiledOutput = 0;
 			_ret = true;
@@ -5953,7 +5953,7 @@ bool HackerDeviceDirectMode::GPHlslTxt(UINT64 hash, const wchar_t* shaderType, c
 		return _ret;
 	}
 }
-bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string &foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<byte>* pVec)
+bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, const void* pShaderBytecode, SIZE_T BytecodeLength, SIZE_T& pCodeSize, wstring& headerLine, const char* overrideShaderModel, std::string &foundShaderModel, const uint8_t* pData, SIZE_T dataSize, std::vector<::byte>* pVec)
 {
 	pCodeSize = 0;
 	string shaderModel;
@@ -5974,7 +5974,7 @@ bool HackerDeviceDirectMode::GPAsmTxt(UINT64 hash, const wchar_t* shaderType, co
 		std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_to_utf16;
 		headerLine = utf8_to_utf16.from_bytes((char*)pData, strchr((char*)pData, '\n'));
 
-		*(pVec) = std::vector<byte>(BytecodeLength);
+		*(pVec) = std::vector<::byte>(BytecodeLength);
 		memcpy(pVec->data(), pShaderBytecode, BytecodeLength);
 
 		vector<char> asmTextBytes = vector<char>((char*)pData, (char*)pData + dataSize);
@@ -6243,7 +6243,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper,
 	ShaderByteCode bytecodeOut;
 	SIZE_T bytecodeOutSize = 0;
 
-	std::vector<byte> newReplacement;
+	std::vector<::byte> newReplacement;
 	//std::unordered_map<MatrixBinding, MatrixInfo> matrices;
 	//std::unordered_map<std::pair<uint32_t, uint32_t>, MatrixDef, pair_hash> matrixDefs;
 	//std::vector<uint32_t> cbPosRelAddressMatrices;
@@ -6631,7 +6631,7 @@ void HackerDeviceDirectMode::loadDeferredAutoScissorBytecode(char * pCode, SIZE_
 		}
 	}
 }
-bool HackerDeviceDirectMode::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes, Geo11GPShaderCaches* pShaderCache)
+bool HackerDeviceDirectMode::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<::byte> *pPatched_bytecode, bool *pAll_dm, ShaderRegexCache *pCacheRes, Geo11GPShaderCaches* pShaderCache)
 {
 	string asm_text;
 	bool patch_regex = false;
@@ -6716,7 +6716,7 @@ out_drop:
 	LeaveCriticalSection(&G->shader_regex_cs);
 	return false;
 }
-bool HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64> *pInProcess, bool* deferred_replacement_async_posted, Geo11GPShaderCaches* pShaderCache)
+bool HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride** ppShaderOverride, const wchar_t* shaderType, std::string* shader_model, std::wstring* pInfoText, vector<::byte>* pPatched_bytecode, bool* pAll_dm, ShaderRegexCache* pCacheRes, std::vector<UINT64> *pInProcess, bool* deferred_replacement_async_posted, Geo11GPShaderCaches* pShaderCache)
 {
 	wstring tagline(L"//");
 	
@@ -6771,7 +6771,7 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsync(const void* pBytecode, 
 			bool all_dm = true;
 			string shader_model = "bin";
 			vector<char> asm_vector;
-			vector<byte> patched_bytecode;
+			vector<::byte> patched_bytecode;
 			ShaderByteCode bytecodeOut;
 			std::vector<UINT64>::iterator it;
 			string asm_text = BinaryToAsmText(byteCode->GetBufferPointer(),
@@ -6873,7 +6873,7 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncCompute(const void* pByt
 			bool all_dm = true;
 			string shader_model = "bin";
 			vector<char> asm_vector;
-			vector<byte> patched_bytecode;
+			vector<::byte> patched_bytecode;
 			ShaderByteCode bytecodeOut;
 			std::vector<UINT64>::iterator it;
 			string asm_text = BinaryToAsmText(byteCode->GetBufferPointer(),
@@ -6975,7 +6975,7 @@ void HackerDeviceDirectMode::ShaderReplacementRegExAsyncRasterizer(const void* p
 		bool all_dm = true;
 		string shader_model = "bin";
 		vector<char> asm_vector;
-		vector<byte> patched_bytecode;
+		vector<::byte> patched_bytecode;
 		ShaderByteCode bytecodeOut;
 		std::vector<UINT64>::iterator it;
 		string asm_text = BinaryToAsmText(byteCode->GetBufferPointer(),
@@ -7124,7 +7124,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesVertex(UINT64 
 
 		bool shaderFix = false;
 		bool all_dm = false;
-		std::vector<byte> patchedBytecode;
+		std::vector<::byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
 		bool deferred_replacement_async_posted = false;
 
@@ -7867,7 +7867,7 @@ template <class ID3D11Shader,
 		__in SIZE_T BytecodeLength,
 		__in_opt ID3D11ClassLinkage *pClassLinkage,
 		__out_opt ID3D11Shader **ppShader)>
-	static HRESULT patchedShaderRegex(HackerDeviceDirectMode *pHackerDeviceDirectMode, UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, bool all_dm, ID3D11ClassLinkage *pClassLinkage, std::vector<byte> *pPatchedBytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSizeOut, const wchar_t *shaderType, ID3D11Shader **ppRealShader, ShaderRegexCache regexRes, bool contains2DUAV, Geo11GPShaderCaches* pShaderCache)
+	static HRESULT patchedShaderRegex(HackerDeviceDirectMode *pHackerDeviceDirectMode, UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, bool all_dm, ID3D11ClassLinkage *pClassLinkage, std::vector<::byte> *pPatchedBytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSizeOut, const wchar_t *shaderType, ID3D11Shader **ppRealShader, ShaderRegexCache regexRes, bool contains2DUAV, Geo11GPShaderCaches* pShaderCache)
 {
 	if (regexRes == ShaderRegexCache::NO_CACHE)
 	{
@@ -7954,7 +7954,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesPixel(UINT64 h
 	std::string model;
 	//std::wstring infoText = L"";
 	bool all_dm = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexRes;
 	bool deferred_replacement_async_posted = false;
 
@@ -8253,7 +8253,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDeviceDirectMo
 	std::string model;
 	bool shaderFix = false;
 	bool all_dm = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
 	bool deferred_replacement_async_posted = false;
 	if (!shader_regex_groups.empty())
@@ -8697,7 +8697,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesGeometry(UINT6
 	std::string model;
 	bool shaderFix = false;
 	bool all_dm = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
 	bool deferred_replacement_async_posted = false;
 	if (!shader_regex_groups.empty())
@@ -9064,7 +9064,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesHull(UINT64 ha
 
 	std::string model;
 	bool all_dm = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexRes;
 	bool deferred_replacement_async_posted = false;
 	if (!shader_regex_groups.empty())
@@ -9233,7 +9233,7 @@ HRESULT HackerDeviceDirectMode::ProcessShaderNotFoundInShaderFixesCompute(UINT64
 	//std::wstring infoText = L"";
 	bool all_dm = false;
 	bool shaderFix = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	HRESULT hr = E_FAIL;
 	ShaderRegexCache regexCacheRes;
 	bool deferred_replacement_async_posted = false;
@@ -11857,7 +11857,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 	ID3D11GeometryShader* pRealShader = nullptr;
 	CleanupShaderMaps(reinterpret_cast<HackerShader*>(*ppGeometryShader));
 
-	std::vector<byte> vec;
+	std::vector<::byte> vec;
 
 	if (G->GP.GPGSShaderFixes.GPShaderFixesDM)
 	{
@@ -11987,7 +11987,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateGeometryShaderWithStreamOutput(THIS_
 		std::string model;
 		bool shaderFix = false;
 		bool all_dm = false;
-		std::vector<byte> patchedBytecode;
+		std::vector<::byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
 		bool deferred_replacement_processed = false;
 		bool deferred_replacement_async_posted = false;

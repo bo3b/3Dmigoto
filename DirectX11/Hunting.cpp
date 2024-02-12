@@ -767,7 +767,7 @@ static bool RegenerateShader(wchar_t *shaderFixPathPrimary, wchar_t* shaderFixPa
 		LogInfo("    assembling replacement ASM code with shader model %s\n", shaderModel);
 
 		// We need original byte code unchanged, so make a copy.
-		vector<byte> byteCode(origByteCode->GetBufferSize());
+		vector<::byte> byteCode(origByteCode->GetBufferSize());
 		memcpy(byteCode.data(), origByteCode->GetBufferPointer(), origByteCode->GetBufferSize());
 
 		try
@@ -1267,7 +1267,7 @@ static bool _RegenerateShader(wchar_t* shaderFixPath, wchar_t* fileName, const c
 		LogInfo("    assembling replacement ASM code with shader model %s\n", shaderModel);
 
 		// We need original byte code unchanged, so make a copy.
-		vector<byte> byteCode(origByteCode->GetBufferSize());
+		vector<::byte> byteCode(origByteCode->GetBufferSize());
 		memcpy(byteCode.data(), origByteCode->GetBufferPointer(), origByteCode->GetBufferSize());
 
 		try
@@ -1972,7 +1972,7 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 						//TODO optimize this at some point.
 						bool assembled = false;
 						vector<char> asm_vector;
-						vector<byte> patched_bytecode;
+						vector<::byte> patched_bytecode;
 						asm_vector.assign(asmText.begin(), asmText.end());
 						try {
 							vector<AssemblerParseError> parse_errors;
@@ -2134,7 +2134,7 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 //						//TODO optimize this at some point.
 //						bool assembled = false;
 //						vector<char> asm_vector;
-//						vector<byte> patched_bytecode;
+//						vector<::byte> patched_bytecode;
 //						asm_vector.assign(asmText.begin(), asmText.end());
 //						
 //						try {
@@ -2242,7 +2242,7 @@ static void CopyToFixes(UINT64 hash, HackerDevice *device)
 //	//				{
 //	//					//optimize this at some point. The regex patched shader will be the original shader + RTSlice 
 //	//					vector<char> asm_vector;
-//	//					vector<byte> patched_bytecode;
+//	//					vector<::byte> patched_bytecode;
 //	//					asm_vector.assign(asmText.begin(), asmText.end());
 //
 //	//					try {

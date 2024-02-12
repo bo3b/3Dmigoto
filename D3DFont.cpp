@@ -339,7 +339,7 @@ HRESULT CD3DFont::InitializeDeviceObjects(LPDIRECT3DDEVICE9 pd3dDevice, bool ex)
 	// Lock the surface and write the alpha values for the set pixels
 	D3DLOCKED_RECT d3dlr;
 	m_pTexture->LockRect(0, &d3dlr, 0, 0);
-	BYTE* pDstRow = (BYTE*)d3dlr.pBits;
+	::byte* pDstRow = (::byte*)d3dlr.pBits;
 	WORD* pDst16;
 	BYTE bAlpha; // 4-bit measure of pixel intensity
 

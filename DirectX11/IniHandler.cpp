@@ -910,7 +910,7 @@ static bool matches_globbing_vector(const std::string* filename, vector<pcre2_co
 static void ParseIniFilesRecursive(const wstring& rel_path, vector<pcre2_code*>& exclude)
 {
 	std::wstring ini_namespace;
-	std::experimental::filesystem::path fs_rel_path = rel_path;
+	std::filesystem::path fs_rel_path = rel_path;
 	bool relPath = false;
 	if (!G->encrypt_entire_gp_file)
 	{
@@ -1737,7 +1737,7 @@ static void ParseIncludedIniFiles(std::wstring ini_namespace, wchar_t *migoto_pa
 				if (!wcscmp(key->c_str(), L"include")) {
 					if (G->GP.GP && G->GP.GPShaderFixesDM)
 					{
-						std::experimental::filesystem::path fs_rel_path = rel_path;
+						std::filesystem::path fs_rel_path = rel_path;
 						if (!G->encrypt_entire_gp_file)
 						{
 							auto it = G->GP.GPDecryptedFiles.find(fs_rel_path.string());
@@ -2271,7 +2271,7 @@ static void ParseResourceSections()
 
 			if (G->GP.GP && G->GP.GP->files())
 			{
-				std::experimental::filesystem::path _namespace_path, _filename;
+				std::filesystem::path _namespace_path, _filename;
 				std::wstring file;
 				_filename = setting;
 				if (!_filename.empty())

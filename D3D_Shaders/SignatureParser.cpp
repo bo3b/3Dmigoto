@@ -645,7 +645,7 @@ static bool parse_section(string *line, string *shader, size_t *pos, void **sect
 	return false;
 }
 
-static void serialise_shader_binary(vector<void*> *sections, uint32_t all_sections_size, vector<byte> *bytecode)
+static void serialise_shader_binary(vector<void*> *sections, uint32_t all_sections_size, vector<::byte> *bytecode)
 {
 	struct dxbc_header *header = NULL;
 	uint32_t *section_offset_ptr = NULL;
@@ -678,7 +678,7 @@ static void serialise_shader_binary(vector<void*> *sections, uint32_t all_sectio
 	}
 }
 
-static HRESULT manufacture_shader_binary(const void *pShaderAsm, size_t AsmLength, vector<byte> *bytecode)
+static HRESULT manufacture_shader_binary(const void *pShaderAsm, size_t AsmLength, vector<::byte> *bytecode)
 {
 	string shader_str((const char*)pShaderAsm, AsmLength);
 	string line;
@@ -737,10 +737,10 @@ out_free:
 	return hr;
 }
 
-HRESULT AssembleFluganWithSignatureParsing(vector<char> *assembly, vector<byte> *result_bytecode,
+HRESULT AssembleFluganWithSignatureParsing(vector<char> *assembly, vector<::byte> *result_bytecode,
 		vector<AssemblerParseError> *parse_errors)
 {
-	vector<byte> manufactured_bytecode;
+	vector<::byte> manufactured_bytecode;
 	HRESULT hr;
 
 	// Flugan's assembler normally cheats and reuses sections from the
@@ -759,11 +759,11 @@ HRESULT AssembleFluganWithSignatureParsing(vector<char> *assembly, vector<byte> 
 
 	return S_OK;
 }
-vector<byte> AssembleFluganWithOptionalSignatureParsing(vector<char> *assembly,
-		bool assemble_signatures, vector<byte> *orig_bytecode,
+vector<::byte> AssembleFluganWithOptionalSignatureParsing(vector<char> *assembly,
+		bool assemble_signatures, vector<::byte> *orig_bytecode,
 		vector<AssemblerParseError> *parse_errors)
 {
-	vector<byte> new_bytecode;
+	vector<::byte> new_bytecode;
 	HRESULT hr;
 
 	if (!assemble_signatures)

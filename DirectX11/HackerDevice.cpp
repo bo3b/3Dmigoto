@@ -978,7 +978,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 			std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_to_utf16;
 			pHeaderLine = utf8_to_utf16.from_bytes(asmTextBytes.data(), strchr(asmTextBytes.data(), '\n'));
 
-			vector<byte> byteCode(pBytecodeLength);
+			vector<::byte> byteCode(pBytecodeLength);
 			memcpy(byteCode.data(), pShaderBytecode, pBytecodeLength);
 
 			// Re-assemble the ASM text back to binary
@@ -1662,7 +1662,7 @@ template <class ID3D11Shader, class ID3D11ShaderWrapper, HRESULT(__stdcall ID3D1
 // ShaderFixes, either at shader creation time, or dynamically by the
 // mReloadedShaders map - user replaced shaders should always take priority
 // over automatically replaced shaders.
-bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<byte> *pPatched_bytecode, ShaderRegexCache *pCacheRes)
+bool HackerDevice::ShaderReplacementRegEx(const void * pBytecode, SIZE_T byteCodeLength, UINT64 hash, ShaderOverride **ppShaderOverride, const wchar_t *shaderType, std::string *shader_model, std::wstring *pInfoText, vector<::byte> *pPatched_bytecode, ShaderRegexCache *pCacheRes)
 {
 	string asm_text;
 	bool patch_regex = false;
@@ -1752,7 +1752,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesVertex(UINT64 hash, cons
 	LogDebug(" create vertex shader \n");
 	std::string model;
 	bool shaderFix = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"vs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
@@ -1794,7 +1794,7 @@ template <class ID3D11Shader,
 		__in SIZE_T BytecodeLength,
 		__in_opt ID3D11ClassLinkage *pClassLinkage,
 		__out_opt ID3D11Shader **ppShader)>
-	static HRESULT patchedShaderRegex(HackerDevice *pHackerDevice, UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, std::vector<byte> *pPatchedBytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSizeOut, const wchar_t *shaderType, ID3D11Shader **ppRealShader, ShaderRegexCache regexRes)
+	static HRESULT patchedShaderRegex(HackerDevice *pHackerDevice, UINT64 hash, const void * pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, std::vector<::byte> *pPatchedBytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSizeOut, const wchar_t *shaderType, ID3D11Shader **ppRealShader, ShaderRegexCache regexRes)
 {
 	if (regexRes == ShaderRegexCache::NO_CACHE)
 	{
@@ -1820,7 +1820,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesPixel(UINT64 hash, const
 	ID3D11PixelShader* pRealShader = nullptr;
 	bool shaderFix = false;
 	std::string model;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"ps", &model, pInfoText, &patchedBytecode, &regexRes))
 	{
@@ -1855,7 +1855,7 @@ static HRESULT ProcessShaderNotFoundInShaderFixesHullDomain(HackerDevice* pDevic
 	LogDebug(" create rasterizer shader \n");
 	std::string model;
 	bool shaderFix = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && pDevice->ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, shaderType, &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
@@ -1899,7 +1899,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesGeometry(UINT64 hash, co
 	LogDebug(" create geometry shader \n");
 	std::string model;
 	bool shaderFix = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexCacheRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"gs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
 	{
@@ -1943,7 +1943,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesHull(UINT64 hash, const 
 	ID3D11HullShader* pRealShader = nullptr;
 	bool shaderFix = false;
 	std::string model;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	ShaderRegexCache regexRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"hs", &model, pInfoText, &patchedBytecode, &regexRes))
 	{
@@ -1977,7 +1977,7 @@ HRESULT HackerDevice::ProcessShaderNotFoundInShaderFixesCompute(UINT64 hash, con
 	ID3D11ComputeShader *pRealShader = nullptr;
 	std::string model;
 	bool shaderFix = false;
-	std::vector<byte> patchedBytecode;
+	std::vector<::byte> patchedBytecode;
 	HRESULT hr;
 	ShaderRegexCache regexCacheRes;
 	if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, ppShaderOverride, L"cs", &model, pInfoText, &patchedBytecode, &regexCacheRes))
@@ -3293,7 +3293,7 @@ STDMETHODIMP HackerDevice::CreateGeometryShaderWithStreamOutput(THIS_
 		std::wstring infoText = L"";
 		std::string model;
 		bool shaderFix = false;
-		std::vector<byte> patchedBytecode;
+		std::vector<::byte> patchedBytecode;
 		ShaderRegexCache regexCacheRes;
 		if (!shader_regex_groups.empty() && G->shader_regex_patch_mode == 1 && ShaderReplacementRegEx(pShaderBytecode, BytecodeLength, hash, &pShaderOverride, L"gs", &model, &infoText, &patchedBytecode, &regexCacheRes))
 		{
@@ -4012,7 +4012,7 @@ void HackerDevice::ReverseStereoBlit(ID3D11Resource* dst_resource, ID3D11Resourc
 //{
 //	return mStereoResourceView;
 //}
-bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, const vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
+bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, const vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, -1, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret));
@@ -4021,7 +4021,7 @@ bool HackerDevice::PostShaderRegexDMPatching(bool all_dm, const vector<byte>* pP
 
 	return false;
 }
-bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, const vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber, bool contains2DUAV)
+bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, const vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, int maxReg, int vPosReg, bool containsRTArrayIndex, const wchar_t* shaderType, int CBNumber, bool contains2DUAV)
 {
 	if (vPosReg >= 0)
 	{
@@ -4059,7 +4059,7 @@ bool HackerDevice::PostShaderRegexDMPatchingRasterizer(bool all_dm, const vector
 	return false;
 }
 
-bool HackerDevice::PostShaderRegexDMPatchingCompute(bool all_dm, const vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
+bool HackerDevice::PostShaderRegexDMPatchingCompute(bool all_dm, const vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize, const wchar_t* shaderType, bool contains2DUAV)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, shaderType, -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, contains2DUAV, -1, G->raster_transform_every_ret));

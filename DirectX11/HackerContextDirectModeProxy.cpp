@@ -1234,7 +1234,7 @@ void HackerContextDirectModeProxy::SwitchShaderResources(std::vector<ID3D11Shade
 //	HRESULT hr;
 //	//unsigned i;
 //	wstring tagline(L"//");
-//	vector<byte> patched_bytecode;
+//	vector<::byte> patched_bytecode;
 //	vector<char> asm_vector;
 //	bool all_dm = true;
 //
@@ -2286,8 +2286,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Unmap(THIS_
 				if (i->second.empty())
 					mHackerContext->mMapped_stereo_writes.erase(i);
 			}
-			//BYTE* dptr = nullptr;
-			//BYTE* sptr = nullptr;
+			//::byte* dptr = nullptr;
+			//::byte* sptr = nullptr;
 		//	LogDebug("is_stereo");
 			//std::pair<HackerResource*, UINT> key = std::make_pair(pHackerRes, Subresource);
 			//std::unordered_map<std::pair<HackerResource*, UINT>, mapped_stereo_resource>::iterator i = mHackerContext->mMapped_stereo_resources.find(key);
@@ -2310,8 +2310,8 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::Unmap(THIS_
 			//		size = dxgi_format_size(reinterpret_cast<HackerTexture1D*>(pHackerRes->wrappedRealResource)->orig_desc.Format) * max(1, (reinterpret_cast<HackerTexture1D*>(pHackerRes->wrappedRealResource)->orig_desc.Width >> (right_subresource % pHackerRes->mip_levels)));
 			//		break;
 			//	case D3D11_RESOURCE_DIMENSION::D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			//		dptr = reinterpret_cast<BYTE*>(i->second.mapped_resource.pData);
-			//		sptr = reinterpret_cast<BYTE*>(i->second.pDataSrc);
+			//		dptr = reinterpret_cast<::::byte*>(i->second.mapped_resource.pData);
+			//		sptr = reinterpret_cast<::::byte*>(i->second.pDataSrc);
 			//		for (int x = 0; x < max(1, (pHackerRes->height >> (right_subresource % pHackerRes->mip_levels))); x++)
 			//		{
 			//			memcpy(dptr + i->second.mapped_resource.RowPitch * x, sptr + i->second.mapped_resource.RowPitch * x, i->second.mapped_resource.RowPitch);

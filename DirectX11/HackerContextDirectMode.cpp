@@ -5405,7 +5405,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegEx(HackerShader* shad
 	HRESULT hr;
 	//unsigned i;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 
@@ -5578,7 +5578,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 	bool patch_regex = false;
 	HRESULT hr;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 
@@ -5678,7 +5678,7 @@ ID3D11Shader* HackerContextDirectMode::ShaderReplacementRegExAsync(HackerShader*
 				bool all_dm = true;
 				string shader_model = "bin";
 				vector<char> asm_vector;
-				vector<byte> patched_bytecode;
+				vector<::byte> patched_bytecode;
 				ShaderByteCode bytecodeOut;
 				std::vector<UINT64>::iterator it;
 				SIZE_T bytecode_size = 0;

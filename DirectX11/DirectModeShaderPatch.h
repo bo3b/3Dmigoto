@@ -8,6 +8,7 @@
 #include <set>
 #include <map>
 #include "util_min.h"
+#include <string>
 enum class UAVAccess
 {
 	Read = 1 << 0, // binary 0001

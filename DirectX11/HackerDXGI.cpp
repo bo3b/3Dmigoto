@@ -1114,7 +1114,7 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float new_converg
 	return adjusted_convergence;
 
 }
-static bool any(HackerDeviceDirectMode *pDevice, float new_convergence, float _anti_judder_threshold)
+static bool _any(HackerDeviceDirectMode *pDevice, float new_convergence, float _anti_judder_threshold)
 {
 	if (abs(new_convergence - pDevice->last_calculated_convergence.x) < _anti_judder_threshold)
 		return true;
@@ -1175,7 +1175,7 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 
 			float _anti_judder_threshold = G->dm_anti_judder_threshold_absolute_override != -1 ? G->dm_anti_judder_threshold_absolute_override :  pDevice->scale * G->dm_anti_judder_threshold;
 
-			if (any(pDevice, new_convergence, _anti_judder_threshold)) {
+			if (_any(pDevice, new_convergence, _anti_judder_threshold)) {
 				pDevice->judder = true;
 				pDevice->judder_time = time;
 				pDevice->last_calculated_convergence = DirectX::XMFLOAT4(new_convergence, pDevice->last_calculated_convergence.x, pDevice->last_calculated_convergence.y, pDevice->last_calculated_convergence.z);

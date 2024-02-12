@@ -765,7 +765,7 @@ HRESULT CSurfaceQueue::AllocateMetaDataBuffers()
     {
         for (UINT i = 0; i < m_Desc.NumSurfaces; i++)
         {
-            m_SurfaceQueue[i].pMetaData = new QUEUE_NOTHROW_SPECIFIER BYTE[m_Desc.MetaDataSize];
+            m_SurfaceQueue[i].pMetaData = new QUEUE_NOTHROW_SPECIFIER ::byte[m_Desc.MetaDataSize];
             if (m_SurfaceQueue[i].pMetaData == NULL)
             {
                 return E_OUTOFMEMORY;
@@ -1336,7 +1336,7 @@ HRESULT CSurfaceQueue::Enqueue(
     }
 
     QueueEntry.surface          = pSurfaceObject;
-    QueueEntry.pMetaData        = (BYTE*)pBuffer;
+    QueueEntry.pMetaData        = (::byte*)pBuffer;
     QueueEntry.bMetaDataSize    = BufferSize;
     QueueEntry.pStagingResource = NULL;
 

@@ -648,7 +648,7 @@ MoveBetweenMonitorsKeyCodes GetMoveBetweenMonitorsKeyCodes() {
 	//	return result;
 	//}
 
-	//std::vector<BYTE> valueData(valueSize);
+	//std::vector<::byte> valueData(valueSize);
 	//queryResult = RegGetValue(hKey, nullptr, L"UserPreferencesMask", RRF_RT_REG_BINARY, nullptr, valueData.data(), &valueSize);
 	//RegCloseKey(hKey);
 	//if (queryResult != ERROR_SUCCESS) {
@@ -701,7 +701,7 @@ MoveBetweenMonitorsKeyCodes GetMoveBetweenMonitorsKeyCodes() {
 	////		result.moveRightKeyCode = i;
 	////	}
 	////}
-	//BYTE* modifierByte = &valueData[48];
+	//::byte* modifierByte = &valueData[48];
 	//std::vector<int> modifiers;
 	//for (int i = 0; i < 8; ++i) {
 	//	UINT bitMask = 1 << i;
@@ -738,9 +738,9 @@ MoveBetweenMonitorsKeyCodes GetMoveBetweenMonitorsKeyCodes() {
 	//	if (std::find(modifiers.begin(), modifiers.end(), i) != modifiers.end()) {
 	//		continue; // Skip modifiers
 	//	}
-	//	BYTE* keyCodeData = &valueData[8];
-	//	BYTE* leftKeyCodeByte = &keyCodeData[2];
-	//	BYTE* rightKeyCodeByte = &keyCodeData[3];
+	//	::byte* keyCodeData = &valueData[8];
+	//	::byte* leftKeyCodeByte = &keyCodeData[2];
+	//	::byte* rightKeyCodeByte = &keyCodeData[3];
 
 	//	if (i == *leftKeyCodeByte && (keyCodeData[1] & 0x1) != 0) {
 	//		moveLeftKeyCode = i;
@@ -2368,7 +2368,7 @@ HMODULE __stdcall Hooked_LoadLibraryExW(_In_ LPCWSTR lpLibFileName, _Reserved_ H
 
 	LogDebugW(L"   Hooked_LoadLibraryExW load: %s.\n", lpLibFileName);
 
-	std::experimental::filesystem::path path = lpLibFileName;
+	std::filesystem::path path = lpLibFileName;
 	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
 	{
 		return NULL;
@@ -2481,7 +2481,7 @@ HMODULE __stdcall Hooked_LoadLibraryW(_In_ LPCWSTR lpLibFileName)
 
 	LogDebugW(L"   Hooked_LoadLibraryW load: %s.\n", lpLibFileName);
 
-	std::experimental::filesystem::path path = lpLibFileName;
+	std::filesystem::path path = lpLibFileName;
 	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
 	{
 		return NULL;
@@ -2548,7 +2548,7 @@ HMODULE __stdcall Hooked_LoadLibraryExA(_In_ LPCSTR lpLibFileName, _Reserved_ HA
 
 	LogDebug("   Hooked_LoadLibraryExA load: %s.\n", lpLibFileName);
 
-	std::experimental::filesystem::path path = lpLibFileName;
+	std::filesystem::path path = lpLibFileName;
 	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
 	{
 		return NULL;
@@ -2613,7 +2613,7 @@ HMODULE __stdcall Hooked_LoadLibraryA(_In_ LPCSTR lpLibFileName)
 
 	LogDebug("   Hooked_LoadLibraryA load: %s.\n", lpLibFileName);
 
-	std::experimental::filesystem::path path = lpLibFileName;
+	std::filesystem::path path = lpLibFileName;
 	if (G->epic_games_overlay == 0 && path.filename().wstring() == EGO_DLL)
 	{
 		return NULL;

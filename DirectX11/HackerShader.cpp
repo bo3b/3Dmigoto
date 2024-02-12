@@ -15,7 +15,7 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader *shader, HackerDevi
 	bool patch_regex = false;
 	HRESULT hr;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 
@@ -146,7 +146,7 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader* shader, HackerDevi
 	bool patch_regex = false;
 	HRESULT hr;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 	ShaderByteCode bytecodeOut;
@@ -309,7 +309,7 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader* shader, HackerDevi
 	bool patch_regex = false;
 	HRESULT hr;
 	wstring tagline(L"//");
-	vector<byte> patched_bytecode;
+	vector<::byte> patched_bytecode;
 	vector<char> asm_vector;
 	bool all_dm = true;
 	ShaderByteCode bytecodeOut;
@@ -385,7 +385,7 @@ static ShaderRegexCache _ShaderReplacementRegEx(HackerShader* shader, HackerDevi
 				bool all_dm = true;
 				string shader_model = "bin";
 				vector<char> asm_vector;
-				vector<byte> patched_bytecode;
+				vector<::byte> patched_bytecode;
 				ShaderByteCode bytecodeOut;
 				std::vector<UINT64>::iterator it;
 				SIZE_T bytecode_size = 0;
@@ -623,7 +623,7 @@ ULONG HackerShader::ReleaseGeo11()
 	return wrappedShader->Release();
 }
 
-bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
+bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, -1, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
@@ -633,7 +633,7 @@ bool HackerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte
 	return false;
 }
 
-bool HackerShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
+bool HackerShader::PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
 {
 	return mHackerDevice->PostShaderRegexDMPatching(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContains2DUAV);
 }
@@ -810,7 +810,7 @@ bool HackerShader::RevertShader(HackerDeviceDirectMode* pDevice)
 	return HackerShader::RevertShader((HackerDevice*)pDevice);
 }
 
-bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
+bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte> *pPatched_bytecode, ShaderByteCode *pBytecodeOut, SIZE_T *pBytecodeSize)
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
@@ -827,7 +827,7 @@ bool HackerRasterizerShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, v
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 	return false;
 }
-bool HackerVertexShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
+bool HackerVertexShader::PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode * pBytecodeOut, SIZE_T * pBytecodeSize)
 {
 	return mHackerDevice->PostShaderRegexDMPatchingRasterizer(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, mVPosReg, mContainsRTArrayIndex, L"vs", G->DX10VSCBNumber, mContains2DUAV);
 }
@@ -844,7 +844,7 @@ bool HackerVertexShader::CopyToFixes(bool * pSuccess, string * pErrText, bool as
 		complete = HackerShader::CopyToFixes(pSuccess, pErrText, asm_enabled, mAutoScissorBytecode, pTagline, L"autoscissor");
 	return complete;
 }
-bool HackerVertexShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerVertexShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
@@ -2425,7 +2425,7 @@ bool HackerDomainShader::CopyToFixes(bool * pSuccess, string * pErrText, bool as
 {
 	return CopyToFixesTemplate(this, pSuccess, pErrText, asm_enabled, &mHackerDevice->mAutoScissorBytecodeDS, &mHackerDevice->csAutoScissorBytecodeDS, pTagline);
 }
-bool HackerDomainShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerDomainShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	if (mVPosReg >= 0) {
 		if (!all_dm)
@@ -2442,7 +2442,7 @@ bool HackerDomainShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vecto
 		return PatchD3D11ShaderDirectModeUAV(pPatched_bytecode->data(), pPatched_bytecode->size(), pBytecodeOut, pBytecodeSize);
 	return false;
 }
-bool HackerDomainShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerDomainShader::PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	return mHackerDevice->PostShaderRegexDMPatchingRasterizer(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, mVPosReg, mContainsRTArrayIndex, mShaderType.c_str(), G->DX10DSCBNumber, mContains2DUAV);
 }
@@ -2975,11 +2975,11 @@ ShaderRegexCache HackerComputeShader::ShaderReplacementRegExAsync(HackerDeviceDi
 {
 	return _ShaderReplacementRegEx<ID3D11ComputeShader, HackerComputeShader, &ID3D11Device::CreateComputeShader>(this, pDevice, &G->cs_regex_in_process, &G->GP.GPCSShaderCache);
 }
-bool HackerComputeShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerComputeShader::PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	return mHackerDevice->PostShaderRegexDMPatchingCompute(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), mContains2DUAV);
 }
-bool HackerComputeShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerComputeShader::CopyToFixesPostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	if (!all_dm)
 		return (PatchD3D11ShaderReplacementDirectMode(pPatched_bytecode->data(), pPatched_bytecode->size(), G->StereoParamsReg, pBytecodeOut, pBytecodeSize, mShaderType.c_str(), -1, G->DMPerContextReg, false, G->StereoParamsCBReg, G->dm_max_transform, mContains2DUAV, -1, G->raster_transform_every_ret));
@@ -3027,7 +3027,7 @@ HackerRasterizerShader::HackerRasterizerShader(HackerDevice* pHackerDevice, ID3D
 
 }
 
-bool HackerRasterizerShader::PostShaderRegexDMPatching(bool all_dm, vector<byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
+bool HackerRasterizerShader::PostShaderRegexDMPatching(bool all_dm, vector<::byte>* pPatched_bytecode, ShaderByteCode* pBytecodeOut, SIZE_T* pBytecodeSize)
 {
 	return mHackerDevice->PostShaderRegexDMPatchingRasterizer(all_dm, pPatched_bytecode, pBytecodeOut, pBytecodeSize, mMaxReg, mVPosReg, mContainsRTArrayIndex, mShaderType.c_str(), -1, mContains2DUAV);
 }
