@@ -1025,7 +1025,7 @@ void update_globals_from_profile_flags()
 			G->DX10DSCBNumber = dval;
 		}
 	}
-	if (G->gStereoComputeEnable < 0 || G->gEnableStereoVertexBuffers < 0)
+	if (G->gStereoComputeEnable < 0 || G->gEnableStereoVertexBuffers < 0 || G->gEnableStereoIndexBuffers < 0 || G->gEnableStereoSOBuffers < 0)
 	{
 		//StereoFlagsDX10 
 		i = profile_settings.find(0x702442fc);
@@ -1043,6 +1043,16 @@ void update_globals_from_profile_flags()
 					{
 						LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
 						G->gEnableStereoVertexBuffers = 1;
+					}
+					if (G->gEnableStereoIndexBuffers < 0)
+					{
+						LogDebug(" Overriding gEnableStereoIndexBuffers = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+						G->gEnableStereoIndexBuffers = 1;
+					}
+					if (G->gEnableStereoSOBuffers < 0)
+					{
+						LogDebug(" Overriding gEnableStereoSOBuffers = 1 from profile section, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, i->second.u32CurrentValue);
+						G->gEnableStereoSOBuffers = 1;
 					}
 				}
 				else if (G->gStereoComputeEnable < 0 && i->second.u32CurrentValue & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {
@@ -1082,6 +1092,16 @@ void update_globals_from_profile_flags()
 						{
 							LogDebug(" Overriding gEnableStereoVertexBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
 							G->gEnableStereoVertexBuffers = 1;
+						}
+						if (G->gEnableStereoIndexBuffers < 0)
+						{
+							LogDebug(" Overriding gEnableStereoIndexBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
+							G->gEnableStereoIndexBuffers = 1;
+						}
+						if (G->gEnableStereoSOBuffers < 0)
+						{
+							LogDebug(" Overriding gEnableStereoSOBuffers = 1 from driver profile, profile key - 0x%08x, profile value - 0x%08x \n", 0x702442fc, dval);
+							G->gEnableStereoSOBuffers = 1;
 						}
 					}
 					else if (G->gStereoComputeEnable < 0 && dval & (NvU32)StereoFlagsDX10::STEREO_COMPUTE_SAME_RESOURCES_AS_GRAPHICS) {

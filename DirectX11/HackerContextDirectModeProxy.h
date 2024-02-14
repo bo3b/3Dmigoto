@@ -98,9 +98,10 @@ struct SwitchUAVsBatch
 };
 class HackerContextDirectModeProxy : public ID3D11DeviceContext1
 {
+protected:
+	void BeforeDraw(DrawContextDM& data);
 private:
 	//HackerDeviceDirectMode* mHackerDevice;
-	void BeforeDraw(DrawContextDM& data);
 	//ID3D11Device1 *mOrigDevice1;
 	
 	void SwitchDMOutputMergerLeft();

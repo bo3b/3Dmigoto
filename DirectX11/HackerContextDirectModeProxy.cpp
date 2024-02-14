@@ -1421,8 +1421,8 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 	for (UINT i = 0; i < pShader->mUAVs.size(); i++)
 	{
 		std::pair<UINT, UAVAccess>* pUAV = &pShader->mUAVs[i];
-		//UINT relativeOffset = pUAV->first - mHackerContext->uav_start_slot;
-		HackerUnorderedAccessView* pHackerUAV = mHackerContext->unordered_access_views[pUAV->first];
+		UINT relativeOffset = pUAV->first - mHackerContext->uav_start_slot;
+		HackerUnorderedAccessView* pHackerUAV = mHackerContext->unordered_access_views[relativeOffset];
 		if (!pHackerUAV)
 			continue;
 		if (pHackerUAV->is_stereo())
@@ -1438,17 +1438,17 @@ void HackerContextDirectModeProxy::ShaderUAVsBeforeDraw(DrawCallInfoDM* call_inf
 				call_info->mono_read_write_uavs = true;
 				if (!pHackerUAV->mHackerResource || !pHackerUAV->mHackerResource->stereoAllowed)
 					call_info->forced_mono_read_write_uavs = true;
-				mHackerContext->unordered_access_views_right[pUAV->first] = mHackerContext->unordered_access_views_left[pUAV->first];
+				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
 				call_info->mono_uav_outputs++;
-				mHackerContext->mMonoUAVWriteAccess[pUAV->first] = (UAVAccess::Read | UAVAccess::Write);
+				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (UAVAccess::Read | UAVAccess::Write);
 			}else if (pUAV->second & UAVAccess::Read)
 			{
 				//mono uav read
-				mHackerContext->unordered_access_views_right[pUAV->first] = mHackerContext->unordered_access_views_left[pUAV->first];
+				mHackerContext->unordered_access_views_right[relativeOffset] = mHackerContext->unordered_access_views_left[relativeOffset];
 			}else if (pUAV->second & UAVAccess::Write)
 			{
 				call_info->mono_uav_outputs++;
-				mHackerContext->mMonoUAVWriteAccess[pUAV->first] = (int)UAVAccess::Write;
+				mHackerContext->mMonoUAVWriteAccess[relativeOffset] = (int)UAVAccess::Write;
 			}
 			
 		}
@@ -5113,8 +5113,11 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 	HackerResource* pHackerRes = nullptr;
 	HackerBuffer* pHackerBuffer = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)))
-	{
 		pHackerBuffer = pHackerRes->wrappedBuffer;
+	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
+	BeforeDraw(c);
+	if (pHackerBuffer)
+	{
 		if (pHackerBuffer->mRightBuffer)
 		{
 			if (mHackerContext->draw_eye == Eye::Left)
@@ -5132,8 +5135,6 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawIndexedInstancedIndirect(T
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
-	DrawContextDM c = DrawContextDM(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
-	BeforeDraw(c);
 	mOrigContext1->DrawIndexedInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.call_info_dm.duplicate)
 	{
@@ -5153,8 +5154,11 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 	HackerResource* pHackerRes = nullptr;
 	HackerBuffer* pHackerBuffer = nullptr;
 	if (!FAILED(pBufferForArgs->QueryInterface(IID_HackerResource, (void**)&pHackerRes)))
-	{
 		pHackerBuffer = pHackerRes->wrappedBuffer;
+	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
+	BeforeDraw(c);
+	if (pHackerBuffer)
+	{
 		if (pHackerBuffer->mRightBuffer)
 		{
 			if (mHackerContext->draw_eye == Eye::Left)
@@ -5172,8 +5176,6 @@ STDMETHODIMP_(void) HackerContextDirectModeProxy::DrawInstancedIndirect(THIS_
 			pOtherBuffer = pCurrentBuffer;
 		}
 	}
-	DrawContextDM c = DrawContextDM(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs, mHackerContext->draw_eye, pHackerBuffer);
-	BeforeDraw(c);
 	mOrigContext1->DrawInstancedIndirect(pCurrentBuffer, AlignedByteOffsetForArgs);
 	if (c.call_info_dm.duplicate)
 	{

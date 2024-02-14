@@ -1864,7 +1864,7 @@ STDMETHODIMP HackerDeviceDirectModeProxy::CreateBuffer(const D3D11_BUFFER_DESC* 
 	if (hr == S_OK && ppBuffer && pBuffer)
 	{
 		hook_resource(pBuffer);
-		if (!(pDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && (G->gEnableStereoVertexBuffers == 1 || !(pDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER)) && !(pDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
+		if (!(pDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && (G->gEnableStereoSOBuffers == 1 || !(pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT)) && (G->gEnableStereoVertexBuffers == 1 || !(pDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER)) && (G->gEnableStereoIndexBuffers == 1 || !(pDesc->BindFlags & D3D11_BIND_INDEX_BUFFER)))
 		{
 			if (createMode == SurfaceCreateMode::Stereo) {
 				ID3D11Buffer* pRightBuffer = nullptr;

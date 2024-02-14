@@ -617,6 +617,8 @@ public:
 	bool gForceNoNvAPI;
 	int gStereoComputeEnable;
 	int gEnableStereoVertexBuffers;
+	int gEnableStereoIndexBuffers;
+	int gEnableStereoSOBuffers;
 	bool gApplyTransformWithStereoDSVOnly;
 	std::vector<float> excluded_stereo_aspect_ratios;
 	std::vector<float> additional_excluded_game_res_aspect_ratios;
@@ -1085,6 +1087,8 @@ public:
 		SCISSOR_DISABLE(0),
 		gStereoComputeEnable(-1),
 		gEnableStereoVertexBuffers(-1),
+		gEnableStereoIndexBuffers(-1),
+		gEnableStereoSOBuffers(-1),
 		gApplyTransformWithStereoDSVOnly(true),
 		stereo_aspect_ratio_restrict_to_game_res(true),
 		deferred_stereo_enable(3),

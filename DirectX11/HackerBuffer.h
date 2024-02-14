@@ -60,9 +60,13 @@
 //
 //};
 #include "HackerResource.h"
+#include "BoundHackerBuffer.h"
 class HackerBuffer : public ID3D11Buffer, public HackerResource
 {
+private:
+	CComPtr<BoundHackerBuffer> boundBuffer;
 public:
+	CComPtr<BoundHackerBuffer> getBuffer() { return boundBuffer; }
 	void Delete();
 	ID3D11Buffer* mOrigBuffer;
 	ID3D11Buffer* mRightBuffer;

@@ -11166,7 +11166,7 @@ STDMETHODIMP HackerDeviceDirectMode::CreateBuffer(THIS_
 	if (hr == S_OK && ppBuffer && pBuffer)
 	{
 		hook_resource(pBuffer);
-		if (!(pNewDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && !(pNewDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT) && (G->gEnableStereoVertexBuffers == 1 || !(pNewDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER)) && !(pNewDesc->BindFlags & D3D11_BIND_INDEX_BUFFER))
+		if (!(pNewDesc->BindFlags & D3D11_BIND_CONSTANT_BUFFER) && (G->gEnableStereoSOBuffers == 1 || !(pNewDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT)) && (G->gEnableStereoVertexBuffers == 1 || !(pNewDesc->BindFlags & D3D11_BIND_VERTEX_BUFFER)) && (G->gEnableStereoIndexBuffers == 1 || !(pNewDesc->BindFlags & D3D11_BIND_INDEX_BUFFER)))
 		{
 			if (newMode == NVAPI_STEREO_SURFACECREATEMODE::NVAPI_STEREO_SURFACECREATEMODE_FORCESTEREO) {
 				ID3D11Buffer* pRightBuffer = nullptr;

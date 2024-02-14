@@ -153,7 +153,7 @@ void HackerBuffer::Delete()
 		mHackerDevice->migotoResourceCount--;
 	}*/
 	HackerResource::Delete();
-
+	boundBuffer->setBuffer(nullptr);
 	delete this;
 }
 HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pHackerDevice, const D3D11_BUFFER_DESC* pOrigDesc, ID3D11Buffer *pRightBuffer)
@@ -164,6 +164,8 @@ HackerBuffer::HackerBuffer(ID3D11Buffer* pOrigBuffer, HackerDeviceDirectMode* pH
 {
 	wrappedResource = this;
 	wrappedBuffer = this;
+	boundBuffer.Attach(new BoundHackerBuffer(this));
+
 	new HackerBufferReleaseTracker(this);
 }
 void HackerBuffer::deferred_stereoize(HackerContextDirectMode* pContext)

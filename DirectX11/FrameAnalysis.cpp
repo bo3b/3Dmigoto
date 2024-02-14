@@ -103,7 +103,7 @@ HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11D
 		LogInfo("  Creating FrameAnalysisContext\n");
 		if (G->dm_game_3dvision_fix_direct_mode)
 			return new FrameAnalysisContext<HackerContextDirectMode3DV>(pDevice1, pContext1, UAVSlotCount);
-		else if (G->gEnableStereoVertexBuffers == 1)
+		else if (G->gEnableStereoVertexBuffers == 1 || G->gEnableStereoIndexBuffers == 1 || G->gEnableStereoSOBuffers == 1)
 			return new FrameAnalysisContext<HackerContextDirectModeBufferEx>(pDevice1, pContext1, UAVSlotCount);
 		else
 			return new FrameAnalysisContext<HackerContextDirectMode>(pDevice1, pContext1, UAVSlotCount);
@@ -112,7 +112,7 @@ HackerContextDirectMode* HackerContextFactoryDM(ID3D11Device1* pDevice1, ID3D11D
 	LogInfo("  Creating HackerContextDirectMode - frame analysis log will not be available\n");
 	if (G->dm_game_3dvision_fix_direct_mode)
 		return new HackerContextDirectMode3DV(pDevice1, pContext1, UAVSlotCount);
-	else if (G->gEnableStereoVertexBuffers == 1)
+	else if (G->gEnableStereoVertexBuffers == 1 || G->gEnableStereoIndexBuffers == 1 || G->gEnableStereoSOBuffers == 1)
 		return new HackerContextDirectModeBufferEx(pDevice1, pContext1, UAVSlotCount);
 	else
 		return new HackerContextDirectMode(pDevice1, pContext1, UAVSlotCount);

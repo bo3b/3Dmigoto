@@ -5299,6 +5299,8 @@ void LoadConfigFile(bool gp, wchar_t* iniFile, wchar_t* logFilename)
 	G->gForceNoNvAPI = GetIniBool(L"Stereo", L"force_no_nvapi", false, NULL);
 	G->gStereoComputeEnable = GetIniInt(L"Stereo", L"stereo_compute_enable", -1, NULL);
 	G->gEnableStereoVertexBuffers = GetIniInt(L"Stereo", L"stereo_vertex_buffers_enable", -1, NULL);
+	G->gEnableStereoIndexBuffers = GetIniInt(L"Stereo", L"stereo_index_buffers_enable", -1, NULL);
+	G->gEnableStereoSOBuffers = GetIniInt(L"Stereo", L"stereo_so_buffers_enable", -1, NULL);
 	//G->gMono4x1Ratio = GetIniBool(L"Stereo", L"mono_4x1_ratio", true, NULL);
 	G->gApplyTransformWithStereoDSVOnly = GetIniBool(L"Stereo", L"apply_transform_with_stereo_dsv_only", true, NULL);
 	G->deferred_stereo_enable = GetIniInt(L"Stereo", L"deferred_stereo_enable", 3, NULL);

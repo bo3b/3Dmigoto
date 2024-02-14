@@ -155,6 +155,8 @@ protected:
 	void DeferredShaderReplacementBeforeDrawAsync();
 	void DeferredShaderReplacementBeforeDispatch();
 	void DeferredShaderReplacementBeforeDispatchAsync();
+	void BeforeDraw(DrawContextDM& data);
+	HackerDeviceDirectMode* mHackerDeviceDM;
 private:
 
 	void DeferredShaderReplacementSetVS(ID3D11VertexShader* patchedShader);
@@ -165,7 +167,6 @@ private:
 	void DeferredShaderReplacementSetCS(ID3D11ComputeShader* patchedShader);
 	//void CopyMatrix(bool game_res_viewport, bool partial_scissor, DrawContextDM& data);
 	void ReleaseBoundResources();
-	HackerDeviceDirectMode* mHackerDeviceDM;
 
 	//ID3D11Buffer* copied_matrix;
 	std::unordered_map<CopiedMatrix*, HackerVertexShader*> copied_matrices;
@@ -194,7 +195,7 @@ private:
 	void ShadersAfterRenderTargetsFixDisabled(DrawContextDM* data);
 	void ShadersBeforeDrawAutoScissor(DrawContextDM* data, UINT *pAutoScissorCount);
 	void ShadersAfterRenderTargetsAutoScissor(DrawContextDM* data, bool game_res_viewport, bool autoScissor);
-	void BeforeDraw(DrawContextDM& data);
+	
 //	std::vector<HackerOutputMergerShader*> possiblyDeferredShaders;
 	//UINT numPossiblyDeferredShaders;
 

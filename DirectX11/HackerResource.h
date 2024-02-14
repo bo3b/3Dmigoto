@@ -150,12 +150,12 @@ enum RenderTargetStereoMode
 class HackerResource
 {
 protected:
-	INT geo11Ref;
 	bool m_is_stereo;
 	void Delete();
 	HackerResource* hackerResource();
 	//SurfaceCreateMode mCreateMode;
 public:
+	INT geo11Ref;
 	//bool m_is_back_buffer;
 	bool m_possibly_stereo;
 	//D3D11_RESOURCE_DIMENSION resourceDim;
