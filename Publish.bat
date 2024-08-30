@@ -36,28 +36,32 @@ REM This awesome batch sequence to auto-increment VERSION_REVISION is courtesy o
 REM   *** TsaebehT ***
 
 For /F "tokens=1,2 delims=[]" %%? in ('Type Version.h ^| Find /V /N ""') do (
-Set "Line=%%@"
-if "!Line:~0,16!" == "#define VERSION_" (
-For /F "tokens=3,4 delims=_ " %%? in ("%%@") do (
-if "%%?" == "MAJOR" Set "Major=%%@"
-if "%%?" == "MINOR" Set "Minor=%%@"
-if "%%?" == "REVISION" (
-Set /A "NewRev=%%@+1","OldRev=%%@"
-Call Set "Line=%%Line:!OldRev!=!NewRev!%%"
-)))
-Set "Line%%?=!Line!"&&Set "Count=%%?"
+	Set "Line=%%@"
+	if "!Line:~0,16!" == "#define VERSION_" (
+		For /F "tokens=3,4 delims=_ " %%? in ("%%@") do (
+			if "%%?" == "MAJOR" Set "Major=%%@"
+			if "%%?" == "MINOR" Set "Minor=%%@"
+			if "%%?" == "REVISION" Set "Revision=%%@"
+			if "%%?" == "BUILD" (
+				Set /A "NewBuild=%%@+1","OldBuild=%%@"
+				Call Set "Line=%%Line:!OldBuild!=!NewBuild!%%"
+			)
+		)
+	)
+	Set "Line%%?=!Line!"&&Set "Count=%%?"
 )
 
 > Version.h (
-For /L %%? in (1,1,!Count!) do (
-Echo/!Line%%?!
-))
+	For /L %%? in (1,1,!Count!) do (
+		Echo/!Line%%?!
+	)
+)
 
 echo(
 echo(
 echo === Latest Version After Increment ===
 echo(
-echo   !Major!.!Minor!.!NewRev!
+echo   !Major!.!Minor!.!Revision!.!NewBuild!
 
 REM -----------------------------------------------------------------------------
 REM Set up added compiler param only if it's a SL build.
@@ -123,6 +127,6 @@ COPY ".\Zip Release\x32\d3dcompiler_47.dll"  ".\Zip Release\cmd_Decompiler\"
 REM -----------------------------------------------------------------------------
 REM Write new version to a file that we can use in Action script too.
 
-echo !Major!.!Minor!.!NewRev! > ".\Zip Release\Version-!Major!.!Minor!.!NewRev!.txt"
+echo !Major!.!Minor!.!Revision!.!NewBuild! > ".\Zip Release\Version-!Major!.!Minor!.!Revision!.!NewBuild!.txt"
 
 Dir /s ".\Zip Release\"

@@ -1,4 +1,5 @@
-﻿Microsoft Visual Studio Solution File, Format Version 12.00
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 15
 VisualStudioVersion = 15.0.35026.233
 MinimumVisualStudioVersion = 10.0.40219.1
@@ -63,7 +64,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build Tools", "Build Tools"
 	ProjectSection(SolutionItems) = preProject
 		7zip\7za.exe = 7zip\7za.exe
 		CopyToGames.bat = CopyToGames.bat
+		.github\workflows\helixmod.yml = .github\workflows\helixmod.yml
 		Publish.bat = Publish.bat
+		version.h = version.h
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dependencies", "Dependencies", "{83DCC342-4199-4E03-B720-80E5EDF18500}"
