@@ -193,14 +193,7 @@
     <ClInclude Include="vr_d3d11.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="DirectX11.rc">
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(IntDir)</AdditionalIncludeDirectories>
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(IntDir)</AdditionalIncludeDirectories>
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">$(IntDir)</AdditionalIncludeDirectories>
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(IntDir)</AdditionalIncludeDirectories>
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(IntDir)</AdditionalIncludeDirectories>
-      <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">$(IntDir)</AdditionalIncludeDirectories>
-    </ResourceCompile>
+    <ResourceCompile Include="DirectX11.rc" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="DirectModeGeometryShaderTemplates.hlsl">
@@ -757,6 +750,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
 call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -792,6 +788,9 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <ShaderType>
       </ShaderType>
     </FxCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
@@ -825,6 +824,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
     <ClCompile>
@@ -856,6 +858,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -898,6 +903,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
       <ShaderType>
       </ShaderType>
     </FxCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
     <ClCompile>
@@ -930,6 +938,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
