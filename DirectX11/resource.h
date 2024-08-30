@@ -2,13 +2,8 @@
 // Microsoft Visual C++ generated include file.
 // Used by DirectX11.rc
 //
-#define VER_VER_DEBUG                   0
-#define VERSION_MAJOR                   1
-#define VERSION_MINOR                   3
-#define VERSION_REVISION                16
-#define IDR_COURIERBOLD                 101
-#define IDR_COURIERSMALL                102
-#define IDR_ARIAL                       103
+#include "version.h"
+
 #define IDR_TEXT1                       103
 #define IDR_TEXT2                       104
 #define IDR_TEXT3                       105
@@ -28,7 +23,6 @@
 #define IDR_CSO10                       121
 #define IDR_CSO11                       122
 #define IDR_CSO12                       123
-#define SPRITEFONT                      256
 
 // Next default values for new objects
 // 

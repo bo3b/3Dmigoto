@@ -1,3 +1,4 @@
+// Included as part of resource.h so that the rc files pick up proper versions.
 // Used by DirectX9.rc
 // Used by DirectX11.rc
 // Used by NVAPI.rc

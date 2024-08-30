@@ -60,3 +60,5 @@ xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\FlameInTheFlood\RiverGame\Bin
 REM dxgi->CreateSwapChain
 xcopy /C "%1*.*" "W:\Games\The Witcher 3 Wild Hunt\bin\x64\" /F /Y /S
 xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Prey\Binaries\Danielle\x64\Release\" /F /Y /S
+
+xcopy /C "%1*.*" "W:\Games\The Planet Crafter\" /F /Y /S
