@@ -23,8 +23,14 @@ del d3d11.exp
 del d3d11.pdb
 del d3d11.ilk
 del d3d11.lib
+del d3d11.iobj
+del d3d11.ipdb
 
 del "3DMigoto Loader.exe"
+del "3DMigoto Loader.ilk"
+del "3DMigoto Loader.iobj"
+del "3DMigoto Loader.ipdb"
+del "3DMigoto Loader.pdb"
 
 del D3DCompiler_39.dll
 del D3DCompiler_39_org.dll
@@ -100,12 +106,23 @@ del DirectXTK.lib
 del DirectXTK.pdb
 del DirectXTK.ilk
 
+del SpatialLabs3D.dll
+del SpatialLabs3D.exp
+del SpatialLabs3D.pdb
+del SpatialLabs3D.ilk
+del SpatialLabs3D.lib
+del SpatialLabs3D.iobj
+del SpatialLabs3D.ipdb
+
 del D3D_Shaders.exe
 del D3D_Shaders.pdb
 del D3D_Shaders.ilk
 del D3D_Shaders.lib
 
+del cmd_Decompiler.exe
+del cmd_Decompiler.pdb
 del BinaryDecompiler.lib
+del BinaryDecompiler.pdb
 
 del ShaderUsage.txt
 
