@@ -82,7 +82,7 @@ jobs:
 # Now we can upload the remaining artifacts as the HelixMod version.
 
     - name: Upload HelixMod build
-      uses: actions/upload-artifact@v2
+      uses: actions/upload-artifact@v4
       with:
         name: geo-11 v${{env.BUILD_VERSION}}
         path: Zip Release\
