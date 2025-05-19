@@ -1,7 +1,7 @@
 # We want to create a new Release whenever we Tag a given commit/build.
 # Typically this will be for a given CI build that we've tested as working.
 
-name: Create GitHub Release upon Tag
+name: Release upon Tag
 
 # Watch for Tags and run when we see a new one pushed.
 # The release branch must be the default branch for this to trigger.
@@ -32,7 +32,7 @@ jobs:
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
-          name: geo-11_v${{ env.TAG_NAME }}
+          name: geo-11_v${{ env.TAG_NAME }}.zip
           path: ./artifacts
 
       - name: Create GitHub Release
