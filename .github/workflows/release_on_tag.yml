@@ -1,0 +1,45 @@
+# We want to create a new Release whenever we Tag a given commit/build.
+# Typically this will be for a given CI build that we've tested as working.
+
+name: Create GitHub Release upon Tag
+
+# Watch for Tags and run when we see a new one pushed.
+# The release branch must be the default branch for this to trigger.
+
+on:
+  push:
+    tags:
+      - '*'
+
+jobs:
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Get tag name
+        id: vars
+        run: echo "TAG_NAME=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+
+# From helixmod.yml:
+#   name: geo-11_v${{env.BUILD_VERSION}}
+#   path: Zip Release\
+
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-11_v${{ env.TAG_NAME }}
+          path: ./artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: Release build for v${{ env.TAG_NAME }} (x32, x64)
+          files: ./artifacts/**
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
