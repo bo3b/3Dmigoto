@@ -7,7 +7,6 @@ name: Release upon Tag
 # The release branch must be the default branch for this to trigger.
 
 on:
-  workflow_dispatch:
   push:
     tags:
       - '*'
@@ -35,6 +34,9 @@ jobs:
         with:
           name: geo-11_v${{ env.TAG_NAME }}.zip
           path: ./artifacts
+
+      - name: List current directory
+        run: ls -R
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
