@@ -793,6 +793,13 @@ static bool ForceDX11(D3D_FEATURE_LEVEL *featureLevels)
 		LogInfo("->Feature level forced to 11.0: %#x\n", *featureLevels);
 		return false;
 	}
+	if (G->enable_create_device == 3)
+	{
+		*featureLevels = D3D_FEATURE_LEVEL_11_1;
+
+		LogInfo("->Feature level forced to 11.1: %#x\n", *featureLevels);
+		return false;
+	}
 
 	// Error out if we aren't looking for D3D_FEATURE_LEVEL_11_0.
 	if (*featureLevels != D3D_FEATURE_LEVEL_11_0)
