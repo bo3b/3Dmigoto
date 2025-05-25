@@ -978,16 +978,22 @@ float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *f
 	if (found)
 		*found = false;
 
-	if (GetIniString(section, key, 0, val, 32)) {
-		swscanf_s(val, L"%f%n", &ret, &len);
-		if (len != wcslen(val)) {
-			IniWarning("WARNING: Floating point parse error: %S=%S\n", key, val);
-		} else {
-			if (found)
-				*found = true;
-			LogInfo("  %S=%f\n", key, ret);
+	// Saving and restoring the rounding mode eliminates a raft of runtime Asserts in Debug.
+	unsigned int oldMode = _controlfp(0, 0);        // Save current mode
+	_controlfp(_RC_NEAR, _MCW_RC);                  // Set rounding mode to nearest
+	{
+		if (GetIniString(section, key, 0, val, 32)) {
+			swscanf_s(val, L"%f%n", &ret, &len);
+			if (len != wcslen(val)) {
+				IniWarning("WARNING: Floating point parse error: %S=%S\n", key, val);
+			} else {
+				if (found)
+					*found = true;
+				LogInfo("  %S=%f\n", key, ret);
+			}
 		}
 	}
+	_controlfp(oldMode, _MCW_RC);                   // Restore old mode
 
 	return ret;
 }

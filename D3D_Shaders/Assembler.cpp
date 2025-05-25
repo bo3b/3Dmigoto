@@ -58,11 +58,19 @@ static DWORD strToDWORD(string s)
 		sscanf_s(s.c_str(), "0x%x", &decimalValue);
 		return decimalValue;
 	}
-	if (s.find('.') < s.size()) {
-		float f = (float)atof(s.c_str());
-		DWORD* pF = (DWORD*)&f;
-		return *pF;
+
+	// Saving and restoring the rounding mode eliminates a raft of runtime Asserts in Debug.
+	unsigned int oldMode = _controlfp(0, 0);         // Save current mode
+	_controlfp(_RC_NEAR, _MCW_RC);                  // Set rounding mode to nearest
+	{
+		if (s.find('.') < s.size()) {
+			float f = (float)atof(s.c_str());
+			DWORD* pF = (DWORD*)&f;
+			return *pF;
+		}
 	}
+	_controlfp(oldMode, _MCW_RC);                   // Restore old mode
+
 	return atoi(s.c_str());
 }
 

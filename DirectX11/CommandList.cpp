@@ -5382,12 +5382,18 @@ bool CommandListOperand::parse(const wstring *operand, const wstring *ini_namesp
 	CommandListVariable *var = NULL;
 	int ret, len1;
 
-	// Try parsing value as a float
-	ret = swscanf_s(operand->c_str(), L"%f%n", &val, &len1);
-	if (ret != 0 && ret != EOF && len1 == operand->length()) {
-		type = ParamOverrideType::VALUE;
-		return operand_allowed_in_context(type, scope);
+	// Saving and restoring the rounding mode eliminates a raft of runtime Asserts in Debug.
+	unsigned int oldMode = _controlfp(0, 0);        // Save current mode
+	_controlfp(_RC_NEAR, _MCW_RC);                  // Set rounding mode to nearest
+	{
+		// Try parsing value as a float
+		ret = swscanf_s(operand->c_str(), L"%f%n", &val, &len1);
+		if (ret != 0 && ret != EOF && len1 == operand->length()) {
+			type = ParamOverrideType::VALUE;
+			return operand_allowed_in_context(type, scope);
+		}
 	}
+	_controlfp(oldMode, _MCW_RC);                   // Restore old mode
 
 	// Try parsing operand as an ini param:
 	if (ParseIniParamName(operand->c_str(), &param_idx, &param_component)) {
