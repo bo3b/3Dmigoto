@@ -1081,7 +1081,10 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
 
     hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
     if (FAILED(hr))
-        LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+    {
+        LogInfo("  failed mOrigSwapChainD3D9Ex->GetPresentParameters, hr: %x\n", hr);
+        return hr;
+    }
 
     if (Fullscreen == wind.Windowed)  // If mode is changing
     {
@@ -1092,13 +1095,19 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
         SetupResetState(!wind.Windowed, wind, full);
 
         hr = mDevice9Ex->ResetEx(&wind, Fullscreen ? &full : nullptr);
-        if (SUCCEEDED(hr))
+        if (FAILED(hr))
         {
-            mOrigDesc.Windowed           = !Fullscreen;
-            mOrigFullScreenDesc.Windowed = !Fullscreen;
-            BindD3D9();
+            LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
+            return hr;
         }
+
+        mOrigDesc.Windowed           = !Fullscreen;
+        mOrigFullScreenDesc.Windowed = !Fullscreen;
+        BindD3D9();
     }
+
+	// Call through to DX11?
+
 
     LogInfo("  returns result = %x\n", hr);
 
@@ -1114,11 +1123,28 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
     LogInfo("HackerSwapChainD3D9::GetFullscreenState(%s@%p) called\n", type_name(this), this);
     LogInfo("  pFullscreen: %p, ppTarget: %p\n", pFullscreen, ppTarget);
 
-    HRESULT hr;
+
+	HRESULT hr;
+
+    hr = HackerSwapChainDirectMode::GetFullscreenState(pFullscreen, ppTarget);
+    LogInfo("  returns result = %x\n", hr);
+
+    return hr;
+
 	hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed mOrigSwapChain->GetFullscreenState, hr: %x\n", hr);
+        return hr;
+    }
 
     D3DPRESENT_PARAMETERS params;
-    mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
+    hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed mOrigSwapChainD3D9Ex->GetPresentParameters, hr: %x\n", hr);
+        return hr;
+    }
 
     if (pFullscreen)
     {
@@ -1168,7 +1194,10 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 
         hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
         if (FAILED(hr))
+        {
             LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+            return hr;
+        }
 
 		// TODO: Not sure this is right to have DX9 side match the DX11
 		// side in BufferCount.  But there is a chance this helps
@@ -1202,8 +1231,11 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 			wind.Windowed, wind.BackBufferCount, wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.FullScreen_RefreshRateInHz, wind.Flags);
 
 		hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
-        if (FAILED(hr))	
-			LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
+        if (FAILED(hr))
+        {
+            LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
+            return hr;
+        }
 
 	    if (BufferCount)
 			mOrigDesc.BufferCount = BufferCount;
@@ -1243,7 +1275,10 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 	
 	hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     if (FAILED(hr))
-        LogInfo("  ResizeBuffers failed = %x\n", hr);
+    {
+        LogInfo("  mOrigSwapChain->ResizeBuffers failed = %x\n", hr);
+        return hr;
+    }
 
     mActualBBWidth  = Width;
     mActualBBHeight = Height;
@@ -1274,9 +1309,13 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
     D3DPRESENT_PARAMETERS wind = {};
     D3DDISPLAYMODEEX      full = {};
 
-    hr                         = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
     if (FAILED(hr))
-        LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+    {
+        LogInfo("  failed mOrigSwapChainD3D9Ex->GetPresentParameters, hr: %x\n", hr);
+        return hr;
+    }
+
     LogInfo("  current Windowed = %d\n", wind.Windowed);
     LogInfo("  current Width = %d\n", wind.BackBufferWidth);
     LogInfo("  current Height = %d\n", wind.BackBufferHeight);
@@ -1313,21 +1352,24 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
     //mDevice9Ex->SetStreamSource(0, nullptr, 0, 0);
 
     hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
-    if (SUCCEEDED(hr))
+	if (FAILED(hr))
+	{
+        LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
+        return hr;
+	}
+
+    //mDisplayModeDesc = *pNewTargetParameters;
+    mDisplayMode                 = *pNewTargetParameters;
+    mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
+    mOrigFullScreenDesc.Scaling  = pNewTargetParameters->Scaling;
+    if (!mOrigDesc.Windowed)
     {
-        //mDisplayModeDesc = *pNewTargetParameters;
-        mDisplayMode                 = *pNewTargetParameters;
-        mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
-        mOrigFullScreenDesc.Scaling  = pNewTargetParameters->Scaling;
-        if (!mOrigDesc.Windowed)
-        {
-            mOrigDesc.BufferDesc.RefreshRate      = pNewTargetParameters->RefreshRate;
-            mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
-            mOrigFullScreenDesc.RefreshRate       = pNewTargetParameters->RefreshRate;
-            mOrigFullScreenDesc.ScanlineOrdering  = pNewTargetParameters->ScanlineOrdering;
-        }
-        BindD3D9();
+        mOrigDesc.BufferDesc.RefreshRate      = pNewTargetParameters->RefreshRate;
+        mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
+        mOrigFullScreenDesc.RefreshRate       = pNewTargetParameters->RefreshRate;
+        mOrigFullScreenDesc.ScanlineOrdering  = pNewTargetParameters->ScanlineOrdering;
     }
+    BindD3D9();
 
     hr = mOrigSwapChain->ResizeTarget(pNewTargetParameters);
 
