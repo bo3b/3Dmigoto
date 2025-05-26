@@ -36,6 +36,19 @@ struct vertex_t
 	// We do always need fullscreen for the DX9 path. It appears that for driver 5xx
 	// that only fullscreen will work, so we'll support it mainly.  As part of this,
     // we only make the DX9 swapchain fullscreen with ResetEx, leaving the DX11 as is.
+	//
+	// Some notes for a full debugging workup on AC4.
+	//  Was getting a hang for DX9 output, and this happens because we are violating the DXGI
+	//  threading rules in this game. The game itself calls DXGI->CreateSwapChain from the
+	//  MainThread, but then uses a worker thread to do the actual rendering, and critically,
+	//  to make calls to ResizeTarget, and SetFullScreenState. There also seems to be a open
+	//  race condition in the game, probably a long standing game bug.
+	//  In DX9 mode, this is worse, because we were creating the DX9 device at CreateSwapChain
+	//  on the MainThread, but then getting the call to ResizeTarget from the drawing thread.
+	//  That then calls ResetEx to set up the DX9 output window... but this fails because
+	//  ResetEx cannot be called from a thread that did not create the original DX9 object.
+	//  Looks like the answer is to do lazy initialization of the DX9 output state, so that we
+	//  can create and ResizeTarget and Present from the correct thread.
 
 HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain)
     : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height),

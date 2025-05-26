@@ -18,6 +18,7 @@ REM Build timing note: debug, 2nd build: 36 seconds, i7-9600K, WD S770, 32G RAM.
 REM Build timing note: release, 2nd build: 58 seconds, i7-9600K, WD S770, 32G RAM.
 
 REM xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\Assassin's Creed 3\"  /F /Y /S
+xcopy /C "%1*.*" "C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Assassin's Creed IV Black Flag\"  /F /Y /S
 REM xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\Saints Row IV\" /F /Y /S
 REM xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\Saints Row the Third\" /F /Y /S
 REM xcopy /C "%1*.*" "W:\SteamLibrary\SteamApps\common\F.E.A.R. 3\" /F /Y /S
