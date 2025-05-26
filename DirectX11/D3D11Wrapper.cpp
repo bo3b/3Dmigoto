@@ -1238,7 +1238,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
 
-    if (G->gDirectMode == DirectMode::Nvidia_DX9)
+    if (G->gDirectMode == DirectMode::Nvidia_DX9 && pSwapChainDesc != nullptr)
     {
 		HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
 		if (child_hwnd == nullptr)
@@ -1324,7 +1324,6 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
         if (swapchain_wrap == nullptr)
         {
             LogInfo(" D3D11CreateDeviceAndSwapChain wrap_swap_chain for HackerSwapChain failed\n");
-            return E_FAIL;
         }
     }
 	
