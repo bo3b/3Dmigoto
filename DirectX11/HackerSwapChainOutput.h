@@ -34,14 +34,15 @@ private:
     IDirect3DVertexDeclaration9* mD3D9VertexDeclaration;
     ID3D11RenderTargetView*      mD3D11RTV;
 
-    HRESULT                      InitD3D9Ex();
+    HRESULT                      InitFullScreenQuad();
     HRESULT                      BindD3D9();
-    HRESULT                      Setup3DVision();
+    HRESULT						 UnBindD3D9();
+    HRESULT                      Setup3DVision(IDirect3DDevice9Ex* pDevice9Ex);
 
     void                         CopyToOutput();
 
     // Managing the surface sharing for DX9 output
-    void                         DeleteSharedResources();
+    void                         ReleaseSharedResources();
     HRESULT                      ReCreateSharedResource();
     HRESULT                      CreateSharedResource();
 
@@ -54,13 +55,11 @@ public:
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC mOrigFullScreenDesc;
 
     HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
-    void                       Delete();
+    void LazyInitializeDX9();
+	void                       Delete();
 
     IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
-
-    static IDirect3DDevice9Ex* CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc);
-    static IDirect3DDevice9Ex* CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1* pOrigDesc1);
-    static HWND                CreateChildWindow();
+    static HWND                CreateChildWindow();     // Called before object is created.
 
     /** IUnknown **/
 

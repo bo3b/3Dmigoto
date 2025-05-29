@@ -49,6 +49,10 @@ struct vertex_t
 	//  ResetEx cannot be called from a thread that did not create the original DX9 object.
 	//  Looks like the answer is to do lazy initialization of the DX9 output state, so that we
 	//  can create and ResizeTarget and Present from the correct thread.
+	//
+	// As part of fixing this problem, we now do a lazy instantiation of the DX9 Device, by
+	// waiting until it is needed in Present, SetFullScreenState, ResizeTarget, ResizeBuffers.
+	// By waiting until then, we can assure that the DX9 Device is created on the thread required.
 
 HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain)
     : HackerSwapChainDirectMode(pDX11SwapChain, pHackerDeviceDM, pHackerContextDM, pOverrideSwapChainDesc, pOverrideSwapChainDesc->BufferDesc.Width, pOverrideSwapChainDesc->BufferDesc.Height),
@@ -67,12 +71,15 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
       mD3D11Consumer(nullptr),
       mD3D11RTV(nullptr)
 {
-    LogInfo("HackerSwapChainD3D9::HackerSwapChainD3D9(%s@%p)\n", type_name(this), this);
+    LogInfo("HackerSwapChainD3D9::HackerSwapChainD3D9(%s@%p) on thread %d\n", type_name(this), this, GetThreadId(GetCurrentThread()));
 
-    mChildWindow = pOverrideSwapChainDesc->OutputWindow;
-    mOrigDesc    = *pOverrideSwapChainDesc;
+    mDevice9Ex = nullptr;   // Must wait until it's actually needed.
 
-    mDevice9Ex   = CreateDX9Device(pOverrideSwapChainDesc);
+    mHackerDeviceDM = pHackerDeviceDM;
+    mHackerContextDM = pHackerContextDM;
+    mOrigDesc = *pOverrideSwapChainDesc;
+
+    //mChildWindow = pOverrideSwapChainDesc->OutputWindow;    // Original DX11 window
     
     if (mOrigDesc.BufferDesc.Width == 0 || mOrigDesc.BufferDesc.Height == 0)
     {
@@ -84,24 +91,10 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
             mOrigDesc.BufferDesc.Height = rect.bottom - rect.top;
     }
 
-    HRESULT                hr;
-    IDirect3DSwapChain9*   pDX9SwapChain;
-    IDirect3DSwapChain9Ex* pDX9SwapChainEx;
+    mBackgroundColor = DXGI_RGBA{ 0, 0, 0, 1 };
+    mDisplayMode = mOrigDesc.BufferDesc;
 
-    hr = mDevice9Ex->GetSwapChain(0, &pDX9SwapChain);
-    if (FAILED(hr))
-        LogInfo("  Failed to pDevice9Ex->GetSwapChain: %x\n", hr);
-    hr = pDX9SwapChain->QueryInterface(__uuidof(IDirect3DSwapChain9Ex), (void**)&pDX9SwapChainEx);
-    if (FAILED(hr))
-        LogInfo("  Failed to QueryInterface(IDirect3DSwapChain9Ex): %x\n", hr);
-
-    mOrigSwapChainD3D9Ex = pDX9SwapChainEx;
-    mHackerDeviceDM      = pHackerDeviceDM;
-    mHackerContextDM     = pHackerContextDM;
-
-    mBackgroundColor = DXGI_RGBA{0, 0, 0, 1};
-    mDisplayMode     = mOrigDesc.BufferDesc;
-
+  
     // TODO: Not sure we'll need upscaling for DX9 output.  The dx11 chain
     // will be whatever the game wants, and it's surface copied over to the
     // dx9 chain, where it can be stretched to fit fullscreen of whatever
@@ -143,28 +136,147 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     //Clip(!origSwapChainDesc->Windowed);
     // TODO: not sure we need upscaling hook protection.
     get_tls()->upscaling_hooks_armed = true;
-
-    // Create shared surface queues for transferring DX11->DX9 output.
-    CreateSharedResource();
-
-    // Fetch, compile, and setup the DX9 outupt shader and pipeline.
-    hr = InitD3D9Ex();
-    if (FAILED(hr))
-        FatalBox(L"Failed to setup DX9 output mode.");
-
-    hr = Setup3DVision();
-    if (FAILED(hr))
-        FatalBox(L"Failed to setup 3D Vision DX9 output mode.");
 }
 
-    // Once we have a IDirect3DDevice9Ex device created, attached to the main game
+	// Because of threading requirements, we want to do a lazy/late initialization of
+	// the DX9 objects we are going to use. Drawing with Present, and screen modifications
+	// like SetFullScreenState, ResizeTarget, must be on the same thread, or the DX9
+	// API will return InvalidParam errors.
+	//
+	// This is called when mDx9Obj is null at Present, SetFullScreenState, ResizeTargets, ResizeBuffers.
+
+void HackerSwapChainD3D9::LazyInitializeDX9()
+{
+    LogInfo("HackerSwapChainD3D9::LazyInitializeDX9 called on thread: %d\n", GetThreadId(GetCurrentThread()));
+
+    EnterCriticalSection(&G->mCriticalSection);
+
+    // Can be reentered. Should only run once from CriticalSection guard.
+    if (mDevice9Ex != nullptr)
+    {
+        LogInfo("*** HackerSwapChainD3D9::LazyInitializeDX9 reentered: %d\n", GetThreadId(GetCurrentThread()));
+        return;
+    }
+
+	HRESULT               hr = E_FAIL;
+
+	D3DPRESENT_PARAMETERS d3d_pp = {};
+	D3DDISPLAYMODEEX      d3dd_full = {};
+
+    // Child Window is now our DX9 target. It will be visible while
+    // DX11 main window will not.
+  //  mChildWindow = G->hWnd; // CreateChildWindow();
+  //  if (mChildWindow == nullptr)
+		//FatalBox(L"->Failed HackerSwapChainD3D9::CreateChildWindow for nvidia_dx9\n\n");
+
+
+    // The key addition of making the DX9 device target the original game window.
+    //d3d_pp.hDeviceWindow = G->hWnd;
+    d3d_pp.hDeviceWindow = G->hWnd; // mChildWindow;
+
+    d3d_pp.BackBufferCount = mOrigDesc.BufferCount;
+    d3d_pp.BackBufferWidth = mOrigDesc.BufferDesc.Width;
+    d3d_pp.BackBufferHeight = mOrigDesc.BufferDesc.Height;
+    d3d_pp.BackBufferFormat = D3D9BackBufferFormat(mOrigDesc.BufferDesc.Format);
+
+    d3d_pp.MultiSampleQuality = 0;                 // pDesc->SampleDesc.Quality;
+    d3d_pp.MultiSampleType = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+    d3d_pp.EnableAutoDepthStencil = false;
+    d3d_pp.PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
+    d3d_pp.Flags = D3D9PresentFlags(mOrigDesc.Flags);
+
+    // There doesn't appear to be any reason to use flip effects, the games
+    // will always draw a new frame regardless.  Some flip modes also make
+    // the dx11 child window fail, so let's always use DISCARD. ???
+    // Test app suggests using FLIPEX is best for 3D Vision on 5xx.
+    // However DISCARD also seems to work, and FLIP doesn't matter for fullscreen.
+    d3d_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+
+    // We might want to force always fullscreen here.
+    if (mOrigDesc.Windowed)
+    {
+        d3d_pp.Windowed = true;
+        d3d_pp.FullScreen_RefreshRateInHz = 0;  // Must be zero for windowed.
+    }
+    else
+    {
+        d3d_pp.Windowed = false;
+        d3d_pp.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
+
+        d3dd_full.Size = sizeof(D3DDISPLAYMODEEX);
+        d3dd_full.Width = d3d_pp.BackBufferWidth;
+        d3dd_full.Height = d3d_pp.BackBufferHeight;
+        d3dd_full.Format = d3d_pp.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+        d3dd_full.RefreshRate = 120;                      // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+        d3dd_full.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
+    }
+
+	IDirect3D9Ex* d3d9 = nullptr;
+
+    // Create the D3D object, which is needed to create the D3DDevice.
+    hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9);
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 output unable to Direct3DCreate9Ex.");
+
+    // Create the Direct3D device for drawing the stereo to 3D Vision.
+    // Worth noting that the hFocusWindow parameter is critical to have
+    // here.  Without it, resolutions below native monitor will not go
+    // into fullscreen mode, and will just move to top left corner.
+    hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, d3d_pp.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &mDevice9Ex);
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 output unable to d3d9->CreateDeviceEx.");
+
+    // Only needed this to create mDevice9Ex
+    d3d9->Release();
+
+    LogInfo("  lazy direct_mode=nvidia_dx9 DX9 device created: %p\n", mDevice9Ex);
+
+    // -------------
+    // Must be done before swapchain creation
+    hr = Setup3DVision(mDevice9Ex);
+    if (FAILED(hr))
+        FatalBox(L"Failed to setup 3D Vision DX9 output mode.");
+
+    // -------------
+    IDirect3DSwapChain9* pDX9SwapChain;
+    hr = mDevice9Ex->GetSwapChain(0, &pDX9SwapChain);
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 failed on mDevice9Ex->GetSwapChain.");
+    hr = pDX9SwapChain->QueryInterface(__uuidof(IDirect3DSwapChain9Ex), (void**)&mOrigSwapChainD3D9Ex);
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 failed upcast to mOrigSwapChainD3D9Ex.");
+
+    // -------------
+    // Fetch, compile, and setup the DX9 output shader and pipeline.
+    hr = InitFullScreenQuad();
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 Failed to InitFullScreenQuad shaders.");
+
+    // Bind the resources we need for drawing quad to the DX9 pipeline.
+	hr = BindD3D9();
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 Failed to Bind resources for Fullscreen copies.");
+
+	// Create shared surface queues for transferring DX11->DX9 output.
+    hr = CreateSharedResource();
+    if (FAILED(hr))
+        FatalBox(L"nvidia_dx9 Failed to create Shared Surfaces.");
+
+    LeaveCriticalSection(&G->mCriticalSection);
+}
+
+
+
+	// Once we have a IDirect3DDevice9Ex device created, attached to the main game
     // window, we want to finish setting up the DX11 SwapChain this call is requesting.
     // However, we want this new DX11 SwapChain to target a child window of the main
     // window, so let's set that up now.  We'll leave it invisible.
 
 HWND HackerSwapChainD3D9::CreateChildWindow()
 {
-    HRESULT hr;
+    LogInfo("HackerSwapChainD3D9::CreateChildWindow called on thread: %d\n", GetThreadId(GetCurrentThread()));
+
+	HRESULT hr;
 
     // Make a new window class for the child window.  It does not have to match
     // the parent window, and shouldn't, because we don't know their WndProc.
@@ -182,7 +294,7 @@ HWND HackerSwapChainD3D9::CreateChildWindow()
     // register the window class
     RegisterClassEx(&wc);
 
-    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_CHILD, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
+    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
     if (!child_hwnd)
     {
         hr = GetLastError();
@@ -195,92 +307,25 @@ HWND HackerSwapChainD3D9::CreateChildWindow()
     return child_hwnd;
 }
 
-    // There are some weird problems that can happen if the thread calling ResetEx is
-    // different than the one creating the device here, so let's log these.
+// Don't know of any cases where we need DXGI_SWAP_CHAIN_DESC1?
+//IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)
+//{
+//    DXGI_SWAP_CHAIN_DESC pDesc = {};
+//    pDesc.BufferDesc.Width           = pOrigDesc1->Width;
+//    pDesc.BufferDesc.Height          = pOrigDesc1->Height;
+//    pDesc.BufferDesc.Format          = pOrigDesc1->Format;
+//    pDesc.BufferUsage                = pOrigDesc1->BufferUsage;
+//    pDesc.BufferCount                = pOrigDesc1->BufferCount;
+//    pDesc.SwapEffect                 = pOrigDesc1->SwapEffect;
+//    pDesc.Flags                      = pOrigDesc1->Flags;
+//	
+//	return CreateDX9Device(&pDesc);
+//}
 
-IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(DXGI_SWAP_CHAIN_DESC* pOrigDesc)
-{
-	LogInfo("HackerSwapChainD3D9::CreateDX9Device called on thread: %d\n", GetThreadId(GetCurrentThread()));
+	// Set up the DX9 resources we need to be able to copy from the DX11 shared surfaces,
+	// into the DX9 output swap chain, using shaders to copy the full screen quad.
 
-    HRESULT               hr = E_FAIL;
-    IDirect3D9Ex*         d3d9;
-    IDirect3DDevice9Ex*   device9Ex;
-    D3DPRESENT_PARAMETERS d3d_pp    = {};
-    D3DDISPLAYMODEEX      d3dd_full = {};
-
-    // The key addition of making the DX9 device target the primary game window.
-    d3d_pp.hDeviceWindow            = G->hWnd;
-
-    d3d_pp.BackBufferCount          = 3;  // pOrigDesc->BufferCount;  Let's force 3 for now.
-    d3d_pp.BackBufferWidth          = pOrigDesc->BufferDesc.Width;
-    d3d_pp.BackBufferHeight         = pOrigDesc->BufferDesc.Height;
-    d3d_pp.BackBufferFormat         = D3D9BackBufferFormat(pOrigDesc->BufferDesc.Format);
-
-    d3d_pp.MultiSampleQuality       = 0;                    // pDesc->SampleDesc.Quality;
-    d3d_pp.MultiSampleType          = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-    d3d_pp.EnableAutoDepthStencil   = false;
-    d3d_pp.PresentationInterval     = D3DPRESENT_INTERVAL_DEFAULT;
-    d3d_pp.Flags                    = D3D9PresentFlags(pOrigDesc->Flags);
-
-    // There doesn't appear to be any reason to use flip effects, the games
-    // will always draw a new frame regardless.  Some flip modes also make
-    // the dx11 child window fail, so let's always use DISCARD. ???
-	// Test app suggests using FLIPEX is best for 3D Vision on 5xx.
-	// However DISCARD also seems to work, and FLIP doesn't matter for fullscreen.
-    d3d_pp.SwapEffect               = D3DSWAPEFFECT_DISCARD;
-
-	// We might want to force always fullscreen here.
-    if (pOrigDesc->Windowed)
-    {
-        d3d_pp.Windowed                   = true;
-        d3d_pp.FullScreen_RefreshRateInHz = 0;  // Must be zero for windowed.
-    }
-    else
-    {
-        d3d_pp.Windowed                   = false;
-        d3d_pp.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
-
-        d3dd_full.Size                    = sizeof(D3DDISPLAYMODEEX);
-        d3dd_full.Width                   = d3d_pp.BackBufferWidth;
-        d3dd_full.Height                  = d3d_pp.BackBufferHeight;
-        d3dd_full.Format                  = d3d_pp.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
-        d3dd_full.RefreshRate             = 120;                      // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
-        d3dd_full.ScanLineOrdering        = D3DSCANLINEORDERING_UNKNOWN;
-    }
-
-    // Create the D3D object, which is needed to create the D3DDevice.
-    if (FAILED(hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9)))
-        FatalBox(L"nvidia_dx9 output unable to Direct3DCreate9Ex.");
-
-    // Create the Direct3D device for drawing the stereo to 3D Vision.
-	// Worth noting that the hFocusWindow parameter is critical to have
-	// here.  Without it, resolutions below native monitor will not go
-	// into fullscreen mode, and will just move to top left corner.
-    if (FAILED(hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, G->hWnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &device9Ex)))
-        FatalBox(L"nvidia_dx9 output unable to d3d9->CreateDeviceEx.");
-
-    d3d9->Release();
-
-    LogInfo("  direct_mode=nvidia_dx9 DX9 device created: %p\n", device9Ex);
-
-    return device9Ex;
-}
-
-IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)
-{
-    DXGI_SWAP_CHAIN_DESC pDesc = {};
-    pDesc.BufferDesc.Width           = pOrigDesc1->Width;
-    pDesc.BufferDesc.Height          = pOrigDesc1->Height;
-    pDesc.BufferDesc.Format          = pOrigDesc1->Format;
-    pDesc.BufferUsage                = pOrigDesc1->BufferUsage;
-    pDesc.BufferCount                = pOrigDesc1->BufferCount;
-    pDesc.SwapEffect                 = pOrigDesc1->SwapEffect;
-    pDesc.Flags                      = pOrigDesc1->Flags;
-	
-	return CreateDX9Device(&pDesc);
-}
-
-HRESULT HackerSwapChainD3D9::InitD3D9Ex()
+HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 {
     HRESULT hr;
     HRSRC   hResource;
@@ -447,20 +492,18 @@ HRESULT HackerSwapChainD3D9::InitD3D9Ex()
 	if (FAILED(hr = mD3D9VertexBuffer->Unlock()))
 		return hr;
 
-    hr =  BindD3D9();
-
     return hr;
 }
 
 // This must be done as part of DX9 setup, because the stereo interface requires the
 // IUnknown for the DX9ExDevice.  
 
-HRESULT HackerSwapChainD3D9::Setup3DVision()
+HRESULT HackerSwapChainD3D9::Setup3DVision(IDirect3DDevice9Ex* pDevice9Ex)
 {
     NvAPI_Status nvret;
 
 	NvAPIOverride();
-	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(mDevice9Ex, &mHackerDeviceDM->mStereoHandle);
+	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(pDevice9Ex, &mHackerDeviceDM->mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
 		mHackerDeviceDM->mStereoHandle = nullptr;
@@ -468,14 +511,17 @@ HRESULT HackerSwapChainD3D9::Setup3DVision()
 
         FatalBox(L"3D Vision is disabled or not installed");
 	}
+
 	NvAPIOverride();
 	nvret = NvAPI_Stereo_Activate(mHackerDeviceDM->mStereoHandle);
 	if (nvret != NVAPI_OK)
 	{
 		mHackerDeviceDM->mStereoHandle = nullptr;
 		LogInfo("HackerSwapChainD3D9::Setup3DVision NvAPI_Stereo_Activate failed: %d\n", nvret);
+
         FatalBox(L"3D Vision failed to activate for nvidia_dx9 output mode.");
 	}
+
 	LogInfo("  created NVAPI stereo handle. Handle = %p\n", mHackerDeviceDM->mStereoHandle);
 
     mHackerDeviceDM->mParamTextureManager.mStereoHandle = mHackerDeviceDM->mStereoHandle;
@@ -544,6 +590,41 @@ HRESULT HackerSwapChainD3D9::BindD3D9()
 }
 //#define CUSTOMFVF (D3DFVF_PSIZE | D3DFVF_PSIZE)
 
+// We do need to unbind the resources if we have to call ResetEx, during
+// a ResizeTargets, SetFullScreenState, or ResizeBuffers.
+
+HRESULT HackerSwapChainD3D9::UnBindD3D9()
+{
+    LogInfo("HackerSwapChainD3D9::UnBindD3D9(%s@%p)\n", type_name(this), this);
+
+	HRESULT hr;
+
+    for (int i = 0; i < 16; ++i) {
+        hr = mDevice9Ex->SetTexture(i, NULL);
+        if (FAILED(hr))
+            return hr;
+    }
+    hr = mDevice9Ex->SetStreamSource(0, NULL, 0, 0);
+    if (FAILED(hr))
+        return hr;
+    hr = mDevice9Ex->SetIndices(NULL);
+    if (FAILED(hr))
+        return hr;
+    hr = mDevice9Ex->SetVertexShader(NULL);
+    if (FAILED(hr))
+        return hr;
+    hr = mDevice9Ex->SetPixelShader(NULL);
+    if (FAILED(hr))
+        return hr;
+    hr = mDevice9Ex->SetVertexDeclaration(NULL);
+    if (FAILED(hr))
+        return hr;
+    hr = mDevice9Ex->SetDepthStencilSurface(NULL);
+    if (FAILED(hr))
+        return hr;
+
+    return hr;
+}
 
 // We use the Delete to handle releasing objects we created in constructors.
 // Probably should use destructors, but this is called from Release.
@@ -552,7 +633,7 @@ void HackerSwapChainD3D9::Delete()
 {
     LogInfo("HackerSwapChainD3D9::Delete(%s@%p)\n", type_name(this), this);
 
-    DeleteSharedResources();
+    ReleaseSharedResources();
 
     if (mHackerDeviceDM->mStereoHandle)
     {
@@ -611,9 +692,15 @@ IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
 	return mOrigSwapChainD3D9Ex;
 }
 
-void HackerSwapChainD3D9::DeleteSharedResources()
+void HackerSwapChainD3D9::ReleaseSharedResources()
 {
-    LogInfo("HackerSwapChainD3D9::DeleteSharedResources(%s@%p)\n", type_name(this), this);
+    LogInfo("HackerSwapChainD3D9::ReleaseSharedResources(%s@%p)\n", type_name(this), this);
+
+    if (mD3D9Producer == nullptr)
+    {
+        LogInfo("*** ReleaseSharedResource failure. *** Should not be null.");
+        if (LogFile) fflush(LogFile);
+    }
 
 	//if (newWidth == mOrigDesc.BufferDesc.Width && newHeight == mOrigDesc.BufferDesc.Height && newFormat == mOrigDesc.BufferDesc.Format)
 		//return D3D_OK;
@@ -622,12 +709,19 @@ void HackerSwapChainD3D9::DeleteSharedResources()
 		mD3D11RTV->Release();
 		mD3D11RTV = nullptr;
 	}
-	mD3D9Producer->Release();
-	mD3D9Consumer->Release();
-	mD3D11Producer->Release();
-	mD3D11Consumer->Release();
-	m11to9Queue->Release();
-	m9to11Queue->Release();
+
+    if (mD3D9Producer)
+		mD3D9Producer->Release();
+    if (mD3D9Consumer)
+        mD3D9Consumer->Release();
+    if (mD3D11Producer)
+        mD3D11Producer->Release();
+    if (mD3D11Consumer)
+        mD3D11Consumer->Release();
+    if (m11to9Queue)
+        m11to9Queue->Release();
+    if (m9to11Queue)
+        m9to11Queue->Release();
 
 	mD3D9Producer = nullptr;
 	mD3D9Consumer = nullptr;
@@ -637,77 +731,94 @@ void HackerSwapChainD3D9::DeleteSharedResources()
 	m9to11Queue = nullptr;
 }
 
-HRESULT HackerSwapChainD3D9::ReCreateSharedResource()
-{
-    LogInfo("HackerSwapChainD3D9::ReCreateSharedResource(%s@%p)\n", type_name(this), this);
-
-    DeleteSharedResources();
-
-	return CreateSharedResource();
-}
 
 HRESULT HackerSwapChainD3D9::CreateSharedResource()
 {
     LogInfo("HackerSwapChainD3D9::CreateSharedResource(%s@%p)\n", type_name(this), this);
 
-    // This shared surface description needs to be the output size and format.
+	HRESULT hr;
+
+    float viewportsize[4] = { (float)mActualBBWidth , (float)mActualBBHeight, 0.0f, 0.0f };
+    hr = mDevice9Ex->SetVertexShaderConstantF(0, viewportsize, 1);
+    if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to mDevice9Ex->SetVertexShaderConstantF  hr: %x\n", hr);
+        return hr;
+    }
+
+	// This shared surface description needs to be the output size and format.
 	// This will be for the DX11 side, but already converted in size and format.
 	// It is transferred as a single double-width surface to DX9 side.
     SURFACE_QUEUE_DESC Desc;
     Desc.Width            = mActualBBWidth * 2;
     Desc.Height           = mActualBBHeight;
     Desc.Format           =  D3D11_D3D9_BackBufferSharedSurfaceFormat(mActualBBFormat);
-	Desc.NumSurfaces = 1;   // Not sure why, but anything bigger than 1 flickers
-	Desc.MetaDataSize = 0;// sizeof(UINT);
+	Desc.NumSurfaces      = 1;  // Not sure why, but anything bigger than 1 flickers
+	Desc.MetaDataSize     = 0;  // sizeof(UINT);
 	Desc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
-	float viewportsize[4] = { mActualBBWidth , mActualBBHeight, 0, 0 };
-	mDevice9Ex->SetVertexShaderConstantF(0, viewportsize, 1);
 
-	HRESULT hr = CreateSurfaceQueue(&Desc, mDevice9Ex, &m11to9Queue);
+   	hr = CreateSurfaceQueue(&Desc, mDevice9Ex, &m11to9Queue);
+    if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to CreateSurfaceQueue  hr: %x\n", hr);
+        return hr;
+    }
+	LogInfo("   CreateSurfaceQueue  hr: %x\n", hr);
+
+	SURFACE_QUEUE_CLONE_DESC cDesc;
+	cDesc.MetaDataSize = 0;
+	cDesc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
+
+	hr = m11to9Queue->Clone(&cDesc, &m9to11Queue);
+    if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to Clone SurfaceQueue  hr: %x\n", hr);
+        return hr;
+    }
+
+	// Open for m_p9to11Queue.
+	hr = m9to11Queue->OpenProducer(mDevice9Ex, &mD3D9Producer);
 	if (FAILED(hr))
-		LogInfo("  *** Failed to CreateSurfaceQueue - %i.\n", hr);
-	else
-	{
-		LogInfo("   CreateSurfaceQueue, width - %i.\n", Desc.Width);
-		SURFACE_QUEUE_CLONE_DESC cDesc;
-		cDesc.MetaDataSize = 0;
-		cDesc.Flags = SURFACE_QUEUE_FLAG_SINGLE_THREADED;
+    {
+        LogInfo("  *** Failed to D3D9 OpenProducer   hr: %x\n", hr);
+        return hr;
+    }
+    hr = m9to11Queue->OpenConsumer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Consumer);
+	if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to D3D11 OpenConsumer   hr: %x\n", hr);
+        return hr;
+    }
 
-		hr = m11to9Queue->Clone(&cDesc, &m9to11Queue);
-		if (FAILED(hr))
-			LogInfo("  *** Failed to Clone SurfaceQueue - %i.\n", hr);
-		else
-		{
-			// Open for m_p9to11Queue.
-			hr = m9to11Queue->OpenProducer(mDevice9Ex, &mD3D9Producer);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to D3D9 OpenProducer  - %i.\n", hr);
-			hr = m9to11Queue->OpenConsumer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Consumer);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to D3D11 OpenConsumer  - %i.\n", hr);
+	// Open for m_p11to9Queue.
+	hr = m11to9Queue->OpenProducer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Producer);
+	if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to D3D11 OpenProducer   hr: %x\n", hr);
+        return hr;
+    }
+    hr = m11to9Queue->OpenConsumer(mDevice9Ex, &mD3D9Consumer);
+	if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to D3D9 OpenConsumer   hr: %x\n", hr);
+        return hr;
+    }
 
-			// Open for m_p11to9Queue.
-			hr = m11to9Queue->OpenProducer(mHackerDevice->GetPassThroughOrigDevice1(), &mD3D11Producer);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to D3D11 OpenProducer  - %i.\n", hr);
-			hr = m11to9Queue->OpenConsumer(mDevice9Ex, &mD3D9Consumer);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to D3D9 OpenConsumer  - %i.\n", hr);
+	IDirect3DTexture9* pTexture9  = nullptr;
+    REFIID             textureID9 = __uuidof(IDirect3DTexture9);
+	hr = mD3D9Consumer->Dequeue(textureID9,	(IUnknown**)&pTexture9,NULL,0,INFINITE);
+	if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to Dequeue D3D9   hr: %x\n", hr);
+        return hr;
+    }
+    hr = mD3D9Producer->Enqueue(pTexture9, nullptr,0,0);
+	if (FAILED(hr))
+    {
+        LogInfo("  *** Failed to Enqueue D3D9   hr: %x\n", hr);
+        return hr;
+    }
 
-			IDirect3DTexture9* pTexture9  = nullptr;
-            REFIID             textureID9 = __uuidof(IDirect3DTexture9);
-			hr = mD3D9Consumer->Dequeue(textureID9,
-				(IUnknown**)&pTexture9,
-				NULL, 0, INFINITE);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to Dequeue D3D9  - %i.\n", hr);
-			hr = mD3D9Producer->Enqueue(pTexture9, nullptr,
-				0,
-				0);
-			if (FAILED(hr))
-				LogInfo("  *** Failed to Enqueue D3D9  - %i.\n", hr);
-		}
-	}
 	return hr;
 }
 
@@ -929,9 +1040,13 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 {
 	HRESULT hr = S_OK;
 
-    LogDebug("HackerSwapChainD3D9::Present(%s@%p) called with\n", type_name(this), this);
-	LogDebug("  SyncInterval = %d\n", SyncInterval);
+    LogDebug("HackerSwapChainD3D9::Present(%s@%p) called on thread: %d\n", type_name(this), this, GetThreadId(GetCurrentThread()));
+    LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
+
+    // Lazy Initialization of the DX9 drawing so we can be on the right thread.
+    if (mDevice9Ex == nullptr)
+        LazyInitializeDX9();
 
 	Profiling::State profiling_state = {};
 	bool profiling = false;
@@ -1088,11 +1203,36 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     LogInfo("HackerSwapChainD3D9::SetFullscreenState(%s@%p) called\n", type_name(this), this);
     LogInfo("  Fullscreen: %d, pTarget: %p\n", Fullscreen, pTarget);
 
-    HRESULT               hr = D3D_OK;
-    D3DPRESENT_PARAMETERS wind = {};
-    D3DDISPLAYMODEEX      full = {};
+    // Lazy Initialization of the DX9 drawing so we can be on the right thread.
+    if (mDevice9Ex == nullptr)
+        LazyInitializeDX9();
 
-    hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    //EnterCriticalSection(&G->mCriticalSection);
+
+    HRESULT               hr = D3D_OK;
+    D3DPRESENT_PARAMETERS windowed_params = {};
+    D3DDISPLAYMODEEX      fullscreen_params = {};
+
+    // ------------
+    // TODO: Call through to DX11 if we aren't changing it?
+	//  Trying to see if setting it windowed always works.
+    //  The AC4 does not *require* exclusive, but always asks for it.
+    //  It will run and play in a borderless window.
+    
+	//hr = mOrigSwapChain->SetFullscreenState(false, nullptr);
+    hr = HackerSwapChainDirectMode::SetFullscreenState(Fullscreen, pTarget);
+    //hr = HackerSwapChainDirectMode::SetFullscreenState(false, nullptr);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainDirectMode::SetFullscreenState, hr: %x\n", hr);
+        return hr;
+    }
+    LogInfo("  HackerSwapChainDirectMode::SetFullscreenState set windowed result = %x\n", hr);
+
+    //return hr;
+
+	// ------------
+    hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
     if (FAILED(hr))
     {
         LogInfo("  failed mOrigSwapChainD3D9Ex->GetPresentParameters, hr: %x\n", hr);
@@ -1105,30 +1245,62 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
         LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
                 wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
 
-        SetupResetState(!wind.Windowed, wind, full);
+        // Unbind all resources we are using, otherwise ResetEx fails.
+        ReleaseSharedResources();
 
-        hr = mDevice9Ex->ResetEx(&wind, Fullscreen ? &full : nullptr);
+        hr = UnBindD3D9();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->UnBindD3D9, hr: %x\n", hr);
+            return hr;
+        }
+
+    	SetupResetState(!windowed_params.Windowed, windowed_params, fullscreen_params);
+
+        hr = mDevice9Ex->ResetEx(&windowed_params, Fullscreen ? &fullscreen_params : nullptr);
         if (FAILED(hr))
         {
             LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
-            return hr;
+
+            // Can be simply occluded
+            //hr = mDevice9Ex->CheckDeviceState(mChildWindow);
+            if (FAILED(hr))
+            {
+                LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
+                return hr;
+            }
         }
 
         mOrigDesc.Windowed           = !Fullscreen;
         mOrigFullScreenDesc.Windowed = !Fullscreen;
-        BindD3D9();
+
+        // ------------
+        // Post ResetEx, we want to restore our drawing bindings, and recreate shared surfaces.
+
+        hr = CreateSharedResource();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->CreateSharedResource, hr: %x\n", hr);
+            return hr;
+        }
+
+        hr = BindD3D9();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->BindD3D9, hr: %x\n", hr);
+            return hr;
+        }
     }
 
-	// Call through to DX11?
-
-
     LogInfo("  returns result = %x\n", hr);
+
+    //LeaveCriticalSection(&G->mCriticalSection);
 
     // We might have gotten an error from ResetEx, if this thread is not the one used to create
     // the DX9Ex Device. So switching mode on exit may not work. Regardless, we don't want to
     // return an error to the game.
 
-    return D3D_OK;
+    return hr;
 }
 
 HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
@@ -1136,20 +1308,21 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
     LogInfo("HackerSwapChainD3D9::GetFullscreenState(%s@%p) called\n", type_name(this), this);
     LogInfo("  pFullscreen: %p, ppTarget: %p\n", pFullscreen, ppTarget);
 
+    // Lazy Initialization of the DX9 drawing so we can be on the right thread.
+    if (mDevice9Ex == nullptr)
+        LazyInitializeDX9();
 
 	HRESULT hr;
 
+    // TODO: Do we need to call through to DX11 side if we don't return it?
     hr = HackerSwapChainDirectMode::GetFullscreenState(pFullscreen, ppTarget);
-    LogInfo("  returns result = %x\n", hr);
-
-    return hr;
-
-	hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
+	//hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
     if (FAILED(hr))
     {
         LogInfo("  failed mOrigSwapChain->GetFullscreenState, hr: %x\n", hr);
         return hr;
     }
+    //return hr;
 
     D3DPRESENT_PARAMETERS params;
     hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
@@ -1159,6 +1332,7 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
         return hr;
     }
 
+    // Lie about the DX11 side, and return the state of the DX9 window.
     if (pFullscreen)
     {
         if (params.Windowed)
@@ -1183,6 +1357,12 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 	LogInfo("HackerSwapChainD3D9::ResizeBuffers(%s@%p) called on thread: %d\n", type_name(this), this, GetThreadId(GetCurrentThread()));
     LogInfo("  BufferCount: %d, Width: %d, Height: %d, NewFormat: %s, SwapChainFlags: %x\n", BufferCount, Width, Height,TexFormatStr(NewFormat), SwapChainFlags);
 
+    // Lazy Initialization of the DX9 drawing so we can be on the right thread.
+    if (mDevice9Ex == nullptr)
+        LazyInitializeDX9();
+
+
+    // -----------
     if (heuristic_could_be_possible_resolution(Width, Height))
 	{
 		//G->GAME_CLIENTRECT_WIDTH = Width;
@@ -1198,14 +1378,46 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 	}
 	else 
 	{
+        // -----------
+        // Resize the buffers for the DX11 side, to match what game is asking for.
+
 		ReleaseFakeBackBufferResources();
 		ReleaseRealBackBufferResources();
 
+#if _DEBUG_LAYER
+        // Report on any leftovers as ResizeBuffers fails if anything is still bound.
+        ID3D11Debug* d3dDebug = nullptr;
+        hr = mHackerDevice->QueryInterface(__uuidof(ID3D11Debug), (void**)&d3dDebug);
+        //    hr                    = d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
+        d3dDebug->Release();
+#endif
 
-        D3DPRESENT_PARAMETERS wind = {};
-        D3DDISPLAYMODEEX      full = {};
+        //hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+        hr = HackerSwapChainDirectMode::ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainDirectMode::ResizeBuffers, hr: %x\n", hr);
+            return hr;
+        }
+        LogInfo("  HackerSwapChainDirectMode::ResizeBuffers result = %x\n", hr);
 
-        hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+        // -----------
+		// Resize the DX9 swap chain buffers to match request.
+
+		// Unbind all resources we are using, otherwise ResetEx fails.
+        ReleaseSharedResources();
+
+        hr = UnBindD3D9();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->UnBindD3D9, hr: %x\n", hr);
+            return hr;
+        }
+
+		D3DPRESENT_PARAMETERS windowed_params = {};
+        D3DDISPLAYMODEEX      fullscreen_params = {};
+
+        hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
         if (FAILED(hr))
         {
             LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
@@ -1247,6 +1459,11 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
         if (FAILED(hr))
         {
             LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
+
+            if (FAILED(hr))
+            {
+                LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
+            }
             return hr;
         }
 
@@ -1275,30 +1492,31 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 		mOrigDesc1.Format = NewFormat;
 		mOrigDesc1.Flags = SwapChainFlags;
 
-		BindD3D9();
+        // ------------
+        // Post ResetEx, we want to restore our drawing bindings, and recreate shared surfaces.
+
+        hr = CreateSharedResource();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->CreateSharedResource, hr: %x\n", hr);
+            return hr;
+        }
+
+        hr = BindD3D9();
+        if (FAILED(hr))
+        {
+            LogInfo("  failed HackerSwapChainD3D9->BindD3D9, hr: %x\n", hr);
+            return hr;
+        }
 	}
 
-#if _DEBUG_LAYER
-    // Report on any leftovers as ResizeBuffers fails if anything is still bound.
-    ID3D11Debug* d3dDebug = nullptr;
-    hr                    = mHackerDevice->QueryInterface(__uuidof(ID3D11Debug), (void**)&d3dDebug);
-//    hr                    = d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
-    d3dDebug->Release();
-#endif
 	
-	hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-    if (FAILED(hr))
-    {
-        LogInfo("  mOrigSwapChain->ResizeBuffers failed = %x\n", hr);
-        return hr;
-    }
-
     mActualBBWidth  = Width;
     mActualBBHeight = Height;
-    LogDebug("  mActualBBWidth - %i, mActualBBHeight - %i \n", mActualBBWidth, mActualBBHeight);
+    LogDebug("  mActualBBWidth: %u, mActualBBHeight: %u \n", mActualBBWidth, mActualBBHeight);
 
-	ReCreateSharedResource();
-
+    // ---------
+    // Restore the buffers for DX11 side.
     CreateFakeBackBufferResources(BufferCount, Width, Height);
     CreateRealBackBufferResources();
 
@@ -1318,77 +1536,108 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
             pNewTargetParameters->RefreshRate.Numerator, pNewTargetParameters->RefreshRate.Denominator,
             pNewTargetParameters->ScanlineOrdering, pNewTargetParameters->Scaling);
 
-    HRESULT               hr;
-    D3DPRESENT_PARAMETERS wind = {};
-    D3DDISPLAYMODEEX      full = {};
+    // Lazy Initialization of the DX9 drawing so we can be on the right thread.
+    if (mDevice9Ex == nullptr)
+        LazyInitializeDX9();
 
-    hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&wind);
+    HRESULT               hr = D3D_OK;
+
+    // -----------
+    // Resize DX11 window, even though it's not visible, so that the game has the right size.
+    //hr = mOrigSwapChain->ResizeTarget(pNewTargetParameters);
+    hr = HackerSwapChainDirectMode::ResizeTarget(pNewTargetParameters);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainDirectMode::ResizeTarget, hr: %x\n", hr);
+        return hr;
+    }
+    LogInfo("  HackerSwapChainDirectMode::ResizeTarget result = %x\n", hr);
+
+    //return hr;
+
+    // -----------
+    // Resize the DX9 output window to match input.
+
+    // Unbind all resources we are using, otherwise ResetEx fails.
+    ReleaseSharedResources();
+
+	hr = UnBindD3D9();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->UnBindD3D9, hr: %x\n", hr);
+        return hr;
+    }
+
+    D3DPRESENT_PARAMETERS windowed_params = {};
+    D3DDISPLAYMODEEX      fullscreen_params = {};
+
+    hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
     if (FAILED(hr))
     {
         LogInfo("  failed mOrigSwapChainD3D9Ex->GetPresentParameters, hr: %x\n", hr);
         return hr;
     }
 
-    LogInfo("  current Windowed = %d\n", wind.Windowed);
-    LogInfo("  current Width = %d\n", wind.BackBufferWidth);
-    LogInfo("  current Height = %d\n", wind.BackBufferHeight);
-    LogInfo("  current Refresh rate = %f\n", (float)wind.FullScreen_RefreshRateInHz);
+    LogInfo("  current Windowed = %d\n", windowed_params.Windowed);
+    LogInfo("  current Width = %d\n", windowed_params.BackBufferWidth);
+    LogInfo("  current Height = %d\n", windowed_params.BackBufferHeight);
+    LogInfo("  current Refresh rate = %f\n", (float)windowed_params.FullScreen_RefreshRateInHz);
 
-    wind.BackBufferWidth            = pNewTargetParameters->Width;
-    wind.BackBufferHeight           = pNewTargetParameters->Height;
-    wind.FullScreen_RefreshRateInHz = pNewTargetParameters->RefreshRate.Denominator ? (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator) : 0;
-    wind.BackBufferFormat           = D3D9BackBufferFormat(pNewTargetParameters->Format);
+    windowed_params.BackBufferWidth            = pNewTargetParameters->Width;
+    windowed_params.BackBufferHeight           = pNewTargetParameters->Height;
+    windowed_params.FullScreen_RefreshRateInHz = pNewTargetParameters->RefreshRate.Denominator ? (pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator) : 0;
+    windowed_params.BackBufferFormat           = D3D9BackBufferFormat(pNewTargetParameters->Format);
 
-    SetupResetState(wind.Windowed, wind, full);
+    mDisplayMode = *pNewTargetParameters;
+    mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
+    mOrigFullScreenDesc.Scaling = pNewTargetParameters->Scaling;
+    if (!mOrigDesc.Windowed)
+    {
+        mOrigDesc.BufferDesc.RefreshRate = pNewTargetParameters->RefreshRate;
+        mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
+        mOrigFullScreenDesc.RefreshRate = pNewTargetParameters->RefreshRate;
+        mOrigFullScreenDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
+    }
 
-    /*else {
-		if (pNewTargetParameters)
-		{
-			if (pNewTargetParameters->Width)
-				G->WINDOW_WIDTH = pNewTargetParameters->Width;
-			if (pNewTargetParameters->Height)
-				G->WINDOW_HEIGHT = pNewTargetParameters->Height;
-		}
-	}*/
+    SetupResetState(windowed_params.Windowed, windowed_params, fullscreen_params);
 
-    //if (params.Windowed)
-    //	displaymode.Format = D3DFMT_UNKNOWN;
-    //else
-    //	displaymode.Format = D3D9DisplayModeFormat(pNewTargetParameters->Format);
-    //displaymode.Width = pNewTargetParameters->Width;
-    //displaymode.Height = pNewTargetParameters->Height;
-    //displaymode.RefreshRate = 120;// pNewTargetParameters->RefreshRate.Numerator / pNewTargetParameters->RefreshRate.Denominator;
 
-    //mDevice9Ex->SetRenderTarget(0, nullptr);
-    //mDevice9Ex->SetVertexShader(nullptr);
-    //mDevice9Ex->SetVertexDeclaration(nullptr);
-    //mDevice9Ex->SetStreamSource(0, nullptr, 0, 0);
-
-    hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
+    // Finally, ResetEx to match new desired window size.
+    hr = mDevice9Ex->ResetEx(&windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params);
 	if (FAILED(hr))
 	{
         LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
+
+		//hr = mDevice9Ex->CheckDeviceState(mChildWindow);
+        if (FAILED(hr))
+        {
+            LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
+        }
+
         return hr;
 	}
 
-    //mDisplayModeDesc = *pNewTargetParameters;
-    mDisplayMode                 = *pNewTargetParameters;
-    mOrigDesc.BufferDesc.Scaling = pNewTargetParameters->Scaling;
-    mOrigFullScreenDesc.Scaling  = pNewTargetParameters->Scaling;
-    if (!mOrigDesc.Windowed)
-    {
-        mOrigDesc.BufferDesc.RefreshRate      = pNewTargetParameters->RefreshRate;
-        mOrigDesc.BufferDesc.ScanlineOrdering = pNewTargetParameters->ScanlineOrdering;
-        mOrigFullScreenDesc.RefreshRate       = pNewTargetParameters->RefreshRate;
-        mOrigFullScreenDesc.ScanlineOrdering  = pNewTargetParameters->ScanlineOrdering;
-    }
-    BindD3D9();
+    // ------------
+    // Post ResetEx, we want to restore our drawing bindings, and recreate shared surfaces.
 
-    hr = mOrigSwapChain->ResizeTarget(pNewTargetParameters);
+    hr = CreateSharedResource();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->CreateSharedResource, hr: %x\n", hr);
+        return hr;
+    }
+
+	hr = BindD3D9();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->BindD3D9, hr: %x\n", hr);
+        return hr;
+    }
 
     LogInfo("  returns result = %x\n", hr);
     return hr;
 
+    // original Dave code:
     //HRESULT hr = D3D_OK;
     //D3DPRESENT_PARAMETERS params;
     //mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
