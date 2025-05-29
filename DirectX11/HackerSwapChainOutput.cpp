@@ -75,10 +75,10 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
 
     mDevice9Ex = nullptr;   // Must wait until it's actually needed.
 
-    mHackerDeviceDM = pHackerDeviceDM;
+    mHackerDeviceDM  = pHackerDeviceDM;
     mHackerContextDM = pHackerContextDM;
-    mOrigDesc = *pOverrideSwapChainDesc;
-
+    mOrigDesc        = *pOverrideSwapChainDesc;
+    
     //mChildWindow = pOverrideSwapChainDesc->OutputWindow;    // Original DX11 window
     
     if (mOrigDesc.BufferDesc.Width == 0 || mOrigDesc.BufferDesc.Height == 0)
@@ -160,55 +160,52 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
 
 	HRESULT               hr = E_FAIL;
 
-	D3DPRESENT_PARAMETERS d3d_pp = {};
-	D3DDISPLAYMODEEX      d3dd_full = {};
+	D3DPRESENT_PARAMETERS windowed_params   = {};
+	D3DDISPLAYMODEEX      fullscreen_params = {};
 
-    // Child Window is now our DX9 target. It will be visible while
-    // DX11 main window will not.
-  //  mChildWindow = G->hWnd; // CreateChildWindow();
-  //  if (mChildWindow == nullptr)
-		//FatalBox(L"->Failed HackerSwapChainD3D9::CreateChildWindow for nvidia_dx9\n\n");
+    // This took a very long time to work out. We want the DX9 device to *also* target
+    // the main G->hWnd window, so both swapchains DX9+DX11 are in the same window.
+    // This is not supposed to work, but on a whim I tested it after cleaning up the
+    // thread ResetEx problems and it works brilliantly. Previously we used a
+    // child window for the DX11 drawing, but that fails to work in more games than
+    // we'd like. In particular AC4 did not work at all.
+    windowed_params.hDeviceWindow = G->hWnd;
 
+    windowed_params.BackBufferCount = mOrigDesc.BufferCount;
+    windowed_params.BackBufferWidth = mOrigDesc.BufferDesc.Width;
+    windowed_params.BackBufferHeight = mOrigDesc.BufferDesc.Height;
+    windowed_params.BackBufferFormat = D3D9BackBufferFormat(mOrigDesc.BufferDesc.Format);
 
-    // The key addition of making the DX9 device target the original game window.
-    //d3d_pp.hDeviceWindow = G->hWnd;
-    d3d_pp.hDeviceWindow = G->hWnd; // mChildWindow;
-
-    d3d_pp.BackBufferCount = mOrigDesc.BufferCount;
-    d3d_pp.BackBufferWidth = mOrigDesc.BufferDesc.Width;
-    d3d_pp.BackBufferHeight = mOrigDesc.BufferDesc.Height;
-    d3d_pp.BackBufferFormat = D3D9BackBufferFormat(mOrigDesc.BufferDesc.Format);
-
-    d3d_pp.MultiSampleQuality = 0;                 // pDesc->SampleDesc.Quality;
-    d3d_pp.MultiSampleType = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
-    d3d_pp.EnableAutoDepthStencil = false;
-    d3d_pp.PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
-    d3d_pp.Flags = D3D9PresentFlags(mOrigDesc.Flags);
+    windowed_params.MultiSampleQuality = 0;                 // pDesc->SampleDesc.Quality;
+    windowed_params.MultiSampleType = D3DMULTISAMPLE_NONE;  // (D3DMULTISAMPLE_TYPE)pDesc->SampleDesc.Count;
+    windowed_params.EnableAutoDepthStencil = false;
+    windowed_params.PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
+    windowed_params.Flags = D3D9PresentFlags(mOrigDesc.Flags);
 
     // There doesn't appear to be any reason to use flip effects, the games
     // will always draw a new frame regardless.  Some flip modes also make
     // the dx11 child window fail, so let's always use DISCARD. ???
     // Test app suggests using FLIPEX is best for 3D Vision on 5xx.
     // However DISCARD also seems to work, and FLIP doesn't matter for fullscreen.
-    d3d_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    windowed_params.SwapEffect = D3DSWAPEFFECT_DISCARD;
 
     // We might want to force always fullscreen here.
     if (mOrigDesc.Windowed)
     {
-        d3d_pp.Windowed = true;
-        d3d_pp.FullScreen_RefreshRateInHz = 0;  // Must be zero for windowed.
+        windowed_params.Windowed = true;
+        windowed_params.FullScreen_RefreshRateInHz = 0;    // Must be zero for windowed.
     }
     else
     {
-        d3d_pp.Windowed = false;
-        d3d_pp.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
+        windowed_params.Windowed = false;
+        windowed_params.FullScreen_RefreshRateInHz = 120;  // Must be 120 for 3D Vision fullscreen.
 
-        d3dd_full.Size = sizeof(D3DDISPLAYMODEEX);
-        d3dd_full.Width = d3d_pp.BackBufferWidth;
-        d3dd_full.Height = d3d_pp.BackBufferHeight;
-        d3dd_full.Format = d3d_pp.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
-        d3dd_full.RefreshRate = 120;                      // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
-        d3dd_full.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
+        fullscreen_params.Size = sizeof(D3DDISPLAYMODEEX);
+        fullscreen_params.Width = windowed_params.BackBufferWidth;
+        fullscreen_params.Height = windowed_params.BackBufferHeight;
+        fullscreen_params.Format = windowed_params.BackBufferFormat;  // D3D9DisplayModeFormat(pDesc->BufferDesc.Format);
+        fullscreen_params.RefreshRate = 120;                          // pDesc->BufferDesc.RefreshRate.Numerator / pDesc->BufferDesc.RefreshRate.Denominator;
+        fullscreen_params.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
     }
 
 	IDirect3D9Ex* d3d9 = nullptr;
@@ -222,7 +219,7 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
     // Worth noting that the hFocusWindow parameter is critical to have
     // here.  Without it, resolutions below native monitor will not go
     // into fullscreen mode, and will just move to top left corner.
-    hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, d3d_pp.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3d_pp, d3d_pp.Windowed ? nullptr : &d3dd_full, &mDevice9Ex);
+    hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, windowed_params.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING, &windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params, &mDevice9Ex);
     if (FAILED(hr))
         FatalBox(L"nvidia_dx9 output unable to d3d9->CreateDeviceEx.");
 
@@ -348,9 +345,10 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 	dm_shaders.resize(dwSize);
 	std::memcpy(dm_shaders.data(), lpAddress, dwSize);
 
-	ID3DBlob *ppBytecode = NULL;
-	ID3DBlob *pErrorMsgs = NULL;
-	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleLeftPS", "ps_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+	ID3DBlob* pBytecode = nullptr;
+	ID3DBlob* pErrorMsgs = nullptr;
+
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleLeftPS", "ps_3_0", 0, 0, &pBytecode, &pErrorMsgs);
 
 	if (pErrorMsgs) {
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -369,7 +367,7 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 	}
 	else
 	{
-		hr = mDevice9Ex->CreatePixelShader((const DWORD*)ppBytecode->GetBufferPointer(), &mSampleLeftPS);
+		hr = mDevice9Ex->CreatePixelShader((const DWORD*)pBytecode->GetBufferPointer(), &mSampleLeftPS);
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleLeftPS shader\n");
@@ -378,12 +376,12 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 		}
 		else {
 			//migotoResourceCount++;
-			ppBytecode->Release();
+			pBytecode->Release();
 		}
-		ppBytecode = NULL;
+		pBytecode = nullptr;
 	}
 
-	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleRightPS", "ps_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "SampleRightPS", "ps_3_0", 0, 0, &pBytecode, &pErrorMsgs);
 
 	if (pErrorMsgs) {
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -402,7 +400,7 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 	}
 	else
 	{
-		hr = mDevice9Ex->CreatePixelShader((const DWORD*)ppBytecode->GetBufferPointer(), &mSampleRightPS);
+		hr = mDevice9Ex->CreatePixelShader((const DWORD*)pBytecode->GetBufferPointer(), &mSampleRightPS);
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mSampleRightPS shader\n");
@@ -411,12 +409,12 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 		}
 		else {
 			//migotoResourceCount++;
-			ppBytecode->Release();
+			pBytecode->Release();
 		}
-		ppBytecode = NULL;
+		pBytecode = nullptr;
 	}
 
-	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "FullScreenQuadD3D9", "vs_3_0", 0, 0, &ppBytecode, &pErrorMsgs);
+	hr = D3DCompile(dm_shaders.data(), dm_shaders.size(), NULL, NULL, NULL, "FullScreenQuadD3D9", "vs_3_0", 0, 0, &pBytecode, &pErrorMsgs);
 
 	if (pErrorMsgs) {
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
@@ -435,7 +433,7 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 	}
 	else
 	{
-		hr = mDevice9Ex->CreateVertexShader((const DWORD*)ppBytecode->GetBufferPointer(), &mFullScreenQuadD3D9VS);
+		hr = mDevice9Ex->CreateVertexShader((const DWORD*)pBytecode->GetBufferPointer(), &mFullScreenQuadD3D9VS);
 		if (FAILED(hr))
 		{
 			LogOverlay(LOG_WARNING, "Failed to create direct mode mFullScreenQuadD3D9VS shader\n");
@@ -444,9 +442,9 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 		}
 		else {
 			//migotoResourceCount++;
-			ppBytecode->Release();
+			pBytecode->Release();
 		}
-		ppBytecode = NULL;
+		pBytecode = nullptr;
 	}
 	/*struct v2 { v2() {}; v2(float x_in, float y_in) { x = x_in; y = y_in; } float x, y; };
 	struct vertex_t { v2 pos;};
@@ -855,7 +853,7 @@ void HackerSwapChainD3D9::CopyToOutput()
 {
     HRESULT                   hr;
     ID3D11ShaderResourceView* saved_tex           = nullptr;
-    ID3D11ShaderResourceView* saved_tex_right = nullptr;
+    ID3D11ShaderResourceView* saved_tex_right     = nullptr;
     ID3D11VertexShader*       saved_vertex        = nullptr;
     ID3D11PixelShader*        saved_pixel         = nullptr;
     ID3D11RasterizerState*    saved_rs_state      = nullptr;
@@ -1154,37 +1152,37 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 
 void SetupResetState(
     BOOL                   windowed,
-    D3DPRESENT_PARAMETERS& wind,
-    D3DDISPLAYMODEEX&      full)
+    D3DPRESENT_PARAMETERS& windowed_params,
+    D3DDISPLAYMODEEX&      fullscreen_params)
 {
-    wind.Windowed = windowed;
+    windowed_params.Windowed = windowed;
 
     if (windowed)
     {
-        wind.FullScreen_RefreshRateInHz = 0;
-        wind.BackBufferFormat           = D3DFMT_UNKNOWN;
+        windowed_params.FullScreen_RefreshRateInHz = 0;
+        windowed_params.BackBufferFormat           = D3DFMT_UNKNOWN;
     }
     else
     {
-        wind.FullScreen_RefreshRateInHz = 120;
+        windowed_params.FullScreen_RefreshRateInHz = 120;
     }
 
-    full = {};
-    full.Size             = sizeof(D3DDISPLAYMODEEX);
-    full.Width            = wind.BackBufferWidth;
-    full.Height           = wind.BackBufferHeight;
-    full.RefreshRate      = wind.FullScreen_RefreshRateInHz;
-    full.Format           = wind.BackBufferFormat;
-    full.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
+    fullscreen_params = {};
+    fullscreen_params.Size             = sizeof(D3DDISPLAYMODEEX);
+    fullscreen_params.Width            = windowed_params.BackBufferWidth;
+    fullscreen_params.Height           = windowed_params.BackBufferHeight;
+    fullscreen_params.RefreshRate      = windowed_params.FullScreen_RefreshRateInHz;
+    fullscreen_params.Format           = windowed_params.BackBufferFormat;
+    fullscreen_params.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
 
     LogInfo("  DX9 SetupResetState Windowed:\n");
     LogInfo("    BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, MultiSampleType=%d, MultiSampleQuality=%d\n",
-            wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.MultiSampleType, wind.MultiSampleQuality);
+            windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.BackBufferCount, windowed_params.MultiSampleType, windowed_params.MultiSampleQuality);
     LogInfo("    SwapEffect=%d, DeviceWindow=%p, Windowed=%d, EnableAutoDepthStencil=%d, AutoDepthStencilFormat=%d, Flags=%d, FullScreen_RefreshRateInHz=%d, PresentationInterval=%d\n",
-            wind.SwapEffect, wind.hDeviceWindow, wind.Windowed, wind.EnableAutoDepthStencil, wind.AutoDepthStencilFormat, wind.Flags, wind.FullScreen_RefreshRateInHz, wind.PresentationInterval);
+            windowed_params.SwapEffect, windowed_params.hDeviceWindow, windowed_params.Windowed, windowed_params.EnableAutoDepthStencil, windowed_params.AutoDepthStencilFormat, windowed_params.Flags, windowed_params.FullScreen_RefreshRateInHz, windowed_params.PresentationInterval);
     LogInfo("  DX9 SetupResetState Fullscreen:\n");
     LogInfo("    Width=%d, Height=%d, RefreshRate=%d, Format=%d, ScanLineOrdering=%d\n",
-            full.Width, full.Height, full.RefreshRate, full.Format, full.ScanLineOrdering);
+            fullscreen_params.Width, fullscreen_params.Height, fullscreen_params.RefreshRate, fullscreen_params.Format, fullscreen_params.ScanLineOrdering);
 }
 
     // When called by game to fullscreen, we want to ignore that for dx11,
@@ -1239,11 +1237,11 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
         return hr;
     }
 
-    if (Fullscreen == wind.Windowed)  // If mode is changing
+    if (Fullscreen == windowed_params.Windowed)  // If mode is changing
     {
         LogInfo("  changing fullscreen state = %i\n", Fullscreen);
         LogInfo("  current params BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, SwapEffect=%d, FullScreen_RefreshRateInHz=%d\n",
-                wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.BackBufferCount, wind.SwapEffect, wind.FullScreen_RefreshRateInHz);
+                windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.BackBufferCount, windowed_params.SwapEffect, windowed_params.FullScreen_RefreshRateInHz);
 
         // Unbind all resources we are using, otherwise ResetEx fails.
         ReleaseSharedResources();
@@ -1428,13 +1426,13 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 		// side in BufferCount.  But there is a chance this helps
 		// performance so we'll leave this for now.
 		if (BufferCount)
-    		wind.BackBufferCount = BufferCount;
-		wind.BackBufferWidth = Width;
-		wind.BackBufferHeight = Height;
-		wind.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
-		wind.Flags = D3D9PresentFlags(SwapChainFlags);
+    		windowed_params.BackBufferCount = BufferCount;
+		windowed_params.BackBufferWidth = Width;
+		windowed_params.BackBufferHeight = Height;
+		windowed_params.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
+		windowed_params.Flags = D3D9PresentFlags(SwapChainFlags);
 
-		SetupResetState(wind.Windowed, wind, full);
+		SetupResetState(windowed_params.Windowed, windowed_params, fullscreen_params);
 
 
 		//if (!wind.Windowed)
@@ -1453,9 +1451,9 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 		//}
 
 	    LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
-			wind.Windowed, wind.BackBufferCount, wind.BackBufferWidth, wind.BackBufferHeight, wind.BackBufferFormat, wind.FullScreen_RefreshRateInHz, wind.Flags);
+			windowed_params.Windowed, windowed_params.BackBufferCount, windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.FullScreen_RefreshRateInHz, windowed_params.Flags);
 
-		hr = mDevice9Ex->ResetEx(&wind, wind.Windowed ? nullptr : &full);
+		hr = mDevice9Ex->ResetEx(&windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params);
         if (FAILED(hr))
         {
             LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
