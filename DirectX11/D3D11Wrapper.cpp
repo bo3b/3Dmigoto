@@ -1238,19 +1238,6 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain(
 
 	override_swap_chain(pSwapChainDesc, &origSwapChainDesc, nullptr, dm);
 
-    if (G->gDirectMode == DirectMode::Nvidia_DX9 && pSwapChainDesc != nullptr)
-    {
-		HWND child_hwnd = HackerSwapChainD3D9::CreateChildWindow();
-		if (child_hwnd == nullptr)
-        {
-            LogInfo("->Failed HackerSwapChainD3D9::CreateChildWindow\n\n");
-            return E_FAIL;
-        }
-
-        // Using that new child_hwnd, we can now create the DX11 swapchain to be returned.
-        pSwapChainDesc->OutputWindow = child_hwnd;
-        pSwapChainDesc->Windowed     = true;  // DX11 swap chain is never full screen.
-    }
 
 	get_tls()->hooking_quirk_protection = true;
     {

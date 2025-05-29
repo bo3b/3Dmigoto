@@ -16,7 +16,6 @@ class HackerSwapChainD3D9 : public HackerSwapChainDirectMode
 private:
     IDirect3DDevice9Ex*          mDevice9Ex;
     IDirect3DSwapChain9Ex*       mOrigSwapChainD3D9Ex;
-    HWND                         mChildWindow;
 
     IDirect3DSurface9*           mD3D9BackBuffer;
     ISurfaceQueue*               m11to9Queue;
@@ -56,14 +55,10 @@ public:
 
     HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM, HackerContextDirectMode* pHackerContextDM, DXGI_SWAP_CHAIN_DESC* pOverrideSwapChainDesc, IDXGISwapChain* pDX11SwapChain);
     void LazyInitializeDX9();
-	void                       Delete();
+	void Delete();
 
-    IDirect3DSwapChain9*       GetOrigSwapChainD3D9();
-    static HWND                CreateChildWindow();     // Called before object is created.
 
     /** IUnknown **/
-
-	ULONG STDMETHODCALLTYPE Release(void);
 
 	/** IDXGIObject **/
 

@@ -62,7 +62,7 @@ REM xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Control\" /F /Y /S
 
 REM CreateSwapChainForHwnd
 REM xcopy /C "%1*.*" "W:\Games\Batman - The Telltale Series\" /F /Y /S
-REM xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\BlackTheFall\" /F /Y /S
+xcopy /C "%1*.*" "C:\Program Files (x86)\Steam\steamapps\common\BlackTheFall\" /F /Y /S
 
 REM dxgi->CreateSwapChain - UE4
 REM xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Little Nightmares\Atlas\Binaries\Win64\" /F /Y /S

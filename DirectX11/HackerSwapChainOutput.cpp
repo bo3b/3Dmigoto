@@ -79,7 +79,6 @@ HackerSwapChainD3D9::HackerSwapChainD3D9(HackerDeviceDirectMode* pHackerDeviceDM
     mHackerContextDM = pHackerContextDM;
     mOrigDesc        = *pOverrideSwapChainDesc;
     
-    //mChildWindow = pOverrideSwapChainDesc->OutputWindow;    // Original DX11 window
     
     if (mOrigDesc.BufferDesc.Width == 0 || mOrigDesc.BufferDesc.Height == 0)
     {
@@ -262,47 +261,6 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
     LeaveCriticalSection(&G->mCriticalSection);
 }
 
-
-
-	// Once we have a IDirect3DDevice9Ex device created, attached to the main game
-    // window, we want to finish setting up the DX11 SwapChain this call is requesting.
-    // However, we want this new DX11 SwapChain to target a child window of the main
-    // window, so let's set that up now.  We'll leave it invisible.
-
-HWND HackerSwapChainD3D9::CreateChildWindow()
-{
-    LogInfo("HackerSwapChainD3D9::CreateChildWindow called on thread: %d\n", GetThreadId(GetCurrentThread()));
-
-	HRESULT hr;
-
-    // Make a new window class for the child window.  It does not have to match
-    // the parent window, and shouldn't, because we don't know their WndProc.
-	// This needs to be done, otherwise we crash for bad WndProc.
-
-    WNDCLASSEX wc = {};
-	wc.cbSize        = sizeof(WNDCLASSEX);
-    wc.style         = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc   = DefWindowProc;
-    wc.hInstance     = GetModuleHandle(nullptr);
-    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)COLOR_WINDOW;
-    wc.lpszClassName = L"ChildWindow";
-
-    // register the window class
-    RegisterClassEx(&wc);
-
-    HWND child_hwnd = CreateWindowEx(WS_EX_NOPARENTNOTIFY, wc.lpszClassName, nullptr, WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, G->hWnd, nullptr, GetModuleHandle(nullptr), nullptr);
-    if (!child_hwnd)
-    {
-        hr = GetLastError();
-        LogInfo("->Failed CreateWindowEx for child window %#x\n\n", hr);
-        return nullptr;
-    }
-
-    LogInfo("->Created child window for dx11 swapchain: %#p\n", child_hwnd);
-
-    return child_hwnd;
-}
 
 // Don't know of any cases where we need DXGI_SWAP_CHAIN_DESC1?
 //IDirect3DDevice9Ex* HackerSwapChainD3D9::CreateDX9Device(const DXGI_SWAP_CHAIN_DESC1 *pOrigDesc1)
@@ -673,21 +631,21 @@ void HackerSwapChainD3D9::Delete()
 		LogInfo("  releasing mD3D9VertexDeclaration, result = %d\n", result);
 	}
 
-    BOOL destroyed = DestroyWindow(mChildWindow);
+    if (mOrigSwapChainD3D9Ex)
+    {
+        long result = mOrigSwapChainD3D9Ex->Release();
+        mOrigSwapChainD3D9Ex = nullptr;
+        LogInfo("  releasing mOrigSwapChainD3D9Ex, result = %d\n", result);
+    }
+    if (mDevice9Ex)
+    {
+        long result = mDevice9Ex->Release();
+        mDevice9Ex = nullptr;
+        LogInfo("  releasing mDevice9Ex, result = %d\n", result);
+    }
 
-	if (mDevice9Ex)
-	{
-		long result = mDevice9Ex->Release();
-		mDevice9Ex = nullptr;
-		LogInfo("  releasing mDevice9Ex, result = %d\n", result);
-	}
-
+    // Call superclass to Delete all DX11 pieces.
     HackerSwapChainDirectMode::Delete();
-}
-
-IDirect3DSwapChain9 * HackerSwapChainD3D9::GetOrigSwapChainD3D9()
-{
-	return mOrigSwapChainD3D9Ex;
 }
 
 void HackerSwapChainD3D9::ReleaseSharedResources()
@@ -820,25 +778,6 @@ HRESULT HackerSwapChainD3D9::CreateSharedResource()
 	return hr;
 }
 
-	
-// TODO: Release shared surfaces, dx9 device, or destructor?
-ULONG __stdcall HackerSwapChainD3D9::Release(void)
-{
-    ULONG ulRef = mOrigSwapChainD3D9Ex->Release();
-
-    LogInfo("HackerSwapChainD3D9::Release(%s@%p), counter=%d, this=%p\n", type_name(this), this, ulRef, this);
-
-	if (ulRef <= 0)
-	{
-        Delete();
-
-		LogInfo("  counter=%d, this=%p, deleting self.\n", ulRef, this);
-
-		delete this;
-		return 0L;
-	}
-	return ulRef;
-}
 
     // Copy the frame data from the DX11 side into the DX9 side.
     // Saves and restores GPU state to avoid breaking the game pipeline.
@@ -1071,16 +1010,19 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 	//get_tls()->upscaling_hooks_armed = false;
 
     // The normal Present from the DX11 swapchain will also run after this, but
-    // since it's targeting an invisible child window it won't do anything visible.
-	// Getting status Occluded is expected.  SyncInterval=0 can be set from d3dx.ini
-	// so we don't wait for vsync here, but otherwise we let game values go through.
+    // we want to force a DXGI_PRESENT_TEST mode so that the backbuffer is not actually
+    // flipped. We want our DX9 output to be the only output. We still want to
+    // call through to the original Present call to allow hooks/overlays to
+    // get notice, although it would be more correct to skip the call outright.
+    // Skipping the call was tested as working also, and we might want a .ini option.
     if (G->SYNC_INTERVAL != -1)
         SyncInterval = G->SYNC_INTERVAL;
     if (G->PRESENT_FLAGS != -1)
         Flags = G->PRESENT_FLAGS;
-	hr = mOrigSwapChain->Present(SyncInterval, Flags);
-    if (hr == DXGI_STATUS_OCCLUDED)
-        hr = S_OK;
+
+	hr = mOrigSwapChain->Present(0, DXGI_PRESENT_TEST);
+    if (FAILED(hr))
+        LogInfo("  mOrigSwapChain->Present returns error: %x\n", hr);
 
 	// DX11 is finalized, copy frame across to DX9 swapchain.
 	CopyToOutput();
@@ -1130,6 +1072,7 @@ HRESULT __stdcall HackerSwapChainD3D9::Present(UINT SyncInterval, UINT Flags)
 
 	LogDebug("  returns %x\n", hr);
 	return hr;
+
 	//return HackerSwapChain::Present(Flags, [this, SyncInterval, Flags]()->HRESULT {
 	//	DWORD d3d9Flags = 0;
 	//	if (Flags & DXGI_PRESENT_DO_NOT_WAIT)
@@ -1217,9 +1160,7 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     //  The AC4 does not *require* exclusive, but always asks for it.
     //  It will run and play in a borderless window.
     
-	//hr = mOrigSwapChain->SetFullscreenState(false, nullptr);
     hr = HackerSwapChainDirectMode::SetFullscreenState(Fullscreen, pTarget);
-    //hr = HackerSwapChainDirectMode::SetFullscreenState(false, nullptr);
     if (FAILED(hr))
     {
         LogInfo("  failed HackerSwapChainDirectMode::SetFullscreenState, hr: %x\n", hr);
@@ -1260,8 +1201,7 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
         {
             LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
 
-            // Can be simply occluded
-            //hr = mDevice9Ex->CheckDeviceState(mChildWindow);
+            hr = mDevice9Ex->CheckDeviceState(G->hWnd);
             if (FAILED(hr))
             {
                 LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
@@ -1361,162 +1301,100 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
 
 
     // -----------
-    if (heuristic_could_be_possible_resolution(Width, Height))
-	{
-		//G->GAME_CLIENTRECT_WIDTH = Width;
-		//G->GAME_CLIENTRECT_HEIGHT = Height;
-		ProcessResolution(Width, Height);
-		//InternalDimensionsSet();
-	}
-	
-	if (G->SCREEN_UPSCALING > 0 && G->SCREEN_WIDTH > 0 && G->SCREEN_HEIGHT > 0)
-	{
-		ReleaseFakeBackBufferResources();
-		CreateFakeBackBufferResources(BufferCount, Width, Height);
-	}
-	else 
-	{
-        // -----------
-        // Resize the buffers for the DX11 side, to match what game is asking for.
+    // Resize the buffers for the DX11 side, to match what game is asking for.
+    // We call through to superclass for all normal operations.
 
-		ReleaseFakeBackBufferResources();
-		ReleaseRealBackBufferResources();
+    hr = HackerSwapChainDirectMode::ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainDirectMode::ResizeBuffers, hr: %x\n", hr);
+        return hr;
+    }
+    LogInfo("  HackerSwapChainDirectMode::ResizeBuffers result = %x\n", hr);
 
-#if _DEBUG_LAYER
-        // Report on any leftovers as ResizeBuffers fails if anything is still bound.
-        ID3D11Debug* d3dDebug = nullptr;
-        hr = mHackerDevice->QueryInterface(__uuidof(ID3D11Debug), (void**)&d3dDebug);
-        //    hr                    = d3dDebug->ReportLiveDeviceObjects(D3D11_RLDO_SUMMARY | D3D11_RLDO_DETAIL);
-        d3dDebug->Release();
-#endif
+    // -----------
+	// Resize the DX9 swap chain buffers to match request.
 
-        //hr = mOrigSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-        hr = HackerSwapChainDirectMode::ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+	// Unbind all resources we are using, otherwise ResetEx fails.
+    ReleaseSharedResources();
+
+    hr = UnBindD3D9();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->UnBindD3D9, hr: %x\n", hr);
+        return hr;
+    }
+
+	D3DPRESENT_PARAMETERS windowed_params = {};
+    D3DDISPLAYMODEEX      fullscreen_params = {};
+
+    hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
+    if (FAILED(hr))
+    {
+        LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
+        return hr;
+    }
+
+	// TODO: Not sure this is right to have DX9 side match the DX11
+	// side in BufferCount.  But there is a chance this helps
+	// performance so we'll leave this for now.
+	if (BufferCount)
+    	windowed_params.BackBufferCount = BufferCount;
+	windowed_params.BackBufferWidth = Width;
+	windowed_params.BackBufferHeight = Height;
+	windowed_params.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
+	windowed_params.Flags = D3D9PresentFlags(SwapChainFlags);
+
+	SetupResetState(windowed_params.Windowed, windowed_params, fullscreen_params);
+
+
+	//if (!wind.Windowed)
+	//{
+	//	LogInfo("  _ResizeBuffers fullscreen \n");
+
+	//	displaymode.Size = sizeof(D3DDISPLAYMODEEX);
+	//	displaymode.RefreshRate = 120;
+	//	displaymode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+	//	displaymode.Format = wind.BackBufferFormat;
+	//	displaymode.Height = Height;
+	//	displaymode.Width = Width;
+
+	//	LogInfo("  new displaymode, Width=%d, Height=%d, Format=%d, RefreshRate=%d\n",
+	//		displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
+	//}
+
+    LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
+		windowed_params.Windowed, windowed_params.BackBufferCount, windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.FullScreen_RefreshRateInHz, windowed_params.Flags);
+
+	hr = mDevice9Ex->ResetEx(&windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params);
+    if (FAILED(hr))
+    {
+        LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
+
+        hr = mDevice9Ex->CheckDeviceState(G->hWnd);
         if (FAILED(hr))
         {
-            LogInfo("  failed HackerSwapChainDirectMode::ResizeBuffers, hr: %x\n", hr);
-            return hr;
+            LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
         }
-        LogInfo("  HackerSwapChainDirectMode::ResizeBuffers result = %x\n", hr);
+        return hr;
+    }
 
-        // -----------
-		// Resize the DX9 swap chain buffers to match request.
+    // ------------
+    // Post ResetEx, we want to restore our drawing bindings, and recreate shared surfaces.
 
-		// Unbind all resources we are using, otherwise ResetEx fails.
-        ReleaseSharedResources();
+    hr = CreateSharedResource();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->CreateSharedResource, hr: %x\n", hr);
+        return hr;
+    }
 
-        hr = UnBindD3D9();
-        if (FAILED(hr))
-        {
-            LogInfo("  failed HackerSwapChainD3D9->UnBindD3D9, hr: %x\n", hr);
-            return hr;
-        }
-
-		D3DPRESENT_PARAMETERS windowed_params = {};
-        D3DDISPLAYMODEEX      fullscreen_params = {};
-
-        hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
-        if (FAILED(hr))
-        {
-            LogInfo("  failed GetPresentParameters, hr: %x\n", hr);
-            return hr;
-        }
-
-		// TODO: Not sure this is right to have DX9 side match the DX11
-		// side in BufferCount.  But there is a chance this helps
-		// performance so we'll leave this for now.
-		if (BufferCount)
-    		windowed_params.BackBufferCount = BufferCount;
-		windowed_params.BackBufferWidth = Width;
-		windowed_params.BackBufferHeight = Height;
-		windowed_params.BackBufferFormat = D3D9BackBufferFormat(NewFormat);
-		windowed_params.Flags = D3D9PresentFlags(SwapChainFlags);
-
-		SetupResetState(windowed_params.Windowed, windowed_params, fullscreen_params);
-
-
-		//if (!wind.Windowed)
-		//{
-		//	LogInfo("  _ResizeBuffers fullscreen \n");
-
-		//	displaymode.Size = sizeof(D3DDISPLAYMODEEX);
-		//	displaymode.RefreshRate = 120;
-		//	displaymode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
-		//	displaymode.Format = wind.BackBufferFormat;
-		//	displaymode.Height = Height;
-		//	displaymode.Width = Width;
-
-		//	LogInfo("  new displaymode, Width=%d, Height=%d, Format=%d, RefreshRate=%d\n",
-		//		displaymode.Width, displaymode.Height, displaymode.Format, displaymode.RefreshRate);
-		//}
-
-	    LogInfo("  new params, Windowed=%i, BackBufferCount=%d, BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, FullScreen_RefreshRateInHz=%d, SwapChainFlags=%d\n",
-			windowed_params.Windowed, windowed_params.BackBufferCount, windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.FullScreen_RefreshRateInHz, windowed_params.Flags);
-
-		hr = mDevice9Ex->ResetEx(&windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params);
-        if (FAILED(hr))
-        {
-            LogInfo("  mDevice9Ex->ResetEx failed = %x\n", hr);
-
-            if (FAILED(hr))
-            {
-                LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
-            }
-            return hr;
-        }
-
-	    if (BufferCount)
-			mOrigDesc.BufferCount = BufferCount;
-		UINT _Width = Width;
-		UINT _Height = Height;
-		if (Width == 0 || Height == 0)
-		{
-			RECT rect;
-			GetClientRect(G->hWnd, &rect);
-			if (Width == 0)
-				_Width = rect.right - rect.left;
-			if (Height == 0)
-				_Height = rect.bottom - rect.top;
-		}
-		mOrigDesc.BufferDesc.Width = _Width;
-		mOrigDesc.BufferDesc.Height = _Height;
-		mOrigDesc.BufferDesc.Format = NewFormat;
-		mOrigDesc.Flags = SwapChainFlags;
-
-		if (BufferCount)
-			mOrigDesc1.BufferCount = BufferCount;
-		mOrigDesc1.Width = _Width;
-		mOrigDesc1.Height = _Height;
-		mOrigDesc1.Format = NewFormat;
-		mOrigDesc1.Flags = SwapChainFlags;
-
-        // ------------
-        // Post ResetEx, we want to restore our drawing bindings, and recreate shared surfaces.
-
-        hr = CreateSharedResource();
-        if (FAILED(hr))
-        {
-            LogInfo("  failed HackerSwapChainD3D9->CreateSharedResource, hr: %x\n", hr);
-            return hr;
-        }
-
-        hr = BindD3D9();
-        if (FAILED(hr))
-        {
-            LogInfo("  failed HackerSwapChainD3D9->BindD3D9, hr: %x\n", hr);
-            return hr;
-        }
-	}
-
-	
-    mActualBBWidth  = Width;
-    mActualBBHeight = Height;
-    LogDebug("  mActualBBWidth: %u, mActualBBHeight: %u \n", mActualBBWidth, mActualBBHeight);
-
-    // ---------
-    // Restore the buffers for DX11 side.
-    CreateFakeBackBufferResources(BufferCount, Width, Height);
-    CreateRealBackBufferResources();
+    hr = BindD3D9();
+    if (FAILED(hr))
+    {
+        LogInfo("  failed HackerSwapChainD3D9->BindD3D9, hr: %x\n", hr);
+        return hr;
+    }
 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -1606,7 +1484,7 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeTarget(const DXGI_MODE_DESC* pNewTa
 	{
         LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
 
-		//hr = mDevice9Ex->CheckDeviceState(mChildWindow);
+		hr = mDevice9Ex->CheckDeviceState(G->hWnd);
         if (FAILED(hr))
         {
             LogInfo("  failed mDevice9Ex->CheckDeviceState, hr: %x\n", hr);
