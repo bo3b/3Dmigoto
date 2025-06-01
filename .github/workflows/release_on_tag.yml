@@ -1,5 +1,12 @@
 # We want to create a new Release whenever we Tag a given commit/build.
 # Typically this will be for a given CI build that we've tested as working.
+#
+# Expected workflow is to test a manual helixmod.yml build, and if it's
+# working, tag it for release. This yml will auto-build and release that Tag.
+#
+# Because Github Actions aren't at all sensible, we repeat a lot of the script
+# from helixmod.yml. We can't use that script directly because Actions don't
+# allow sharing artifacts between workflows, at all.
 
 name: Release upon Tag
 
@@ -12,37 +19,45 @@ on:
       - '*'
 
 jobs:
-  release:
+  tagged_release:
     name: Create Release
-    runs-on: ubuntu-latest
+    runs-on: windows-2019
 
     permissions:
       contents: write
       actions: read
 
     steps:
-      - name: Get tag name
-        id: vars
-        run: echo "TAG_NAME=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+      - name: Checkout 0.6.60.X
+        uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet.exe for use with actions
+        uses: NuGet/setup-nuget@v2
+      - name: Restore nuget packages
+        run: nuget restore StereovisionHacks.sln
+
+# Build via Publish.bat, but tell the script to skip version bump.
+
+      - name: Zip Release
+        shell: cmd
+        run: call .\Publish.bat RELEASE
 
 # From helixmod.yml:
 #   name: geo-11_v${{env.BUILD_VERSION}}
 #   path: Zip Release\
 
-      - name: Download artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: geo-11_v${{ env.TAG_NAME }}.zip
-          path: ./artifacts
-
-      - name: List current directory
-        run: ls -R
+      - name: Get tag name
+        id: vars
+        run: echo "TAG_NAME=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
           name: Release build for v${{ env.TAG_NAME }} (x32, x64)
-          files: ./artifacts/**
+          files: Zip Release/**
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
