@@ -18,7 +18,7 @@
 #define VERSION_MAJOR               0
 #define VERSION_MINOR               6
 #define VERSION_REVISION            60
-#define VERSION_BUILD               7
+#define VERSION_BUILD               8
 
 #define STRINGIZE2(s) #s
 #define STRINGIZE(s) STRINGIZE2(s)
