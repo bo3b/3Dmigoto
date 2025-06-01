@@ -54,12 +54,12 @@ For /F "tokens=1,2 delims=[]" %%? in ('Type Version.h ^| Find /V /N ""') do (
 				if [%1] NEQ [RELEASE] (
 					Set /A "NewBuild=%%@+1"
 					Call Set "Line=%%Line:!Build!=!NewBuild!%%"
-					Set "Line%%?=!Line!"&&Set "Count=%%?"
 					Set "Build=!NewBuild!"
 				)
 			)
 		)
 	)
+	Set "Line%%?=!Line!"&&Set "Count=%%?"
 )
 
 REM If it's a Release build we won't change the Version.h file.
