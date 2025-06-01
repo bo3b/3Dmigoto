@@ -12,6 +12,11 @@ REM Removes the 7zip process, because artifact downloads are auto-zipped.
 REM Updated 7-2-22 to add an input parameter to decide SpatialLabs 
 REM build or not. This is passed in from Github Action as %1=SPATIAL_LABS
 
+REM Updated 6-1-25 to add an input parameter to determine whether to bump
+REM the version number or not. For regular builds (helixmod.yml) we bump the 
+REM build and git commit that new version.h. 
+REM For tagged Releases (release_on_tag.yml), we want to keep the version as tagged.
+
 REM -----------------------------------------------------------------------------
 REM Publish batch file to safely build a complete Zip file to be published.
 REM This takes it out of being a manual operation, and will always build and
@@ -34,34 +39,48 @@ REM during resource file compiles to build the proper output in the DLLs.
 REM
 REM This awesome batch sequence to auto-increment VERSION_REVISION is courtesy of
 REM   *** TsaebehT ***
+REM
+REM For regular builds, we'll bump the Build number here. 
+REM For Release builds, we skip this to keep the tagged build.
 
 For /F "tokens=1,2 delims=[]" %%? in ('Type Version.h ^| Find /V /N ""') do (
 	Set "Line=%%@"
 	if "!Line:~0,16!" == "#define VERSION_" (
 		For /F "tokens=3,4 delims=_ " %%? in ("%%@") do (
-			if "%%?" == "MAJOR" Set "Major=%%@"
-			if "%%?" == "MINOR" Set "Minor=%%@"
+			if "%%?" == "MAJOR"    Set "Major=%%@"
+			if "%%?" == "MINOR"    Set "Minor=%%@"
 			if "%%?" == "REVISION" Set "Revision=%%@"
-			if "%%?" == "BUILD" (
-				Set /A "NewBuild=%%@+1","OldBuild=%%@"
-				Call Set "Line=%%Line:!OldBuild!=!NewBuild!%%"
+			if "%%?" == "BUILD" (  Set "Build=%%@"
+				if [%1] NEQ [RELEASE] (
+					Set /A "NewBuild=%%@+1"
+					Call Set "Line=%%Line:!Build!=!NewBuild!%%"
+					Set "Line%%?=!Line!"&&Set "Count=%%?"
+					Set "Build=!NewBuild!"
+				)
 			)
 		)
 	)
-	Set "Line%%?=!Line!"&&Set "Count=%%?"
 )
 
-> Version.h (
-	For /L %%? in (1,1,!Count!) do (
-		Echo/!Line%%?!
+REM If it's a Release build we won't change the Version.h file.
+REM This sequence rewrites the whole file using the Line array.
+if [%1] NEQ [RELEASE] (
+	> Version.h (
+		For /L %%? in (1,1,!Count!) do (
+			Echo/!Line%%?!
+		)
 	)
+) else (
+	echo(
+	echo(
+	echo === Creating Release Build ===
 )
 
 echo(
 echo(
-echo === Latest Version After Increment ===
+echo === Latest Version Info ===
 echo(
-echo   !Major!.!Minor!.!Revision!.!NewBuild!
+echo   !Major!.!Minor!.!Revision!.!Build!
 
 REM -----------------------------------------------------------------------------
 REM Set up added compiler param only if it's a SL build.
@@ -127,6 +146,6 @@ COPY ".\Zip Release\x32\d3dcompiler_47.dll"  ".\Zip Release\cmd_Decompiler\"
 REM -----------------------------------------------------------------------------
 REM Write new version to a file that we can use in Action script too.
 
-echo !Major!.!Minor!.!Revision!.!NewBuild! > ".\Zip Release\Version-!Major!.!Minor!.!Revision!.!NewBuild!.txt"
+echo !Major!.!Minor!.!Revision!.!Build! > ".\Zip Release\Version-!Major!.!Minor!.!Revision!.!Build!.txt"
 
 Dir /s ".\Zip Release\"
