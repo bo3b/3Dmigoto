@@ -40,9 +40,14 @@ jobs:
         run: |
           nuget restore StereovisionHacks.sln
 
+      - name: Install 7-Zip
+        shell: cmd
+        run: |
+          choco install 7zip -y
+
 # Build via Publish.bat, but tell the script to skip version bump.
 
-      - name: Zip Release
+      - name: Build into Zip Release
         shell: cmd
         run: |
           call .\Publish.bat RELEASE
@@ -66,12 +71,12 @@ jobs:
       - name: Compress release to .7z
         shell: bash
         run: |
-          "C:/Program Files/7-Zip/7z.exe" a -t7z "Geo11_v${TAG_NAME}.7z" "Zip Release/*"
+          7z a -t7z "Geo11_v${TAG_NAME}.7z" "Zip Release/*"
       
       - name: List contents of .7z file for log info
         shell: bash
         run: |
-          '"C:/Program Files/7-Zip/7z.exe" l Geo11_v${TAG_NAME}.7z'
+          7z l "Geo11_v${TAG_NAME}.7z"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
