@@ -37,27 +37,47 @@ jobs:
       - name: Setup NuGet.exe for use with actions
         uses: NuGet/setup-nuget@v2
       - name: Restore nuget packages
-        run: nuget restore StereovisionHacks.sln
+        run: |
+          nuget restore StereovisionHacks.sln
 
 # Build via Publish.bat, but tell the script to skip version bump.
 
       - name: Zip Release
         shell: cmd
-        run: call .\Publish.bat RELEASE
+        run: |
+          call .\Publish.bat RELEASE
+
+# Remove the SpatialLabs3D.dll for this general release.
+
+      - name: Delete SpatialLabs3D.dll
+        shell: bash
+        run: |
+          rm "./Zip Release/x64/SpatialLabs3D.dll"
 
 # From helixmod.yml:
 #   name: geo-11_v${{env.BUILD_VERSION}}
 #   path: Zip Release\
 
       - name: Get tag name
-        id: vars
-        run: echo "TAG_NAME=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+        shell: bash
+        run: |
+          echo "TAG_NAME=${GITHUB_REF##*/}" >> $GITHUB_ENV
+
+      - name: Compress release to .7z
+        shell: bash
+        run: |
+          "C:/Program Files/7-Zip/7z.exe" a -t7z "Geo11_v${TAG_NAME}.7z" "Zip Release/*"
+      
+      - name: List contents of .7z file for log info
+        shell: bash
+        run: |
+          '"C:/Program Files/7-Zip/7z.exe" l Geo11_v${TAG_NAME}.7z'
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
           name: Release build for v${{ env.TAG_NAME }} (x32, x64)
-          files: Zip Release/**
+          files: "Geo11_v${TAG_NAME}.7z"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
