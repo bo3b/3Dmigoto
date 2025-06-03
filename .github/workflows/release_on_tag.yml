@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout 0.6.60.X
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
