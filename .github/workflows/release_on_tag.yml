@@ -68,23 +68,24 @@ jobs:
       - name: Get tag name
         shell: bash
         run: |
-          echo "TAG_NAME=${GITHUB_REF##*/}" >> $GITHUB_ENV
+          echo "TAG_NUM=${GITHUB_REF##*/}" >> $GITHUB_ENV
 
       - name: Compress release to .7z
         shell: bash
         run: |
-          7z a -t7z "Geo11_v${TAG_NAME}.7z" "Zip Release/*"
+          cd "Zip Release"
+          7z a -t7z "geo-11_v${TAG_NUM}.7z" "./*"
       
       - name: List contents of .7z file for log info
         shell: bash
         run: |
-          7z l "Geo11_v${TAG_NAME}.7z"
+          7z l "Zip Release/geo-11_v${TAG_NUM}.7z"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.TAG_NAME }}
-          name: Release build for v${{ env.TAG_NAME }} (x32, x64)
-          files: "Geo11_v${TAG_NAME}.7z"
+          tag_name: ${{ env.TAG_NUM }}
+          name: Release build for v${{ env.TAG_NUM }} (x32, x64)
+          files: "Zip Release/geo-11_v${{ env.TAG_NUM }}.7z"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
