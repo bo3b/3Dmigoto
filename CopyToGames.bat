@@ -70,5 +70,6 @@ REM xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\FlameInTheFlood\RiverGame
 REM dxgi->CreateSwapChain
 REM xcopy /C "%1*.*" "W:\Games\The Witcher 3 Wild Hunt\bin\x64\" /F /Y /S
 REM xcopy /C "%1*.*" "W:\SteamLibrary\steamapps\common\Prey\Binaries\Danielle\x64\Release\" /F /Y /S
+xcopy /C "%1*.*" "C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Assassin's Creed Syndicate\" /F /Y /S
 
 xcopy /C "%1*.*" "C:\Program Files (x86)\GOG Galaxy\Games\The Planet Crafter\" /F /Y /S

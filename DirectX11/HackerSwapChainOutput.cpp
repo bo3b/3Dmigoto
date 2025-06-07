@@ -282,6 +282,8 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
 
 HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 {
+    LogInfo("HackerSwapChainD3D9::InitFullScreenQuad called on thread: %d\n", GetThreadId(GetCurrentThread()));
+
     HRESULT hr;
     HRSRC   hResource;
     HGLOBAL hMemory;
@@ -456,7 +458,9 @@ HRESULT HackerSwapChainD3D9::InitFullScreenQuad()
 
 HRESULT HackerSwapChainD3D9::Setup3DVision(IDirect3DDevice9Ex* pDevice9Ex)
 {
-    NvAPI_Status nvret;
+	LogInfo("HackerSwapChainD3D9::Setup3DVision(%s@%p)\n", type_name(this), this);
+
+	NvAPI_Status nvret;
 
 	NvAPIOverride();
 	nvret = NvAPI_Stereo_CreateHandleFromIUnknown(pDevice9Ex, &mHackerDeviceDM->mStereoHandle);
@@ -490,6 +494,8 @@ HRESULT HackerSwapChainD3D9::Setup3DVision(IDirect3DDevice9Ex* pDevice9Ex)
 
 HRESULT HackerSwapChainD3D9::BindD3D9()
 {
+	LogInfo("HackerSwapChainD3D9::BindD3D9(%s@%p)\n", type_name(this), this);
+
 	HRESULT hr;
 	IDirect3DSwapChain9 *pSwapChain = nullptr;
 	if (FAILED(hr = mDevice9Ex->GetSwapChain(0, &pSwapChain)))
@@ -1118,12 +1124,12 @@ void SetupResetState(
     fullscreen_params.Format           = windowed_params.BackBufferFormat;
     fullscreen_params.ScanLineOrdering = D3DSCANLINEORDERING_UNKNOWN;
 
-    LogInfo("  DX9 SetupResetState Windowed:\n");
+    LogInfo("  DX9 SetupResetState for Windowed:\n");
     LogInfo("    BackBufferWidth=%d, BackBufferHeight=%d, BackBufferFormat=%d, BackBufferCount=%d, MultiSampleType=%d, MultiSampleQuality=%d\n",
             windowed_params.BackBufferWidth, windowed_params.BackBufferHeight, windowed_params.BackBufferFormat, windowed_params.BackBufferCount, windowed_params.MultiSampleType, windowed_params.MultiSampleQuality);
     LogInfo("    SwapEffect=%d, DeviceWindow=%p, Windowed=%d, EnableAutoDepthStencil=%d, AutoDepthStencilFormat=%d, Flags=%d, FullScreen_RefreshRateInHz=%d, PresentationInterval=%d\n",
             windowed_params.SwapEffect, windowed_params.hDeviceWindow, windowed_params.Windowed, windowed_params.EnableAutoDepthStencil, windowed_params.AutoDepthStencilFormat, windowed_params.Flags, windowed_params.FullScreen_RefreshRateInHz, windowed_params.PresentationInterval);
-    LogInfo("  DX9 SetupResetState Fullscreen:\n");
+    LogInfo("  DX9 SetupResetState for Fullscreen:\n");
     LogInfo("    Width=%d, Height=%d, RefreshRate=%d, Format=%d, ScanLineOrdering=%d\n",
             fullscreen_params.Width, fullscreen_params.Height, fullscreen_params.RefreshRate, fullscreen_params.Format, fullscreen_params.ScanLineOrdering);
 }
@@ -1196,7 +1202,9 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
 
     	SetupResetState(!windowed_params.Windowed, windowed_params, fullscreen_params);
 
+        LogInfo(">>mDevice9Ex->ResetEx\n");
         hr = mDevice9Ex->ResetEx(&windowed_params, Fullscreen ? &fullscreen_params : nullptr);
+        LogInfo("<<mDevice9Ex->ResetEx, hr: %x\n", hr);
         if (FAILED(hr))
         {
             LogInfo("  failed mDevice9Ex->ResetEx, hr: %x\n", hr);
