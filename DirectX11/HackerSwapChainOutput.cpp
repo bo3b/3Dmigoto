@@ -1161,20 +1161,15 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     D3DDISPLAYMODEEX      fullscreen_params = {};
 
     // ------------
-    // TODO: Call through to DX11 if we aren't changing it?
-	//  Trying to see if setting it windowed always works.
+    //  Don't call through to DX11 for FullScreenState, we'll manage
+    //  the actual window state from the DX9 swap chain.
+	//  Setting it windowed might be best.
     //  The AC4 does not *require* exclusive, but always asks for it.
-    //  It will run and play in a borderless window.
+    //  It will run and play in a borderless window. But if we skip
+    //  this here, nvidia_dx9 works in two other games, Syndicate and
+    //  Black The Fall.
     
-    hr = HackerSwapChainDirectMode::SetFullscreenState(Fullscreen, pTarget);
-    if (FAILED(hr))
-    {
-        LogInfo("  failed HackerSwapChainDirectMode::SetFullscreenState, hr: %x\n", hr);
-        return hr;
-    }
-    LogInfo("  HackerSwapChainDirectMode::SetFullscreenState set windowed result = %x\n", hr);
-
-    //return hr;
+    //hr = HackerSwapChainDirectMode::SetFullscreenState(Fullscreen, pTarget);
 
 	// ------------
     hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
