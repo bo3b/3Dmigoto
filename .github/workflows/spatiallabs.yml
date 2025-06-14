@@ -30,18 +30,23 @@ env:
   SOLUTION_FILE_PATH: StereovisionHacks.sln
   BUILD_VERSION: '2.0.0'
 
+# This is a copy of the msbuild.yml action script. The setup to
+# call out to another job is too restrictive, so let's just duplicate
+# the sequence, but upload different artifact here.
+
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2019
 
     steps:
-    - uses: actions/checkout@v4
+    - name: Checkout 0.6.60.X
+      uses: actions/checkout@v4
 
     - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v1.0.2
+      uses: microsoft/setup-msbuild@v2
 
     - name: Setup NuGet.exe for use with actions
-      uses: NuGet/setup-nuget@v1.0.6
+      uses: NuGet/setup-nuget@v2
     - name: Restore nuget packages
       run: nuget restore StereovisionHacks.sln
 
