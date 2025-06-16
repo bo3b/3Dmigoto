@@ -660,7 +660,7 @@ void HackerSwapChainD3D9::ReleaseSharedResources()
 
     if (mD3D9Producer == nullptr)
     {
-        LogInfo("*** ReleaseSharedResource failure. *** Should not be null.");
+        LogInfo("*** ReleaseSharedResource failure. *** Should not be null.\n");
         if (LogFile) fflush(LogFile);
     }
 
@@ -1168,8 +1168,10 @@ HRESULT __stdcall HackerSwapChainD3D9::SetFullscreenState(
     //  It will run and play in a borderless window. But if we skip
     //  this here, nvidia_dx9 works in two other games, Syndicate and
     //  Black The Fall.
-    
-    //hr = HackerSwapChainDirectMode::SetFullscreenState(Fullscreen, pTarget);
+
+    // Call through, but set DX11 deliberately to keep windowed.
+    hr = HackerSwapChainDirectMode::SetFullscreenState(false, pTarget);
+    LogInfo("  HackerSwapChainDirectMode::SetFullscreenState result = %x\n", hr);
 
 	// ------------
     hr   = mOrigSwapChainD3D9Ex->GetPresentParameters(&windowed_params);
@@ -1256,14 +1258,8 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
 	HRESULT hr;
 
     // TODO: Do we need to call through to DX11 side if we don't return it?
-    hr = HackerSwapChainDirectMode::GetFullscreenState(pFullscreen, ppTarget);
-	//hr = mOrigSwapChain->GetFullscreenState(pFullscreen, ppTarget);
-    if (FAILED(hr))
-    {
-        LogInfo("  failed mOrigSwapChain->GetFullscreenState, hr: %x\n", hr);
-        return hr;
-    }
-    //return hr;
+	hr = HackerSwapChainDirectMode::GetFullscreenState(pFullscreen, ppTarget);
+    LogInfo("  HackerSwapChainDirectMode::GetFullscreenState, hr: %x\n", hr);
 
     D3DPRESENT_PARAMETERS params;
     hr = mOrigSwapChainD3D9Ex->GetPresentParameters(&params);
@@ -1274,7 +1270,7 @@ HRESULT __stdcall HackerSwapChainD3D9::GetFullscreenState(BOOL* pFullscreen, IDX
     }
 
     // Lie about the DX11 side, and return the state of the DX9 window.
-    if (pFullscreen)
+    if (pFullscreen != nullptr)
     {
         if (params.Windowed)
             *pFullscreen = false;
@@ -1308,11 +1304,6 @@ HRESULT __stdcall HackerSwapChainD3D9::ResizeBuffers(UINT BufferCount, UINT Widt
     // We call through to superclass for all normal operations.
 
     hr = HackerSwapChainDirectMode::ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-    if (FAILED(hr))
-    {
-        LogInfo("  failed HackerSwapChainDirectMode::ResizeBuffers, hr: %x\n", hr);
-        return hr;
-    }
     LogInfo("  HackerSwapChainDirectMode::ResizeBuffers result = %x\n", hr);
 
     // -----------
