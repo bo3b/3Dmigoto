@@ -72,6 +72,8 @@
 
 DWORD D3D9PresentFlags(UINT D3D11Flags)
 {
+	LogInfo("D3D9PresentFlags: 0x%x on thread: %d\n", D3D11Flags, GetThreadId(GetCurrentThread()));
+
 	DWORD D3D9Flags = 0;
 	if (D3D11Flags & DXGI_SWAP_CHAIN_FLAG_NONPREROTATED)
 		D3D9Flags |= D3DPRESENTFLAG_NOAUTOROTATE;
@@ -90,6 +92,8 @@ DWORD D3D9PresentFlags(UINT D3D11Flags)
 
 D3DFORMAT D3D9BackBufferFormat(DXGI_FORMAT format)
 {
+	LogInfo("D3D9BackBufferFormat: 0x%x on thread: %d\n", format, GetThreadId(GetCurrentThread()));
+
 	switch (format)
 	{
 		case DXGI_FORMAT_R10G10B10A2_TYPELESS:
@@ -102,6 +106,8 @@ D3DFORMAT D3D9BackBufferFormat(DXGI_FORMAT format)
 }
 DXGI_FORMAT D3D11_D3D9_BackBufferSharedSurfaceFormat(DXGI_FORMAT format)
 {
+	LogInfo("D3D11_D3D9_BackBufferSharedSurfaceFormat: 0x%x on thread: %d\n", format, GetThreadId(GetCurrentThread()));
+
 	switch (format)
 	{
 	case DXGI_FORMAT_B8G8R8A8_UNORM:

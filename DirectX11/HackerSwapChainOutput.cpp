@@ -162,7 +162,9 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
 	D3DPRESENT_PARAMETERS windowed_params   = {};
 	D3DDISPLAYMODEEX      fullscreen_params = {};
 
-    // This took a very long time to work out. We want the DX9 device to *also* target
+    LogInfo("HackerSwapChainD3D9::LazyInitializeDX9 setting up on thread: %d\n", GetThreadId(GetCurrentThread()));
+
+	// This took a very long time to work out. We want the DX9 device to *also* target
     // the main G->hWnd window, so both swapchains DX9+DX11 are in the same window.
     // This is not supposed to work, but on a whim I tested it after cleaning up the
     // thread ResetEx problems and it works brilliantly. Previously we used a
@@ -210,17 +212,21 @@ void HackerSwapChainD3D9::LazyInitializeDX9()
 	IDirect3D9Ex* d3d9 = nullptr;
 
     // Create the D3D object, which is needed to create the D3DDevice.
+    LogInfo(">> Direct3DCreate9Ex setting up on thread: %d\n", GetThreadId(GetCurrentThread()));
     hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &d3d9);
     if (FAILED(hr))
         FatalBox(L"nvidia_dx9 output unable to Direct3DCreate9Ex.");
+    LogInfo(">> Direct3DCreate9Ex result: 0x%x setting up on thread: %d\n", hr, GetThreadId(GetCurrentThread()));
 
     // Create the Direct3D device for drawing the stereo to 3D Vision.
     // Worth noting that the hFocusWindow parameter is critical to have
     // here.  Without it, resolutions below native monitor will not go
     // into fullscreen mode, and will just move to top left corner.
+    LogInfo(">> CreateDeviceEx setting up on thread: %d\n", GetThreadId(GetCurrentThread()));
     hr = d3d9->CreateDeviceEx(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, windowed_params.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING, &windowed_params, windowed_params.Windowed ? nullptr : &fullscreen_params, &mDevice9Ex);
     if (FAILED(hr))
         FatalBox(L"nvidia_dx9 output unable to d3d9->CreateDeviceEx.");
+    LogInfo("<< CreateDeviceEx result: 0x%x setting up on thread: %d\n", hr, GetThreadId(GetCurrentThread()));
 
     // Only needed this to create mDevice9Ex
     d3d9->Release();
