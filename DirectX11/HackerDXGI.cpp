@@ -1362,6 +1362,7 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 
 		// Start the weaver operation via the DLL
         SpatialLabs3D::WeavingInfo info;
+		info._window		= G->hWnd;
         info._device        = mHackerDeviceDM->GetPassThroughOrigDevice1();
         info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
         info._render_width  = G->SCREEN_WIDTH;
