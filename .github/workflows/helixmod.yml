@@ -67,7 +67,6 @@ jobs:
     - name: Commit version change
       run: |
         git config --global user.name 'CI Build'
-        git config --global user.email 'spatial3d@users.noreply.github.com'
         git pull --ff-only
         git commit -am "CI Build - ${{env.BUILD_VERSION}}"
         git push

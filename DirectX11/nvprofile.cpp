@@ -1529,10 +1529,8 @@ static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 	wcscat_s(d3dcompiler_temp_path, MAX_PATH, L"d3dcompiler_47.dll");
 	copy_dependency(migoto_long_path, L"d3dcompiler_47.dll", d3dcompiler_temp_path);
 
-#ifdef SPATIAL_LABS
 	wcscat_s(spatiallabs3D_temp_path, MAX_PATH, L"SpatialLabs3D.dll");
 	copy_dependency(migoto_long_path, L"SpatialLabs3D.dll", spatiallabs3D_temp_path);
-#endif
 
     //wcscpy_s(tmp, MAX_PATH, migoto_long_path);
 	//wcsrchr(tmp, L'\\')[1] = 0;

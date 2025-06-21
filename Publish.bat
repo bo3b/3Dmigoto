@@ -9,9 +9,6 @@ REM Remove MSBuild and Git setup as they are done in the Action script.
 REM Remove the git push of new version, now down in Action script.
 REM Removes the 7zip process, because artifact downloads are auto-zipped.
 
-REM Updated 7-2-22 to add an input parameter to decide SpatialLabs 
-REM build or not. This is passed in from Github Action as %1=SPATIAL_LABS
-
 REM Updated 6-1-25 to add an input parameter to determine whether to bump
 REM the version number or not. For regular builds (helixmod.yml) we bump the 
 REM build and git commit that new version.h. 
@@ -83,8 +80,6 @@ echo(
 echo   !Major!.!Minor!.!Revision!.!Build!
 
 REM -----------------------------------------------------------------------------
-REM Set up added compiler param only if it's a SL build.
-IF [%1] EQU [SPATIAL_LABS] SET CL=/DSPATIAL_LABS
 
 echo(
 echo(

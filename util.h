@@ -59,9 +59,7 @@ static EnumName_t<const wchar_t*, DirectMode> StereoModes[] = {
 	{L"interlaced_reversed", DirectMode::Interlaced_Reversed},
 	{L"checkerboard", DirectMode::Checkerboard},
 	{L"checkerboard_reversed", DirectMode::Checkerboard_Reversed},
-#ifdef SPATIAL_LABS
 	{L"spatial_labs", DirectMode::Spatial_Labs},
-#endif
     {L"katanga_vr", DirectMode::Katanga_VR},
     {NULL, DirectMode::Invalid}  // End of list marker
 };

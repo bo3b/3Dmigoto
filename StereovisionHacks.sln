@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 15
-VisualStudioVersion = 15.0.35026.233
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.36128.20
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DirectX11", "DirectX11\DirectX11.vcxproj", "{92A679C7-A67F-4B16-B055-7A2F4C23DD80}"
 	ProjectSection(ProjectDependencies) = postProject
@@ -66,6 +66,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build Tools", "Build Tools"
 		CopyToGames.bat = CopyToGames.bat
 		.github\workflows\helixmod.yml = .github\workflows\helixmod.yml
 		Publish.bat = Publish.bat
+		.github\workflows\release_on_tag.yml = .github\workflows\release_on_tag.yml
 		version.h = version.h
 	EndProjectSection
 EndProject
@@ -225,13 +226,16 @@ Global
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|Win32.Build.0 = Zip Release|Win32
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|x64.ActiveCfg = Zip Release|x64
 		{8747D291-5845-4743-B3ED-FB418FCCC817}.Zip Release|x64.Build.0 = Zip Release|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|Win32.ActiveCfg = Debug|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|Win32.ActiveCfg = Debug|Win32
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|Win32.Build.0 = Debug|Win32
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|x64.ActiveCfg = Debug|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Debug|x64.Build.0 = Debug|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|Win32.ActiveCfg = Release|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|Win32.ActiveCfg = Release|Win32
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|Win32.Build.0 = Release|Win32
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|x64.ActiveCfg = Release|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Release|x64.Build.0 = Release|x64
-		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|Win32.ActiveCfg = Zip Release|x64
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|Win32.ActiveCfg = Zip Release|Win32
+		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|Win32.Build.0 = Zip Release|Win32
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.ActiveCfg = Zip Release|x64
 		{F63A48B4-A9F2-447B-9044-CCBC9CCE45CF}.Zip Release|x64.Build.0 = Zip Release|x64
 	EndGlobalSection
