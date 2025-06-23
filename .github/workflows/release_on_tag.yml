@@ -54,13 +54,6 @@ jobs:
         run: |
           call .\Publish.bat RELEASE
 
-# Remove the SpatialLabs3D.dll for this general release.
-
-      - name: Delete SpatialLabs3D.dll
-        shell: bash
-        run: |
-          rm "./Zip Release/x64/SpatialLabs3D.dll"
-
 # From helixmod.yml:
 #   name: geo-11_v${{env.BUILD_VERSION}}
 #   path: Zip Release\
