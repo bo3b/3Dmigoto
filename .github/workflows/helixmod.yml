@@ -67,18 +67,17 @@ jobs:
     - name: Commit version change
       run: |
         git config --global user.name 'CI Build'
+        git config --global user.email 'geo-11d@bo3b.net'
         git pull --ff-only
         git commit -am "CI Build - ${{env.BUILD_VERSION}}"
         git push
-        
-# Remove the SpatialLabs3D.dll for this general release.
-
-    - name: Delete SpatialLabs3D.dll
-      shell: pwsh
-      run: |
-        remove-item ".\Zip Release\x64\SpatialLabs3D.dll"
 
 # Now we can upload the remaining artifacts as the HelixMod version.
+
+    - name: List contents of all directory for logging
+      shell: bash
+      run: |
+        ls -lahR
 
     - name: Upload HelixMod build
       uses: actions/upload-artifact@v4
