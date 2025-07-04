@@ -939,6 +939,7 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 // available for non-SL hardware or x32, the functions are skipped.
 
 static fnStartSRWeaver StartSRWeaver = nullptr;
+static fnStopSRWeaver  StopSRWeaver  = nullptr;
 static fnGetRTV        GetRTV        = nullptr;
 static fnRender        Render        = nullptr;
 
@@ -950,8 +951,9 @@ void SetupSL3DFunctions()
         LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
         return;
     }
-    StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
-    GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
+	StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
+	StopSRWeaver = (fnStopSRWeaver)(GetProcAddress(sl3D_dll, "StopSRWeaver"));
+	GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
     Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
 
     LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
@@ -2716,6 +2718,9 @@ void HackerSwapChainDirectMode::Delete()
 		mFakeSwapChain1->Release();
 		mHackerDeviceDM->migotoResourceCount--;
 	}
+
+	if (G->gDirectMode == Spatial_Labs)
+		StopSRWeaver();
 }
 
 HRESULT HackerSwapChainDirectMode::ResizeFakeSwapChain(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
