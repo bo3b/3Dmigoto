@@ -928,36 +928,6 @@ static float auto_convergence(HackerDeviceDirectMode *pDevice, float w, float sc
 	}
 }
 
-// These functions are only used for the SR integration, and will do the
-// LoadLibrary/GetProcAddress for the functions in the SpatialLabs3D.dll.
-// We do it this way so that the presence of the dll allows us to use the
-// direct_mode=spatial_labs type, but without requiring any dlls to be
-// loaded when the game is launched.
-//
-// These become the function pointers to those routines that are typedef
-// in DataTypes.h. Initialized once at Init().  If the library is not
-// available for non-SL hardware or x32, the functions are skipped.
-
-static fnStartSRWeaver StartSRWeaver = nullptr;
-static fnStopSRWeaver  StopSRWeaver  = nullptr;
-static fnGetRTV        GetRTV        = nullptr;
-static fnRender        Render        = nullptr;
-
-void SetupSL3DFunctions()
-{
-    HMODULE sl3D_dll = LoadLibrary(L"SpatialLabs3D.dll");
-    if (sl3D_dll == NULL)
-    {
-        LogInfo("SpatialLabs3D.dll failed LoadLibrary.\n");
-        return;
-    }
-	StartSRWeaver = (fnStartSRWeaver)(GetProcAddress(sl3D_dll, "StartSRWeaver"));
-	StopSRWeaver = (fnStopSRWeaver)(GetProcAddress(sl3D_dll, "StopSRWeaver"));
-	GetRTV = (fnGetRTV)(GetProcAddress(sl3D_dll, "GetRTV"));
-    Render = (fnRender)(GetProcAddress(sl3D_dll, "Render"));
-
-    LogInfo("SpatialLabs3D.dll is successfully loaded. StartSRWeaver: %p  GetRTV: %p  Render: %p\n", StartSRWeaver, GetRTV, Render);
-}
 
 //int test = 0;
 void HackerSwapChainDirectMode::FrameActions()
@@ -1347,19 +1317,7 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 
 	if (G->gDirectMode == Spatial_Labs)
 	{
-    	// Try to load the SpatialLabs3D.dll.  It's OK if it is missing.
-        SetupSL3DFunctions();
-
-		// However, if it is missing or x32, we'd like to notify the user
-		// the mode doesn't make sense and is failing.
-        if (StartSRWeaver == nullptr)
-        {
-            LogOverlay(LogLevel::LOG_WARNING, "direct_mode=spatial_labs but SpatialLabs3D.dll could not be loaded.\n");
-            LogInfo("*** direct_mode=spatial_labs but SpatialLabs3D.dll could not be loaded. ***\n");
-            return;
-        }
-
-		// Start the weaver operation via the DLL
+		// Start the weaver operation via the static library call
         SpatialLabs3D::WeavingInfo info;
 		info._window		= G->hWnd;
         info._device        = mHackerDeviceDM->GetPassThroughOrigDevice1();
