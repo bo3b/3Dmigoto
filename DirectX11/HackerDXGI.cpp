@@ -103,7 +103,7 @@
 
 // The SR SDK is x64 only, but in that case the SpatialLabs3D.dll
 // will be missing, so it's OK to make these common for all builds.
-#include "SpatialLabs3D/DataTypes.h"
+#include "SR.h"
 
 //#pragma optimize("", off)
 //#pragma comment(lib, "Mfplat.lib")
