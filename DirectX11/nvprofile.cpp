@@ -1504,16 +1504,13 @@ static void copy_dependency(wchar_t* migoto_long_path, wchar_t* dependency, wcha
 }
 static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 		wchar_t *migoto_short_path,
-		wchar_t *d3dcompiler_temp_path,
-	wchar_t * spatiallabs3D_temp_path)
+		wchar_t *d3dcompiler_temp_path)
 {
 	if (!GetTempPath(MAX_PATH, d3dcompiler_temp_path))
 		return -1;
 
 	if (!GetTempFileName(d3dcompiler_temp_path, L"3DM", 0, migoto_short_path))
 		return -1;
-
-	wcscpy_s(spatiallabs3D_temp_path, MAX_PATH, d3dcompiler_temp_path);
 
 	LogInfo("Copying %S to %S\n", migoto_long_path, migoto_short_path);
 	if (!CopyFile(migoto_long_path, migoto_short_path, false)) {
@@ -1528,9 +1525,6 @@ static int copy_self_to_temp_location(wchar_t *migoto_long_path,
 	// minimum:
 	wcscat_s(d3dcompiler_temp_path, MAX_PATH, L"d3dcompiler_47.dll");
 	copy_dependency(migoto_long_path, L"d3dcompiler_47.dll", d3dcompiler_temp_path);
-
-	wcscat_s(spatiallabs3D_temp_path, MAX_PATH, L"SpatialLabs3D.dll");
-	copy_dependency(migoto_long_path, L"SpatialLabs3D.dll", spatiallabs3D_temp_path);
 
     //wcscpy_s(tmp, MAX_PATH, migoto_long_path);
 	//wcsrchr(tmp, L'\\')[1] = 0;
@@ -1607,9 +1601,6 @@ static void spawn_privileged_profile_helper_task()
 	DWORD rc;
 	bool do_rm = false;
 
-	//definitely need to hanlde this differently at some point, but for now, copying all spatial labs dependencies too
-	wchar_t spatiallabs3D_temp_path[MAX_PATH];
-
 	if (!GetSystemDirectory(rundll_path, MAX_PATH))
 		goto err;
 	wcscat(rundll_path, L"\\rundll32.exe");
@@ -1636,7 +1627,7 @@ static void spawn_privileged_profile_helper_task()
 	// copy the dll to a temporary location to increase the chance of
 	// success.
 	if (wcschr(migoto_short_path, L' ') || wcschr(migoto_short_path, L',')) {
-		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path, spatiallabs3D_temp_path))
+		if (copy_self_to_temp_location(migoto_long_path, migoto_short_path, d3dcompiler_temp_path))
 			goto err;
 		do_rm = true;
 
@@ -1702,8 +1693,6 @@ static void spawn_privileged_profile_helper_task()
 	if (do_rm) {
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
-
-		DeleteFile(spatiallabs3D_temp_path);
 	}
 
 	CoUninitialize();
@@ -1719,8 +1708,6 @@ err:
 	if (do_rm) {
 		DeleteFile(migoto_short_path);
 		DeleteFile(d3dcompiler_temp_path);
-
-		DeleteFile(spatiallabs3D_temp_path);
 	}
 }
 

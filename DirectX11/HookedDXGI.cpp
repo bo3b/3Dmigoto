@@ -675,7 +675,8 @@ void override_swap_chain(DXGI_SWAP_CHAIN_DESC *pDesc, DXGI_SWAP_CHAIN_DESC *orig
 	// Copy input swap chain desc in case it's modified
 	memcpy(origSwapChainDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC));
 	if (dm) {
-		if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
+		if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Simulated_Reality) 
+		{
 			if (pDevice)
 			{
 				UINT formatSupport = 0;
@@ -761,7 +762,8 @@ static void override_factory2_swap_chain(
 		//memcpy(descCopy, *ppDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 		*pOverrideDesc = *pDesc;
 		if (dm) {
-			if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Spatial_Labs) {
+			if (G->gDirectMode != Nvidia_DX11 && G->dm_single_frame_compute_shader_if_possible && G->gDirectMode != Simulated_Reality) 
+			{
 				if (pDevice)
 				{
 					UINT formatSupport = 0;

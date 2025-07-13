@@ -106,14 +106,6 @@ del DirectXTK.lib
 del DirectXTK.pdb
 del DirectXTK.ilk
 
-del SpatialLabs3D.dll
-del SpatialLabs3D.exp
-del SpatialLabs3D.pdb
-del SpatialLabs3D.ilk
-del SpatialLabs3D.lib
-del SpatialLabs3D.iobj
-del SpatialLabs3D.ipdb
-
 del D3D_Shaders.exe
 del D3D_Shaders.pdb
 del D3D_Shaders.ilk

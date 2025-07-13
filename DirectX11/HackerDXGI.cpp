@@ -101,8 +101,6 @@
 #include "HackerRenderTargetView.h"
 #include "HackerUnorderedAccessView.h"
 
-// The SR SDK is x64 only, but in that case the SpatialLabs3D.dll
-// will be missing, so it's OK to make these common for all builds.
 #include "SR.h"
 
 //#pragma optimize("", off)
@@ -1120,7 +1118,7 @@ void HackerSwapChainDirectMode::FrameActions()
 				switch (G->gDirectMode)
 				{
 				case SBS:
-				case Spatial_Labs:
+				case Simulated_Reality:
 					pPSShader = mHackerDeviceDM->mFakeBackBufferShaderResourceViewLeft ? mHackerDeviceDM->mScaleFromArraySBSPS3DV : mHackerDeviceDM->mScaleFromArraySBSPS;
 					break;
 				case SBS_Reversed:
@@ -1174,17 +1172,17 @@ void HackerSwapChainDirectMode::FrameActions()
 				viewport.MinDepth = 0;
 				viewport.MaxDepth = 1;
 
-				if (G->gDirectMode == Spatial_Labs && GetRTV != nullptr)
+				if (G->gDirectMode == Simulated_Reality && GetRTV != nullptr)
 				{
-					ID3D11RenderTargetView* pSpatialLabsRTV = nullptr;
+					ID3D11RenderTargetView* pSRRTV = nullptr;
 					viewport.Width = mActualBBWidth * 2;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					
-					GetRTV(&pSpatialLabsRTV);
-					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSpatialLabsRTV, nullptr);
-					//pSpatialLabsRTV->Release();
+					GetRTV(&pSRRTV);
+					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &pSRRTV, nullptr);
+					//pSRRTV->Release();
 				}
-				else // x32 or missing SpatialLabs3D.dll
+				else // missing Simulated Reality
 				{
 					viewport.Width = mActualBBWidth;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
@@ -1210,15 +1208,15 @@ void HackerSwapChainDirectMode::FrameActions()
 					mHackerContextDM->GetActualPassThroughOrigContext1()->Draw(4, 0);
 				}
 
-				if (G->gDirectMode == Spatial_Labs && Render != nullptr)
+				if (G->gDirectMode == Simulated_Reality && Render != nullptr)
 				{
 					viewport.Width = mActualBBWidth;
 					mHackerContextDM->GetActualPassThroughOrigContext1()->RSSetViewports(1, &viewport);
 					mHackerContextDM->GetActualPassThroughOrigContext1()->OMSetRenderTargets(1, &mHackerDeviceDM->mRealBackBufferRenderTargetView, nullptr);
 					Render();
 					//float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSpatialLabsRTV, clear);
-					//pSpatialLabsRTV->Release();
+					//mHackerContextDM->GetActualPassThroughOrigContext1()->ClearRenderTargetView(pSRRTV, clear);
+					//pSRRTV->Release();
 				}
 
 				mHackerContextDM->GetActualPassThroughOrigContext1()->IASetPrimitiveTopology(saved_topology);
@@ -1315,10 +1313,10 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 		mOverlay = NULL;
 	}
 
-	if (G->gDirectMode == Spatial_Labs)
+	if (G->gDirectMode == Simulated_Reality)
 	{
 		// Start the weaver operation via the static library call
-        SpatialLabs3D::WeavingInfo info;
+		SimulatedReality::WeavingInfo info;
 		info._window		= G->hWnd;
         info._device        = mHackerDeviceDM->GetPassThroughOrigDevice1();
         info._deviceContext = mHackerDeviceDM->GetPassThroughOrigContext1();
@@ -1326,7 +1324,7 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
         info._render_height = G->SCREEN_HEIGHT;
 	    StartSRWeaver(info);
 
-	    LogInfo("SpatialLabs Weaver started successfully.\n");
+	    LogInfo("SimulatedReality Weaver started successfully.\n");
         LogInfo("mActualBBWidth - %i, mActualBBHeight - %i, desktopWidth - %i, desktopHeight - %i \n", mActualBBWidth, mActualBBHeight, G->SCREEN_WIDTH, G->SCREEN_HEIGHT);
 	}
 }
@@ -1334,7 +1332,7 @@ void HackerSwapChainDirectMode::Init(HackerDeviceDirectMode* pHackerDevice, Hack
 HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain, HackerDeviceDirectMode *pHackerDeviceDM, HackerContextDirectMode *pHackerContextDM,
 	DXGI_SWAP_CHAIN_DESC* pFakeSwapChainDesc, UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC* overrideSwapChainDesc)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, newWidth, newHeight)
-	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
+	, mUAV(G->gDirectMode != Simulated_Reality && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)//, mOrigBufferCount(OrigBufferCount)
 {
@@ -1415,7 +1413,7 @@ HackerSwapChainDirectMode::HackerSwapChainDirectMode(IDXGISwapChain *pSwapChain,
 	DXGI_SWAP_CHAIN_DESC1* pFakeSwapChainDesc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFakeFullscreenDesc,
 	UINT OrigBufferCount, UINT newWidth, UINT newHeight, DXGI_SWAP_CHAIN_DESC1* overrideSwapChainDesc)
 	: HackerUpscalingSwapChain(pSwapChain, pHackerDeviceDM, pHackerContextDM, pFakeSwapChainDesc, pFakeFullscreenDesc, newWidth, newHeight)
-	, mUAV(G->gDirectMode != Spatial_Labs && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
+	, mUAV(G->gDirectMode != Simulated_Reality && (overrideSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS))
 	, mOrigUAV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
 	, mOrigSRV(pFakeSwapChainDesc->BufferUsage & DXGI_USAGE_SHADER_INPUT)
 {
@@ -2677,7 +2675,7 @@ void HackerSwapChainDirectMode::Delete()
 		mHackerDeviceDM->migotoResourceCount--;
 	}
 
-	if (G->gDirectMode == Spatial_Labs)
+	if (G->gDirectMode == Simulated_Reality)
 		StopSRWeaver();
 }
 
