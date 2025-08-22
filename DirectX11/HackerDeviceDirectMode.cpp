@@ -24,7 +24,11 @@
 #include <string>
 #include <cctype>
 
+// TODO: We probably don't need this <future> header
+// TODO: Remove this #define after we switch to C++17 and remove 'experimental'
 #include <future>
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+#include <experimental/filesystem>
 
 #include <shellscalingapi.h>
 #pragma comment(lib, "SHCore")
