@@ -1,23 +1,20 @@
-# This workflow will build geo-11 for Release use, but is specifically set
-# up to build the HelixMod version by stripping out the SpatialLabs3D.dll.
-# This is a basic workflow that will only be manually triggered, but will
-# call through to the main Release workflow.
+# This workflow will build geo-11 for Release use.
+# This is a basic workflow that will only be manually triggered.
+# This is used to verify builds are successful, and for testing. Build Version will
+# be incremented for every build, and committed back to the repo.
+#
+# To make a new Release, Tag a successful build, and the release_on_tag.yml will run.
 
 name: HelixMod Manual Build
 
-# Controls when the action will run. Workflow runs when manually triggered using the UI
-# or after the Spatial Lab build completes.
+# Controls when the action will run. Workflow runs when manually triggered using the UI.
 on:
-  workflow_run:
-    workflows: [Spatial Labs Build]
-    types:
-      - completed
   workflow_dispatch:
     # Inputs the workflow accepts.
     inputs:
       name:
         # Friendly description to be shown in the UI instead of 'name'
-        description: 'Create a Release build for HelixMod use'
+        description: 'Create ZipRelease for HelixMod use'
         # Default value if no value is explicitly provided
         default: 'World'
         # Input has to be provided for the workflow to run
@@ -30,12 +27,26 @@ on:
 jobs:
   zip_release_workflow:
 
-    runs-on: windows-2019
+    # Now runs on latest runners with VS2022 as default.
+    runs-on: windows-2025
 
     steps:
     - name: Checkout 0.6.60.X
       uses: actions/checkout@v4
 
+    - name: Show all Visual Studio installs
+      shell: cmd
+      run: |
+        "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -all
+        echo(
+        echo === Installed VS ===
+        dir "C:\Program Files (x86)\Microsoft Visual Studio"
+        dir "C:\Program Files\Microsoft Visual Studio"
+        echo(
+        echo === Installed toolsets ===
+        dir "C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC"
+        dir "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC"
+          
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v2
 
@@ -73,6 +84,7 @@ jobs:
         git push
 
 # Now we can upload the remaining artifacts as the HelixMod version.
+# These artifacts are for testing, and not actual Releases.
 
     - name: List contents of all directory for logging
       shell: bash
