@@ -734,7 +734,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -747,7 +747,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib_Debug.lib;
-..\pcre2\pcre2-8-32d.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\debug\lib\pcre2-8d.lib;
 ..\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Debug\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Debug\SR.lib;
@@ -790,7 +790,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -803,7 +803,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib64_Debug.lib;
-..\pcre2\pcre2-8-64d.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\debug\lib\pcre2-8d.lib;
 ..\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Debug\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Debug\SR.lib;
@@ -854,7 +854,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -870,7 +870,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib.lib;
-..\pcre2\pcre2-8-32.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 ..\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Release\SR.lib;
@@ -915,7 +915,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -931,7 +931,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib.lib;
-..\pcre2\pcre2-8-32.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 ..\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Release\SR.lib;
@@ -974,7 +974,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -990,7 +990,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib64.lib;
-..\pcre2\pcre2-8-64.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Release\SR.lib;
 ..\nvapi64.lib;
@@ -1044,7 +1044,7 @@ $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)pcre2;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -1060,7 +1060,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib64.lib;
-..\pcre2\pcre2-8-64.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Release\SR.lib;
 ..\nvapi64.lib;
