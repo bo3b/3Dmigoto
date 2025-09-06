@@ -49,7 +49,6 @@
     <ClCompile Include="usb_libusb.cpp" />
     <ClCompile Include="HackerSamplerState.cpp" />
     <ClCompile Include="ShutterGlasses.cpp" />
-    <ClCompile Include="OldNvAPI.cpp" />
     <ClCompile Include="HackerRasterizerState.cpp" />
     <ClCompile Include="..\D3DFont.cpp" />
     <ClCompile Include="dispatch.cpp" />
@@ -147,7 +146,6 @@
     <ClInclude Include="HackerSamplerState.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="ShutterGlasses.h" />
-    <ClInclude Include="OldNvAPI.h" />
     <ClInclude Include="HackerRasterizerState.h" />
     <ClInclude Include="..\D3DFont.h" />
     <ClInclude Include="dispatch.h" />

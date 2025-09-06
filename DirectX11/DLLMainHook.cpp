@@ -4,7 +4,7 @@
 #include "D3D11Wrapper.h"
 #include "util_min.h"
 #include "globals.h"
-//#include "OldNvAPI.h"
+
 HINSTANCE migoto_handle;
 
 // ----------------------------------------------------------------------------

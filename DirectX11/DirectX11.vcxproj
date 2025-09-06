@@ -95,7 +95,6 @@
     <ClCompile Include="lock.cpp" />
     <ClCompile Include="nvprofile.cpp" />
     <ClCompile Include="nvstusb.cpp" />
-    <ClCompile Include="OldNvAPI.cpp" />
     <ClCompile Include="Overlay.cpp" />
     <ClCompile Include="Override.cpp" />
     <ClCompile Include="profiling.cpp" />
@@ -174,7 +173,6 @@
     <ClInclude Include="lock.h" />
     <ClInclude Include="nvprofile.h" />
     <ClInclude Include="nvstusb.h" />
-    <ClInclude Include="OldNvAPI.h" />
     <ClInclude Include="Overlay.h" />
     <ClInclude Include="Override.h" />
     <ClInclude Include="CommandList.h" />
