@@ -718,6 +718,7 @@
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
   </PropertyGroup>
+  
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -731,9 +732,9 @@
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -746,8 +747,8 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib_Debug.lib;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\debug\lib\pcre2-8d.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\debug\lib\pcre2-8d.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Debug\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Debug\SR.lib;
 XINPUT9_1_0.lib;
@@ -766,8 +767,8 @@ setupapi.lib;
       <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
 call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
@@ -775,70 +776,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <ClCompile>
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <WarningLevel>Level3</WarningLevel>
-      <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>QUEUE_USE_CONFORMANT_NEW;CRC32C_STATIC=1;PCRE2_STATIC;PCRE2_CODE_UNIT_WIDTH=8;_CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1;_CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES_COUNT=1;_WINDOWS;_USRDLL;MIGOTO_DX=11;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=_WIN32_WINNT_WINBLUE;_DEBUG_LAYER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <ExceptionHandling>Async</ExceptionHandling>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>
-$(SolutionDir);
-$(SolutionDir)HLSLDecompiler;
-$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
-$(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
-$(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
-$(SolutionDir)ThirdPartyLibs\SR-lib\include;
-$(SolutionDir)D3D9ExDXGISharedSurf
-      </AdditionalIncludeDirectories>
-      <BufferSecurityCheck>true</BufferSecurityCheck>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
-      <AdditionalDependencies>
-..\Nektra\NktHookLib64_Debug.lib;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\debug\lib\pcre2-8d.lib;
-$(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Debug\DirectXTK.lib;
-$(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Debug\SR.lib;
-$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
-XINPUT9_1_0.lib;
-d3dcompiler.lib;
-DXGI.lib;
-Shlwapi.lib;
-Dbghelp.lib;
-setupapi.lib;
-chimera.lib;
-hs.lib;
-pcre.lib;
-%(AdditionalDependencies)
-      </AdditionalDependencies>
-      <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
-      <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
-    </Link>
-    <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
-call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
-      <Message>Copy all Dependencies to target directory.</Message>
-    </PostBuildEvent>
-    <FxCompile>
-      <EntryPointName />
-    </FxCompile>
-    <FxCompile>
-      <ShaderModel>5.1</ShaderModel>
-      <ShaderType>
-      </ShaderType>
-    </FxCompile>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
+  
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -853,9 +791,9 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -871,8 +809,8 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib.lib;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Release\SR.lib;
 XINPUT9_1_0.lib;
@@ -892,8 +830,8 @@ pcre.lib;
       <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
 call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
@@ -901,6 +839,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
+  
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -915,9 +854,9 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -933,8 +872,8 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib.lib;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x32\Release\SR.lib;
 XINPUT9_1_0.lib;
@@ -952,8 +891,8 @@ pcre.lib;
       <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x86\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
 </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
@@ -961,6 +900,64 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
       <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
+  
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>QUEUE_USE_CONFORMANT_NEW;CRC32C_STATIC=1;PCRE2_STATIC;PCRE2_CODE_UNIT_WIDTH=8;_CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1;_CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES_COUNT=1;_WINDOWS;_USRDLL;MIGOTO_DX=11;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=_WIN32_WINNT_WINBLUE;_DEBUG_LAYER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <AdditionalIncludeDirectories>
+$(SolutionDir);
+$(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
+$(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
+$(SolutionDir)D3D_Shaders;
+$(SolutionDir)ThirdPartyLibs\SR-lib\include;
+$(SolutionDir)D3D9ExDXGISharedSurf
+      </AdditionalIncludeDirectories>
+      <BufferSecurityCheck>true</BufferSecurityCheck>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
+      <AdditionalDependencies>
+..\Nektra\NktHookLib64_Debug.lib;
+$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\debug\lib\pcre2-8d.lib;
+$(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Debug\DirectXTK.lib;
+$(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Debug\SR.lib;
+XINPUT9_1_0.lib;
+d3dcompiler.lib;
+DXGI.lib;
+Shlwapi.lib;
+Dbghelp.lib;
+setupapi.lib;
+chimera.lib;
+hs.lib;
+pcre.lib;
+%(AdditionalDependencies)
+      </AdditionalDependencies>
+      <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
+      <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
+    </Link>
+    <PostBuildEvent>
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
+call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"</Command>
+      <Message>Copy all Dependencies to target directory.</Message>
+    </PostBuildEvent>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+  
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -975,9 +972,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)" /S /Y
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -993,10 +990,10 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 ..\Nektra\NktHookLib64.lib;
+$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Release\SR.lib;
-$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 XINPUT9_1_0.lib;
 d3dcompiler.lib;
 DXGI.lib;
@@ -1014,24 +1011,16 @@ pcre.lib;
       <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
-
-</Command>
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
+      </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
-    <FxCompile>
-      <EntryPointName />
-    </FxCompile>
-    <FxCompile>
-      <ShaderModel>5.1</ShaderModel>
-      <ShaderType>
-      </ShaderType>
-    </FxCompile>
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
+  
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -1046,9 +1035,9 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
 $(SolutionDir)D3D_Shaders;
-$(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\SR-lib\include;
 $(SolutionDir)D3D9ExDXGISharedSurf
       </AdditionalIncludeDirectories>
@@ -1068,7 +1057,6 @@ $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
 $(SolutionDir)ThirdPartyLibs\SR-lib\lib\x64\Release\SR.lib;
-$(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 XINPUT9_1_0.lib;
 d3dcompiler.lib;
 DXGI.lib;
@@ -1084,16 +1072,16 @@ pcre.lib;
       <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(WindowsSdkDir)redist\d3d\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
-xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /S /Y
-
-</Command>
+      <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
+xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
+      </Command>
       <Message>Copy all Dependencies to target directory.</Message>
     </PostBuildEvent>
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SolutionDir);$(IntDir)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
+  
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\boost.1.79.0\build\boost.targets" Condition="Exists('..\packages\boost.1.79.0\build\boost.targets')" />
