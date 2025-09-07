@@ -718,7 +718,7 @@
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
   </PropertyGroup>
-  
+
 <!-- - - - - - - - - - - - - - - - -->
 <!--         Debug Win32           -->
 <!-- - - - - - - - - - - - - - - - -->
@@ -735,6 +735,7 @@
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -750,7 +751,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib_Debug.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib_Debug.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\debug\lib\pcre2-8d.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Debug\DirectXTK.lib;
@@ -798,6 +799,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -816,7 +818,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
@@ -865,6 +867,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -883,7 +886,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\x86\nvapi.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x32\Release\DirectXTK.lib;
@@ -929,6 +932,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -944,7 +948,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib64_Debug.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib64_Debug.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\debug\lib\pcre2-8d.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Debug\DirectXTK.lib;
@@ -991,6 +995,7 @@ call "$(SolutionDir)CopyToGames.bat" "$(TargetDir)" "$(TargetedSDKArchitecture)"
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -1009,7 +1014,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib64.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib64.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
@@ -1058,6 +1063,7 @@ xcopy "$(SolutionDir)Dependencies\*.*" "$(TargetDir)"  /E /Y /S
       <AdditionalIncludeDirectories>
 $(SolutionDir);
 $(SolutionDir)HLSLDecompiler;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
@@ -1076,7 +1082,7 @@ $(SolutionDir)D3D9ExDXGISharedSurf
       <OptimizeReferences>true</OptimizeReferences>
       <ModuleDefinitionFile>d3d11Wrapper.def</ModuleDefinitionFile>
       <AdditionalDependencies>
-..\Nektra\NktHookLib64.lib;
+$(SolutionDir)ThirdPartyLibs\Nektra-lib\NktHookLib64.lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main\amd64\nvapi64.lib;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\lib\pcre2-8.lib;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\lib\x64\Release\DirectXTK.lib;
