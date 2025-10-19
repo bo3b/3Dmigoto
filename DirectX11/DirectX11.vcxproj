@@ -965,7 +965,7 @@ pcre.lib;
 %(AdditionalDependencies)
       </AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
-      <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
+      <DelayLoadDLLs>SimulatedRealityCore.dll;SimulatedRealityDirectX.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
@@ -1033,7 +1033,7 @@ pcre.lib;
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
       <AdditionalLibraryDirectories>
       </AdditionalLibraryDirectories>
-      <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
+      <DelayLoadDLLs>SimulatedRealityCore.dll;SimulatedRealityDirectX.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
@@ -1099,7 +1099,7 @@ pcre.lib;
 %(AdditionalDependencies)
       </AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
-      <DelayLoadDLLs>SimulatedRealityCore32.dll;SimulatedRealityDirectX32.dll;opencv_world343.dll</DelayLoadDLLs>
+      <DelayLoadDLLs>SimulatedRealityCore.dll;SimulatedRealityDirectX.dll;opencv_world343.dll</DelayLoadDLLs>
     </Link>
     <PostBuildEvent>
       <Command>xcopy "$(WindowsSdkDir)Redist\D3D\x64\d3dcompiler_47.dll" "$(TargetDir)" /E /Y
