@@ -2557,11 +2557,26 @@ static ShaderRegexGroup* get_regex_group(std::wstring *regex_id, bool allow_crea
 	}
 }
 
+// Bo3b: 
+//   If we have a bad parse, we could wind up with a dangling half-baked
+//	 command list that would crash. Now also clearing them on error exit.
 static void delete_regex_group(std::wstring *regex_id)
 {
 	ShaderRegexGroups::iterator i;
 
 	i = shader_regex_groups.find(*regex_id);
+	if (i != shader_regex_groups.end())
+	{
+		auto it = std::find(registered_command_lists.begin(), registered_command_lists.end(), &i->second.command_list);
+		if (it != registered_command_lists.end())
+			registered_command_lists.erase(it);
+		it = std::find(registered_command_lists.begin(), registered_command_lists.end(), &i->second.post_command_list);
+		if (it != registered_command_lists.end())
+			registered_command_lists.erase(it);
+
+		i->second.command_list.clear();
+		i->second.post_command_list.clear();
+	}
 	shader_regex_groups.erase(i);
 }
 
@@ -2587,6 +2602,7 @@ static void ParseShaderRegexSections()
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderRegex"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderRegex"));
+
 	EnterCriticalSectionPretty(&G->shader_regex_compile_cs);
 	for (i = lower; i != upper; i++) {
 		section_id = &i->first;
@@ -2647,6 +2663,7 @@ static void ParseShaderRegexSections()
 		delete_regex_group(&subsection_names[0]);
 	}
 	LeaveCriticalSection(&G->shader_regex_compile_cs);
+
 	// When we load ShaderRegex metadata from the cache we need to look up
 	// the command lists and filter_index from the data structures. The
 	// shader_regex_hash means we know the data structures should be
