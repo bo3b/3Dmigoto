@@ -32,16 +32,16 @@ env:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
 
     - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v1.0.2
+      uses: microsoft/setup-msbuild@v2
 
     - name: Setup NuGet.exe for use with actions
-      uses: NuGet/setup-nuget@v1.0.6
+      uses: NuGet/setup-nuget@v2
     - name: Restore nuget packages
       run: nuget restore StereovisionHacks.sln
 
@@ -70,7 +70,7 @@ jobs:
         git commit -am "CI Build for SpatialLabs - ${{env.BUILD_VERSION}}"
         git push
 
-    - uses: actions/upload-artifact@v2
+    - uses: actions/upload-artifact@v4
       with:
         name: SL-geo-11-v${{env.BUILD_VERSION}}
         path: Zip Release\

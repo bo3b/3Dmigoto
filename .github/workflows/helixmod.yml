@@ -30,17 +30,17 @@ on:
 jobs:
   zip_release_workflow:
 
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
     - name: Checkout master
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
 
     - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v1.0.2
+      uses: microsoft/setup-msbuild@v2
 
     - name: Setup NuGet.exe for use with actions
-      uses: NuGet/setup-nuget@v1.0.6
+      uses: NuGet/setup-nuget@v2
     - name: Restore nuget packages
       run: nuget restore StereovisionHacks.sln
 
@@ -67,7 +67,7 @@ jobs:
     - name: Commit version change
       run: |
         git config --global user.name 'CI Build'
-        git config --global user.email 'spatial3d@users.noreply.github.com'
+        git config --global user.email 'geo-11@bo3b.net'
         git pull --ff-only
         git commit -am "CI Build - ${{env.BUILD_VERSION}}"
         git push
@@ -90,7 +90,7 @@ jobs:
 # Now we can upload the remaining artifacts as the HelixMod version.
 
     - name: Upload HelixMod build
-      uses: actions/upload-artifact@v2
+      uses: actions/upload-artifact@v4
       with:
-        name: geo-11 v${{env.BUILD_VERSION}}
+        name: geo-11_v${{env.BUILD_VERSION}}
         path: Zip Release\
