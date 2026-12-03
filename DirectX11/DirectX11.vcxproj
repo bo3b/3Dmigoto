@@ -34,7 +34,7 @@
   <ItemGroup>
     <ClCompile Include="..\Assembler\Assembler.cpp" />
     <ClCompile Include="..\Assembler\SignatureParser.cpp" />
-    <ClCompile Include="..\crc32c-hw-1.0.5\src\crc32c.cpp" />
+    <ClCompile Include="..\ThirdPartyLibs\crc32c-hw-1.0.5\src\crc32c.cpp" />
     <ClCompile Include="..\HLSLDecompiler\DecompileHLSL.cpp" />
     <ClCompile Include="CommandList.cpp" />
     <ClCompile Include="..\iid.cpp" />
@@ -68,7 +68,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Assembler\Assembler.h" />
-    <ClInclude Include="..\crc32c-hw-1.0.5\include\crc32c.h" />
+    <ClInclude Include="..\ThirdPartyLibs\crc32c-hw-1.0.5\include\crc32c.h" />
     <ClInclude Include="..\HLSLDecompiler\DecompileHLSL.h" />
     <ClInclude Include="..\log.h" />
     <ClInclude Include="..\nvapi.h" />
@@ -180,7 +180,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -190,7 +190,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -200,7 +200,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -210,7 +210,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -220,7 +220,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x86);$(VC_LibraryPath_x86)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -229,7 +229,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>d3d11</TargetName>
-    <IncludePath>$(SolutionDir)crc32c-hw-1.0.5\include;$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)BinaryDecompiler;$(SolutionDir)BinaryDecompiler\include;$(WindowsSDK_IncludePath);$(VC_IncludePath)</IncludePath>
     <LibraryPath>$(WindowsSDK_LibraryPath_x64);$(VC_LibraryPath_x64)</LibraryPath>
     <OutDir>$(SolutionDir)builds\x$(PlatformArchitecture)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)bin\x$(PlatformArchitecture)\$(Configuration)\</IntDir>
@@ -254,9 +254,10 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
-      </AdditionalIncludeDirectories>
+	  </AdditionalIncludeDirectories>
       <BufferSecurityCheck>true</BufferSecurityCheck>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <LanguageStandard>stdcpp17</LanguageStandard>
@@ -308,6 +309,7 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
       </AdditionalIncludeDirectories>
@@ -367,6 +369,7 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x86-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
       </AdditionalIncludeDirectories>
@@ -423,6 +426,7 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
       </AdditionalIncludeDirectories>
@@ -477,6 +481,7 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
       </AdditionalIncludeDirectories>
@@ -534,6 +539,7 @@ $(SolutionDir)Assembler;
 $(SolutionDir)HLSLDecompiler;
 $(SolutionDir)ThirdPartyLibs\Nektra-lib;
 $(SolutionDir)ThirdPartyLibs\nvapi-lib\nvapi-main;
+$(SolutionDir)ThirdPartyLibs\crc32c-hw-1.0.5\include;
 $(SolutionDir)ThirdPartyLibs\pcre2-lib\pcre2_x64-windows-static\include;
 $(SolutionDir)ThirdPartyLibs\DirectXTK-lib\include;
       </AdditionalIncludeDirectories>

@@ -23,9 +23,6 @@
     <ClCompile Include="HackerDXGI.cpp" />
     <ClCompile Include="Profiling.cpp" />
     <ClCompile Include="Cursor.cpp" />
-    <ClCompile Include="..\crc32c-hw-1.0.5\src\crc32c.cpp">
-      <Filter>crc32c-hw-1.0.5</Filter>
-    </ClCompile>
     <ClCompile Include="..\iid.cpp">
       <Filter>Shared</Filter>
     </ClCompile>
@@ -45,6 +42,9 @@
       <Filter>Shared</Filter>
     </ClCompile>
     <ClCompile Include="EnumNames.cpp" />
+    <ClCompile Include="..\ThirdPartyLibs\crc32c-hw-1.0.5\src\crc32c.cpp">
+      <Filter>crc32c-hw-1.0.5</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="d3d11Wrapper.def" />
@@ -72,9 +72,6 @@
     <ClInclude Include="HackerDXGI.hpp" />
     <ClInclude Include="Profiling.hpp" />
     <ClInclude Include="Cursor.h" />
-    <ClInclude Include="..\crc32c-hw-1.0.5\include\crc32c.h">
-      <Filter>crc32c-hw-1.0.5</Filter>
-    </ClInclude>
     <ClInclude Include="lock.h">
       <Filter>Shared</Filter>
     </ClInclude>
@@ -110,6 +107,9 @@
       <Filter>Shared</Filter>
     </ClInclude>
     <ClInclude Include="EnumNames.hpp" />
+    <ClInclude Include="..\ThirdPartyLibs\crc32c-hw-1.0.5\include\crc32c.h">
+      <Filter>crc32c-hw-1.0.5</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
