@@ -1,6 +1,8 @@
-Suggested coding style.  To be implemented as a clang-format and clang-tidy file in the project, so that we can keep it consistent going forward.  clang-format will be done automatically upon pasting, closing brackets, and saving with no intervention or thought needed. clang-tidy will show Intellisense recommendations that we probably will set any violations to be errors, not just warnings, but are advisory and won't cause compile errors.
+### 3Dmigoto coding style guidelines
 
-I've reviewed 6 or 7 different coding styles, including all the ones specified by clang-format.  There is no one-best way, so this is just my mostly arbitrary choices, but also factoring in how much work it is to implement.  I'm looking for biggest bang for the buck, closest to what we already have for fewer changes/work. When in doubt, I deferred to the[ C++ Core Guidelines from Stroustrup](https://github.com/isocpp/CppCoreGuidelines/blob/master/CppCoreGuidelines.md).
+To be implemented as a _.clang-format_ and _.clang_tidy_ file in the project, so that we can keep it consistent going forward.  _.clang-format_ will be done automatically upon pasting, closing brackets, and saving with no intervention or thought needed. _.clang_tidy_ will show Intellisense recommendations that we probably will later set violations to be errors, not just warnings, but are advisory and won't cause compile errors.
+
+I've reviewed 6 or 7 different coding styles, including all the ones specified by _.clang-format_.  There is no one-best way, so this is just my mostly arbitrary choices, but also factoring in how much work it is to implement.  I'm looking for biggest bang for the buck, closest to what we already have for fewer changes/work. When in doubt, I deferred to the[ C++ Core Guidelines from Stroustrup](https://github.com/isocpp/CppCoreGuidelines/blob/master/CppCoreGuidelines.md).
 
 [6 cpp style comparisons](https://github.com/motine/cppstylelineup)
 [crosire reshade example](https://github.com/crosire/reshade/blob/main/source/effect_codegen_hlsl.cpp)
@@ -14,7 +16,7 @@ Style guide with some _why_:
 #### Classes
 - Class references will remain CamelCase for definitions.  Microsoft objects that we subclass are always CamelCase, so keeping these consistent will make it clear when we are talking about Objects.
 - All class methods will be CamelCase.  A lot of these are defined by Microsoft objects that we want to respect. The difference between our methods and Microsoft methods will be clear because of how they are called.
-- Field references in objects will be lowerCamelCase style. We will keep m* naming for lower git noise. No differences for public vs. private.
+- Field/Var member references in objects will be mCamelCase style. We will keep m* naming for lower git churn. No differences for public vs. private.
 - Operator overloads.  Only to be used when it cannot be confused.  These are as risky as bad macros.
 - A general goal is to make object references and usages clearly different than regular variables or subroutines.
 
@@ -35,11 +37,13 @@ Style guide with some _why_:
 - Always include `#pragma once` guards in headers.  We already do this I think.
 - Use "" for local headers versus <> for system/SDK headers.  I'm sure there are some errors here.
 - Use Google best practice of 'main header/windows/c++ headers/vendor SDK/our local' sorting. And alphabetic sorting in subgroups.
+- Using ._clang-format_ `SortIncludes: false` in favor of VS2026 Optimized Include Graph.
 
 #### General
-- We want to avoid hungarian notation as most of us don't care for it.  Some exceptions will be skipped like pCamelCase input parameters.
-- Initialize all variables preferably with `var_name = {}` style.  Probably not doable, but AI can catch all missing ones. Specifically do _not_ use `var_name{}` or `var_name = {0}`
-- Avoid templates, except where inputs are actually unrelated objects. Avoid using template polymorphism. Templates bugs are really difficult, because the compiler runs amok. Also I personally despise the syntax.  Still, good to use in narrow circumstances. 
+- We want to avoid hungarian notation as most of us don't care for it.  Some exceptions will be skipped like pCamelCase input parameters, mCamelCase for class member variables.
+- Initialize all variables preferably with `var_name = {}` style.  Probably not doable, but AI can catch all missing ones. Specifically do _not_ use `var_name{}` or `var_name = {0}` because those can fail in subtle ways.
+- Avoid templates, except where inputs are actually unrelated objects. Templates bugs are really difficult, because the compiler runs amok. Also I personally despise the syntax.  Still, good to use in narrow circumstances. Do not use template polymorphism, this is mixing concepts. In this code base we are using Classes.
+- We will use `enum class` for all enums, using lower_snake_case, which clarifies usage and avoid naming collisions.
 - Avoid using `auto`.  This is just putting the onus on the reader, and it's much better clarity to just use the type. Acceptable use case is *for* loop indexers.
 - Always use nullptr instead of NULL or 0 for pointers.  It clarifies that the reference is a ptr. Use NULL for other DX11 API use. Prefer `if (ptrName)` for null checks.
 - Use Rule of Zero.  Don't add stuff we aren't actively using just to be 'complete.'  Like every possible constructor or every possible overload or override.
@@ -49,7 +53,7 @@ Style guide with some _why_:
 
 #### Formatting
 - Using spaces for whitespace, instead of tabs.  Spaces are generally preferred (Stackoverflow), but the whole project is already tabs set to 4. Mild preference for spaces, so we'll switch to that. Especially because we plan to use no wrapping, this is much less important.
-- No line wrapping except for comments.  Code is typically not read like English, and most of a very long input parameter list, or other long lines are to be skimmed unless looking at bugs.  Wrapping makes code much harder to read, because the wrap is at the same importance as the start, which is not accurate.
+- No line wrapping except for comments.  Code is typically not read like English, and most of a very long input parameter list, or other long lines are typically skimmed unless looking at bugs.  Wrapping makes code much harder to read, because the wrap is at the same importance as the start, which is not accurate.
 - Formatting will be Allman brace style.
 - Single line if/else without braces are allowed
 - Pointer definitions will be left justified. e.g. `HackerDevice* hacker` Because it is part of the type definition itself.  This is the opposite of current code base. I personally find the right justified approach super confusing.
@@ -62,9 +66,9 @@ Style guide with some _why_:
 
 Some notes based on research. Hard to understand details of tools.
 
-clang-format has limited abilities, not enough detail in specifications to get exactly what I'd want.  In particular, the function parameters for definitions cannot be wrapped, if the line limit is 0.  There are no flags to wrap those.  In addition, setting it low to like 40, which forces wraps then breaks the ability to align assignments. Not enough flexibility.  So, we'll leave it at 0, and format those using Resharper for a first pass, and manually later on.
+_.clang-format_ has limited abilities, not enough detail in specifications to get exactly what I'd want.  In particular, the function parameters for definitions cannot be wrapped, if the line limit is 0.  There are no flags to wrap those.  In addition, setting it low to like 40, which forces wraps then breaks the ability to align assignments. Not enough flexibility.  So, we'll leave it at 0, and format those using Resharper for a first pass, and manually later on.
 
-Do not use VS2017. The clang support is much more limited there, and the clang-tidy options are also missing key aspects we want. VS2019 was used by default here, but moving to VS2022 is likely.
+Do not use VS2017. The clang support is much more limited there, and the _.clang_tidy_ options are also missing key aspects we want. VS2019 was used by default here, but we have moved to VS2026 and latest LLVM for ._.clang_tidy_.
 
 <br>
 -----
@@ -78,6 +82,13 @@ Currently thinking that there are a number of high-value changes that are worth 
 Current goal will be to merge in the pieces that clearly help maintain the code, like improved 'using' handling, and standarized variable initialization. All renaming except for odd use cases like MACROS will be avoided. File renamings for consistency are acceptable, as long as the commits are small and git recogizes the move, it will also track history over the renames.
 
 This will also be moving to VS2026 as a much better IDE for those of us who still read code, and we'll update to later SDK, toolset, and C++17. The idea is to have both 3Dmigoto and geo-11 on the same toolsets so that we can merge between them as needed.
+
+#### 12-13-26 Update
+Even notwithstanding that AI cares nothing about formatting and style, I still think it's worth a good pass to clean this all up for future coders and future me to look at. If nothing else, how about one last hurrah for the human coding now that nobody needs us?  Also, the advent of AI makes this about 100x easier to do now, so there's really no reason not to.  A prior massive regex and changes is now literally a single AI request.
+
+Solid decision on the renaming of class vars. We are going to use m* renaming for all Class Members as the optimal choice for readability. The point is to make any use of them stand out as Class Member use, and contrast with local var use. That's true for all forms, including stuff like floats or bools that are class variables.  We have had a couple of conventions from different authors, so let's just make the hard and fast rule with ._.clang_tidy_ reporting. This is also informed by pending merge to geo-11, where no renaming has happened. So keeping mHackerDevice and mStereoParams will conflict a lot less when merging in these style changes.
+
+It's half-broken at the moment. So it needs a cleanup pass to resolve all prior m* renaming. Doing something heroic with revert or rebase is not worth the time spent in follow on conflicts, so I'll just do specific AI assisted commits to meet style requirements.
 
 <br>
 -----
@@ -194,7 +205,7 @@ NULL -> nullptr
 Rename structs to lower_case
 Fix all parameters for style - don't alter dx11 function types
 Manually tweak templates for alignment - auto tools are sketchy. Make match style of params for functions.
-clang-format entire file
+_.clang-format_ entire file
     Primary changes:
     Pointer specification is left justified
     All assignments are aligned for visual simplicity.
@@ -214,14 +225,14 @@ Using namespace std is removed in all cases - using namespace should be gone
 ENTER_CRITICAL with brackets
 Rename all m* vars to lowerCamelCase - should be done
 NULL->nullptr
-clang-tidy automatic naming with --fix  patch p_ errors
+_.clang_tidy_ automatic naming with --fix  patch p_ errors
 Rename structs to lower_snake_case
 Rename global functions to lower_case
 All casts to static_cast<>
 Fix all parameters for lower_case style - no change to DX11 namespace
 Manually tweak templates for style
 Add {} around Criticals
-clang-format entire file - all whitespace biffed
+_.clang-format_ entire file - all whitespace biffed
     Primary changes:
     Pointer specification is left justified
     All assignments are aligned for visual simplicity.
