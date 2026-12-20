@@ -26,7 +26,7 @@
 //  time, application/game directory first, before any game code runs, which is the
 //  earliest and simplest way to get geo-11's d3d11.dll into the process. Moved the
 //  force out of the (hidden) project settings and into explicit #pragma directives
-//  in this file (see below), and added a diagnostic in InitDXGI that logs the full
+//  in this file (see below), and added a diagnostic in HookDXGI that logs the full
 //  path of whichever d3d11.dll actually loaded, so a wrong (system) load is visible.
 
 
@@ -36,7 +36,6 @@
 #include <dxgi1_2.h>
 
 #include "DLL_Loader.h"
-//#include "HackerDXGI.h"
 
 #include "log.h"
 
@@ -50,7 +49,7 @@
 // our dxgi.dll loads -- and the application (game) directory is searched first, so
 // geo-11's d3d11.dll sitting next to us wins, before any game code runs. No
 // LoadLibrary is needed (and none would be safe here anyway -- see DllMain's
-// loader-lock note). InitDXGI later logs which d3d11.dll actually loaded as a check.
+// loader-lock note). HookDXGI later logs which d3d11.dll actually loaded as a check.
 //
 // This used to live invisibly in the .vcxproj (Linker > Force Symbol References +
 // d3d11.lib); it is spelled out here so the mechanism isn't a mystery. The symbol is
@@ -63,122 +62,6 @@
 #pragma comment(lib, "d3d11.lib")
 // ---------------------------------------------------------------------------------
 
-
-bool gLogDebug = false;
-FILE *LogFile = 0;
-
-static bool gInitialized = false;
-static bool gCRTReady = false;
-static wchar_t gIniPath[MAX_PATH];
-
-
-// CRT-dependent logging setup, split out so it can be deferred when the DLL is
-// entered before the CRT has initialized (see SetAppCompatStringPointer).
-static void InitializeLogging()
-{
-	if (LogFile || !gCRTReady) return;
-
-	if (GetPrivateProfileInt(L"Logging", L"calls", 1, gIniPath))
-	{
-		LogFile = _fsopen("dxgi_log.txt", "w", _SH_DENYNO);
-		LogInfo("\n *** DXGI DLL starting init  -  %s\n\n", LogTime().c_str());
-	}
-
-	if (LogFile && GetPrivateProfileInt(L"Logging", L"unbuffered", 0, gIniPath))
-	{
-		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
-		LogInfo("  unbuffered=1  return: %d\n", unbuffered);
-	}
-}
-
-
-void InitializeDLL()
-{
-	if (!gInitialized)
-	{
-		gInitialized = true;
-
-		GetModuleFileName(0, gIniPath, MAX_PATH);
-		wcsrchr(gIniPath, L'\\')[1] = 0;
-		wcscat(gIniPath, L"d3dx.ini");
-
-		// If specified in Logging section, wait for Attach to Debugger.
-		bool waitfordebugger = false;
-		int debugger = GetPrivateProfileInt(L"Logging", L"waitfordebugger", 0, gIniPath);
-		if (debugger > 0)
-		{
-			waitfordebugger = true;
-			do
-			{
-				Sleep(250);
-			} while (!IsDebuggerPresent());
-			if (debugger > 1)
-				__debugbreak();
-		}
-
-		gLogDebug = GetPrivateProfileInt(L"Logging", L"debug", 0, gIniPath) == 1;
-
-		// Open log file — deferred if CRT isn't ready yet (pre-DllMain call).
-		InitializeLogging();
-
-		// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
-		if (GetPrivateProfileInt(L"Logging", L"force_cpu_affinity", 0, gIniPath))
-		{
-			DWORD one = 0x01;
-			BOOL result = SetProcessAffinityMask(GetCurrentProcess(), one);
-			LogInfo("  CPU Affinity forced to 1- no multithreading: %s\n", result ? "true" : "false");
-		}
-
-		if (LogFile)
-		{
-			LogInfo("[Logging]\n");
-			LogInfo("  calls=1\n");
-			LogDebug("  debug=1\n");
-			if (waitfordebugger) LogInfo("  waitfordebugger=1\n");
-		}
-
-		/* Skipped for now.  Maybe revive if we want to make this the wrapper once again.
-			Right now this override work is done inside of HackerDXGI, and loaded by IniParams.
-
-		wchar_t val[MAX_PATH];
-		int read = GetPrivateProfileString(L"Device", L"width", 0, val, MAX_PATH, dir);
-		if (read) swscanf_s(val, L"%d", &SCREEN_WIDTH);
-		read = GetPrivateProfileString(L"Device", L"height", 0, val, MAX_PATH, dir);
-		if (read) swscanf_s(val, L"%d", &SCREEN_HEIGHT);
-		read = GetPrivateProfileString(L"Device", L"refresh_rate", 0, val, MAX_PATH, dir);
-		if (read) swscanf_s(val, L"%d", &SCREEN_REFRESH);
-		SCREEN_FULLSCREEN = GetPrivateProfileInt(L"Device", L"full_screen", 0, dir) == 1;
-		SCREEN_ALLOW_COMMANDS = GetPrivateProfileInt(L"Device", L"allow_windowcommands", 0, dir) == 1;
-		read = GetPrivateProfileString(L"Device", L"filter_refresh_rate", 0, val, MAX_PATH, dir);
-		if (read) swscanf_s(val, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-			FILTER_REFRESH+0, FILTER_REFRESH+1, FILTER_REFRESH+2, FILTER_REFRESH+3, &FILTER_REFRESH+4,
-			FILTER_REFRESH+5, FILTER_REFRESH+6, FILTER_REFRESH+7, FILTER_REFRESH+8, &FILTER_REFRESH+9);
-
-		if (LogFile)
-		{
-			LogInfo("[Device]\n");
-			if (SCREEN_WIDTH != -1) LogInfo("  width=%d\n", SCREEN_WIDTH);
-			if (SCREEN_HEIGHT != -1) LogInfo("  height=%d\n", SCREEN_HEIGHT);
-			if (SCREEN_REFRESH != -1) LogInfo("  refresh_rate=%d\n", SCREEN_REFRESH);
-			if (FILTER_REFRESH[0]) LogInfoW(L"  filter_refresh_rate=%s\n", FILTER_REFRESH[0]);
-			if (SCREEN_FULLSCREEN) LogInfo("  full_screen=1\n");
-
-			if (SCREEN_ALLOW_COMMANDS) LogInfo("  allow_windowcommands=1\n");
-		}
-		*/
-	}
-
-	LogInfo(" *** DXGI DLL successfully initialized. *** \n\n");
-}
-
-void DestroyDLL()
-{
-	if (LogFile)
-	{
-		LogInfo("Destroying DLL...\n");
-		fclose(LogFile);
-	}
-}
 
 HRESULT WINAPI D3DKMTCloseAdapter() { return 0; }
 HRESULT WINAPI D3DKMTDestroyAllocation() { return 0; }
@@ -295,8 +178,6 @@ typedef struct D3D10DDIARG_OPENADAPTER
   };
 } D3D10DDIARG_OPENADAPTER;
 
-static HMODULE hDXGI = 0;
-
 typedef HRESULT (WINAPI *tD3DKMTQueryAdapterInfo)(_D3DKMT_QUERYADAPTERINFO *);
 static tD3DKMTQueryAdapterInfo _D3DKMTQueryAdapterInfo;
 typedef HRESULT (WINAPI *tOpenAdapter10)(D3D10DDIARG_OPENADAPTER *adapter);
@@ -344,10 +225,12 @@ typedef HRESULT(WINAPI *tCreateDXGIFactory2)(UINT Flags, REFIID riid, void **ppF
 static tCreateDXGIFactory2 _CreateDXGIFactory2 = nullptr;
 
 
-static void InitDXGI()
+static HMODULE hDXGI = 0;
+
+static void HookDXGI()
 {
-	if (hDXGI) return;
-	InitializeDLL();
+	if (hDXGI) 
+		return;
 
 	// Diagnostic: report the full path of whichever d3d11.dll is actually loaded. Our
 	// d3d11.dll is forced in as a static import (see the hidden/secret forced-load
@@ -363,7 +246,7 @@ static void InitDXGI()
 	}
 	else
 	{
-		LogInfo(" *** WARNING: d3d11.dll is not loaded at InitDXGI time! *** \n");
+		LogInfo(" *** WARNING: d3d11.dll is not loaded at HookDXGI time! *** \n");
 	}
 
 	// It's OK to get the system dxgi.dll here, as most games do not ship with
@@ -413,6 +296,8 @@ static void InitDXGI()
 	_DXGIDisableVBlankVirtualization = (tDXGIDisableVBlankVirtualization)GetProcAddress(hDXGI, "DXGIDisableVBlankVirtualization");
 
 	LogInfo("DXGI GetProcAddress for CreateDXGIFactory2: %p \n\n", _CreateDXGIFactory2);
+
+	LogInfo(" *** DXGI DLL successfully initialized. *** \n\n");
 }
 
 
@@ -437,32 +322,32 @@ std::string UUIDtoString(REFIID id)
 
 HRESULT WINAPI D3DKMTQueryAdapterInfo(_D3DKMT_QUERYADAPTERINFO *info)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_D3DKMTQueryAdapterInfo)(info);
 }
 
 HRESULT WINAPI OpenAdapter10(struct D3D10DDIARG_OPENADAPTER *adapter)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_OpenAdapter10)(adapter);
 }
 
 HRESULT WINAPI OpenAdapter10_2(struct D3D10DDIARG_OPENADAPTER *adapter)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_OpenAdapter10_2)(adapter);
 }
 
 void WINAPI DXGIDumpJournal(void (__stdcall *function)(const char *))
 {
-	InitDXGI();
+	HookDXGI();
 	(*_DXGIDumpJournal)(function);
 }
 
 HRESULT WINAPI DXGID3D10CreateDevice(HMODULE d3d10core, IDXGIFactory *factory,
 	IDXGIAdapter *adapter, UINT flags, void *unknown0, void **device)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_DXGID3D10CreateDevice)(d3d10core, factory, adapter, flags, unknown0, device);
 }
 
@@ -471,25 +356,25 @@ HRESULT WINAPI DXGID3D10CreateDevice(HMODULE d3d10core, IDXGIFactory *factory,
 // internet can say, but this one is missing any interface info, and probably will not work.
 HRESULT WINAPI DXGID3D10CreateLayeredDevice(int a, int b, int c, int d, int e)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_DXGID3D10CreateLayeredDevice)(a, b, c, d, e);
 }
 
 HRESULT WINAPI DXGID3D10GetLayeredDeviceSize(const void *pLayers, UINT NumLayers)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_DXGID3D10GetLayeredDeviceSize)(pLayers, NumLayers);
 }
 
 HRESULT WINAPI DXGID3D10RegisterLayers(const struct dxgi_device_layer *layers, UINT layer_count)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_DXGID3D10RegisterLayers)(layers, layer_count);
 }
 
 HRESULT WINAPI DXGIReportAdapterConfiguration(int a)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_DXGIReportAdapterConfiguration)(a);
 }
 
@@ -498,7 +383,7 @@ HRESULT WINAPI DXGIReportAdapterConfiguration(int a)
 
 HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 {
-	InitDXGI();
+	HookDXGI();
 	LogInfo("DXGI CreateDXGIFactory(%s) called \n", UUIDtoString(riid).c_str());
 
 	HRESULT hr = (*_CreateDXGIFactory)(riid, ppFactory);
@@ -509,7 +394,7 @@ HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 
 HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 {
-	InitDXGI();
+	HookDXGI();
 	LogInfo("DXGI CreateDXGIFactory1(%s) called \n", UUIDtoString(riid).c_str());
 
 	HRESULT hr = (*_CreateDXGIFactory1)(riid, ppFactory);
@@ -526,7 +411,7 @@ HRESULT WINAPI CreateDXGIFactory2(
 	REFIID riid,
 	_Out_ void   **ppFactory)
 {
-	InitDXGI();
+	HookDXGI();
 	LogInfo("DXGI CreateDXGIFactory2(%s) called Flags = %d \n", UUIDtoString(riid).c_str(), Flags);
 
 	// If the _CreateDXGIFactory2 function is still nullptr, that means we
@@ -558,7 +443,7 @@ HRESULT WINAPI CreateDXGIFactory2(
 
 HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 	{
-	InitDXGI();
+	HookDXGI();
 	LogInfo("CreateDXGIFactory2 called with riid: %s\n", NameFromIID(riid).c_str());
 	
 	LogInfo("  calling original CreateDXGIFactory2 API\n");
@@ -643,7 +528,7 @@ HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 /*
 HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 {
-	InitDXGI();
+	HookDXGI();
 	LogInfo("CreateDXGIFactory1 called with riid: %s\n", NameFromIID(riid).c_str());
 	LogInfo("  calling original CreateDXGIFactory1 API\n");
 
@@ -685,7 +570,7 @@ HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 
 HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 {
-	InitDXGI();
+	HookDXGI();
 	LogInfo("CreateDXGIFactory called with riid: %s\n", NameFromIID(riid).c_str());
 	LogInfo("  calling original CreateDXGIFactory API\n");
 
@@ -739,115 +624,115 @@ HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 
 int WINAPI D3DKMTGetDeviceState(int a)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_D3DKMTGetDeviceState)(a);
 }
 
 int WINAPI D3DKMTOpenAdapterFromHdc(int a)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_D3DKMTOpenAdapterFromHdc)(a);
 }
 
 int WINAPI D3DKMTOpenResource(int a)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_D3DKMTOpenResource)(a);
 }
 
 int WINAPI D3DKMTQueryResourceInfo(int a)
 {
-	InitDXGI();
+	HookDXGI();
 	return (*_D3DKMTQueryResourceInfo)(a);
 }
 
 HRESULT WINAPI ApplyCompatResolutionQuirking(UINT* p1, UINT* p2)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_ApplyCompatResolutionQuirking == nullptr) return E_NOTIMPL;
 	return (*_ApplyCompatResolutionQuirking)(p1, p2);
 }
 
 HRESULT WINAPI CompatString(const char* p1, DWORD* p2, char* p3, bool p4)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_CompatString == nullptr) return E_NOTIMPL;
 	return (*_CompatString)(p1, p2, p3, p4);
 }
 
 HRESULT WINAPI CompatValue(const char* p1, UINT64* p2)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_CompatValue == nullptr) return E_NOTIMPL;
 	return (*_CompatValue)(p1, p2);
 }
 
 HRESULT WINAPI DXGID3D10ETWRundown()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_DXGID3D10ETWRundown == nullptr) return E_NOTIMPL;
 	return (*_DXGID3D10ETWRundown)();
 }
 
 HRESULT WINAPI DXGIGetDebugInterface1(UINT Flags, REFIID riid, void** pDebug)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_DXGIGetDebugInterface1 == nullptr) return E_NOTIMPL;
 	return (*_DXGIGetDebugInterface1)(Flags, riid, pDebug);
 }
 
 HRESULT WINAPI DXGIRevertToSxS()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_DXGIRevertToSxS == nullptr) return E_NOTIMPL;
 	return (*_DXGIRevertToSxS)();
 }
 
 HRESULT WINAPI PIXBeginCapture(UINT p1, void* p2)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_PIXBeginCapture == nullptr) return E_NOTIMPL;
 	return (*_PIXBeginCapture)(p1, p2);
 }
 
 HRESULT WINAPI PIXEndCapture()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_PIXEndCapture == nullptr) return E_NOTIMPL;
 	return (*_PIXEndCapture)();
 }
 
 HRESULT WINAPI PIXGetCaptureState()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_PIXGetCaptureState == nullptr) return E_NOTIMPL;
 	return (*_PIXGetCaptureState)();
 }
 
 HRESULT WINAPI SetAppCompatStringPointer(SIZE_T p1, const char* p2)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_SetAppCompatStringPointer == nullptr) return E_NOTIMPL;
 	return (*_SetAppCompatStringPointer)(p1, p2);
 }
 
 HRESULT WINAPI UpdateHMDEmulationStatus(bool p1)
 {
-	InitDXGI();
+	HookDXGI();
 	if (_UpdateHMDEmulationStatus == nullptr) return E_NOTIMPL;
 	return (*_UpdateHMDEmulationStatus)(p1);
 }
 
 HRESULT WINAPI DXGIDeclareAdapterRemovalSupport()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_DXGIDeclareAdapterRemovalSupport == nullptr) return E_NOTIMPL;
 	return (*_DXGIDeclareAdapterRemovalSupport)();
 }
 
 HRESULT WINAPI DXGIDisableVBlankVirtualization()
 {
-	InitDXGI();
+	HookDXGI();
 	if (_DXGIDisableVBlankVirtualization == nullptr) return E_NOTIMPL;
 	return (*_DXGIDisableVBlankVirtualization)();
 }
@@ -962,6 +847,80 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //}
 
 
+// -----------------------------------------------------------------------------
+// CRT-dependent logging setup, split out so it can be deferred when the DLL is
+// entered before the CRT has initialized (see SetAppCompatStringPointer).
+// Logs to 'renamed.dll_log.txt'.  We log to different file name, because with
+// multi-thread dlls, if we use the same file it can overwrite info.
+// 
+// This logging is legal now because of the static link forcing our d3d11.dll to load.
+
+static void InitializeLogging()
+{
+	if (LogFile) 
+		return;
+
+	wchar_t gIniPath[MAX_PATH];
+	GetModuleFileName(0, gIniPath, MAX_PATH);
+	wcsrchr(gIniPath, L'\\')[1] = 0;
+	wcscat(gIniPath, L"d3dx.ini");
+
+	if (GetPrivateProfileInt(L"Logging", L"calls", 1, gIniPath))
+	{
+		LogFile = _fsopen("dxgi_log.txt", "w", _SH_DENYNO);
+		LogInfo("\n *** DXGI DLL starting init  -  %s\n\n", LogTime().c_str());
+	}
+	
+	gLogDebug = GetPrivateProfileInt(L"Logging", L"debug", 0, gIniPath) == 1;
+
+	// If specified in Logging section, wait for Attach by Debugger.
+	bool waitfordebugger = false;
+	int debugger = GetPrivateProfileInt(L"Logging", L"waitfordebugger", 0, gIniPath);
+	if (debugger > 0)
+	{
+		waitfordebugger = true;
+		do
+		{
+			Sleep(250);
+		} while (!IsDebuggerPresent());
+		if (debugger > 1)
+			__debugbreak();
+	}
+
+	if (LogFile && GetPrivateProfileInt(L"Logging", L"unbuffered", 0, gIniPath))
+	{
+		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
+		LogInfo("  unbuffered=1  return: %d\n", unbuffered);
+	}
+
+	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
+	if (GetPrivateProfileInt(L"Logging", L"force_cpu_affinity", 0, gIniPath))
+	{
+		DWORD one = 0x01;
+		BOOL result = SetProcessAffinityMask(GetCurrentProcess(), one);
+		LogInfo("  CPU Affinity forced to 1- no multithreading: %s\n", result ? "true" : "false");
+	}
+
+	if (LogFile)
+	{
+		LogInfo("[Logging]\n");
+		LogInfo("  calls=1\n");
+		LogDebug("  debug=1\n");
+		if (waitfordebugger) LogInfo("  waitfordebugger=1\n");
+	}
+}
+
+void StopLogging()
+{
+	if (LogFile)
+	{
+		LogInfo("Destroying DLL...\n");
+		fclose(LogFile);
+		LogFile = 0;
+	}
+}
+
+
 // We need to get control as early as possible in order to pre-load our 
 // d3d11 and nvapi64 dlls.  This will get called at static load time to
 // get us hooked into place.  
@@ -969,9 +928,13 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 // Be Careful of the restrictions on this entry point. No LogInfo, No LoadLibrary e.g.
 //
 // This entry point does no real work: geo-11's d3d11.dll is pulled in automatically
-// by the forced static import set up at the top of this file (the hidden/secret
-// forced load), so it loads as soon as this dxgi.dll does. We deliberately do NOT
-// LoadLibrary here -- that would be unsafe under the loader lock.
+// by the forced static import (D3D11CreateDevice) set up at the top of this file (the 
+// hidden/secret forced load), so it loads as soon as this dxgi.dll does. We deliberately
+// do NOT LoadLibrary here -- that would be unsafe under the loader lock.
+
+FILE* LogFile = 0;
+bool gLogDebug = false;
+static wchar_t gIniPath[MAX_PATH];
 
 BOOL WINAPI DllMain(
 	_In_  HINSTANCE hinstDLL,
@@ -982,13 +945,15 @@ BOOL WINAPI DllMain(
 
 	switch (fdwReason)
 	{
+		// Setting up logging here is legal now, because of the forced static load
+		// to our d3d11.dll ensuring load order does not change.
 	case DLL_PROCESS_ATTACH:
-		gCRTReady = true;
-		if (gInitialized)
+		if (!LogFile)
 			InitializeLogging();
 		break;
 
 	case DLL_PROCESS_DETACH:
+		StopLogging();
 		break;
 
 	case DLL_THREAD_ATTACH:
