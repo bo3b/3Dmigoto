@@ -133,6 +133,12 @@ MKDIR ".\Zip Release\loader\x64\"
 MOVE ".\builds\x32\Zip Release\3DMigoto Loader.exe"  ".\Zip Release\loader\x32\"
 MOVE ".\builds\x64\Zip Release\3DMigoto Loader.exe"  ".\Zip Release\loader\x64\"
 
+REM The DLL_Loader (dll_loader.dll, renamed by the user to dxgi.dll etc.) is an alternate loader for 
+REM games that create their device through DXGI. The *.dll move above swept it into the main game
+REM folder, so relocate it here to ship it only in the loader folder.
+MOVE ".\Zip Release\x32\dll_loader.dll"  ".\Zip Release\loader\x32\"
+MOVE ".\Zip Release\x64\dll_loader.dll"  ".\Zip Release\loader\x64\"
+
 echo(
 MKDIR ".\Zip Release\cmd_Decompiler\"
 MOVE ".\builds\x32\Zip Release\cmd_Decompiler.exe"  ".\Zip Release\cmd_Decompiler\"

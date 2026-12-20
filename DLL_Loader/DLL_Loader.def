@@ -1,4 +1,4 @@
-LIBRARY dxgi.dll
+LIBRARY dll_loader.dll
 
 EXPORTS
 	D3DKMTCloseAdapter
