@@ -2,29 +2,39 @@ LIBRARY d3dcompiler_46.dll
 
 HEAPSIZE 4096
 
+; Generic loader: exports the union of every D3DCompiler_39/41/42/43/46/47 entry point,
+; by name only. Ordinals are intentionally not pinned (they differ between versions, and
+; games import these by name). Entries a given real DLL lacks are simply never called.
+
 EXPORTS
-	D3DAssemble							@1 
-	D3DCompile							@4
-	D3DCompile2							@3
-	D3DCompileFromFile					@5
-	D3DCompressShaders					@6
-	D3DCreateBlob			            @7
-	D3DDecompressShaders 				@8
-	D3DDisassemble 						@11
-	D3DDisassemble10Effect              @9 
-	D3DDisassemble11Trace  				@10
-	D3DDisassembleRegion                @12
-	D3DGetBlobPart		                @13
-	D3DGetDebugInfo	                    @14
-	D3DGetInputAndOutputSignatureBlob   @15
-	D3DGetInputSignatureBlob            @16
-	D3DGetOutputSignatureBlob           @17
-	D3DGetTraceInstructionOffsets       @18
-	D3DPreprocess		                @19
-	D3DReadFileToBlob				    @20
-	D3DReflect                          @21
-	D3DReturnFailure1 					@22
-	D3DSetBlobPart			            @23
-	D3DStripShader				        @24
-	D3DWriteBlobToFile				    @25
-	DebugSetMute			            @2
+	D3DAssemble
+	D3DCompile
+	D3DCompile2
+	D3DCompileFromFile
+	D3DCompressShaders
+	D3DCreateBlob
+	D3DDecompressShaders
+	D3DDisassemble
+	D3DDisassemble10Effect
+	D3DDisassemble11Trace
+	D3DDisassembleRegion
+	D3DGetBlobPart
+	D3DGetDebugInfo
+	D3DGetInputAndOutputSignatureBlob
+	D3DGetInputSignatureBlob
+	D3DGetOutputSignatureBlob
+	D3DGetTraceInstructionOffsets
+	D3DPreprocess
+	D3DReadFileToBlob
+	D3DReflect
+	D3DReturnFailure1
+	D3DSetBlobPart
+	D3DStripShader
+	D3DWriteBlobToFile
+	DebugSetMute
+	D3DCompileFromMemory
+	D3DDisassembleCode
+	D3DDisassembleEffect
+	D3DGetCodeDebugInfo
+	D3DPreprocessFromMemory
+	D3DReflectCode
