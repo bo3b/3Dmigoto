@@ -34,6 +34,10 @@ del D3DCompiler_39.pdb
 del D3DCompiler_39.ilk
 del D3DCompiler_39.lib
 
+del D3DCompiler_40.dll
+del D3DCompiler_40_org.dll
+del D3DCompiler_40_log.txt
+
 del D3DCompiler_41.dll
 del D3DCompiler_41_org.dll
 del D3DCompiler_41_log.txt
@@ -67,6 +71,9 @@ del D3DCompiler_46.exp
 del D3DCompiler_46.pdb
 del D3DCompiler_46.ilk
 del D3DCompiler_46.lib
+
+del D3DCompiler_47.dll
+del D3DCompiler_47_log.txt
 
 del dxgi.dll
 del dxgi_log.txt
