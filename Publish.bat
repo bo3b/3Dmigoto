@@ -145,8 +145,13 @@ MOVE ".\builds\x32\Zip Release\cmd_Decompiler.exe"  ".\Zip Release\cmd_Decompile
 COPY ".\builds\Zip Release\x32\d3dcompiler_47.dll"  ".\Zip Release\cmd_Decompiler\"
 
 REM -----------------------------------------------------------------------------
-REM Write new version to a file that we can use in Action script too.
+REM Write ReadMe with the version in its filename and header for end-users and
+REM GitHub Action scripts.
 
-echo !Major!.!Minor!.!NewRev! > ".\Zip Release\Version-!Major!.!Minor!.!NewRev!.txt"
+(
+	echo geo-11 v!Major!.!Minor!.!NewRev!
+	echo.
+	type ".\Dependencies\ReadMe.txt"
+) > ".\Zip Release\ReadMe-!Major!.!Minor!.!NewRev!.txt"
 
 Dir /s ".\Zip Release\"
