@@ -1,23 +1,12 @@
 #pragma once
 
 #include <Windows.h>
-#include <stdio.h>
-
-/* skipped for now.  Maybe revive if we want to make this the actual wrapper.
-extern bool SCREEN_ALLOW_COMMANDS;
-extern bool SCREEN_FULLSCREEN;
-extern int SCREEN_WIDTH;
-extern int SCREEN_HEIGHT;
-extern int SCREEN_REFRESH;
-extern int FILTER_REFRESH[11];
-*/
-
-extern FILE* LogFile;
 
 #ifdef __cplusplus
-extern "C" {
+extern "C" {	// To avoid name mangling of exports to override
 #endif
 
+	// DXGI.dll
 	// --- Legacy D3DKMT & Compatibility Exports ---
 	HRESULT WINAPI D3DKMTCloseAdapter();
 	HRESULT WINAPI D3DKMTDestroyAllocation();

@@ -2,6 +2,8 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="DLL_Loader.cpp" />
+    <ClCompile Include="DXGI.cpp" />
+    <ClCompile Include="D3DCompiler.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="DLL_Loader.def" />
