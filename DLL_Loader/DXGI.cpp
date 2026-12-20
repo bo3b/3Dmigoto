@@ -10,7 +10,7 @@
 #include <wchar.h>
 #include <ShlObj_core.h>
 
-void HookDXGI(); // Forward reference
+static void HookDXGI(); // Forward reference
 
 	// --- Legacy D3DKMT & Compatibility Exports ---
 HRESULT WINAPI D3DKMTCloseAdapter() { return 0; }
@@ -729,22 +729,8 @@ static void HookDXGI()
 	if (hDXGI)
 		return;
 
-	// Diagnostic: report the full path of whichever d3d11.dll is actually loaded. Our
-	// d3d11.dll is forced in as a static import (see the hidden/secret forced-load
-	// comment at the top of this file), so by now it should already be present in the
-	// process. Logging its path confirms we got geo-11's copy from the game folder,
-	// and not, say, the system copy pulled in first by some other component.
-	HMODULE hD3D11 = GetModuleHandleW(L"d3d11.dll");
-	if (hD3D11)
-	{
-		wchar_t d3d11Path[MAX_PATH];
-		if (GetModuleFileNameW(hD3D11, d3d11Path, MAX_PATH))
-			LogInfoW(L" *** d3d11.dll loaded from: %s\n", d3d11Path);
-	}
-	else
-	{
-		LogInfo(" *** WARNING: d3d11.dll is not loaded at HookDXGI time! *** \n");
-	}
+	// Note: the d3d11.dll loaded-path diagnostic now runs in InitializeLogging()
+	// (DLL_Loader.cpp) so it covers both DXGI and D3DCompiler renames.
 
 	// It's OK to get the system dxgi.dll here, as most games do not ship with
 	// a dxgi.dll.  This might interfere with other modding tools though.

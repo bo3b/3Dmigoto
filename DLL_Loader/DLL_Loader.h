@@ -10,7 +10,7 @@ extern "C" {	// To avoid name mangling of exports to override
 #endif
 
 	// -----------------------------------------------------------------------------
-	// DXGI.dll
+	// DXGI.dll 
 	// -----------------------------------------------------------------------------
 
 	// --- Legacy D3DKMT & Compatibility Exports ---

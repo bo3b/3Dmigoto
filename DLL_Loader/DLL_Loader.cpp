@@ -64,54 +64,81 @@
 #pragma comment(lib, "d3d11.lib")
 // ---------------------------------------------------------------------------------
 
+FILE* LogFile = 0;
+bool gLogDebug = false;
+
 // -----------------------------------------------------------------------------
 // CRT-dependent logging setup, split out so it can be deferred when the DLL is
 // entered before the CRT has initialized (see SetAppCompatStringPointer).
-// Logs to 'renamed.dll_log.txt'.  We log to different file name, because with
-// multi-thread dlls, if we use the same file it can overwrite info.
+// Logs to '<renamed>_log.txt'.  We log to different file names, because with
+// multiple renamed loader DLLs in the same game folder, sharing one file would
+// overwrite info.
 // 
 // This logging is legal now because of the static link forcing our d3d11.dll to load.
 
-static void InitializeLogging()
+// Our name will be whatever the user renamed it, to get early load.
+
+static void GetSelfName(HMODULE hinstDLL, wchar_t* selfName, size_t selfNameSize)
+{
+	wchar_t path[MAX_PATH];
+	if (!GetModuleFileNameW(hinstDLL, path, MAX_PATH))
+		return;
+
+	wchar_t* slash = wcsrchr(path, L'\\');
+	wchar_t* name = slash ? slash + 1 : path;
+	wchar_t* ext = wcsrchr(name, L'.');
+	if (ext)
+		*ext = 0;
+
+	if (name[0])
+		wcsncpy_s(selfName, selfNameSize, name, _TRUNCATE);
+}
+
+static void InitializeLogging(HINSTANCE hinstDLL)
 {
 	if (LogFile) 
 		return;
 
-	wchar_t gIniPath[MAX_PATH];
-	GetModuleFileName(0, gIniPath, MAX_PATH);
-	wcsrchr(gIniPath, L'\\')[1] = 0;
-	wcscat(gIniPath, L"d3dx.ini");
+	wchar_t selfName[MAX_PATH] = L"dll_loader";
+	GetSelfName(hinstDLL, selfName, MAX_PATH);
 
-	if (GetPrivateProfileInt(L"Logging", L"calls", 1, gIniPath))
+	wchar_t iniPath[MAX_PATH];
+	GetModuleFileNameW(0, iniPath, MAX_PATH);
+	wchar_t* exeSlash = wcsrchr(iniPath, L'\\');
+	if (exeSlash)
+		exeSlash[1] = 0;
+	wcscat_s(iniPath, L"d3dx.ini");
+
+	if (GetPrivateProfileInt(L"Logging", L"calls", 1, iniPath))
 	{
-		LogFile = _fsopen("dxgi_log.txt", "w", _SH_DENYNO);
-		LogInfo("\n *** DXGI DLL starting init  -  %s\n\n", LogTime().c_str());
+		wchar_t logName[MAX_PATH];
+		swprintf_s(logName, L"%s_log.txt", selfName);
+		LogFile = _wfsopen(logName, L"w", _SH_DENYNO);
+		LogInfo("\n *** %ls DLL starting init  -  %s\n\n", selfName, LogTime().c_str());
 	}
 	
-	gLogDebug = GetPrivateProfileInt(L"Logging", L"debug", 0, gIniPath) == 1;
+	gLogDebug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniPath) == 1;
 
 	// If specified in Logging section, wait for Attach by Debugger.
-	bool waitfordebugger = false;
-	int debugger = GetPrivateProfileInt(L"Logging", L"waitfordebugger", 0, gIniPath);
-	if (debugger > 0)
+	int waitfordebugger = GetPrivateProfileInt(L"Logging", L"waitfordebugger", 0, iniPath);
+	if (waitfordebugger > 0)
 	{
-		waitfordebugger = true;
 		do
 		{
 			Sleep(250);
 		} while (!IsDebuggerPresent());
-		if (debugger > 1)
+		if (waitfordebugger > 1)
 			__debugbreak();
 	}
 
-	if (LogFile && GetPrivateProfileInt(L"Logging", L"unbuffered", 0, gIniPath))
+	if (LogFile && GetPrivateProfileInt(L"Logging", L"unbuffered", 0, iniPath))
 	{
 		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
 		LogInfo("  unbuffered=1  return: %d\n", unbuffered);
 	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
-	if (GetPrivateProfileInt(L"Logging", L"force_cpu_affinity", 0, gIniPath))
+	if (GetPrivateProfileInt(L"Logging", L"force_cpu_affinity", 0, iniPath))
 	{
 		DWORD one = 0x01;
 		BOOL result = SetProcessAffinityMask(GetCurrentProcess(), one);
@@ -123,7 +150,24 @@ static void InitializeLogging()
 		LogInfo("[Logging]\n");
 		LogInfo("  calls=1\n");
 		LogDebug("  debug=1\n");
-		if (waitfordebugger) LogInfo("  waitfordebugger=1\n");
+		if (waitfordebugger > 0) LogInfo("  waitfordebugger=1\n");
+
+		// Diagnostic: report the full path of whichever d3d11.dll is actually loaded. Our
+		// d3d11.dll is forced in as a static import (see the hidden/secret forced-load
+		// comment at the top of this file), so by now it should already be present in the
+		// process. Logging its path confirms we got geo-11's copy from the game folder,
+		// and not, say, the system copy pulled in first by some other component.
+		HMODULE hD3D11 = GetModuleHandleW(L"d3d11.dll");
+		if (hD3D11)
+		{
+			wchar_t d3d11Path[MAX_PATH];
+			if (GetModuleFileNameW(hD3D11, d3d11Path, MAX_PATH))
+				LogInfoW(L" *** d3d11.dll loaded from: %s\n", d3d11Path);
+		}
+		else
+		{
+			LogInfo(" *** WARNING: d3d11.dll is not loaded at InitializeLogging time! *** \n");
+		}
 	}
 }
 
@@ -149,10 +193,6 @@ void StopLogging()
 // hidden/secret forced load), so it loads as soon as this dxgi.dll does. We deliberately
 // do NOT LoadLibrary here -- that would be unsafe under the loader lock.
 
-FILE* LogFile = 0;
-bool gLogDebug = false;
-static wchar_t gIniPath[MAX_PATH];
-
 BOOL WINAPI DllMain(
 	_In_  HINSTANCE hinstDLL,
 	_In_  DWORD fdwReason,
@@ -165,8 +205,7 @@ BOOL WINAPI DllMain(
 		// Setting up logging here is legal now, because of the forced static load
 		// to our d3d11.dll ensuring load order does not change.
 	case DLL_PROCESS_ATTACH:
-		if (!LogFile)
-			InitializeLogging();
+		InitializeLogging(hinstDLL);
 		break;
 
 	case DLL_PROCESS_DETACH:

@@ -726,10 +726,11 @@ HRESULT WINAPI D3DReflectLibrary(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
 
 
 // -----------------------------------------------------------------------------
-// This one source builds the generic D3DCompiler_* loader. The DLL can be renamed to
-// any D3DCompiler_NN.dll (33..43, 46, 47); we derive the name and directory from our
-// own filename at runtime, try loading <name>_org.dll from our own directory first,
-// and fall back to System32 (or SysWOW64 on x86).
+// This one source builds the generic D3DCompiler_* loader. The DLL can be renamed
+// to any D3DCompiler_NN.dll (33..43, 46, 47); we load the matching system DLL from
+// System32 (or SysWOW64 on x86), and fall back to d3dcompiler_47.dll when the exact
+// version isn't installed (e.g. d3dcompiler_46.dll on Win10/11). Legacy _33.._39
+// exports were removed in _40 and require the matching System32\d3dcompiler_3x.dll.
 
 static HMODULE hOrigCompiler = 0;
 
@@ -738,29 +739,48 @@ static void HookCompiler()
     if (hOrigCompiler)
         return;
 
-    InitSelfModuleInfo(NULL);
+    // Look up our own renamed base filename so we load the matching system DLL.
+    wchar_t selfPath[MAX_PATH];
+    const wchar_t* selfName = L"d3dcompiler_47";
+    HMODULE self = NULL;
+    if (GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            (LPCWSTR)&HookCompiler, &self) &&
+        GetModuleFileNameW(self, selfPath, MAX_PATH))
+    {
+        wchar_t* slash = wcsrchr(selfPath, L'\\');
+        wchar_t* name = slash ? slash + 1 : selfPath;
+        wchar_t* ext = wcsrchr(name, L'.');
+        if (ext)
+            *ext = 0;
+        if (name[0])
+            selfName = name;
+    }
+
+    wchar_t sysDir[MAX_PATH];
+    SHGetFolderPathW(0, CSIDL_SYSTEM, 0, SHGFP_TYPE_CURRENT, sysDir);
 
     wchar_t origPath[MAX_PATH];
-    swprintf_s(origPath, L"%s%s_org.dll", gSelfDirW, gSelfNameW);
+    swprintf_s(origPath, L"%s\\%s.dll", sysDir, selfName);
     hOrigCompiler = LoadLibraryW(origPath);
 
-    if (!hOrigCompiler)
+    if (!hOrigCompiler && _wcsicmp(selfName, L"d3dcompiler_47") != 0)
     {
-        // Fall back to the system copy (System32 / SysWOW64) when no game-local *_org.dll exists.
-        wchar_t sysDir[MAX_PATH];
-        SHGetFolderPathW(0, CSIDL_SYSTEM, 0, SHGFP_TYPE_CURRENT, sysDir);
-        swprintf_s(origPath, L"%s\\%s.dll", sysDir, gSelfNameW);
+        swprintf_s(origPath, L"%s\\d3dcompiler_47.dll", sysDir);
         hOrigCompiler = LoadLibraryW(origPath);
     }
 
     if (!hOrigCompiler)
     {
-        LogInfo("LoadLibrary on %s_org.dll and System32\\%s.dll failed\n", gSelfNameA, gSelfNameA);
+        if (_wcsicmp(selfName, L"d3dcompiler_47") != 0)
+            LogInfoW(L"LoadLibrary on System32\\%s.dll and System32\\d3dcompiler_47.dll failed\n", selfName);
+        else
+            LogInfoW(L"LoadLibrary on System32\\d3dcompiler_47.dll failed\n");
 
         return;
     }
 
-    LogInfoW(L" *** %s loaded original from: %s\n", gSelfNameW, origPath);
+    LogInfoW(L" *** %s loaded original from: %s\n", selfName, origPath);
 
     // D3DCompiler_33 - _37 (10 exports)
     _D3DCompileFromMemory = (tD3DCompileFromMemory)GetProcAddress(hOrigCompiler, "D3DCompileFromMemory");
