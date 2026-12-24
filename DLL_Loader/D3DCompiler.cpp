@@ -294,7 +294,7 @@ HRESULT WINAPI D3DCompileFromMemory(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcDa
     _Out_opt_ ID3D10Blob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DCompileFromMemory called\n");
+    LOG_INFO("D3DCompileFromMemory called\n");
 
     return (*_D3DCompileFromMemory)(pSrcData, SrcDataSize, pSourceName, pDefines, pInclude,
         pEntrypoint, pTarget, Flags1, Flags2, ppCode, ppErrorMsgs);
@@ -307,7 +307,7 @@ HRESULT WINAPI D3DDisassembleCode(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData
     _Out_ ID3D10Blob** ppDisassembly)
 {
     HookCompiler();
-    LogInfo("D3DDisassembleCode called\n");
+    LOG_INFO("D3DDisassembleCode called\n");
 
     return (*_D3DDisassembleCode)(pSrcData, SrcDataSize, Flags, context, ppDisassembly);
 }
@@ -317,7 +317,7 @@ HRESULT WINAPI D3DDisassembleEffect(_In_ interface ID3D10Effect* pEffect,
     _Out_ ID3D10Blob** ppDisassembly)
 {
     HookCompiler();
-    LogInfo("D3DDisassembleEffect called\n");
+    LOG_INFO("D3DDisassembleEffect called\n");
 
     return (*_D3DDisassembleEffect)(pEffect, Flags, ppDisassembly);
 }
@@ -327,7 +327,7 @@ HRESULT WINAPI D3DGetCodeDebugInfo(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcDat
     _Out_ ID3D10Blob** ppDebugInfo)
 {
     HookCompiler();
-    LogInfo("D3DGetCodeDebugInfo called\n");
+    LOG_INFO("D3DGetCodeDebugInfo called\n");
 
     return (*_D3DGetCodeDebugInfo)(pSrcData, SrcDataSize, ppDebugInfo);
 }
@@ -341,7 +341,7 @@ HRESULT WINAPI D3DPreprocessFromMemory(_In_reads_bytes_(SrcDataSize) LPCVOID pSr
     _Out_opt_ ID3D10Blob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DPreprocessFromMemory called\n");
+    LOG_INFO("D3DPreprocessFromMemory called\n");
 
     return (*_D3DPreprocessFromMemory)(pSrcData, SrcDataSize, pSourceName, pDefines, pInclude,
         ppCodeText, ppErrorMsgs);
@@ -353,7 +353,7 @@ HRESULT WINAPI D3DReflectCode(GUID* interfaceId,
     _In_ SIZE_T SrcDataSize)
 {
     HookCompiler();
-    LogInfo("D3DReflectCode called\n");
+    LOG_INFO("D3DReflectCode called\n");
 
     return (*_D3DReflectCode)(interfaceId, unknown, pSrcData, SrcDataSize);
 }
@@ -363,7 +363,7 @@ HRESULT WINAPI D3DGetInputAndOutputSignatureBlob(_In_reads_bytes_(SrcDataSize) L
     _Out_ ID3DBlob** ppSignatureBlob)
 {
     HookCompiler();
-    LogInfo("D3DGetInputAndOutputSignatureBlob called\n");
+    LOG_INFO("D3DGetInputAndOutputSignatureBlob called\n");
 
     return (*_D3DGetInputAndOutputSignatureBlob)(pSrcData, SrcDataSize, ppSignatureBlob);
 }
@@ -373,7 +373,7 @@ HRESULT WINAPI D3DGetInputSignatureBlob(_In_reads_bytes_(SrcDataSize) LPCVOID pS
     _Out_ ID3DBlob** ppSignatureBlob)
 {
     HookCompiler();
-    //LogInfo("D3DGetInputSignatureBlob called\n"); 
+    //LOG_INFO("D3DGetInputSignatureBlob called\n"); 
     //
     return (*_D3DGetInputSignatureBlob)(pSrcData, SrcDataSize, ppSignatureBlob);
 }
@@ -383,7 +383,7 @@ HRESULT WINAPI D3DGetOutputSignatureBlob(_In_reads_bytes_(SrcDataSize) LPCVOID p
     _Out_ ID3DBlob** ppSignatureBlob)
 {
     HookCompiler();
-    LogInfo("D3DGetOutputSignatureBlob called\n");
+    LOG_INFO("D3DGetOutputSignatureBlob called\n");
 
     return (*_D3DGetOutputSignatureBlob)(pSrcData, SrcDataSize, ppSignatureBlob);
 }
@@ -415,7 +415,7 @@ HRESULT WINAPI D3DCompile(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_opt_ ID3DBlob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DCompile called\n");
+    LOG_INFO("D3DCompile called\n");
 
     return (*_D3DCompile)(pSrcData, SrcDataSize, pSourceName, pDefines, pInclude, pEntrypoint,
         pTarget, Flags1, Flags2, ppCode, ppErrorMsgs);
@@ -428,7 +428,7 @@ HRESULT WINAPI D3DDisassemble(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_ ID3DBlob** ppDisassembly)
 {
     HookCompiler();
-    //LogInfo("D3DDisassemble called\n"); 
+    //LOG_INFO("D3DDisassemble called\n"); 
     //
     return (*_D3DDisassemble)(pSrcData, SrcDataSize, Flags, szComments, ppDisassembly);
 }
@@ -438,7 +438,7 @@ HRESULT WINAPI D3DDisassemble10Effect(_In_ interface ID3D10Effect* pEffect,
     _Out_ ID3DBlob** ppDisassembly)
 {
     HookCompiler();
-    LogInfo("D3DDisassemble10Effect called\n");
+    LOG_INFO("D3DDisassemble10Effect called\n");
 
     return (*_D3DDisassemble10Effect)(pEffect, Flags, ppDisassembly);
 }
@@ -460,7 +460,7 @@ HRESULT WINAPI D3DPreprocess(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_opt_ ID3DBlob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DPreprocess called\n");
+    LOG_INFO("D3DPreprocess called\n");
 
     return (*_D3DPreprocess)(pSrcData, SrcDataSize, pSourceName, pDefines, pInclude, ppCodeText, ppErrorMsgs);
 }
@@ -471,7 +471,7 @@ HRESULT WINAPI D3DReflect(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_ void** ppReflector)
 {
     HookCompiler();
-    //LogInfo("D3DReflect called\n"); 
+    //LOG_INFO("D3DReflect called\n"); 
     //
     return (*_D3DReflect)(pSrcData, SrcDataSize, pInterface, ppReflector);
 }
@@ -482,7 +482,7 @@ HRESULT WINAPI D3DStripShader(_In_reads_bytes_(BytecodeLength) LPCVOID pShaderBy
     _Out_ ID3DBlob** ppStrippedBlob)
 {
     HookCompiler();
-    LogInfo("D3DStripShader called\n");
+    LOG_INFO("D3DStripShader called\n");
 
     return (*_D3DStripShader)(pShaderBytecode, BytecodeLength, uStripFlags, ppStrippedBlob);
 }
@@ -497,7 +497,7 @@ HRESULT WINAPI D3DAssemble(LPCVOID data, SIZE_T datasize, LPCSTR filename,
     ID3DBlob** shader, ID3DBlob** error_messages)
 {
     HookCompiler();
-    LogInfo("D3DAssemble called\n");
+    LOG_INFO("D3DAssemble called\n");
 
     return (*_D3DAssemble)(data, datasize, filename, defines, include, flags, shader, error_messages);
 }
@@ -512,7 +512,7 @@ HRESULT WINAPI D3DCompressShaders(_In_ UINT uNumShaders,
     _Out_ ID3DBlob** ppCompressedData)
 {
     HookCompiler();
-    LogInfo("D3DCompressShaders called\n");
+    LOG_INFO("D3DCompressShaders called\n");
 
     return (*_D3DCompressShaders)(uNumShaders, pShaderData, uFlags, ppCompressedData);
 }
@@ -521,7 +521,7 @@ HRESULT WINAPI D3DCreateBlob(_In_ SIZE_T Size,
     _Out_ ID3DBlob** ppBlob)
 {
     HookCompiler();
-    LogDebug("D3DCreateBlob called\n");	// Too chatty for LogInfo
+    LOG_DEBUG("D3DCreateBlob called\n");	// Too chatty for LOG_INFO
 
     return (*_D3DCreateBlob)(Size, ppBlob);
 }
@@ -536,7 +536,7 @@ HRESULT WINAPI D3DDecompressShaders(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcDa
     _Out_opt_ UINT* pTotalShaders)
 {
     HookCompiler();
-    LogInfo("D3DDecompressShaders called\n");
+    LOG_INFO("D3DDecompressShaders called\n");
 
     return (*_D3DDecompressShaders)(pSrcData, SrcDataSize, uNumShaders, uStartIndex, pIndices,
         uFlags, ppShaders, pTotalShaders);
@@ -549,7 +549,7 @@ HRESULT WINAPI D3DGetBlobPart(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_ ID3DBlob** ppPart)
 {
     HookCompiler();
-    LogInfo("D3DGetBlobPart called\n");
+    LOG_INFO("D3DGetBlobPart called\n");
 
     return (*_D3DGetBlobPart)(pSrcData, SrcDataSize, Part, Flags, ppPart);
 }
@@ -573,7 +573,7 @@ HRESULT WINAPI D3DCompile2(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_opt_ ID3DBlob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DCompile2 called\n");
+    LOG_INFO("D3DCompile2 called\n");
 
     return (*_D3DCompile2)(pSrcData, SrcDataSize, pSourceName, pDefines, pInclude, pEntrypoint,
         pTarget, Flags1, Flags2, SecondaryDataFlags, pSecondaryData, SecondaryDataSize, ppCode, ppErrorMsgs);
@@ -590,7 +590,7 @@ HRESULT WINAPI D3DCompileFromFile(_In_ LPCWSTR pFileName,
     _Out_opt_ ID3DBlob** ppErrorMsgs)
 {
     HookCompiler();
-    LogInfo("D3DCompileFromFile called\n");
+    LOG_INFO("D3DCompileFromFile called\n");
 
     return (*_D3DCompileFromFile)(pFileName, pDefines, pInclude, pEntrypoint, pTarget, Flags1, Flags2,
         ppCode, ppErrorMsgs);
@@ -605,7 +605,7 @@ HRESULT WINAPI D3DDisassemble11Trace(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcD
     _Out_ interface ID3D10Blob** ppDisassembly)
 {
     HookCompiler();
-    LogInfo("D3DDisassemble11Trace called\n");
+    LOG_INFO("D3DDisassemble11Trace called\n");
 
     return (*_D3DDisassemble11Trace)(pSrcData, SrcDataSize, pTrace, StartStep, NumSteps, Flags, ppDisassembly);
 }
@@ -620,7 +620,7 @@ HRESULT WINAPI D3DDisassembleRegion(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcDa
     _Out_ ID3DBlob** ppDisassembly)
 {
     HookCompiler();
-    LogInfo("D3DDisassembleRegion called\n");
+    LOG_INFO("D3DDisassembleRegion called\n");
 
     return (*_D3DDisassembleRegion)(pSrcData, SrcDataSize, Flags, szComments, StartByteOffset,
         NumInsts, pFinishByteOffset, ppDisassembly);
@@ -635,7 +635,7 @@ HRESULT WINAPI D3DGetTraceInstructionOffsets(_In_reads_bytes_(SrcDataSize) LPCVO
     _Out_opt_ SIZE_T* pTotalInsts)
 {
     HookCompiler();
-    LogInfo("D3DGetTraceInstructionOffsets called\n");
+    LOG_INFO("D3DGetTraceInstructionOffsets called\n");
 
     return (*_D3DGetTraceInstructionOffsets)(pSrcData, SrcDataSize, Flags, StartInstIndex, NumInsts,
         pOffsets, pTotalInsts);
@@ -645,7 +645,7 @@ HRESULT WINAPI D3DReadFileToBlob(_In_ LPCWSTR pFileName,
     _Out_ ID3DBlob** ppContents)
 {
     HookCompiler();
-    LogInfo("D3DReadFileToBlob called\n");
+    LOG_INFO("D3DReadFileToBlob called\n");
 
     return (*_D3DReadFileToBlob)(pFileName, ppContents);
 }
@@ -659,7 +659,7 @@ HRESULT WINAPI D3DSetBlobPart(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_ ID3DBlob** ppNewShader)
 {
     HookCompiler();
-    LogInfo("D3DSetBlobPart called\n");
+    LOG_INFO("D3DSetBlobPart called\n");
 
     return (*_D3DSetBlobPart)(pSrcData, SrcDataSize, Part, Flags, pPart, PartSize, ppNewShader);
 }
@@ -669,7 +669,7 @@ HRESULT WINAPI D3DWriteBlobToFile(_In_ ID3DBlob* pBlob,
     _In_ BOOL bOverwrite)
 {
     HookCompiler();
-    LogInfo("D3DWriteBlobToFile called\n");
+    LOG_INFO("D3DWriteBlobToFile called\n");
 
     return (*_D3DWriteBlobToFile)(pBlob, pFileName, bOverwrite);
 }
@@ -682,7 +682,7 @@ HRESULT WINAPI D3DCreateFunctionLinkingGraph(_In_ UINT uFlags,
     _Out_ interface ID3D11FunctionLinkingGraph** ppFunctionLinkingGraph)
 {
     HookCompiler();
-    LogInfo("D3DCreateFunctionLinkingGraph called\n");
+    LOG_INFO("D3DCreateFunctionLinkingGraph called\n");
     if (!_D3DCreateFunctionLinkingGraph)
         return E_NOTIMPL;
 
@@ -692,7 +692,7 @@ HRESULT WINAPI D3DCreateFunctionLinkingGraph(_In_ UINT uFlags,
 HRESULT WINAPI D3DCreateLinker(_Out_ interface ID3D11Linker** ppLinker)
 {
     HookCompiler();
-    LogInfo("D3DCreateLinker called\n");
+    LOG_INFO("D3DCreateLinker called\n");
     if (!_D3DCreateLinker)
         return E_NOTIMPL;
 
@@ -704,7 +704,7 @@ HRESULT WINAPI D3DLoadModule(_In_ LPCVOID pSrcData,
     _Out_ interface ID3D11Module** ppModule)
 {
     HookCompiler();
-    LogInfo("D3DLoadModule called\n");
+    LOG_INFO("D3DLoadModule called\n");
     if (!_D3DLoadModule)
         return E_NOTIMPL;
 
@@ -717,7 +717,7 @@ HRESULT WINAPI D3DReflectLibrary(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
     _Out_ LPVOID* ppReflector)
 {
     HookCompiler();
-    LogInfo("D3DReflectLibrary called\n");
+    LOG_INFO("D3DReflectLibrary called\n");
     if (!_D3DReflectLibrary)
         return E_NOTIMPL;
 
@@ -773,14 +773,14 @@ static void HookCompiler()
     if (!hOrigCompiler)
     {
         if (_wcsicmp(selfName, L"d3dcompiler_47") != 0)
-            LogInfoW(L"LoadLibrary on System32\\%s.dll and System32\\d3dcompiler_47.dll failed\n", selfName);
+            LOG_INFO_W(L"LoadLibrary on System32\\%s.dll and System32\\d3dcompiler_47.dll failed\n", selfName);
         else
-            LogInfoW(L"LoadLibrary on System32\\d3dcompiler_47.dll failed\n");
+            LOG_INFO_W(L"LoadLibrary on System32\\d3dcompiler_47.dll failed\n");
 
         return;
     }
 
-    LogInfoW(L" *** %s loaded original from: %s\n", selfName, origPath);
+    LOG_INFO_W(L" *** %s loaded original from: %s\n", selfName, origPath);
 
     // D3DCompiler_33 - _37 (10 exports)
     _D3DCompileFromMemory = (tD3DCompileFromMemory)GetProcAddress(hOrigCompiler, "D3DCompileFromMemory");

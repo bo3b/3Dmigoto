@@ -114,7 +114,7 @@ static void InitializeLogging(HINSTANCE hinstDLL)
 		wchar_t logName[MAX_PATH];
 		swprintf_s(logName, L"%s_log.txt", selfName);
 		LogFile = _wfsopen(logName, L"w", _SH_DENYNO);
-		LogInfo("\n *** %ls DLL starting init  -  %s\n\n", selfName, LogTime().c_str());
+		LOG_INFO("\n *** %ls DLL starting init  -  %s\n\n", selfName, log_time().c_str());
 	}
 	
 	gLogDebug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniPath) == 1;
@@ -134,7 +134,7 @@ static void InitializeLogging(HINSTANCE hinstDLL)
 	if (LogFile && GetPrivateProfileInt(L"Logging", L"unbuffered", 0, iniPath))
 	{
 		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
-		LogInfo("  unbuffered=1  return: %d\n", unbuffered);
+		LOG_INFO("  unbuffered=1  return: %d\n", unbuffered);
 	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
@@ -142,15 +142,15 @@ static void InitializeLogging(HINSTANCE hinstDLL)
 	{
 		DWORD one = 0x01;
 		BOOL result = SetProcessAffinityMask(GetCurrentProcess(), one);
-		LogInfo("  CPU Affinity forced to 1- no multithreading: %s\n", result ? "true" : "false");
+		LOG_INFO("  CPU Affinity forced to 1- no multithreading: %s\n", result ? "true" : "false");
 	}
 
 	if (LogFile)
 	{
-		LogInfo("[Logging]\n");
-		LogInfo("  calls=1\n");
-		LogDebug("  debug=1\n");
-		if (waitfordebugger > 0) LogInfo("  waitfordebugger=1\n");
+		LOG_INFO("[Logging]\n");
+		LOG_INFO("  calls=1\n");
+		LOG_DEBUG("  debug=1\n");
+		if (waitfordebugger > 0) LOG_INFO("  waitfordebugger=1\n");
 
 		// Diagnostic: report the full path of whichever d3d11.dll is actually loaded. Our
 		// d3d11.dll is forced in as a static import (see the hidden/secret forced-load
@@ -162,11 +162,11 @@ static void InitializeLogging(HINSTANCE hinstDLL)
 		{
 			wchar_t d3d11Path[MAX_PATH];
 			if (GetModuleFileNameW(hD3D11, d3d11Path, MAX_PATH))
-				LogInfoW(L" *** d3d11.dll loaded from: %s\n", d3d11Path);
+				LOG_INFO_W(L" *** d3d11.dll loaded from: %s\n", d3d11Path);
 		}
 		else
 		{
-			LogInfo(" *** WARNING: d3d11.dll is not loaded at InitializeLogging time! *** \n");
+			LOG_INFO(" *** WARNING: d3d11.dll is not loaded at InitializeLogging time! *** \n");
 		}
 	}
 }
@@ -175,7 +175,7 @@ void StopLogging()
 {
 	if (LogFile)
 	{
-		LogInfo("Destroying DLL...\n");
+		LOG_INFO("Destroying DLL...\n");
 		fclose(LogFile);
 		LogFile = 0;
 	}
@@ -186,7 +186,7 @@ void StopLogging()
 // d3d11 and nvapi64 dlls.  This will get called at static load time to
 // get us hooked into place.  
 //
-// Be Careful of the restrictions on this entry point. No LogInfo, No LoadLibrary e.g.
+// Be Careful of the restrictions on this entry point. No LOG_INFO, No LoadLibrary e.g.
 //
 // This entry point does no real work: geo-11's d3d11.dll is pulled in automatically
 // by the forced static import (D3D11CreateDevice) set up at the top of this file (the 

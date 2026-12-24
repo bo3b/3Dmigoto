@@ -258,22 +258,22 @@ HRESULT WINAPI DXGIReportAdapterConfiguration(int a)
 HRESULT WINAPI CreateDXGIFactory(REFIID riid, void** ppFactory)
 {
 	HookDXGI();
-	LogInfo("DXGI CreateDXGIFactory(%s) called \n", UUIDtoString(riid).c_str());
+	LOG_INFO("DXGI CreateDXGIFactory(%s) called \n", UUIDtoString(riid).c_str());
 
 	HRESULT hr = (*_CreateDXGIFactory)(riid, ppFactory);
 
-	LogInfo("  return: %x, factory = %p \n", hr, *ppFactory);
+	LOG_INFO("  return: %x, factory = %p \n", hr, *ppFactory);
 	return hr;
 }
 
 HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void** ppFactory)
 {
 	HookDXGI();
-	LogInfo("DXGI CreateDXGIFactory1(%s) called \n", UUIDtoString(riid).c_str());
+	LOG_INFO("DXGI CreateDXGIFactory1(%s) called \n", UUIDtoString(riid).c_str());
 
 	HRESULT hr = (*_CreateDXGIFactory1)(riid, ppFactory);
 
-	LogInfo("  return: %x, factory = %p \n", hr, *ppFactory);
+	LOG_INFO("  return: %x, factory = %p \n", hr, *ppFactory);
 	return hr;
 }
 
@@ -286,7 +286,7 @@ HRESULT WINAPI CreateDXGIFactory2(
 	_Out_ void** ppFactory)
 {
 	HookDXGI();
-	LogInfo("DXGI CreateDXGIFactory2(%s) called Flags = %d \n", UUIDtoString(riid).c_str(), Flags);
+	LOG_INFO("DXGI CreateDXGIFactory2(%s) called Flags = %d \n", UUIDtoString(riid).c_str(), Flags);
 
 	// If the _CreateDXGIFactory2 function is still nullptr, that means we
 	// are running on Win7 where the CreateDXGIFactory2 function is not exported.  
@@ -297,13 +297,13 @@ HRESULT WINAPI CreateDXGIFactory2(
 	if (_CreateDXGIFactory2 == nullptr)
 	{
 		HRESULT hr = (*_CreateDXGIFactory)(riid, ppFactory);
-		LogInfo("  _CreateDXGIFactory returns %x factory = %p \n", hr, *ppFactory);
+		LOG_INFO("  _CreateDXGIFactory returns %x factory = %p \n", hr, *ppFactory);
 		return hr;
 	}
 
 	HRESULT hr = (*_CreateDXGIFactory2)(Flags, riid, ppFactory);
 
-	LogInfo("  return: %x, factory = %p \n", hr, *ppFactory);
+	LOG_INFO("  return: %x, factory = %p \n", hr, *ppFactory);
 	return hr;
 }
 
@@ -318,23 +318,23 @@ HRESULT WINAPI CreateDXGIFactory2(
 HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 	{
 	HookDXGI();
-	LogInfo("CreateDXGIFactory2 called with riid: %s\n", NameFromIID(riid).c_str());
+	LOG_INFO("CreateDXGIFactory2 called with riid: %s\n", NameFromIID(riid).c_str());
 
-	LogInfo("  calling original CreateDXGIFactory2 API\n");
+	LOG_INFO("  calling original CreateDXGIFactory2 API\n");
 
 	IDXGIFactory2 *origFactory2;
 	HRESULT hr = (*_CreateDXGIFactory2)(riid, (void **)&origFactory2);
 	if (FAILED(hr))
 	{
-		LogInfo("  failed with HRESULT=%x\n", hr);
+		LOG_INFO("  failed with HRESULT=%x\n", hr);
 		return hr;
 	}
-	LogInfo("  CreateDXGIFactory2 returned factory = %p, result = %x\n", origFactory2, hr);
+	LOG_INFO("  CreateDXGIFactory2 returned factory = %p, result = %x\n", origFactory2, hr);
 
 	HackerDXGIFactory2 *factory2Wrap = new HackerDXGIFactory2(origFactory2, NULL, NULL);
 	if (factory2Wrap == NULL)
 	{
-		LogInfo("  error allocating factory2Wrap.\n");
+		LOG_INFO("  error allocating factory2Wrap.\n");
 		origFactory2->Release();
 		return E_OUTOFMEMORY;
 	}
@@ -349,25 +349,25 @@ HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 	//HRESULT ret;
 	//if (_CreateDXGIFactory2)
 	//{
-	//	LogInfo("  calling original CreateDXGIFactory2 API\n");
+	//	LOG_INFO("  calling original CreateDXGIFactory2 API\n");
 	//
 	//	ret = (*_CreateDXGIFactory2)(riid, (void **) &origFactory);
 	//}
 	//else if (_CreateDXGIFactory1)
 	//{
-	//	LogInfo("  calling original CreateDXGIFactory1 API\n");
+	//	LOG_INFO("  calling original CreateDXGIFactory1 API\n");
 	//
 	//	ret = (*_CreateDXGIFactory1)(riid, (void **) &origFactory);
 	//}
 	//else
 	//{
-	//	LogInfo("  calling original CreateDXGIFactory API\n");
+	//	LOG_INFO("  calling original CreateDXGIFactory API\n");
 	//
 	//	ret = (*_CreateDXGIFactory)(riid, (void **) &origFactory);
 	//}
 	//if (ret != S_OK)
 	//{
-	//	LogInfo("  failed with HRESULT=%x\n", ret);
+	//	LOG_INFO("  failed with HRESULT=%x\n", ret);
 	//
 	//	return ret;
 	//}
@@ -375,7 +375,7 @@ HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 	//D3D11Wrapper::IDXGIFactory2 *wrapper = D3D11Wrapper::IDXGIFactory2::GetDirectFactory(origFactory);
 	//if(wrapper == NULL)
 	//{
-	//	LogInfo("  error allocating wrapper.\n");
+	//	LOG_INFO("  error allocating wrapper.\n");
 	//
 	//	origFactory->Release();
 	//	return E_OUTOFMEMORY;
@@ -383,7 +383,7 @@ HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 	//
 	//if (ppFactory)
 	//	*ppFactory = wrapper;
-	//LogInfo("  returns result = %x, handle = %p, wrapper = %p\n", ret, origFactory, wrapper);
+	//LOG_INFO("  returns result = %x, handle = %p, wrapper = %p\n", ret, origFactory, wrapper);
 	//
 	//return ret;
 }
@@ -403,17 +403,17 @@ HRESULT WINAPI CreateDXGIFactory2(REFIID riid, void **ppFactory)
 HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 {
 	HookDXGI();
-	LogInfo("CreateDXGIFactory1 called with riid: %s\n", NameFromIID(riid).c_str());
-	LogInfo("  calling original CreateDXGIFactory1 API\n");
+	LOG_INFO("CreateDXGIFactory1 called with riid: %s\n", NameFromIID(riid).c_str());
+	LOG_INFO("  calling original CreateDXGIFactory1 API\n");
 
 	IDXGIFactory1 *origFactory1;
 	HRESULT hr = (*_CreateDXGIFactory1)(riid, (void **)&origFactory1);
 	if (FAILED(hr))
 	{
-		LogInfo("  failed with HRESULT=%x\n", hr);
+		LOG_INFO("  failed with HRESULT=%x\n", hr);
 		return hr;
 	}
-	LogInfo("  CreateDXGIFactory1 returned factory = %p, result = %x\n", origFactory1, hr);
+	LOG_INFO("  CreateDXGIFactory1 returned factory = %p, result = %x\n", origFactory1, hr);
 
 	HackerDXGIFactory1 *factory1Wrap;
 	if (riid == __uuidof(IDXGIFactory2))
@@ -432,7 +432,7 @@ HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 
 	if (factory1Wrap == NULL)
 	{
-		LogInfo("  error allocating factory1Wrap.\n");
+		LOG_INFO("  error allocating factory1Wrap.\n");
 		origFactory1->Release();
 		return E_OUTOFMEMORY;
 	}
@@ -445,17 +445,17 @@ HRESULT WINAPI CreateDXGIFactory1(REFIID riid, void **ppFactory)
 HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 {
 	HookDXGI();
-	LogInfo("CreateDXGIFactory called with riid: %s\n", NameFromIID(riid).c_str());
-	LogInfo("  calling original CreateDXGIFactory API\n");
+	LOG_INFO("CreateDXGIFactory called with riid: %s\n", NameFromIID(riid).c_str());
+	LOG_INFO("  calling original CreateDXGIFactory API\n");
 
 	IDXGIFactory *origFactory;
 	HRESULT hr = (*_CreateDXGIFactory)(riid, (void **)&origFactory);
 	if (FAILED(hr))
 	{
-		LogInfo("  failed with HRESULT=%x\n", hr);
+		LOG_INFO("  failed with HRESULT=%x\n", hr);
 		return hr;
 	}
-	LogInfo("  CreateDXGIFactory returned factory = %p, result = %x\n", origFactory, hr);
+	LOG_INFO("  CreateDXGIFactory returned factory = %p, result = %x\n", origFactory, hr);
 
 	// Must also handle the bizarre case of being passed the DXGIFactory2 riid, where we
 	// need to return that Factory2.  This is not likely to be used much yet, as Factory2
@@ -483,7 +483,7 @@ HRESULT WINAPI CreateDXGIFactory(REFIID riid, void **ppFactory)
 
 	if (factoryWrap == NULL)
 	{
-		LogInfo("  error allocating factoryWrap.\n");
+		LOG_INFO("  error allocating factoryWrap.\n");
 		origFactory->Release();
 		return E_OUTOFMEMORY;
 	}
@@ -619,7 +619,7 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //		unsigned long cnt = ((IUnknown*)*ppvObj)->Release();
 //		*ppvObj = p1;
 //		unsigned long cnt2 = p1->AddRef();
-//		LogInfo("  interface replaced with IDXGIAdapter1 wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p1->m_ulRef, cnt2);
+//		LOG_INFO("  interface replaced with IDXGIAdapter1 wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p1->m_ulRef, cnt2);
 //	}
 //    D3D11Wrapper::IDXGIOutput *p2 = (D3D11Wrapper::IDXGIOutput*) D3D11Wrapper::IDXGIOutput::m_List.GetDataPtr(*ppvObj);
 //    if (p2)
@@ -627,7 +627,7 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //		unsigned long cnt = ((IUnknown*)*ppvObj)->Release();
 //		*ppvObj = p2;
 //		unsigned long cnt2 = p2->AddRef();
-//		LogInfo("  interface replaced with IDXGIOutput wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p2->m_ulRef, cnt2);
+//		LOG_INFO("  interface replaced with IDXGIOutput wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p2->m_ulRef, cnt2);
 //	}
 //    D3D11Wrapper::IDXGIFactory2 *p3 = (D3D11Wrapper::IDXGIFactory2*) D3D11Wrapper::IDXGIFactory::m_List.GetDataPtr(*ppvObj);
 //    if (p3)
@@ -635,7 +635,7 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //		unsigned long cnt = ((IUnknown*)*ppvObj)->Release();
 //		*ppvObj = p3;
 //		unsigned long cnt2 = p3->AddRef();
-//		LogInfo("  interface replaced with IDXGIFactory2 wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p3->m_ulRef, cnt2);
+//		LOG_INFO("  interface replaced with IDXGIFactory2 wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p3->m_ulRef, cnt2);
 //	}
 //    D3D11Wrapper::IDXGISwapChain *p4 = (D3D11Wrapper::IDXGISwapChain*) D3D11Wrapper::IDXGISwapChain::m_List.GetDataPtr(*ppvObj);
 //    if (p4)
@@ -643,22 +643,22 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //		unsigned long cnt = ((IUnknown*)*ppvObj)->Release();
 //		*ppvObj = p4;
 //		unsigned long cnt2 = p4->AddRef();
-//		LogInfo("  interface replaced with IDXGISwapChain wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p4->m_ulRef, cnt2);
+//		LOG_INFO("  interface replaced with IDXGISwapChain wrapper. Interface counter=%d, wrapper counter=%d, wrapper internal counter=%d\n", cnt, p4->m_ulRef, cnt2);
 //	}
 //}
 
 
 //STDMETHODIMP D3D11Wrapper::IDirect3DUnknown::QueryInterface(THIS_ REFIID riid, void** ppvObj)
 //{
-////	LogInfo("D3DXGI::IDirect3DUnknown::QueryInterface called at 'this': %s\n", type_name(this));
+////	LOG_INFO("D3DXGI::IDirect3DUnknown::QueryInterface called at 'this': %s\n", type_name(this));
 //
-//	LogInfo("QueryInterface request for %08lx-%04hx-%04hx-%02hhx%02hhx-%02hhx%02hhx%02hhx%02hhx%02hhx%02hhx on %p\n",
+//	LOG_INFO("QueryInterface request for %08lx-%04hx-%04hx-%02hhx%02hhx-%02hhx%02hhx%02hhx%02hhx%02hhx%02hhx on %p\n",
 //		riid.Data1, riid.Data2, riid.Data3, riid.Data4[0], riid.Data4[1], riid.Data4[2], riid.Data4[3], riid.Data4[4], riid.Data4[5], riid.Data4[6], riid.Data4[7], this);
 //	bool unknown1 = riid.Data1 == 0x7abb6563 && riid.Data2 == 0x02bc && riid.Data3 == 0x47c4 && riid.Data4[0] == 0x8e && 
 //		riid.Data4[1] == 0xf9 && riid.Data4[2] == 0xac && riid.Data4[3] == 0xc4 && riid.Data4[4] == 0x79 && 
 //		riid.Data4[5] == 0x5e && riid.Data4[6] == 0xdb && riid.Data4[7] == 0xcf;
 //	/*
-//	if (unknown1) LogInfo("  7abb6563-02bc-47c4-8ef9-acc4795edbcf = undocumented. Forcing fail.\n");
+//	if (unknown1) LOG_INFO("  7abb6563-02bc-47c4-8ef9-acc4795edbcf = undocumented. Forcing fail.\n");
 //	if (unknown1)
 //	{
 //		*ppvObj = 0;
@@ -666,14 +666,14 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //	}
 //	*/
 //	HRESULT hr = m_pUnk->QueryInterface(riid, ppvObj);
-//	LogInfo("  result = %x, handle = %p\n", hr, *ppvObj);
+//	LOG_INFO("  result = %x, handle = %p\n", hr, *ppvObj);
 //	ReplaceInterface(ppvObj);
 //	/*
 //	if (!p1 && !p2 && !p3)
 //	{
 //		((IDirect3DUnknown*)*ppvObj)->Release();
 //		hr = E_NOINTERFACE;
-//		LogInfo("  removing unknown interface and returning error.\n");
+//		LOG_INFO("  removing unknown interface and returning error.\n");
 //	}
 //	*/
 //	
@@ -684,14 +684,14 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //{
 //	if (!wrapper)
 //		return wrapper;
-//	LogInfo("  checking for device wrapper, handle = %p\n", wrapper);
+//	LOG_INFO("  checking for device wrapper, handle = %p\n", wrapper);
 //	IID marker = { 0x017b2e72ul, 0xbcde, 0x9f15, { 0xa1, 0x2b, 0x3c, 0x4d, 0x5e, 0x6f, 0x70, 0x01 } };
 //	IUnknown *realDevice = wrapper;
-//	LogInfo("  dxgi.ReplaceDevice calling wrapper->QueryInterface, wrapper: %s\n", type_name(wrapper));
+//	LOG_INFO("  dxgi.ReplaceDevice calling wrapper->QueryInterface, wrapper: %s\n", type_name(wrapper));
 //
 //	if (wrapper->QueryInterface(marker, (void **)&realDevice) == 0x13bc7e31)
 //	{
-//		LogInfo("    device found. replacing with original handle = %p\n", realDevice);
+//		LOG_INFO("    device found. replacing with original handle = %p\n", realDevice);
 //		
 //		return realDevice;
 //	}
@@ -706,17 +706,17 @@ HRESULT WINAPI DXGIDisableVBlankVirtualization()
 //{
 //	if (!wrapper)
 //		return;
-//	LogInfo("  sending screen resolution to DX11\n");	
+//	LOG_INFO("  sending screen resolution to DX11\n");	
 //	IID marker = { 0x017b2e72ul, 0xbcde, 0x9f15, { 0xa1, 0x2b, 0x3c, 0x4d, 0x5e, 0x6f, 0x70, 0x03 } };
 //	SwapChainInfo info;
 //	info.width = width;
 //	info.height = height;
 //	SwapChainInfo *infoPtr = &info;
-//	LogInfo("  dxgi.SendScreenResolution calling wrapper->QueryInterface, wrapper: %s\n", type_name(wrapper));
+//	LOG_INFO("  dxgi.SendScreenResolution calling wrapper->QueryInterface, wrapper: %s\n", type_name(wrapper));
 //
 //	if (wrapper->QueryInterface(marker, (void **)&infoPtr) == 0x13bc7e31)
 //	{
-//		LogInfo("    notification successful.\n");
+//		LOG_INFO("    notification successful.\n");
 //	}
 //}
 
@@ -740,7 +740,7 @@ static void HookDXGI()
 	hDXGI = LoadLibrary(sysDir);
 	if (hDXGI == NULL)
 	{
-		LogInfo("\n *** LoadLibrary on System32 dxgi.dll failed *** \n\n");
+		LOG_INFO("\n *** LoadLibrary on System32 dxgi.dll failed *** \n\n");
 
 		return;
 	}
@@ -778,7 +778,7 @@ static void HookDXGI()
 	_DXGIDeclareAdapterRemovalSupport = (tDXGIDeclareAdapterRemovalSupport)GetProcAddress(hDXGI, "DXGIDeclareAdapterRemovalSupport");
 	_DXGIDisableVBlankVirtualization = (tDXGIDisableVBlankVirtualization)GetProcAddress(hDXGI, "DXGIDisableVBlankVirtualization");
 
-	LogInfo("DXGI GetProcAddress for CreateDXGIFactory2: %p \n\n", _CreateDXGIFactory2);
+	LOG_INFO("DXGI GetProcAddress for CreateDXGIFactory2: %p \n\n", _CreateDXGIFactory2);
 
-	LogInfo(" *** DXGI DLL successfully initialized. *** \n\n");
+	LOG_INFO(" *** DXGI DLL successfully initialized. *** \n\n");
 }
