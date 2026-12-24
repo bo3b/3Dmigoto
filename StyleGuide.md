@@ -30,7 +30,7 @@ Style guide with some _why_:
 - Anything not specified should be in lower_snake_case.
 
 #### Headers
-- Rename .h files to .hpp 
+- Rename .h files to .hpp for all C++ files. C files with no objects will remain .h and using lower case names to differentiate classless code.
 - Never use _using namespace_ in header files.  We don't use namespaces much, but I'll check this.
 - Prefer to always avoid _using namespace_ even in cpp files, in favor of specific uses like _using std::vector;_
 - Prefer to always use specific _using std::string;_ clause instead of inline _std::..._
@@ -40,7 +40,7 @@ Style guide with some _why_:
 - Using ._clang-format_ `SortIncludes: false` in favor of VS2026 Optimized Include Graph.
 
 #### General
-- We want to avoid hungarian notation as most of us don't care for it.  Some exceptions will be skipped like pCamelCase input parameters, mCamelCase for class member variables.
+- We want to avoid hungarian notation as most of us don't care for it.  Some exceptions will be skipped like pCamelCase input parameters, and mCamelCase for class member variables.
 - Initialize all variables preferably with `var_name = {}` style.  Probably not doable, but AI can catch all missing ones. Specifically do _not_ use `var_name{}` or `var_name = {0}` because those can fail in subtle ways.
 - Avoid templates, except where inputs are actually unrelated objects. Templates bugs are really difficult, because the compiler runs amok. Also I personally despise the syntax.  Still, good to use in narrow circumstances. Do not use template polymorphism, this is mixing concepts. In this code base we are using Classes.
 - We will use `enum class` for all enums, using lower_snake_case, which clarifies usage and avoid naming collisions.
