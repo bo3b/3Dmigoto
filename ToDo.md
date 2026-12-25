@@ -64,8 +64,9 @@ Audit baseline: `Rename_Reformat` at `d50b6c821` against `StyleGuide.md` across 
   - Restore `mCamelCase` on all class members (objects and primitives like `float`/`bool`/`UINT`) where stripped in `HackerDevice`, `HackerContext`, `HackerDXGI`, `CommandList`, `Overlay`, and `Override`.
   - Keep existing `m*` in `DirectX11/Globals.h` (93 defs, ~570+ refs across `DirectX11/`), `HLSLDecompiler/DecompileHLSL.cpp` (729 refs), and `nvstereo.h` (73 refs); flag and fix any remaining non-`m*` class members via `.clang-tidy`.
   - `.clang-tidy` now enforces `MemberCase` & `ClassMemberCase: CamelCase` + `Prefix: m` (VS2026 / LLVM 22.1.3).
-- [ ] **Clean up stray old macro reference**:
-  - `util.h:44`: `#ifdef EnterCriticalSectionPretty`
+- [ ] **Clean up stray rebase/macro bugs from `merge_2`**:
+  - `util.h:44`: `#ifdef EnterCriticalSectionPretty` -> `#ifdef ENTER_CRITICAL_SECTION` (already fixed on geo-11 `master-merge`, still needs fixing on `Rename_Reformat`).
+  - `DirectX11/IniHandler.cpp` (`ParseIniPreamble`, inside `if (!_wcsicmp(key.c_str(), L"condition"))`): remove duplicate stray `LOG_INFO("        condition = false, skipping \"%S\"\n", ini_namespace->c_str());` accidentally pasted during the `a943c4031` rebase (always logs before `check_include_condition` runs, and duplicates the real `if (!ret)` log inside `check_include_condition`). Fix on `Rename_Reformat` so geo-11 picks it up on later merge.
 - [ ] **Rename remaining CamelCase free functions to `lower_snake_case`**:
   - `DirectX11/ResourceHash.cpp` (38 — e.g. `TexBindFlags`, `TexCPUFlags`, `TexMiscFlags`, `StrResourceDesc`, `LogResourceDesc*`)
   - `NVAPI/DllMain.cpp` (9 helpers like `EnableOverride`, `EnableStereoActiveTracking`, `EnableConvergenceTracking`, `EnableSeparationTracking`, `EnableEyeSeparationTracking`, `ResetStereoActiveTracking`; keep the 4 COM exports `DllCanUnloadNow`/`DllGetClassObject`/`DllRegisterServer`/`DllUnregisterServer`)
@@ -134,6 +135,7 @@ Audit baseline: `Rename_Reformat` at `d50b6c821` against `StyleGuide.md` across 
 - [ ] **Update `DirectXGI/DirectXGI.vcxproj`**: Missing `<LanguageStandard>stdcpp17</LanguageStandard>` and uses `WindowsTargetPlatformVersion=10.0` (all other 5 active projects use `stdcpp17` + `10.0.19041.0`).
 - [ ] **Enable `<EnableClangTidyCodeAnalysis>true</EnableClangTidyCodeAnalysis>`** on `Assembler`, `cmd_Decompiler`, `DirectXGI`, `Injector`, and `NVAPI` if desired (currently only set on `DirectX11.vcxproj`).
 - [ ] **Update `.git-blame-ignore-revs`** with hashes of all remaining pure formatting/whitespace commits plus the old `#30–#36` `m*` removal commits and the forward `m*` restore commit(s) before finalizing `1.5`.
+- [ ] **Decide on Github Action unified between 3Dmigot and geo-11**. :
 - [ ] **Decide fate of legacy subprojects**:
   - `DirectX9` (87 files): Has unchecked broken ReSharper renames from `018c55e81` and 2 old log macros.
   - `DirectX10` (15 files): Untouched by reformatting/renaming.
